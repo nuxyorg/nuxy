@@ -32,6 +32,15 @@ const SERIES_META = {
     videos: [{ season: 1, episode: 1, name: 'Winter Is Coming', released: '2011-04-17' }],
   },
 }
+const MOVIE_META = {
+  meta: {
+    id: 'tt1375666',
+    name: 'Inception',
+    type: 'movie',
+    releaseInfo: '2010',
+    poster: 'p',
+  },
+}
 const STREAMS = {
   streams: [
     {
@@ -106,6 +115,23 @@ describe('stremio backend', () => {
       const out = (await handlers.searchMeta!({ query: 'x' })) as MetaResult[]
       expect(out.map((m) => m.id)).toEqual(['tt0944947'])
     })
+
+    it('resolves a direct imdb id via the meta endpoint', async () => {
+      mockFetch({
+        'meta/movie/tt1375666': { json: MOVIE_META },
+        'meta/series/tt1375666': { ok: false },
+      })
+      const out = (await handlers.searchMeta!({ query: 'tt1375666' })) as MetaResult[]
+      expect(out).toEqual([
+        {
+          id: 'tt1375666',
+          type: 'movie',
+          name: 'Inception',
+          year: '2010',
+          poster: 'p',
+        },
+      ])
+    })
   })
 
   describe('getSeriesEpisodes', () => {
@@ -119,6 +145,7 @@ describe('stremio backend', () => {
           title: 'Winter Is Coming',
           released: '2011-04-17',
           thumbnail: '',
+          thumbnailFallback: '',
           overview: '',
         },
       ])
@@ -126,13 +153,54 @@ describe('stremio backend', () => {
   })
 
   describe('getStreams', () => {
-    it('returns torrent and debrid streams', async () => {
+    it('returns torrent and debrid streams with addon source labels', async () => {
       const out = (await handlers.getStreams!({ type: 'movie', id: 'tt1375666' })) as StreamResult[]
       expect(out).toHaveLength(2)
       expect(out[0]!.kind).toBe('torrent')
+      expect(out[0]!.addonSource).toContain('torrentio')
       expect(out[0]!.magnet).toContain('urn:btih:deadbeef')
       expect(out[1]!.kind).toBe('debrid')
       expect(out[1]!.url).toBe('https://comet/playback/T/0')
+    })
+
+    it('merges streams from multiple configured addon urls', async () => {
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => {
+        if (key === 'addonUrl') {
+          return [
+            'https://torrentio.strem.io/manifest.json',
+            'https://comet.elfhosted.com/CONFIG/manifest.json',
+          ]
+        }
+        return null
+      })
+      mockFetch({
+        'torrentio.strem.io': {
+          json: {
+            streams: [{ name: 'Torrentio 1080p', infoHash: 'aaa111' }],
+          },
+        },
+        'comet.elfhosted.com': {
+          json: {
+            streams: [
+              { name: 'Comet 1080p', infoHash: 'aaa111' },
+              { name: '[RD+] 2160p', url: 'https://comet/playback/T/1' },
+            ],
+          },
+        },
+      })
+      const out = (await handlers.getStreams!({ type: 'movie', id: 'tt1375666' })) as StreamResult[]
+      expect(out).toHaveLength(2)
+      expect(out[0]!.name).toBe('Torrentio 1080p')
+      expect(out[1]!.url).toBe('https://comet/playback/T/1')
+    })
+
+    it('migrates a legacy single addonUrl string', async () => {
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) => {
+        if (key === 'addonUrl') return 'https://torrentio.strem.io/manifest.json'
+        return null
+      })
+      const out = (await handlers.getStreams!({ type: 'movie', id: 'tt1375666' })) as StreamResult[]
+      expect(out).toHaveLength(2)
     })
   })
 
@@ -208,6 +276,28 @@ describe('stremio backend', () => {
       }
       expect(out).toEqual({ favorites: [], isFavorite: false })
       expect(core.storage.write).toHaveBeenCalledWith('favorites.json', [])
+    })
+  })
+
+  describe('recents', () => {
+    const FAV: MetaResult = {
+      id: 'tt1375666',
+      type: 'movie',
+      name: 'Inception',
+      year: '2010',
+      poster: 'p',
+    }
+
+    it('getRecents returns the stored list', async () => {
+      ;(core.storage.read as ReturnType<typeof vi.fn>).mockResolvedValue([FAV])
+      expect(await handlers.getRecents!({})).toEqual([FAV])
+    })
+
+    it('addRecent moves the title to the front', async () => {
+      ;(core.storage.read as ReturnType<typeof vi.fn>).mockResolvedValue([])
+      const out = (await handlers.addRecent!({ meta: FAV })) as { recents: MetaResult[] }
+      expect(out.recents).toEqual([FAV])
+      expect(core.storage.write).toHaveBeenCalledWith('recents.json', [FAV])
     })
   })
 })

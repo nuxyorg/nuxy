@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing, customElement, property } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
+import { parseJsonArray } from '../../utils/parse.ts'
 
 export interface BreadcrumbCeItem {
   label: string
@@ -8,13 +9,7 @@ export interface BreadcrumbCeItem {
 }
 
 function parseItems(raw: string | null): BreadcrumbCeItem[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw) as BreadcrumbCeItem[]
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+  return parseJsonArray<BreadcrumbCeItem>(raw)
 }
 
 @customElement('nuxy-breadcrumb')
@@ -22,6 +17,14 @@ export class NuxyBreadcrumbElement extends LitElement {
   static styles = css`
     :host {
       display: block;
+      padding: var(--space-2) var(--space-3) 0;
+      flex-shrink: 0;
+    }
+
+    :host([chrome-active]) {
+      outline: 1px solid var(--border-default, rgba(255, 255, 255, 0.16));
+      outline-offset: -1px;
+      border-radius: var(--radius-sm);
     }
 
     .nuxy-breadcrumb {
@@ -47,9 +50,17 @@ export class NuxyBreadcrumbElement extends LitElement {
       transition: color 0.15s ease;
       padding: 2px 4px;
       border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      font: inherit;
     }
 
     .nuxy-breadcrumb__link:hover {
+      color: var(--syntax-variable);
+    }
+
+    .nuxy-breadcrumb__link--focused {
+      box-shadow: 0 0 0 1px var(--syntax-operator);
       color: var(--syntax-variable);
     }
 
@@ -71,10 +82,15 @@ export class NuxyBreadcrumbElement extends LitElement {
   declare items: string
   @property({ type: String })
   declare separator: string
+  @property({ type: Number, attribute: 'focus-index' })
+  declare focusIndex: number
+  @property({ type: Boolean, attribute: 'chrome-active', reflect: true })
+  declare chromeActive: boolean
 
   private renderItem(item: BreadcrumbCeItem, idx: number, total: number): TemplateResult {
     const isLast = idx === total - 1
     const itemIndex = item.index ?? idx
+    const isFocused = this.chromeActive && !isLast && idx === this.focusIndex
     const sep =
       idx > 0
         ? html`<span class="nuxy-breadcrumb__sep" aria-hidden="true">${this.separator}</span>`
@@ -91,12 +107,13 @@ export class NuxyBreadcrumbElement extends LitElement {
       content = html`
         <button
           type="button"
-          class="nuxy-breadcrumb__link"
+          class="nuxy-breadcrumb__link ${isFocused ? 'nuxy-breadcrumb__link--focused' : ''}"
           @click=${() =>
             this.dispatchEvent(
               new CustomEvent('nuxy-breadcrumb-navigate', {
                 detail: { index: itemIndex },
                 bubbles: true,
+                composed: true,
               })
             )}
         >

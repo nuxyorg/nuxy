@@ -24,6 +24,8 @@ export interface EpisodeResult {
   released: string
   /** Episode still image URL; empty when unknown. */
   thumbnail: string
+  /** Metahub absolute-episode still URL; used when `thumbnail` 404s (long-running anime). */
+  thumbnailFallback: string
   /** Episode synopsis; empty when unknown. */
   overview: string
 }
@@ -37,6 +39,8 @@ export interface StreamResult {
   name: string
   /** Addon-provided description (size, seeders, filename, …). */
   description: string
+  /** Human-readable addon source label (hostname or config slug). */
+  addonSource?: string
   /** Present when `kind === 'torrent'`. */
   magnet?: string
   /** Present when `kind === 'torrent'`. */
@@ -44,6 +48,10 @@ export interface StreamResult {
   /** Present when `kind === 'debrid'` — direct playback URL. */
   url?: string
 }
+
+export type StreamKindFilter = 'all' | StreamKind
+export type StreamQualityFilter = 'all' | '720p' | '1080p' | '2160p'
+export type StreamSort = 'default' | 'quality' | 'seeders' | 'size'
 
 export type { EnterAction } from './utils/enter-action-options.ts'
 
@@ -75,4 +83,12 @@ export interface ToggleFavoritePayload {
 export interface ToggleFavoriteResult {
   favorites: MetaResult[]
   isFavorite: boolean
+}
+
+export interface AddRecentPayload {
+  meta: MetaResult
+}
+
+export interface AddRecentResult {
+  recents: MetaResult[]
 }

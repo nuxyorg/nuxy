@@ -1,15 +1,28 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, html } from '@nuxyorg/core'
+
+vi.mock('../../utils/resolve-image-url.ts', () => ({
+  resolveImageUrl: vi.fn(),
+}))
+
+import { resolveImageUrl } from '../../utils/resolve-image-url.ts'
 import './nuxy-media-preview.ts'
 import type { NuxyMediaPreviewElement } from './nuxy-media-preview.ts'
 
+const mockResolve = vi.mocked(resolveImageUrl)
+
 afterEach(() => {
   document.body.replaceChildren()
+  vi.clearAllMocks()
 })
 
 describe('nuxy-media-preview', () => {
+  beforeEach(() => {
+    mockResolve.mockResolvedValue(null)
+  })
+
   it('re-renders when the title attribute changes', async () => {
     const container = document.createElement('div')
     document.body.appendChild(container)
@@ -28,13 +41,97 @@ describe('nuxy-media-preview', () => {
     expect(el.shadowRoot?.querySelector('.nuxy-media-preview__title')?.textContent).toBe('Second')
   })
 
-  it('renders img src when thumbnail is set via attribute binding', async () => {
+  it('renders img only after resolveImageUrl succeeds', async () => {
+    mockResolve.mockResolvedValue('https://example.com/ok.jpg')
+
     const container = document.createElement('div')
     document.body.appendChild(container)
 
     render(
       html`<nuxy-media-preview
-        thumbnail="https://example.com/thumb.jpg"
+        thumbnail="https://example.com/try.jpg"
+        title="Video"
+        size="sm"
+      ></nuxy-media-preview>`,
+      container
+    )
+
+    const el = container.querySelector('nuxy-media-preview') as NuxyMediaPreviewElement
+    await el.updateComplete
+    await new Promise((r) => setTimeout(r, 0))
+    await el.updateComplete
+
+    expect(mockResolve).toHaveBeenCalledWith('https://example.com/try.jpg', '')
+    const img = el.shadowRoot?.querySelector('img')
+    expect(img?.getAttribute('src')).toBe('https://example.com/ok.jpg')
+    expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer')
+  })
+
+  it('never renders img while probing', async () => {
+    let resolveProbe!: (value: string | null) => void
+    mockResolve.mockReturnValue(
+      new Promise((resolve) => {
+        resolveProbe = resolve
+      })
+    )
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    render(
+      html`<nuxy-media-preview
+        thumbnail="https://example.com/pending.jpg"
+        title="Video"
+        size="sm"
+      ></nuxy-media-preview>`,
+      container
+    )
+
+    const el = container.querySelector('nuxy-media-preview') as NuxyMediaPreviewElement
+    await el.updateComplete
+    expect(el.shadowRoot?.querySelector('img')).toBeNull()
+    expect(el.shadowRoot?.querySelector('.nuxy-media-preview__thumbnail-container')).not.toBeNull()
+
+    resolveProbe('https://example.com/pending.jpg')
+    await new Promise((r) => setTimeout(r, 0))
+    await el.updateComplete
+    expect(el.shadowRoot?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://example.com/pending.jpg'
+    )
+  })
+
+  it('shows a placeholder icon when all thumbnail urls fail', async () => {
+    mockResolve.mockResolvedValue(null)
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    render(
+      html`<nuxy-media-preview
+        thumbnail="https://example.com/missing.jpg"
+        placeholder-icon="video"
+        title="Video"
+        size="sm"
+      ></nuxy-media-preview>`,
+      container
+    )
+
+    const el = container.querySelector('nuxy-media-preview') as NuxyMediaPreviewElement
+    await el.updateComplete
+    await new Promise((r) => setTimeout(r, 0))
+    await el.updateComplete
+
+    expect(el.shadowRoot?.querySelector('img')).toBeNull()
+    expect(el.shadowRoot?.querySelector('nuxy-icon')?.getAttribute('name')).toBe('video')
+  })
+
+  it('shows a placeholder icon when thumbnail is empty and placeholder-icon is set', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    render(
+      html`<nuxy-media-preview
+        placeholder-icon="video"
         title="Video"
         size="sm"
       ></nuxy-media-preview>`,
@@ -44,8 +141,8 @@ describe('nuxy-media-preview', () => {
     const el = container.querySelector('nuxy-media-preview') as NuxyMediaPreviewElement
     await el.updateComplete
 
-    const img = el.shadowRoot?.querySelector('img')
-    expect(img?.getAttribute('src')).toBe('https://example.com/thumb.jpg')
-    expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(el.shadowRoot?.querySelector('img')).toBeNull()
+    expect(el.shadowRoot?.querySelector('nuxy-icon')?.getAttribute('name')).toBe('video')
+    expect(mockResolve).not.toHaveBeenCalled()
   })
 })

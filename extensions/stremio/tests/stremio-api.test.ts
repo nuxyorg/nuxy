@@ -9,6 +9,12 @@ import {
   buildMagnet,
   parseStreams,
   mergeByRank,
+  parseAddonUrls,
+  mergeStreams,
+  buildMetaUrl,
+  parseSingleMeta,
+  addonLabelFromBase,
+  metahubAbsoluteThumbnailFallback,
 } from '../utils/stremio-api.ts'
 
 describe('normalizeAddonBase', () => {
@@ -114,6 +120,32 @@ describe('parseMetaSearch', () => {
   })
 })
 
+describe('metahubAbsoluteThumbnailFallback', () => {
+  it('returns an absolute-episode metahub url when season/episode paths differ', () => {
+    expect(
+      metahubAbsoluteThumbnailFallback(
+        'https://episodes.metahub.space/tt0388629/2/1/w780.jpg',
+        'tt0388629',
+        9
+      )
+    ).toBe('https://episodes.metahub.space/tt0388629/1/9/w780.jpg')
+  })
+
+  it('returns empty when the fallback would match the original url', () => {
+    expect(
+      metahubAbsoluteThumbnailFallback(
+        'https://episodes.metahub.space/tt0388629/1/8/w780.jpg',
+        'tt0388629',
+        8
+      )
+    ).toBe('')
+  })
+
+  it('returns empty for non-metahub thumbnails', () => {
+    expect(metahubAbsoluteThumbnailFallback('https://still/1-2.jpg', 'tt0944947', 2)).toBe('')
+  })
+})
+
 describe('parseSeriesEpisodes', () => {
   it('maps videos with thumbnail/overview, prefers the API id, and sorts by season/episode', () => {
     const json = {
@@ -147,6 +179,7 @@ describe('parseSeriesEpisodes', () => {
         title: 'Winter Is Coming',
         released: '2011-04-17',
         thumbnail: '',
+        thumbnailFallback: '',
         overview: '',
       },
       {
@@ -156,7 +189,68 @@ describe('parseSeriesEpisodes', () => {
         title: 'The Kingsroad',
         released: '2011-04-24T05:00:00.000Z',
         thumbnail: 'https://still/1-2.jpg',
+        thumbnailFallback: '',
         overview: 'They head south.',
+      },
+    ])
+  })
+
+  it('adds metahub absolute-episode thumbnail fallbacks after sorting', () => {
+    const json = {
+      meta: {
+        id: 'tt0388629',
+        videos: [
+          {
+            season: 2,
+            episode: 1,
+            name: 'Usopp',
+            thumbnail: 'https://episodes.metahub.space/tt0388629/2/1/w780.jpg',
+          },
+          {
+            season: 1,
+            episode: 2,
+            name: 'Zoro',
+            thumbnail: 'https://episodes.metahub.space/tt0388629/1/2/w780.jpg',
+          },
+          {
+            season: 1,
+            episode: 1,
+            name: 'Luffy',
+            thumbnail: 'https://episodes.metahub.space/tt0388629/1/1/w780.jpg',
+          },
+        ],
+      },
+    }
+    expect(parseSeriesEpisodes(json)).toEqual([
+      {
+        id: 'tt0388629:1:1',
+        season: 1,
+        episode: 1,
+        title: 'Luffy',
+        released: '',
+        thumbnail: 'https://episodes.metahub.space/tt0388629/1/1/w780.jpg',
+        thumbnailFallback: '',
+        overview: '',
+      },
+      {
+        id: 'tt0388629:1:2',
+        season: 1,
+        episode: 2,
+        title: 'Zoro',
+        released: '',
+        thumbnail: 'https://episodes.metahub.space/tt0388629/1/2/w780.jpg',
+        thumbnailFallback: '',
+        overview: '',
+      },
+      {
+        id: 'tt0388629:2:1',
+        season: 2,
+        episode: 1,
+        title: 'Usopp',
+        released: '',
+        thumbnail: 'https://episodes.metahub.space/tt0388629/2/1/w780.jpg',
+        thumbnailFallback: 'https://episodes.metahub.space/tt0388629/1/3/w780.jpg',
+        overview: '',
       },
     ])
   })
@@ -197,7 +291,109 @@ describe('buildMagnet', () => {
   })
 })
 
+describe('parseAddonUrls', () => {
+  it('returns the default when raw is null', () => {
+    expect(parseAddonUrls(null)).toEqual(['https://torrentio.strem.io'])
+  })
+
+  it('accepts a string array and normalizes each base', () => {
+    expect(
+      parseAddonUrls([
+        'https://torrentio.strem.io/manifest.json',
+        'https://comet.elfhosted.com/CONFIG/',
+      ])
+    ).toEqual(['https://torrentio.strem.io', 'https://comet.elfhosted.com/CONFIG'])
+  })
+
+  it('migrates a legacy comma-separated string', () => {
+    expect(
+      parseAddonUrls(
+        'https://torrentio.strem.io/manifest.json, https://comet.elfhosted.com/CONFIG/manifest.json'
+      )
+    ).toEqual(['https://torrentio.strem.io', 'https://comet.elfhosted.com/CONFIG'])
+  })
+
+  it('drops empty entries', () => {
+    expect(parseAddonUrls(['', '  ', 'https://addon.test/manifest.json'])).toEqual([
+      'https://addon.test',
+    ])
+  })
+})
+
+describe('mergeStreams', () => {
+  it('concatenates lists and deduplicates by id, keeping first occurrence', () => {
+    const a = [
+      { id: 'hash1', kind: 'torrent' as const, name: 'A', description: '' },
+      { id: 'url1', kind: 'debrid' as const, name: 'B', description: '' },
+    ]
+    const b = [
+      { id: 'hash1', kind: 'torrent' as const, name: 'dup', description: '' },
+      { id: 'url2', kind: 'debrid' as const, name: 'C', description: '' },
+    ]
+    expect(mergeStreams([a, b])).toEqual([
+      { id: 'hash1', kind: 'torrent', name: 'A', description: '' },
+      { id: 'url1', kind: 'debrid', name: 'B', description: '' },
+      { id: 'url2', kind: 'debrid', name: 'C', description: '' },
+    ])
+  })
+
+  it('returns [] for empty input', () => {
+    expect(mergeStreams([])).toEqual([])
+  })
+})
+
+describe('buildMetaUrl', () => {
+  it('builds a single movie meta url', () => {
+    expect(buildMetaUrl('https://v3-cinemeta.strem.io', 'movie', 'tt1375666')).toBe(
+      'https://v3-cinemeta.strem.io/meta/movie/tt1375666.json'
+    )
+  })
+})
+
+describe('parseSingleMeta', () => {
+  it('maps a movie meta response', () => {
+    expect(
+      parseSingleMeta(
+        {
+          meta: {
+            id: 'tt1375666',
+            name: 'Inception',
+            releaseInfo: '2010',
+            poster: 'p',
+          },
+        },
+        'movie'
+      )
+    ).toEqual({
+      id: 'tt1375666',
+      type: 'movie',
+      name: 'Inception',
+      year: '2010',
+      poster: 'p',
+    })
+  })
+})
+
+describe('addonLabelFromBase', () => {
+  it('derives a readable label from an addon base url', () => {
+    expect(addonLabelFromBase('https://torrentio.strem.io/manifest.json')).toBe(
+      'torrentio.strem.io'
+    )
+    expect(addonLabelFromBase('https://comet.elfhosted.com/CONFIG')).toBe(
+      'comet.elfhosted.com/CONFIG'
+    )
+  })
+})
+
 describe('parseStreams', () => {
+  it('includes addon source labels when provided', () => {
+    const out = parseStreams(
+      { streams: [{ name: '1080p', infoHash: 'abc' }] },
+      'torrentio.strem.io'
+    )
+    expect(out[0]!.addonSource).toBe('torrentio.strem.io')
+  })
+
   it('normalizes a torrent stream into a magnet result', () => {
     const json = {
       streams: [

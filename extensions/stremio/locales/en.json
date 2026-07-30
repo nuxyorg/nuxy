@@ -5,13 +5,15 @@
   },
   "home": {
     "favorites": "Favorites",
+    "recents": "Recent",
+    "recentsAndFavorites": "Recent & Favorites",
     "empty": {
       "message": "Search movies & series",
-      "hint": "Type a title. Press Ctrl+F to save favorites here."
+      "hint": "Type a title or IMDB id (tt…). Press Ctrl+F to save favorites."
     }
   },
   "search": {
-    "placeholder": "Search movies & series",
+    "placeholder": "Search movies & series or tt…",
     "empty": {
       "message": "Search Stremio addons",
       "hint": "Type a movie or series title."
@@ -20,18 +22,52 @@
       "message": "Searching...",
       "hint": "Resolving titles and fetching streams"
     },
+    "pending": {
+      "message": "Searching…",
+      "hint": "Press Enter to search immediately."
+    },
     "noResults": {
       "message": "No titles found.",
-      "hint": "Try a different search term."
+      "hint": "Try a different search term or IMDB id."
     }
   },
   "episodes": {
     "empty": "No episodes found for this series.",
-    "season": "Season {season}"
+    "season": "Season {season}",
+    "seasonShort": "S{season}",
+    "allSeasons": "All",
+    "filterPlaceholder": "Filter episodes (S01E05, title…)",
+    "newSearch": {
+      "message": "No episodes match \"{query}\"",
+      "hint": "Press Enter to search for a new title."
+    }
   },
   "streams": {
     "empty": "No streams found. Configure a debrid service in your addon, or try another title.",
-    "unnamed": "Untitled stream"
+    "filteredEmpty": "No streams match the current filters.",
+    "unnamed": "Untitled stream",
+    "filterPlaceholder": "Filter streams",
+    "torrentClientHint": "qBittorrent is not ready — torrent actions fall back to copy magnet.",
+    "filterKind": "Type: {value}",
+    "filterQuality": "Quality: {value}",
+    "sortBy": "Sort: {value}",
+    "kind": {
+      "all": "All",
+      "torrent": "Torrent",
+      "debrid": "Debrid"
+    },
+    "quality": {
+      "all": "All",
+      "720p": "720p",
+      "1080p": "1080p",
+      "2160p": "4K"
+    },
+    "sort": {
+      "default": "Default",
+      "seeders": "Seeders",
+      "quality": "Quality",
+      "size": "Size"
+    }
   },
   "badge": {
     "movie": "Movie",
@@ -53,12 +89,15 @@
     "released": "Released",
     "source": "Source",
     "quality": "Quality",
+    "addon": "Addon",
     "favorite": "Favorite",
     "yes": "Yes",
     "no": "No"
   },
   "actions": {
     "navigate": "Navigate",
+    "search": "Search",
+    "searchNewTitle": "Search for new title",
     "open": "Open",
     "back": "Back",
     "favorite": "Favorite",
@@ -66,6 +105,15 @@
     "torrentClient": "Add via qBittorrent",
     "copyMagnet": "Copy Magnet",
     "playStream": "Open / Play",
-    "copyLink": "Copy Link"
+    "copyLink": "Copy Link",
+    "cycleKindFilter": "Cycle stream type filter",
+    "cycleQualityFilter": "Cycle quality filter",
+    "cycleSort": "Cycle stream sort",
+    "focusChromeUp": "Focus toolbar / breadcrumb",
+    "focusChromeDown": "Focus list",
+    "navigateBreadcrumb": "Breadcrumb",
+    "navigateToolbar": "Filters",
+    "select": "Select",
+    "cycleFilter": "Cycle filter"
   }
 }

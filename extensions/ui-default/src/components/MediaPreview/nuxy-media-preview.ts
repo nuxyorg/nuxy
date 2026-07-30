@@ -5,8 +5,12 @@ import {
   nothing,
   customElement,
   property,
+  state,
   type TemplateResult,
+  type PropertyValues,
 } from '@nuxyorg/core'
+import '../Icon/nuxy-icon.ts'
+import { resolveImageUrl } from '../../utils/resolve-image-url.ts'
 
 function fmtDuration(sec: number): string {
   const hrs = Math.floor(sec / 3600)
@@ -56,9 +60,9 @@ export class NuxyMediaPreviewElement extends LitElement {
       border-radius: var(--radius-sm);
       overflow: hidden;
       flex-shrink: 0;
+      background: var(--surface-overlay, rgba(255, 255, 255, 0.04));
     }
 
-    /* Sizing styles */
     :host([size='sm']) .nuxy-media-preview__thumbnail-container {
       width: 80px;
       height: 45px;
@@ -79,6 +83,13 @@ export class NuxyMediaPreviewElement extends LitElement {
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+
+    .nuxy-media-preview__thumbnail-container--placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
     }
 
     .nuxy-media-preview__duration {
@@ -148,7 +159,6 @@ export class NuxyMediaPreviewElement extends LitElement {
       text-overflow: ellipsis;
     }
 
-    /* Inline progress track styles (from ProgressBar) */
     .nuxy-progress__track {
       width: 100%;
       background: rgba(255, 255, 255, 0.08);
@@ -170,6 +180,10 @@ export class NuxyMediaPreviewElement extends LitElement {
 
   @property({ type: String })
   declare thumbnail: string
+  @property({ type: String, attribute: 'thumbnail-fallback' })
+  declare thumbnailFallback: string
+  @property({ type: String, attribute: 'placeholder-icon' })
+  declare placeholderIcon: string
   @property({ type: String })
   declare title: string
   @property({ type: String })
@@ -185,13 +199,23 @@ export class NuxyMediaPreviewElement extends LitElement {
   @property({ type: String, reflect: true })
   declare layout: string
 
+  @state()
+  declare private resolvedThumbnail: string
+
+  @state()
+  declare private thumbnailFailed: boolean
+
+  @state()
+  declare private thumbnailLoading: boolean
+
+  private preloadGen = 0
+
   static get observedAttributes(): string[] {
-    // Reading `super.observedAttributes` triggers Lit's `finalize()` step,
-    // which turns `static styles` into adopted stylesheets. Skipping it
-    // silently drops all styling for this element (no error, no warning).
     return [
       ...super.observedAttributes,
       'thumbnail',
+      'thumbnail-fallback',
+      'placeholder-icon',
       'title',
       'uploader',
       'duration',
@@ -206,17 +230,96 @@ export class NuxyMediaPreviewElement extends LitElement {
     super.connectedCallback()
     if (!this.size) this.size = 'md'
     if (!this.layout) this.layout = 'horizontal'
+    void this.preloadThumbnail()
   }
 
   attributeChangedCallback(name: string, oldVal: string | null, newVal: string | null): void {
     super.attributeChangedCallback(name, oldVal, newVal)
   }
 
-  private renderThumbnail(thumbnail: string, duration: string): TemplateResult {
+  protected updated(changed: PropertyValues): void {
+    if (changed.has('thumbnail') || changed.has('thumbnailFallback')) {
+      void this.preloadThumbnail()
+    }
+  }
+
+  private thumbnailPrimary(): string {
+    return (this.thumbnail || this.getAttribute('thumbnail') || '').trim()
+  }
+
+  private thumbnailFallbackUrl(): string {
+    return (this.thumbnailFallback || this.getAttribute('thumbnail-fallback') || '').trim()
+  }
+
+  private placeholderIconName(): string {
+    return (this.placeholderIcon || this.getAttribute('placeholder-icon') || 'video').trim()
+  }
+
+  private hasPlaceholderIcon(): boolean {
+    return !!(this.placeholderIcon || this.getAttribute('placeholder-icon') || '').trim()
+  }
+
+  private placeholderIconSize(): string {
+    switch (this.size) {
+      case 'sm':
+        return '20'
+      case 'lg':
+        return '28'
+      default:
+        return '24'
+    }
+  }
+
+  private async preloadThumbnail(): Promise<void> {
+    const gen = ++this.preloadGen
+    const primary = this.thumbnailPrimary()
+    const fallback = this.thumbnailFallbackUrl()
+    const usePlaceholder = this.hasPlaceholderIcon()
+
+    this.resolvedThumbnail = ''
+    this.thumbnailFailed = false
+    this.thumbnailLoading = !!primary
+
+    if (!primary) {
+      this.thumbnailLoading = false
+      this.thumbnailFailed = usePlaceholder
+      return
+    }
+
+    const resolved = await resolveImageUrl(primary, fallback)
+    if (gen !== this.preloadGen) return
+
+    this.thumbnailLoading = false
+    if (resolved) {
+      this.resolvedThumbnail = resolved
+      return
+    }
+
+    this.thumbnailFailed = usePlaceholder
+  }
+
+  private renderThumbnailPlaceholder(): TemplateResult {
+    return html`
+      <div
+        class="nuxy-media-preview__thumbnail-container nuxy-media-preview__thumbnail-container--placeholder"
+      >
+        <nuxy-icon
+          name=${this.placeholderIconName()}
+          size=${this.placeholderIconSize()}
+        ></nuxy-icon>
+      </div>
+    `
+  }
+
+  private renderLoadingBox(): TemplateResult {
+    return html`<div class="nuxy-media-preview__thumbnail-container"></div>`
+  }
+
+  private renderThumbnail(resolved: string, duration: string): TemplateResult {
     return html`
       <div class="nuxy-media-preview__thumbnail-container">
         <img
-          src=${thumbnail}
+          src=${resolved}
           class="nuxy-media-preview__thumbnail"
           alt=""
           referrerpolicy="no-referrer"
@@ -241,14 +344,13 @@ export class NuxyMediaPreviewElement extends LitElement {
   }
 
   render(): TemplateResult {
-    const thumbnail = (this.thumbnail || this.getAttribute('thumbnail') || '').trim()
+    const primary = this.thumbnailPrimary()
     const title = this.title || this.getAttribute('title') || ''
     const uploader = this.uploader || this.getAttribute('uploader') || ''
     const duration = formatDurationAttr(this.duration || this.getAttribute('duration'))
     const progress = parseProgress(this.progress || this.getAttribute('progress'))
     const footerText = this.footerText || this.getAttribute('footer-text') || ''
 
-    // Collect slotted content — badge and extras pass through via slots
     const badge =
       Array.from(this.children).find(
         (el): el is HTMLElement => el instanceof HTMLElement && el.hasAttribute('data-badge')
@@ -269,8 +371,19 @@ export class NuxyMediaPreviewElement extends LitElement {
       }
     }
 
+    let thumbSlot: TemplateResult | typeof nothing = nothing
+    if (this.thumbnailFailed) {
+      thumbSlot = this.renderThumbnailPlaceholder()
+    } else if (this.resolvedThumbnail) {
+      thumbSlot = this.renderThumbnail(this.resolvedThumbnail, duration)
+    } else if (this.thumbnailLoading) {
+      thumbSlot = this.renderLoadingBox()
+    } else if (!primary && this.hasPlaceholderIcon()) {
+      thumbSlot = this.renderThumbnailPlaceholder()
+    }
+
     return html`
-      ${thumbnail ? this.renderThumbnail(thumbnail, duration) : nothing}
+      ${thumbSlot}
       <div class="nuxy-media-preview__content">
         <span class="nuxy-media-preview__title">${title}</span>
         ${uploader || badge

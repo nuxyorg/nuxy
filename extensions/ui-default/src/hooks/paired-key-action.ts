@@ -29,6 +29,8 @@ export interface PairedKeyActionOptions {
   activeOn?: () => boolean
   allowRepeat?: boolean
   id?: string
+  section?: string
+  showInMenu?: boolean
   negative: () => void
   positive: () => void
 }
@@ -47,6 +49,8 @@ export interface DualAxisKeyActionOptions {
   activeOn?: () => boolean
   allowRepeat?: boolean
   id?: string
+  section?: string
+  showInMenu?: boolean
   up: () => void
   down: () => void
   left: () => void
@@ -70,7 +74,9 @@ export function dualAxisKeyAction(options: DualAxisKeyActionOptions): ShellActio
   return {
     id,
     label: options.label,
-    hint: options.hint ?? DUAL_AXIS_HINT,
+    hint: options.showInMenu ? options.hint : (options.hint ?? DUAL_AXIS_HINT),
+    section: options.section,
+    showInMenu: options.showInMenu,
     activeOn: options.activeOn,
     children: [
       child('up', 'ArrowUp', options.up),
@@ -91,7 +97,9 @@ export function pairedKeyAction(options: PairedKeyActionOptions): ShellAction {
   return {
     id,
     label: options.label,
-    hint: options.hint ?? defaultHint(axis, modifiers),
+    hint: options.showInMenu ? options.hint : (options.hint ?? defaultHint(axis, modifiers)),
+    section: options.section,
+    showInMenu: options.showInMenu,
     activeOn: options.activeOn,
     children: [
       {

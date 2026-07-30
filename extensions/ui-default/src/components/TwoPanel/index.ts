@@ -4,4 +4,5 @@ export interface TwoPanelProps extends Record<string, unknown> {
   minScale?: string
   defaultPosition?: string
   hideLeft?: boolean
+  hideRight?: boolean
 }

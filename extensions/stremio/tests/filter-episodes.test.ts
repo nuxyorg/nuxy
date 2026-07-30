@@ -9,6 +9,7 @@ const EP1: EpisodeResult = {
   title: 'Winter Is Coming',
   released: '2011-04-17',
   thumbnail: '',
+  thumbnailFallback: '',
   overview: "Ned Stark arrives in King's Landing.",
 }
 
@@ -19,6 +20,7 @@ const EP2: EpisodeResult = {
   title: 'The Kingsroad',
   released: '2011-04-24',
   thumbnail: '',
+  thumbnailFallback: '',
   overview: 'Jon Snow leaves for the Wall.',
 }
 

@@ -27,6 +27,14 @@ export class NuxyTwoPanelElement extends LitElement {
       display: none;
     }
 
+    :host([hide-right]) ::slotted([slot='right']) {
+      display: none;
+    }
+
+    :host([hide-right]) .handle {
+      display: none;
+    }
+
     ::slotted([slot='right']) {
       flex: 1;
       min-height: 0;
@@ -78,6 +86,9 @@ export class NuxyTwoPanelElement extends LitElement {
   @property({ type: Boolean, attribute: 'hide-left', reflect: true })
   declare hideLeft: boolean
 
+  @property({ type: Boolean, attribute: 'hide-right', reflect: true })
+  declare hideRight: boolean
+
   private observer: MutationObserver | null = null
   private resizeObserver: ResizeObserver | null = null
   private _positionInitialized = false
@@ -121,6 +132,13 @@ export class NuxyTwoPanelElement extends LitElement {
     if (changed.has('minScale')) {
       this._ratio = clampSplitRatio(this._ratio, this.getMinScaleRatio())
     }
+    if (changed.has('hideRight') || changed.has('hideLeft')) {
+      if (changed.has('hideRight') && !this.hideRight && changed.get('hideRight') === true) {
+        this.initPosition()
+      }
+      this.sync()
+      return
+    }
     this.sync()
   }
 
@@ -156,18 +174,23 @@ export class NuxyTwoPanelElement extends LitElement {
   private sync(): void {
     const left = this.getLeft()
     if (!left) return
+    const handle = this.getHandle()
+    if (this.hideRight) {
+      left.style.width = '100%'
+      if (handle) handle.hidden = true
+      return
+    }
     const ratio = this.locked ? 0.5 : clampSplitRatio(this._ratio, this.getMinScaleRatio())
     this._ratio = ratio
     left.style.width = `${ratio * 100}%`
-    const handle = this.getHandle()
     if (handle) {
-      handle.hidden = this.locked
+      handle.hidden = this.locked || this.hideLeft
       handle.style.cursor = this.locked ? 'default' : 'col-resize'
     }
   }
 
   private _onPointerDown(e: PointerEvent): void {
-    if (this.locked) return
+    if (this.locked || this.hideRight || this.hideLeft) return
     e.preventDefault()
     const handle = e.currentTarget as HTMLElement
     handle.setPointerCapture(e.pointerId)

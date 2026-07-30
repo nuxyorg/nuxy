@@ -2,22 +2,19 @@
 
 import { describe, it, expect, afterEach } from 'vitest'
 import './nuxy-two-panel.ts'
+import type { NuxyTwoPanelElement } from './nuxy-two-panel.ts'
 
 afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mount(
-  attrs: Record<string, string> = {}
-): Promise<HTMLElement & { updateComplete: Promise<boolean> }> {
+async function mount(attrs: Record<string, string> = {}): Promise<NuxyTwoPanelElement> {
   const wrapper = document.createElement('div')
   wrapper.style.width = '800px'
   wrapper.style.height = '400px'
   document.body.appendChild(wrapper)
 
-  const el = document.createElement('nuxy-two-panel') as HTMLElement & {
-    updateComplete: Promise<boolean>
-  }
+  const el = document.createElement('nuxy-two-panel')
   el.style.width = '800px'
   el.style.height = '400px'
   for (const [key, value] of Object.entries(attrs)) {
@@ -97,6 +94,24 @@ describe('nuxy-two-panel', () => {
     expect(getComputedStyle(inner).flexDirection).toBe('row')
     expect((inner.querySelector('#list') as HTMLElement).style.width).toBe('50%')
     outer.remove()
+  })
+
+  it('expands left panel to full width when hide-right is set', async () => {
+    const el = await mount({ 'default-position': '1/4' })
+    el.hideRight = true
+    await el.updateComplete
+    expect(leftStyleWidth(el)).toBe('100%')
+    const handle = el.shadowRoot?.querySelector('.handle') as HTMLElement
+    expect(handle.hidden).toBe(true)
+  })
+
+  it('restores default split when hide-right is cleared', async () => {
+    const el = await mount({ 'default-position': '1/4' })
+    el.hideRight = true
+    await el.updateComplete
+    el.hideRight = false
+    await el.updateComplete
+    expect(leftStyleWidth(el)).toBe('25%')
   })
 
   it('does not start drag when minScale locks the split', async () => {

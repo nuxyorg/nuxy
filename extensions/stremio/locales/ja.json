@@ -20,6 +20,10 @@
       "message": "検索中...",
       "hint": "タイトルを解決してストリームを取得しています"
     },
+    "pending": {
+      "message": "Enter で映画・シリーズを検索",
+      "hint": "Enter を押して検索を実行してください。"
+    },
     "noResults": {
       "message": "タイトルが見つかりません。",
       "hint": "別の検索語を試してください。"
@@ -59,6 +63,7 @@
   },
   "actions": {
     "navigate": "移動",
+    "search": "Enter で映画・シリーズを検索",
     "open": "開く",
     "back": "戻る",
     "favorite": "お気に入り登録",

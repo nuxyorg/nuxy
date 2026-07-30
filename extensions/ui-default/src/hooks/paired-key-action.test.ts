@@ -45,4 +45,16 @@ describe('pairedKeyAction', () => {
     expect(group.children![0]?.allowRepeat).toBe(true)
     expect(group.children![0]?.id).toBe('reorder-neg')
   })
+
+  it('omits footer hint when showInMenu is true without an explicit hint', () => {
+    const group = pairedKeyAction({
+      label: 'Navigate',
+      showInMenu: true,
+      section: 'actions',
+      negative: vi.fn(),
+      positive: vi.fn(),
+    })
+    expect(group.hint).toBeUndefined()
+    expect(group.showInMenu).toBe(true)
+  })
 })

@@ -24,7 +24,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenTranslations } from '@nuxyorg/core'
+import { flattenTranslations, computeKeyHints } from '@nuxyorg/core'
 import { StremioController } from '../controller.ts'
 import enLocale from '../locales/en.json'
 import type { MetaResult, EpisodeResult, StreamResult } from '../types.ts'
@@ -52,6 +52,7 @@ const EPISODE: EpisodeResult = {
   title: 'Winter Is Coming',
   released: '2011-04-17',
   thumbnail: '',
+  thumbnailFallback: '',
   overview: '',
 }
 const EPISODE_2: EpisodeResult = {
@@ -61,6 +62,17 @@ const EPISODE_2: EpisodeResult = {
   title: 'The Kingsroad',
   released: '2011-04-24',
   thumbnail: '',
+  thumbnailFallback: '',
+  overview: '',
+}
+const EPISODE_S2: EpisodeResult = {
+  id: 'tt0944947:2:1',
+  season: 2,
+  episode: 1,
+  title: 'The North Remembers',
+  released: '2012-04-01',
+  thumbnail: '',
+  thumbnailFallback: '',
   overview: '',
 }
 const TORRENT_STREAM: StreamResult = {
@@ -116,6 +128,10 @@ describe('StremioController', () => {
           return { success: true, data: streamsData }
         case 'getFavorites':
           return { success: true, data: favoritesData }
+        case 'getRecents':
+          return { success: true, data: [] }
+        case 'addRecent':
+          return { success: true, data: { recents: [] } }
         case 'toggleFavorite':
           return { success: true, data: toggleResult }
         case 'searchMeta':
@@ -129,7 +145,10 @@ describe('StremioController', () => {
     })
   })
 
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   async function connected(): Promise<StremioController> {
     const c = new StremioController(() => {})
@@ -212,10 +231,31 @@ describe('StremioController', () => {
     c.disconnect()
   })
 
-  it('back is inactive on the meta view', async () => {
+  it('back is inactive on the favorites home screen', async () => {
+    favoritesData = [MOVIE]
     const c = await connected()
     const back = getter!().find((a) => a.id === 'stremio-back')
     expect(back?.activeOn?.()).toBe(false)
+    c.disconnect()
+  })
+
+  it('Escape on the meta search screen returns to favorites', async () => {
+    favoritesData = [MOVIE]
+    const c = await connected()
+    c.store.setState({
+      query: 'inception',
+      metaQuery: 'inception',
+      metas: [MOVIE],
+      view: 'meta',
+      selectedIndex: 0,
+    })
+    const back = getter!().find((a) => a.id === 'stremio-back')
+    expect(back?.activeOn?.()).toBe(true)
+    back?.handler?.()
+    expect(c.state.query).toBe('')
+    expect(c.state.metaQuery).toBe('')
+    expect(c.state.metas).toEqual([])
+    expect(c.currentMetaList()).toEqual([MOVIE])
     c.disconnect()
   })
 
@@ -267,7 +307,7 @@ describe('StremioController', () => {
     c.disconnect()
   })
 
-  it('list views keep a controller navigator that clamps within the list', async () => {
+  it('list views keep a controller navigator that clamps within the filtered list', async () => {
     const c = await connected()
     c.store.setState({
       view: 'streams',
@@ -277,10 +317,133 @@ describe('StremioController', () => {
     const nav = getter!().find((a) => a.id === 'stremio-navigate')!
     const down = nav.children!.find((child) => child.id === 'stremio-navigate-pos')!
 
-    down.handler?.() // → 0
-    down.handler?.() // → 1
-    down.handler?.() // → clamped at 1
+    down.handler?.()
+    down.handler?.()
+    down.handler?.()
     expect(c.state.selectedIndex).toBe(1)
+    c.disconnect()
+  })
+
+  it('filters streams by kind and quality', async () => {
+    const c = await connected()
+    c.store.setState({
+      view: 'streams',
+      streams: [TORRENT_STREAM, DEBRID_STREAM],
+      selectedIndex: 0,
+    })
+    expect(c.filteredStreams).toHaveLength(2)
+
+    c.cycleStreamKindFilter()
+    expect(c.filteredStreams).toEqual([TORRENT_STREAM])
+
+    c.cycleStreamKindFilter()
+    expect(c.filteredStreams).toEqual([DEBRID_STREAM])
+
+    c.cycleStreamKindFilter()
+    c.cycleStreamQualityFilter()
+    expect(c.filteredStreams).toEqual([TORRENT_STREAM])
+    c.disconnect()
+  })
+
+  it('offers a new title search from episodes when the filter matches nothing', async () => {
+    const c = await connected()
+    c.store.setState({
+      view: 'episodes',
+      metaQuery: 'got',
+      episodes: [EPISODE],
+      selectedMeta: SERIES,
+      selectedIndex: 0,
+    })
+    c.setQuery('breaking bad')
+    expect(c.episodesOffersNewSearch()).toBe(true)
+
+    const enter = getter!().find((a) => a.id === 'stremio-enter')!
+    enter.handler?.()
+    await flush()
+    expect(c.state.view).toBe('meta')
+    expect(c.state.query).toBe('breaking bad')
+    c.disconnect()
+  })
+
+  it('changes season with left and right while browsing episodes', async () => {
+    const c = await connected()
+    c.store.setState({
+      view: 'streams',
+      streams: [TORRENT_STREAM],
+      selectedIndex: 0,
+    })
+    c.store.setState({
+      chromeFocus: 'toolbar',
+      toolbarFocusIndex: 0,
+    })
+    window.core?.shell?.refreshShellActions()
+
+    const actions = getter!()
+    const nav = actions.find((a) => a.id === 'stremio-toolbar-navigate')
+    expect(nav).toBeTruthy()
+    const right = nav!.children!.find((child) => child.id === 'stremio-toolbar-navigate-pos')!
+    right.handler?.()
+    expect(c.state.toolbarFocusIndex).toBe(1)
+
+    const enter = actions.find((a) => a.id === 'stremio-chrome-enter')!
+    enter.handler?.()
+    expect(c.state.streamQualityFilter).toBe('1080p')
+    c.disconnect()
+  })
+
+  it('shows navigation in the footer but keeps secondary actions in Ctrl+K only', async () => {
+    const c = await connected()
+    c.store.setState({
+      view: 'streams',
+      streams: [TORRENT_STREAM],
+      selectedIndex: 0,
+      chromeFocus: 'content',
+    })
+    window.core?.shell?.refreshShellActions()
+
+    const actions = getter!()
+    const footerIds = computeKeyHints(actions).map((a) => a.id)
+    expect(footerIds).toContain('stremio-enter')
+    expect(footerIds).toContain('stremio-navigate')
+    expect(footerIds).not.toContain('stremio-favorite')
+    expect(footerIds).not.toContain('stremio-chrome-up')
+
+    for (const id of ['stremio-favorite', 'stremio-chrome-up', 'stremio-chrome-down']) {
+      const action = actions.find((a) => a.id === id)
+      expect(action?.showInMenu).toBe(true)
+      expect(action?.hint).toBeUndefined()
+    }
+
+    const navigate = actions.find((a) => a.id === 'stremio-navigate')
+    expect(navigate?.showInMenu).toBeUndefined()
+    expect(navigate?.hint).toBe('↑↓')
+    c.disconnect()
+  })
+
+  it('changes season with left and right while browsing episodes', async () => {
+    const c = await connected()
+    c.store.setState({
+      view: 'episodes',
+      episodes: [EPISODE, EPISODE_2, EPISODE_S2],
+      selectedMeta: SERIES,
+      selectedSeason: null,
+      selectedIndex: 0,
+      chromeFocus: 'content',
+    })
+
+    const nav = getter!().find((a) => a.id === 'stremio-episodes-navigate')!
+    const right = nav.children!.find((child) => child.id === 'stremio-episodes-navigate-right')!
+    right.handler?.()
+    expect(c.state.selectedSeason).toBe(1)
+    expect(c.filteredEpisodes).toEqual([EPISODE, EPISODE_2])
+
+    right.handler?.()
+    expect(c.state.selectedSeason).toBe(2)
+    expect(c.filteredEpisodes).toEqual([EPISODE_S2])
+
+    const left = nav.children!.find((child) => child.id === 'stremio-episodes-navigate-left')!
+    left.handler?.()
+    expect(c.state.selectedSeason).toBe(1)
     c.disconnect()
   })
 
@@ -308,26 +471,43 @@ describe('StremioController', () => {
     c.disconnect()
   })
 
-  it('still runs a full meta search when querying from the meta view', async () => {
+  it('shows Enter hint in the omnibar portal while search is pending', async () => {
     const c = await connected()
-    vi.useFakeTimers()
-    try {
-      c.setQuery('got')
-      await vi.advanceTimersByTimeAsync(1000)
+    c.setOmniPortalHost(document.createElement('div'))
+    c.setQuery('got')
+    expect(window.core!.shell!.setOmniBarPortal).toHaveBeenCalled()
+    c.disconnect()
+  })
 
-      expect(c.state.view).toBe('meta')
-      expect(c.state.metaQuery).toBe('got')
-      expect(c.state.metas).toEqual([SERIES])
-      expect(window.core!.ipc!.invoke).toHaveBeenCalledWith(
-        'com.nuxy.stremio',
-        'searchMeta',
-        { query: 'got' },
-        expect.anything()
-      )
-      c.disconnect()
-    } finally {
-      vi.useRealTimers()
-    }
+  it('debounces meta search and runs immediately on Enter', async () => {
+    const c = await connected()
+    c.setQuery('got')
+
+    expect(c.isSearchPending()).toBe(true)
+    expect(window.core!.ipc!.invoke).not.toHaveBeenCalledWith(
+      'com.nuxy.stremio',
+      'searchMeta',
+      expect.anything(),
+      expect.anything()
+    )
+
+    await new Promise((r) => setTimeout(r, 450))
+    expect(c.state.metaQuery).toBe('got')
+    expect(c.state.metas).toEqual([SERIES])
+
+    vi.mocked(window.core!.ipc!.invoke).mockClear()
+    c.setQuery('matrix')
+    const enter = getter!().find((a) => a.id === 'stremio-enter')!
+    enter.handler?.()
+    await flush()
+
+    expect(window.core!.ipc!.invoke).toHaveBeenCalledWith(
+      'com.nuxy.stremio',
+      'searchMeta',
+      { query: 'matrix' },
+      expect.anything()
+    )
+    c.disconnect()
   })
 
   describe('favorites', () => {
@@ -383,6 +563,53 @@ describe('StremioController', () => {
           .find((a) => a.id === 'stremio-favorite')
           ?.activeOn?.()
       ).toBe(false)
+      c.disconnect()
+    })
+
+    it('favorite action is inactive on episodes and streams views', async () => {
+      const c = await connected()
+      c.store.setState({
+        view: 'episodes',
+        episodes: [EPISODE],
+        selectedMeta: SERIES,
+        selectedIndex: 0,
+      })
+      expect(
+        getter!()
+          .find((a) => a.id === 'stremio-favorite')
+          ?.activeOn?.()
+      ).toBe(false)
+
+      c.store.setState({ view: 'streams', streams: [TORRENT_STREAM], selectedIndex: 0 })
+      expect(
+        getter!()
+          .find((a) => a.id === 'stremio-favorite')
+          ?.activeOn?.()
+      ).toBe(false)
+      c.disconnect()
+    })
+
+    it('Escape from episodes restores the prior meta search instead of favorites', async () => {
+      favoritesData = [MOVIE, SERIES]
+      const c = await connected()
+      c.store.setState({
+        query: '',
+        metaQuery: 'got',
+        metas: [SERIES],
+        favorites: [MOVIE, SERIES],
+        view: 'episodes',
+        episodes: [EPISODE],
+        selectedMeta: SERIES,
+        selectedIndex: 0,
+      })
+
+      c.goBack()
+
+      expect(c.state.view).toBe('meta')
+      expect(c.state.query).toBe('got')
+      expect(c.state.metaQuery).toBe('got')
+      expect(c.currentMetaList()).toEqual([SERIES])
+      expect(c.favoriteTarget()).toEqual(SERIES)
       c.disconnect()
     })
   })

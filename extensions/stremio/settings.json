@@ -3,11 +3,11 @@
   "fields": [
     {
       "key": "addonUrl",
-      "label": "Stremio Addon URL",
-      "type": "text",
-      "default": "https://torrentio.strem.io/manifest.json",
+      "label": "Stremio Addon URLs",
+      "type": "list",
+      "default": ["https://torrentio.strem.io/manifest.json"],
       "placeholder": "https://<addon>/<config>/manifest.json",
-      "description": "Manifest URL of any Stremio stream addon (Torrentio, Comet, MediaFusion, …). Defaults to Torrentio's public instance, which returns torrent/magnet results with no account. For debrid streams, use a Comet config that includes a debrid service."
+      "description": "Manifest URLs of Stremio stream addons (Torrentio, Comet, MediaFusion, …). Results from all configured addons are merged. Defaults to Torrentio's public instance. Add a debrid-configured Comet URL for debrid streams."
     },
     {
       "key": "cinemetaUrl",
