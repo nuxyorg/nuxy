@@ -1,0 +1,92 @@
+{
+  "meta": { "name": "Dünya Saati" },
+  "local": "Yerel",
+  "diff": {
+    "same": "aynı saat",
+    "hours": { "one": "{sign}{count} saat", "other": "{sign}{count} saat" },
+    "hm": "{sign}{h}:{mm} sa"
+  },
+  "day": { "today": "bugün", "tomorrow": "yarın", "yesterday": "dün" },
+  "card": {
+    "clockTitle": "{weekday} · {diff} · {tz}",
+    "convertTitle": "{fromTime} {from} → {to} · {weekday} · {diff}",
+    "listTitle": "{name} {time} · {weekday}",
+    "provider": "Dünya Saati"
+  },
+  "search": { "placeholder": "Şehir ara ya da saat yaz (15:00, yarın 10:00)…" },
+  "section": {
+    "cities": "Şehirler",
+    "add": "Şehir ekle",
+    "planner": "Toplantı planlayıcı · {time} {place}"
+  },
+  "summary": {
+    "cities": { "one": "{count} şehir", "other": "{count} şehir" },
+    "selected": "{count} seçili"
+  },
+  "detail": {
+    "select": "Ayrıntıları görmek için bir şehir seçin",
+    "date": "Tarih",
+    "zone": "Saat dilimi",
+    "offset": "UTC farkı",
+    "diff": "Fark",
+    "nextDst": "Sonraki yaz saati değişimi",
+    "noDst": "Önümüzdeki yıl yok",
+    "dstChange": "{date} ({from} → {to})",
+    "slot": "Planlayıcı saati",
+    "country": "Ülke",
+    "notSaved": "Henüz listenizde değil — eklemek için Enter"
+  },
+  "work": { "work": "Mesai saati", "edge": "Erken / geç", "off": "Mesai dışı" },
+  "empty": {
+    "noCities": "Listenizde şehir yok",
+    "hint": "Bir şehir adı yazın (ör. tokyo) ve eklemek için Enter'a basın",
+    "noResults": "\"{query}\" ile eşleşen şehir yok"
+  },
+  "loading": "Şehirler yükleniyor…",
+  "alert": {
+    "noGweather": "GWeather kullanılamıyor, yerleşik şehir listesi kullanılıyor. Tüm şehirler için libgweather-4 ve python-gobject kurun (Ctrl+K).",
+    "gnomeSync": "GNOME Saatler ile eşitleniyor",
+    "loadFailed": "Şehirler yüklenemedi: {error}"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "add": "Şehir ekle",
+    "copy": "Saati kopyala",
+    "copyPlanner": "Saatleri kopyala",
+    "toggle": "Seç",
+    "selectAll": "Tümünü seç",
+    "remove": "Kaldır",
+    "removeMany": { "one": "{count} şehri kaldır", "other": "{count} şehri kaldır" },
+    "removeCancelled": "Erken bırakıldı: hiçbir şey kaldırılmadı",
+    "clearSelection": "Seçimi temizle",
+    "reorder": "Taşı",
+    "refresh": "Yenile",
+    "installGweather": "GWeather kur (Paket Yöneticisi)"
+  },
+  "menu": {
+    "sort": "Sırala",
+    "sorts": {
+      "offset": "Saat farkına göre",
+      "name": "Ada göre",
+      "added": "Eklenme tarihine göre"
+    },
+    "clear": "Filtreleri temizle"
+  },
+  "toast": {
+    "added": "{name} eklendi",
+    "removed": { "one": "{count} şehir kaldırıldı", "other": "{count} şehir kaldırıldı" },
+    "copied": "Kopyalandı",
+    "alreadySaved": "{name} zaten listenizde"
+  },
+  "settings": {
+    "syncWithGnomeClocks": {
+      "label": "GNOME Saatler ile eşitle",
+      "description": "Şehir listesini GNOME Saatler'den oku ve değişiklikleri oraya yaz"
+    },
+    "timeFormat": {
+      "label": "Saat biçimi",
+      "description": "Otomatik: önce GNOME saat biçimi, sonra dil",
+      "options": { "auto": "Otomatik", "24h": "24 saat", "12h": "12 saat" }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "syncWithGnomeClocks",
+      "label": "Sync with GNOME Clocks",
+      "type": "toggle",
+      "default": true,
+      "description": "Read the city list from GNOME Clocks and write changes back to it"
+    },
+    {
+      "key": "timeFormat",
+      "label": "Time format",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Auto" },
+        { "value": "24h", "label": "24-hour" },
+        { "value": "12h", "label": "12-hour" }
+      ],
+      "description": "Auto follows the GNOME clock format, then the language"
+    }
+  ]
+}

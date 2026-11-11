@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.world-clock",
+  "name": "World Clock",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "productivity",
+  "icon": "globe",
+  "providerType": "result",
+  "providerGlance": true,
+  "permissions": ["shell", "storage"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval"],
+    "samples": {
+      "eval": { "text": "15:00 istanbul → tokyo" }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-world-clock",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

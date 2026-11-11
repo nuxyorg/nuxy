@@ -1,0 +1,88 @@
+{
+  "meta": { "name": "World Clock" },
+  "local": "Local",
+  "diff": {
+    "same": "same time",
+    "hours": { "one": "{sign}{count} hour", "other": "{sign}{count} hours" },
+    "hm": "{sign}{h}:{mm} h"
+  },
+  "day": { "today": "today", "tomorrow": "tomorrow", "yesterday": "yesterday" },
+  "card": {
+    "clockTitle": "{weekday} · {diff} · {tz}",
+    "convertTitle": "{fromTime} {from} → {to} · {weekday} · {diff}",
+    "listTitle": "{name} {time} · {weekday}",
+    "provider": "World Clock"
+  },
+  "search": { "placeholder": "Search a city, or type a time (15:00, tomorrow 10:00)…" },
+  "section": {
+    "cities": "Cities",
+    "add": "Add city",
+    "planner": "Meeting planner · {time} {place}"
+  },
+  "summary": {
+    "cities": { "one": "{count} city", "other": "{count} cities" },
+    "selected": "{count} selected"
+  },
+  "detail": {
+    "select": "Select a city to see its details",
+    "date": "Date",
+    "zone": "Time zone",
+    "offset": "UTC offset",
+    "diff": "Difference",
+    "nextDst": "Next DST change",
+    "noDst": "None in the next year",
+    "dstChange": "{date} ({from} → {to})",
+    "slot": "Planner slot",
+    "country": "Country",
+    "notSaved": "Not on your list yet — press Enter to add it"
+  },
+  "work": { "work": "Working hours", "edge": "Early / late", "off": "Off hours" },
+  "empty": {
+    "noCities": "No cities on your list",
+    "hint": "Type a city name, e.g. tokyo, and press Enter to add it",
+    "noResults": "No cities match \"{query}\""
+  },
+  "loading": "Loading cities…",
+  "alert": {
+    "noGweather": "GWeather is not available, so the built-in city list is used. Install libgweather-4 and python-gobject for all cities (Ctrl+K).",
+    "gnomeSync": "Synced with GNOME Clocks",
+    "loadFailed": "Could not load your cities: {error}"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "add": "Add city",
+    "copy": "Copy time",
+    "copyPlanner": "Copy times",
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "remove": "Remove",
+    "removeMany": { "one": "Remove {count} city", "other": "Remove {count} cities" },
+    "removeCancelled": "Release earlier: nothing removed",
+    "clearSelection": "Clear selection",
+    "reorder": "Move",
+    "refresh": "Refresh",
+    "installGweather": "Install GWeather (Package Manager)"
+  },
+  "menu": {
+    "sort": "Sort",
+    "sorts": { "offset": "By offset", "name": "By name", "added": "By date added" },
+    "clear": "Clear filters"
+  },
+  "toast": {
+    "added": "Added {name}",
+    "removed": { "one": "Removed {count} city", "other": "Removed {count} cities" },
+    "copied": "Copied",
+    "alreadySaved": "{name} is already on your list"
+  },
+  "settings": {
+    "syncWithGnomeClocks": {
+      "label": "Sync with GNOME Clocks",
+      "description": "Read the city list from GNOME Clocks and write changes back to it"
+    },
+    "timeFormat": {
+      "label": "Time format",
+      "description": "Auto follows the GNOME clock format, then the language",
+      "options": { "auto": "Auto", "24h": "24-hour", "12h": "12-hour" }
+    }
+  }
+}

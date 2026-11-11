@@ -1,0 +1,88 @@
+{
+  "meta": { "name": "世界時計" },
+  "local": "ローカル",
+  "diff": {
+    "same": "同じ時刻",
+    "hours": { "other": "{sign}{count}時間" },
+    "hm": "{sign}{h}:{mm}時間"
+  },
+  "day": { "today": "今日", "tomorrow": "明日", "yesterday": "昨日" },
+  "card": {
+    "clockTitle": "{weekday} · {diff} · {tz}",
+    "convertTitle": "{fromTime} {from} → {to} · {weekday} · {diff}",
+    "listTitle": "{name} {time} · {weekday}",
+    "provider": "世界時計"
+  },
+  "search": { "placeholder": "都市を検索、または時刻を入力 (15:00、明日 10:00)…" },
+  "section": {
+    "cities": "都市",
+    "add": "都市を追加",
+    "planner": "会議プランナー · {time} {place}"
+  },
+  "summary": {
+    "cities": { "other": "{count} 都市" },
+    "selected": "{count} 件選択"
+  },
+  "detail": {
+    "select": "都市を選択すると詳細が表示されます",
+    "date": "日付",
+    "zone": "タイムゾーン",
+    "offset": "UTC オフセット",
+    "diff": "時差",
+    "nextDst": "次の夏時間の切り替え",
+    "noDst": "今後 1 年間はなし",
+    "dstChange": "{date} ({from} → {to})",
+    "slot": "プランナーの時刻",
+    "country": "国",
+    "notSaved": "まだリストにありません — Enter で追加"
+  },
+  "work": { "work": "勤務時間", "edge": "早朝 / 夜", "off": "時間外" },
+  "empty": {
+    "noCities": "リストに都市がありません",
+    "hint": "都市名 (例: tokyo) を入力して Enter で追加",
+    "noResults": "\"{query}\" に一致する都市はありません"
+  },
+  "loading": "都市を読み込み中…",
+  "alert": {
+    "noGweather": "GWeather が利用できないため、内蔵の都市リストを使用しています。すべての都市を使うには libgweather-4 と python-gobject をインストールしてください (Ctrl+K)。",
+    "gnomeSync": "GNOME 時計と同期中",
+    "loadFailed": "都市を読み込めませんでした: {error}"
+  },
+  "actions": {
+    "navigate": "移動",
+    "add": "都市を追加",
+    "copy": "時刻をコピー",
+    "copyPlanner": "時刻をコピー",
+    "toggle": "選択",
+    "selectAll": "すべて選択",
+    "remove": "削除",
+    "removeMany": { "other": "{count} 都市を削除" },
+    "removeCancelled": "早く離したため削除しませんでした",
+    "clearSelection": "選択を解除",
+    "reorder": "移動",
+    "refresh": "更新",
+    "installGweather": "GWeather をインストール (パッケージマネージャー)"
+  },
+  "menu": {
+    "sort": "並べ替え",
+    "sorts": { "offset": "時差順", "name": "名前順", "added": "追加順" },
+    "clear": "フィルターをクリア"
+  },
+  "toast": {
+    "added": "{name} を追加しました",
+    "removed": { "other": "{count} 都市を削除しました" },
+    "copied": "コピーしました",
+    "alreadySaved": "{name} はすでにリストにあります"
+  },
+  "settings": {
+    "syncWithGnomeClocks": {
+      "label": "GNOME 時計と同期",
+      "description": "GNOME 時計から都市リストを読み込み、変更を書き戻します"
+    },
+    "timeFormat": {
+      "label": "時刻の形式",
+      "description": "自動: GNOME の時計形式、次に言語に従います",
+      "options": { "auto": "自動", "24h": "24 時間", "12h": "12 時間" }
+    }
+  }
+}
