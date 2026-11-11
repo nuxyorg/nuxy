@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Nuxy Torrent
+Comment=Open magnet links and torrents via Nuxy → qBittorrent
+Exec=NUXY_TORRENT_OPEN_PLACEHOLDER %u
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;
+NoDisplay=true
+StartupNotify=false
+Terminal=false
+Categories=Network;FileTransfer;

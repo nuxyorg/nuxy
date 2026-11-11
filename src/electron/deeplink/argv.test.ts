@@ -25,4 +25,18 @@ describe('findDeeplinkUrlInArgv', () => {
   it('returns undefined for an empty argv', () => {
     expect(findDeeplinkUrlInArgv([])).toBeUndefined()
   })
+
+  it('maps a bare magnet: argument to the qbittorrent add deeplink', () => {
+    const magnet = 'magnet:?xt=urn:btih:abc&dn=Test'
+    expect(findDeeplinkUrlInArgv(['/usr/bin/nuxy', magnet])).toBe(
+      `nuxy://qbittorrent/add?url=${encodeURIComponent(magnet)}`
+    )
+  })
+
+  it('maps --open=magnet:… to the qbittorrent add deeplink', () => {
+    const magnet = 'magnet:?xt=urn:btih:abc'
+    expect(findDeeplinkUrlInArgv([`/usr/bin/nuxy`, `--open=${magnet}`])).toBe(
+      `nuxy://qbittorrent/add?url=${encodeURIComponent(magnet)}`
+    )
+  })
 })

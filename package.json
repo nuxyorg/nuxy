@@ -25,6 +25,8 @@
     "create-ext": "node scripts/create-ext.mjs",
     "dev-ext": "node scripts/dev-ext.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "torrent-handler:install": "node scripts/install-torrent-handler.mjs",
+    "torrent-open": "node scripts/nuxy-torrent-open.mjs",
     "docs:dev": "pnpm -C website dev",
     "docs:build": "pnpm -C website build",
     "publish:dry": "node scripts/publish.mjs",
