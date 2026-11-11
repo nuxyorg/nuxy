@@ -157,6 +157,69 @@ describe('angrysearch backend', () => {
       expect(() => new Date(lastUpdate!)).not.toThrow()
     })
 
+    it('promotes the temp db to the main db path reported by core.db.path', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = createCore()
+      const dir = '/data/dir/com.nuxy.angrysearch'
+      ;(core.db as { path: (n: string) => string }).path = vi.fn((n: string) => `${dir}/${n}.db`)
+      core.fs.fileExists = vi.fn(async (p: string) => p === `${dir}/temp_angry_database.db`)
+      register(core)
+
+      await handlers.updateDatabase()
+      await settle()
+
+      expect(core.fs.rename).toHaveBeenCalledWith(
+        `${dir}/temp_angry_database.db`,
+        `${dir}/angry_database.db`
+      )
+    })
+
+    it('treats an empty scanRoot setting as "/"', async () => {
+      const { core } = createCore()
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) =>
+        key === 'scanRoot' ? '' : null
+      )
+      const register = await freshBackend()
+      register(core)
+      await settle()
+
+      expect(core.fs.readDir).toHaveBeenCalledWith('/')
+      expect(core.fs.readDir).not.toHaveBeenCalledWith('')
+    })
+
+    it('treats an empty ignoredRoots string as unset (uses defaults)', async () => {
+      const { core } = createCore()
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) =>
+        key === 'ignoredRoots' ? '' : null
+      )
+      ;(core.fs.readDir as ReturnType<typeof vi.fn>).mockImplementation(async (dir: string) =>
+        dir === '/'
+          ? [
+              { name: 'proc', isDir: true },
+              { name: 'home', isDir: true },
+            ]
+          : []
+      )
+      const register = await freshBackend()
+      register(core)
+      await settle()
+
+      expect(core.fs.readDir).not.toHaveBeenCalledWith('/proc')
+      expect(core.fs.readDir).toHaveBeenCalledWith('/home')
+    })
+
+    it('keeps the existing db when the scan root cannot be read', async () => {
+      const { core } = createCore()
+      core.fs.fileExists = vi.fn().mockResolvedValue(true)
+      ;(core.fs.readDir as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('ENOENT'))
+      const register = await freshBackend()
+      register(core)
+      await settle()
+
+      expect(core.fs.rename).not.toHaveBeenCalled()
+      expect(core.logger.error).toHaveBeenCalled()
+    })
+
     it('skips a directory listed in ignoredRoots as a string array (new list field shape)', async () => {
       const { db, mockPrepare, preparedStmt } = makeMockDb([])
       const { core } = createCore({ db, mockPrepare, preparedStmt })

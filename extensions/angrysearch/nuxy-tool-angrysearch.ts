@@ -76,11 +76,11 @@ export class NuxyToolAngrysearchElement extends LitElement implements NuxyToolEl
         ?active=${idx === selectedIndex}
         @click=${() => this.controller?.setSelectedIndex(idx)}
       >
+        <nuxy-item-leading size="md">
+          <nuxy-icon name=${item.isDir ? 'folder' : 'file'}></nuxy-icon>
+        </nuxy-item-leading>
         <nuxy-list-item-body>
-          <nuxy-list-item-text ?active=${idx === selectedIndex}>
-            <nuxy-icon name=${item.isDir ? 'folder' : 'file'}></nuxy-icon>
-            ${item.title}
-          </nuxy-list-item-text>
+          <nuxy-list-item-text ?active=${idx === selectedIndex}>${item.title}</nuxy-list-item-text>
           <nuxy-list-item-meta>${item.subtitle}</nuxy-list-item-meta>
         </nuxy-list-item-body>
       </nuxy-list-item>

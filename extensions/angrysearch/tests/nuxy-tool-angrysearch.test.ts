@@ -85,4 +85,31 @@ describe('nuxy-tool-angrysearch element', () => {
     el.disconnectedCallback()
     expect(window.core.shell!.registerShellActions).toHaveBeenCalledWith(null)
   })
+
+  it('renders the item icon as a leading element beside the title/meta body', () => {
+    const Ctor = customElements.get('nuxy-tool-angrysearch')!
+    const el = new Ctor() as any
+    el.controller = { state: { selectedIndex: 0 } }
+    const tpl = el.renderItem(
+      {
+        id: '1',
+        title: 'shared',
+        subtitle: '/home/xava/shared',
+        value: '/home/xava/shared',
+        isDir: true,
+      },
+      0
+    )
+    const markup: string = (tpl as string[]).join('${}')
+
+    const leadingAt = markup.indexOf('<nuxy-item-leading')
+    expect(leadingAt).toBeGreaterThan(-1)
+    expect(leadingAt).toBeLessThan(markup.indexOf('<nuxy-list-item-body'))
+    expect(markup.slice(leadingAt, markup.indexOf('</nuxy-item-leading>'))).toContain('<nuxy-icon')
+    const text = markup.slice(
+      markup.indexOf('<nuxy-list-item-text'),
+      markup.indexOf('</nuxy-list-item-text>')
+    )
+    expect(text).not.toContain('<nuxy-icon')
+  })
 })

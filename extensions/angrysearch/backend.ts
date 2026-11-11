@@ -42,10 +42,13 @@ async function updateDatabase(core: CoreContext): Promise<void> {
   isUpdating = true
 
   try {
-    const scanRoot = (await core.settings.read<string>('scanRoot')) ?? '/'
+    const scanRoot = (await core.settings.read<string>('scanRoot'))?.trim() || '/'
     const ignoredRootsRaw = await core.settings.read<string | string[]>('ignoredRoots')
+    // An empty string is how the settings UI persists an untouched field — treat it as unset.
     const ignoredList =
-      ignoredRootsRaw === null ? DEFAULT_IGNORED_ROOTS : parseIgnoredRoots(ignoredRootsRaw)
+      ignoredRootsRaw === null || (typeof ignoredRootsRaw === 'string' && !ignoredRootsRaw.trim())
+        ? DEFAULT_IGNORED_ROOTS
+        : parseIgnoredRoots(ignoredRootsRaw)
     const ignoredSet = new Set(ignoredList)
 
     const tempDb = core.db.open('temp_angry_database')
@@ -64,6 +67,18 @@ async function updateDatabase(core: CoreContext): Promise<void> {
       }
       tempDb.exec('COMMIT')
       batch = []
+    }
+
+    // Fail loudly if the root itself is unreadable, rather than replacing a good index with an empty one.
+    try {
+      await core.fs.readDir(scanRoot)
+    } catch (rootError) {
+      tempDb.close()
+      core.logger.error(
+        `Scan root "${scanRoot}" is not readable; keeping existing index:`,
+        rootError
+      )
+      return
     }
 
     const queue: string[] = [scanRoot]
@@ -104,10 +119,8 @@ async function updateDatabase(core: CoreContext): Promise<void> {
       activeDb = null
     }
 
-    const homedir = core.fs.homedir()
-    const dataDir = `${homedir}/.nuxy/data/com.nuxy.angrysearch`
-    const tempDbPath = `${dataDir}/temp_angry_database.db`
-    const mainDbPath = `${dataDir}/angry_database.db`
+    const tempDbPath = core.db.path('temp_angry_database')
+    const mainDbPath = core.db.path('angry_database')
 
     try {
       if (await core.fs.fileExists(tempDbPath)) {

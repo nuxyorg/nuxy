@@ -3,6 +3,7 @@
   "name": "ANGRYsearch",
   "version": "1.0.0",
   "type": "tool",
+  "category": "search",
   "icon": "search",
   "permissions": ["fs", "db", "shell"],
   "capabilities": {
