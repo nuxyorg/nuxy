@@ -1,0 +1,9 @@
+{
+  "name": "@nuxy-ext/packages",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@nuxyorg/extension-sdk": "workspace:*"
+  }
+}

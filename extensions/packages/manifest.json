@@ -1,0 +1,41 @@
+{
+  "id": "com.nuxy.packages",
+  "name": "Package Manager",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "package",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Tool actions",
+  "providerGlance": true,
+  "permissions": ["shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "update", "openUpdates"],
+    "samples": {
+      "eval": {
+        "text": "update"
+      },
+      "update": {
+        "kind": "system"
+      },
+      "openUpdates": {}
+    }
+  },
+  "behavior": {
+    "onComplete": "returnToShellAndHide"
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-packages",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

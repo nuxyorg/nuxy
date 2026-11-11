@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "helper",
+      "label": "Package Tool",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Auto (yay, paru, pacman)"
+        },
+        {
+          "value": "yay",
+          "label": "yay"
+        },
+        {
+          "value": "paru",
+          "label": "paru"
+        },
+        {
+          "value": "pacman",
+          "label": "pacman (official repos only)"
+        }
+      ],
+      "description": "Which tool searches and installs packages"
+    },
+    {
+      "key": "terminal",
+      "label": "Terminal",
+      "type": "text",
+      "default": "auto",
+      "placeholder": "auto",
+      "description": "Terminal that runs the installation. \"auto\" uses $TERMINAL or the first one found (ghostty, alacritty, kitty, ...)."
+    }
+  ]
+}

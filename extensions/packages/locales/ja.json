@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "name": "パッケージマネージャー"
+  },
+  "search": {
+    "placeholder": "パッケージを検索 — またはフィルター: @installed @aur @updates @category:…"
+  },
+  "empty": {
+    "message": "パッケージ名を入力して検索",
+    "hint": "yay、paru、pacman で検索します",
+    "noMatching": "「{query}」に一致するパッケージはありません",
+    "searching": "検索中…",
+    "noLocal": "これらのフィルターに一致するインストール済みパッケージはありません。",
+    "noUpdates": "すべて最新です。"
+  },
+  "item": {
+    "installed": "インストール済み",
+    "sources": "{count} 個のソース",
+    "aur": "AUR",
+    "orphan": "孤立",
+    "update": "→ {version}"
+  },
+  "actions": {
+    "navigate": "移動",
+    "install": "インストール",
+    "reinstall": "再インストール",
+    "chooseSource": "ソースを選択",
+    "installFrom": "{repo} からインストール",
+    "cancel": "キャンセル",
+    "installMany": {
+      "one": "{count} 個のパッケージをインストール",
+      "other": "{count} 個のパッケージをインストール"
+    },
+    "remove": "削除",
+    "removeMany": {
+      "one": "{count} 個のパッケージを削除",
+      "other": "{count} 個のパッケージを削除"
+    },
+    "holdToRemove": "長押しで削除",
+    "removeCancelled": "キャンセルしました — Delete を長押しして削除",
+    "toggle": "選択",
+    "selectAll": "すべて選択",
+    "clearSelection": "選択を解除",
+    "refresh": "再読み込み",
+    "update": "更新",
+    "updateSelected": {
+      "one": "選択した{count}件を更新…",
+      "other": "選択した{count}件を更新…"
+    },
+    "updateAll": "すべて更新"
+  },
+  "install": {
+    "opening": "{name} をターミナルでインストールしています…",
+    "pressEnter": "Enter キーで閉じます…",
+    "openingMany": {
+      "one": "{count} 個のパッケージをターミナルでインストールしています…",
+      "other": "{count} 個のパッケージをターミナルでインストールしています…"
+    }
+  },
+  "error": {
+    "noHelper": "パッケージマネージャーが見つかりません（yay、paru、pacman をインストールしてください）",
+    "noTerminal": "ターミナルが見つかりません — 拡張機能の設定で指定してください",
+    "invalidName": "無効なパッケージ名です",
+    "noCheckupdates": "checkupdates が見つかりません（pacman-contrib をインストールしてください）",
+    "noFwupd": "fwupdmgr が見つかりません(fwupd をインストールしてください)",
+    "noFlatpak": "flatpak がインストールされていません",
+    "invalidUpdateKind": "不明な更新の種類です"
+  },
+  "settings": {
+    "helper": {
+      "label": "パッケージツール",
+      "description": "パッケージの検索とインストールに使うツール"
+    },
+    "terminal": {
+      "label": "ターミナル",
+      "placeholder": "auto",
+      "description": "インストールを実行するターミナル。「auto」は $TERMINAL か最初に見つかったもの（ghostty、alacritty、kitty など）を使います。"
+    }
+  },
+  "picker": {
+    "title": "{name} をどのソースからインストールしますか？",
+    "hint": "↑↓ で選択、Enter でインストール、Esc でキャンセル"
+  },
+  "detail": {
+    "select": "パッケージを選択すると詳細が表示されます",
+    "sources": "ソース",
+    "loading": "詳細を読み込み中…",
+    "error": "詳細を読み込めませんでした",
+    "fields": {
+      "version": "バージョン",
+      "url": "ウェブサイト",
+      "licenses": "ライセンス",
+      "depends": "依存関係",
+      "optionalDeps": "オプション",
+      "downloadSize": "ダウンロード",
+      "installedSize": "インストールサイズ",
+      "packager": "パッケージャー",
+      "maintainer": "メンテナー",
+      "votes": "投票",
+      "popularity": "人気度",
+      "buildDate": "ビルド日",
+      "lastModified": "更新日",
+      "aurUrl": "AUR ページ",
+      "outOfDate": "古いバージョン",
+      "installReason": "理由",
+      "installDate": "インストール日",
+      "groups": "グループ",
+      "requiredBy": "必要とするパッケージ"
+    }
+  },
+  "remove": {
+    "pressEnter": "Enter キーで閉じます…",
+    "opening": {
+      "one": "{count} 個のパッケージをターミナルで削除しています…",
+      "other": "{count} 個のパッケージをターミナルで削除しています…"
+    }
+  },
+  "menu": {
+    "show": "表示",
+    "category": "カテゴリ",
+    "group": "グループ",
+    "repo": "リポジトリ",
+    "sort": "並べ替え",
+    "clear": "フィルターをクリア",
+    "sets": {
+      "installed": "インストール済みすべて",
+      "explicit": "自分でインストールしたもの",
+      "deps": "依存関係",
+      "aur": "AUR / 外部",
+      "orphans": "孤立パッケージ",
+      "updates": "更新あり"
+    },
+    "sorts": {
+      "installed": "最近インストールした順",
+      "size": "サイズ",
+      "name": "名前"
+    },
+    "update": {
+      "system": "システムを更新",
+      "firmware": "ファームウェアを更新",
+      "flatpak": "Flatpak アプリを更新"
+    }
+  },
+  "summary": {
+    "packages": {
+      "one": "{count} 個のパッケージ",
+      "other": "{count} 個のパッケージ"
+    },
+    "selected": "{count} 個選択中",
+    "updates": {
+      "one": "{count}件の更新",
+      "other": "{count}件の更新"
+    }
+  },
+  "loading": {
+    "installed": "インストール済みパッケージを読み込み中…",
+    "updates": "更新を確認中…"
+  },
+  "provider": {
+    "system": {
+      "title": "システムを更新",
+      "archUpdate": "{tool} — Arch ニュース、pacnew、カーネル再起動チェック",
+      "helper": "{tool} — リポジトリと AUR",
+      "pacman": "sudo pacman -Syu — 公式リポジトリ"
+    },
+    "firmware": {
+      "title": "ファームウェアを更新",
+      "subtitle": "fwupdmgr — LVFS のデバイスファームウェア"
+    },
+    "flatpak": {
+      "title": "Flatpak アプリを更新",
+      "subtitle": "flatpak update — アプリとランタイム"
+    }
+  },
+  "glance": {
+    "updates": {
+      "one": "{count}件の更新",
+      "other": "{count}件の更新"
+    },
+    "subtitle": "保留中のパッケージ更新 — パッケージマネージャーを開く"
+  },
+  "update": {
+    "pressEnter": "Enter キーで閉じます…",
+    "opening": {
+      "system": "ターミナルでシステムを更新しています…",
+      "firmware": "ターミナルでファームウェアを更新しています…",
+      "flatpak": "ターミナルで Flatpak アプリを更新しています…"
+    },
+    "openingSelected": {
+      "one": "ターミナルで{count}件のパッケージを更新しています…",
+      "other": "ターミナルで{count}件のパッケージを更新しています…"
+    },
+    "warning": {
+      "title": "Arch は部分的な更新をサポートしていません",
+      "body": "一部のパッケージだけを更新すると、ライブラリの不整合でプログラムが動かなくなることがあります。すべて更新するのが安全です。",
+      "hint": "↑↓ で選択、Enter で確定、Esc でキャンセル",
+      "packages": "選択中"
+    },
+    "choice": {
+      "all": "すべて更新",
+      "allHint": "システム全体の更新(推奨)",
+      "selected": {
+        "one": "選択した{count}件のみ更新",
+        "other": "選択した{count}件のみ更新"
+      },
+      "selectedHint": "部分的な更新 — 自己責任で"
+    }
+  }
+}

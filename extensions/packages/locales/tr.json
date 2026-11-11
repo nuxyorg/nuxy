@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "name": "Paket Yöneticisi"
+  },
+  "search": {
+    "placeholder": "Paket ara — ya da filtrele: @installed @aur @updates @category:…"
+  },
+  "empty": {
+    "message": "Aramak için bir paket adı yazın",
+    "hint": "yay, paru veya pacman ile arar",
+    "noMatching": "\"{query}\" için paket bulunamadı",
+    "searching": "Aranıyor…",
+    "noLocal": "Bu filtrelere uyan kurulu paket yok.",
+    "noUpdates": "Her şey güncel."
+  },
+  "item": {
+    "installed": "Kurulu",
+    "sources": "{count} kaynak",
+    "aur": "AUR",
+    "orphan": "Sahipsiz",
+    "update": "→ {version}"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "install": "Kur",
+    "reinstall": "Yeniden kur",
+    "chooseSource": "Kaynak seç",
+    "installFrom": "{repo} kaynağından kur",
+    "cancel": "Vazgeç",
+    "installMany": {
+      "one": "{count} paketi kur",
+      "other": "{count} paketi kur"
+    },
+    "remove": "Kaldır",
+    "removeMany": {
+      "one": "{count} paketi kaldır",
+      "other": "{count} paketi kaldır"
+    },
+    "holdToRemove": "Kaldırmak için basılı tut",
+    "removeCancelled": "İptal edildi — kaldırmak için Delete'e basılı tutun",
+    "toggle": "Seç",
+    "selectAll": "Tümünü seç",
+    "clearSelection": "Seçimi temizle",
+    "refresh": "Yenile",
+    "update": "Güncelle",
+    "updateSelected": {
+      "one": "Seçili {count} paketi güncelle…",
+      "other": "Seçili {count} paketi güncelle…"
+    },
+    "updateAll": "Tümünü güncelle"
+  },
+  "install": {
+    "opening": "{name} terminalde kuruluyor…",
+    "pressEnter": "Kapatmak için Enter'a basın…",
+    "openingMany": {
+      "one": "{count} paket terminalde kuruluyor…",
+      "other": "{count} paket terminalde kuruluyor…"
+    }
+  },
+  "error": {
+    "noHelper": "Paket yöneticisi bulunamadı (yay, paru veya pacman kurun)",
+    "noTerminal": "Terminal bulunamadı — eklenti ayarlarından birini seçin",
+    "invalidName": "Geçersiz paket adı",
+    "noCheckupdates": "checkupdates bulunamadı (pacman-contrib kurun)",
+    "noFwupd": "fwupdmgr bulunamadı (fwupd paketini kurun)",
+    "noFlatpak": "flatpak kurulu değil",
+    "invalidUpdateKind": "Bilinmeyen güncelleme türü"
+  },
+  "settings": {
+    "helper": {
+      "label": "Paket Aracı",
+      "description": "Paketleri arayan ve kuran araç"
+    },
+    "terminal": {
+      "label": "Terminal",
+      "placeholder": "auto",
+      "description": "Kurulumu çalıştıracak terminal. \"auto\" $TERMINAL'i ya da bulunan ilk terminali kullanır (ghostty, alacritty, kitty, ...)."
+    }
+  },
+  "picker": {
+    "title": "{name} hangi kaynaktan kurulsun?",
+    "hint": "Seçmek için ↑↓, kurmak için Enter, vazgeçmek için Esc"
+  },
+  "detail": {
+    "select": "Ayrıntıları görmek için bir paket seçin",
+    "sources": "Kaynaklar",
+    "loading": "Ayrıntılar yükleniyor…",
+    "error": "Ayrıntılar yüklenemedi",
+    "fields": {
+      "version": "Sürüm",
+      "url": "Web sitesi",
+      "licenses": "Lisans",
+      "depends": "Bağımlılıklar",
+      "optionalDeps": "İsteğe bağlı",
+      "downloadSize": "İndirme",
+      "installedSize": "Kurulu boyut",
+      "packager": "Paketleyen",
+      "maintainer": "Bakımcı",
+      "votes": "Oy",
+      "popularity": "Popülerlik",
+      "buildDate": "Derlenme",
+      "lastModified": "Güncellenme",
+      "aurUrl": "AUR sayfası",
+      "outOfDate": "Güncel değil",
+      "installReason": "Kurulma nedeni",
+      "installDate": "Kurulma tarihi",
+      "groups": "Gruplar",
+      "requiredBy": "Gerektirenler"
+    }
+  },
+  "remove": {
+    "pressEnter": "Kapatmak için Enter'a basın…",
+    "opening": {
+      "one": "{count} paket terminalde kaldırılıyor…",
+      "other": "{count} paket terminalde kaldırılıyor…"
+    }
+  },
+  "menu": {
+    "show": "Göster",
+    "category": "Kategori",
+    "group": "Grup",
+    "repo": "Depo",
+    "sort": "Sırala",
+    "clear": "Filtreleri temizle",
+    "sets": {
+      "installed": "Tüm kurulu paketler",
+      "explicit": "Benim kurduklarım",
+      "deps": "Bağımlılıklar",
+      "aur": "AUR / yabancı",
+      "orphans": "Sahipsiz paketler",
+      "updates": "Güncellemesi olanlar"
+    },
+    "sorts": {
+      "installed": "Son kurulanlar",
+      "size": "Boyut",
+      "name": "Ad"
+    },
+    "update": {
+      "system": "Sistemi güncelle",
+      "firmware": "Donanım yazılımını güncelle",
+      "flatpak": "Flatpak uygulamalarını güncelle"
+    }
+  },
+  "summary": {
+    "packages": {
+      "one": "{count} paket",
+      "other": "{count} paket"
+    },
+    "selected": "{count} seçili",
+    "updates": {
+      "one": "{count} güncelleme",
+      "other": "{count} güncelleme"
+    }
+  },
+  "loading": {
+    "installed": "Kurulu paketler yükleniyor…",
+    "updates": "Güncellemeler denetleniyor…"
+  },
+  "provider": {
+    "system": {
+      "title": "Sistemi güncelle",
+      "archUpdate": "{tool} — Arch haberleri, pacnew, çekirdek yeniden başlatma kontrolü",
+      "helper": "{tool} — depolar ve AUR",
+      "pacman": "sudo pacman -Syu — resmi depolar"
+    },
+    "firmware": {
+      "title": "Donanım yazılımını güncelle",
+      "subtitle": "fwupdmgr — LVFS üzerinden aygıt donanım yazılımı"
+    },
+    "flatpak": {
+      "title": "Flatpak uygulamalarını güncelle",
+      "subtitle": "flatpak update — uygulamalar ve çalışma ortamları"
+    }
+  },
+  "glance": {
+    "updates": {
+      "one": "{count} güncelleme",
+      "other": "{count} güncelleme"
+    },
+    "subtitle": "Bekleyen paket güncellemeleri — Paket Yöneticisini aç"
+  },
+  "update": {
+    "pressEnter": "Kapatmak için Enter’a basın…",
+    "opening": {
+      "system": "Sistem bir terminalde güncelleniyor…",
+      "firmware": "Donanım yazılımı bir terminalde güncelleniyor…",
+      "flatpak": "Flatpak uygulamaları bir terminalde güncelleniyor…"
+    },
+    "openingSelected": {
+      "one": "{count} paket bir terminalde güncelleniyor…",
+      "other": "{count} paket bir terminalde güncelleniyor…"
+    },
+    "warning": {
+      "title": "Arch kısmi güncellemeyi desteklemez",
+      "body": "Yalnızca bazı paketleri güncellemek kütüphaneleri uyumsuz bırakıp programları bozabilir. Güvenli seçenek her şeyi güncellemektir.",
+      "hint": "↑↓ ile seçin, Enter ile onaylayın, Esc ile vazgeçin",
+      "packages": "Seçilenler"
+    },
+    "choice": {
+      "all": "Tümünü güncelle",
+      "allHint": "Tam sistem güncellemesi (önerilen)",
+      "selected": {
+        "one": "Yalnızca seçili {count} paketi güncelle",
+        "other": "Yalnızca seçili {count} paketi güncelle"
+      },
+      "selectedHint": "Kısmi güncelleme — risk size ait"
+    }
+  }
+}

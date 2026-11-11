@@ -1,0 +1,209 @@
+{
+  "meta": {
+    "name": "Package Manager"
+  },
+  "search": {
+    "placeholder": "Search packages — or filter: @installed @aur @updates @category:…"
+  },
+  "empty": {
+    "message": "Type a package name to search",
+    "hint": "Searches with yay, paru or pacman",
+    "noMatching": "No packages found for \"{query}\"",
+    "searching": "Searching…",
+    "noLocal": "No installed packages match these filters.",
+    "noUpdates": "Everything is up to date."
+  },
+  "item": {
+    "installed": "Installed",
+    "sources": "{count} sources",
+    "aur": "AUR",
+    "orphan": "Orphan",
+    "update": "→ {version}"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "install": "Install",
+    "reinstall": "Reinstall",
+    "chooseSource": "Choose source",
+    "installFrom": "Install from {repo}",
+    "cancel": "Cancel",
+    "installMany": {
+      "one": "Install {count} package",
+      "other": "Install {count} packages"
+    },
+    "remove": "Remove",
+    "removeMany": {
+      "one": "Remove {count} package",
+      "other": "Remove {count} packages"
+    },
+    "holdToRemove": "Hold to remove",
+    "removeCancelled": "Cancelled — hold Delete to remove",
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "refresh": "Refresh",
+    "update": "Update",
+    "updateSelected": {
+      "one": "Update {count} selected…",
+      "other": "Update {count} selected…"
+    },
+    "updateAll": "Update all"
+  },
+  "install": {
+    "opening": "Installing {name} in a terminal…",
+    "pressEnter": "Press Enter to close…",
+    "openingMany": {
+      "one": "Installing {count} package in a terminal…",
+      "other": "Installing {count} packages in a terminal…"
+    }
+  },
+  "error": {
+    "noHelper": "No package manager found (install yay, paru or pacman)",
+    "noTerminal": "No terminal found — set one in the extension settings",
+    "invalidName": "Invalid package name",
+    "noCheckupdates": "checkupdates not found (install pacman-contrib)",
+    "noFwupd": "fwupdmgr not found (install fwupd)",
+    "noFlatpak": "flatpak is not installed",
+    "invalidUpdateKind": "Unknown update type"
+  },
+  "settings": {
+    "helper": {
+      "label": "Package Tool",
+      "description": "Which tool searches and installs packages"
+    },
+    "terminal": {
+      "label": "Terminal",
+      "placeholder": "auto",
+      "description": "Terminal that runs the installation. \"auto\" uses $TERMINAL or the first one found (ghostty, alacritty, kitty, ...)."
+    }
+  },
+  "picker": {
+    "title": "Install {name} from which source?",
+    "hint": "↑↓ to choose, Enter to install, Esc to cancel"
+  },
+  "detail": {
+    "select": "Select a package to see its details",
+    "sources": "Sources",
+    "loading": "Loading details…",
+    "error": "Could not load details",
+    "fields": {
+      "version": "Version",
+      "url": "Website",
+      "licenses": "License",
+      "depends": "Depends on",
+      "optionalDeps": "Optional",
+      "downloadSize": "Download",
+      "installedSize": "Installed size",
+      "packager": "Packager",
+      "maintainer": "Maintainer",
+      "votes": "Votes",
+      "popularity": "Popularity",
+      "buildDate": "Built",
+      "lastModified": "Updated",
+      "aurUrl": "AUR page",
+      "outOfDate": "Out of date",
+      "installReason": "Reason",
+      "installDate": "Installed",
+      "groups": "Groups",
+      "requiredBy": "Required by"
+    }
+  },
+  "remove": {
+    "pressEnter": "Press Enter to close…",
+    "opening": {
+      "one": "Removing {count} package in a terminal…",
+      "other": "Removing {count} packages in a terminal…"
+    }
+  },
+  "menu": {
+    "show": "Show",
+    "category": "Category",
+    "group": "Group",
+    "repo": "Repository",
+    "sort": "Sort",
+    "clear": "Clear filters",
+    "sets": {
+      "installed": "All installed",
+      "explicit": "Installed by me",
+      "deps": "Dependencies",
+      "aur": "AUR / foreign",
+      "orphans": "Orphans",
+      "updates": "Updates available"
+    },
+    "sorts": {
+      "installed": "Recently installed",
+      "size": "Size",
+      "name": "Name"
+    },
+    "update": {
+      "system": "Update system",
+      "firmware": "Update firmware",
+      "flatpak": "Update Flatpak apps"
+    }
+  },
+  "summary": {
+    "packages": {
+      "one": "{count} package",
+      "other": "{count} packages"
+    },
+    "selected": "{count} selected",
+    "updates": {
+      "one": "{count} update",
+      "other": "{count} updates"
+    }
+  },
+  "loading": {
+    "installed": "Loading installed packages…",
+    "updates": "Checking for updates…"
+  },
+  "provider": {
+    "system": {
+      "title": "Update system",
+      "archUpdate": "{tool} — Arch news, pacnew, kernel reboot check",
+      "helper": "{tool} — repositories and AUR",
+      "pacman": "sudo pacman -Syu — official repositories"
+    },
+    "firmware": {
+      "title": "Update firmware",
+      "subtitle": "fwupdmgr — device firmware from LVFS"
+    },
+    "flatpak": {
+      "title": "Update Flatpak apps",
+      "subtitle": "flatpak update — apps and runtimes"
+    }
+  },
+  "glance": {
+    "updates": {
+      "one": "{count} update",
+      "other": "{count} updates"
+    },
+    "subtitle": "Pending package updates — open the Package Manager"
+  },
+  "update": {
+    "pressEnter": "Press Enter to close…",
+    "opening": {
+      "system": "Updating the system in a terminal…",
+      "firmware": "Updating firmware in a terminal…",
+      "flatpak": "Updating Flatpak apps in a terminal…"
+    },
+    "openingSelected": {
+      "one": "Updating {count} package in a terminal…",
+      "other": "Updating {count} packages in a terminal…"
+    },
+    "warning": {
+      "title": "Partial upgrades are unsupported on Arch",
+      "body": "Updating only some packages can leave libraries out of sync and break programs. Updating everything is the safe choice.",
+      "hint": "↑↓ to choose, Enter to confirm, Esc to cancel",
+      "packages": "Selected"
+    },
+    "choice": {
+      "all": "Update all",
+      "allHint": "Full system upgrade (recommended)",
+      "selected": {
+        "one": "Update only {count} selected",
+        "other": "Update only {count} selected"
+      },
+      "selectedHint": "Partial upgrade — at your own risk"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+import { describe, it, expect, vi } from 'vitest'
+
+const hoisted = vi.hoisted(async () => {
+  const h = await import('@nuxyorg/extension-sdk/testing')
+  h.setupDomGlobals({
+    ipc: { invoke: vi.fn(async () => ({ success: true, data: undefined })) },
+    shell: {
+      registerShellActions: vi.fn(),
+      refreshShellActions: vi.fn(),
+      controlOmniBar: vi.fn(),
+      setSearchPlaceholder: vi.fn(),
+    },
+    events: { on: vi.fn(() => () => {}) },
+  })
+  return h
+})
+
+vi.mock('@nuxyorg/core', async () => {
+  const actual = await vi.importActual<typeof import('@nuxyorg/core')>('@nuxyorg/core')
+  return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
+})
+
+import { resolveToolElementTag } from '@nuxyorg/core'
+import manifest from '../manifest.json'
+import { NuxyToolPackagesElement } from '../nuxy-tool-packages.ts'
+
+describe('packages frontend', () => {
+  it('manifest declares the nuxy-tool-packages element', () => {
+    expect(resolveToolElementTag(manifest as Parameters<typeof resolveToolElementTag>[0])).toBe(
+      'nuxy-tool-packages'
+    )
+  })
+
+  it('renders into light DOM', () => {
+    const el = new NuxyToolPackagesElement()
+    expect((el as any).createRenderRoot()).toBe(el)
+  })
+
+  it('renders the partial-update warning with "Update all" first', () => {
+    const el = new NuxyToolPackagesElement()
+    const t = (key: string) => key
+    ;(el as any).controller = {
+      t: { t },
+      state: { updateWarning: { index: 0 } },
+      partialTargets: [{ name: 'ffmpeg', update: { current: '1', latest: '2' } }],
+    }
+    // The test `html` mock returns the template strings only.
+    const strings: string[] = (el as any).renderRight()
+    const markup = strings.join('')
+    expect(markup).toContain('<nuxy-alert variant="warning">')
+    expect(markup).toContain('<nuxy-properties-panel')
+  })
+})
+
+describe('packages frontend deeplink', () => {
+  it('turns a deeplink committedQuery into the omnibar query once', () => {
+    const el = new NuxyToolPackagesElement()
+    const control = vi.mocked(window.core!.shell!.controlOmniBar)
+    control.mockClear()
+    el.committedQuery = 'search?q=evolution-data-server+python-gobject'
+    ;(el as any).applyDeeplink()
+    expect(control).toHaveBeenCalledWith({
+      type: 'set',
+      value: 'evolution-data-server python-gobject',
+    })
+    ;(el as any).applyDeeplink()
+    expect(control).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a committedQuery that just mirrors the typed query', () => {
+    const el = new NuxyToolPackagesElement()
+    const control = vi.mocked(window.core!.shell!.controlOmniBar)
+    control.mockClear()
+    el.query = 'firefox'
+    el.committedQuery = 'firefox'
+    ;(el as any).applyDeeplink()
+    expect(control).not.toHaveBeenCalled()
+  })
+})
