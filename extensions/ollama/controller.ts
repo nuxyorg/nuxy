@@ -1,8 +1,10 @@
-import type { ShellAction } from '@nuxyorg/core'
+import type { QueryAttachment, ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
-import type { ChatMessage, OllamaConfig } from './types.ts'
+import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import type { ChatMessage, OllamaConfig, OllamaWireMessage } from './types.ts'
 import { invoke } from './utils/ipc.ts'
+import { attachmentThumbUrl, parseAskDeeplink } from './utils/vision.ts'
 
 const EXT_ID = 'com.nuxy.ollama'
 const DEFAULT_HOST = 'http://localhost:11434'
@@ -15,12 +17,45 @@ export interface OllamaState {
   error: string | null
   queuedMessage: string | null
   query: string
+  /** Omnibar images waiting to be sent with the next user message (thumbnail above the input). */
+  pendingImages: QueryAttachment[]
+  /** The active model can't see images: alert + vision model picker. */
+  visionAlert: boolean
+  /** Installed models whose `/api/show` capabilities include `vision`. */
+  visionModels: string[]
+  pickerIndex: number
+  /** Vision model picked for this conversation only (not saved to settings). */
+  visionModel: string | null
+}
+
+/** `/api/chat` messages: UI-only fields (model, thumbs) stripped. */
+export function toWireMessage(m: ChatMessage): OllamaWireMessage {
+  return m.images?.length
+    ? { role: m.role, content: m.content, images: m.images }
+    : { role: m.role, content: m.content }
+}
+
+/** History is kept small: base64 images are not persisted (thumbnails are). */
+function withoutImages(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m) => {
+    if (!m.images) return m
+    const { images: _images, ...rest } = m
+    void _images
+    return rest
+  })
 }
 
 export class OllamaController extends BaseExtensionController<OllamaState> {
   private abortController: AbortController | null = null
   private queuedText: string | null = null
   private prevQuery = ''
+  /** Resolves once config, history and models are loaded. */
+  private ready: Promise<void> = Promise.resolve()
+  private attachmentKey: string[] = []
+  /** Send the omnibar text as soon as the image can be sent. */
+  private autoSubmit = false
+  private visionGeneration = 0
+  private lastAsk: string | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -33,6 +68,11 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         error: null,
         queuedMessage: null,
         query: '',
+        pendingImages: [],
+        visionAlert: false,
+        visionModels: [],
+        pickerIndex: 0,
+        visionModel: null,
       },
       onUpdate
     )
@@ -43,7 +83,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
     this.syncSearchPlaceholder()
     this.bindKeyboard()
 
-    Promise.all([
+    this.ready = Promise.all([
       invoke<OllamaConfig>('getConfig').catch((err) => {
         logCaughtError(EXT_ID, err, 'getConfig')
         return null
@@ -70,6 +110,8 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
   }
 
   disconnect(): void {
+    this.visionGeneration++
+    this.autoSubmit = false
     this.abortController?.abort()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
@@ -88,8 +130,105 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
   }
 
   setSelectedModel(model: string): void {
-    this.store.setState({ selectedModel: model })
+    this.store.setState({ selectedModel: model, visionModel: null })
     window.core?.shell?.refreshShellActions()
+    if (this.state.pendingImages.length) void this.checkVision()
+  }
+
+  /** Model used for the next request: the per-conversation vision pick, else the selected one. */
+  get activeModel(): string {
+    return this.state.visionModel ?? this.state.selectedModel
+  }
+
+  // ── Vision ────────────────────────────────────────────────────────────────
+
+  /**
+   * Omnibar attachments (`NuxyToolElement.attachments`). Images are sent with
+   * the next user message; when the omnibar already had text it is sent
+   * right away (once the model is known to support images).
+   */
+  setAttachments(list: QueryAttachment[] | null | undefined): void {
+    const images = (list ?? []).filter((a) => a?.kind === 'image')
+    const key = images.map((a) => a.path)
+    if (
+      key.length === this.attachmentKey.length &&
+      key.every((k, i) => k === this.attachmentKey[i])
+    ) {
+      return
+    }
+    this.attachmentKey = key
+    if (images.length === 0) {
+      this.autoSubmit = false
+      this.visionGeneration++
+      this.store.setState({ pendingImages: [], visionAlert: false })
+      return
+    }
+    this.autoSubmit = this.state.query.trim().length > 0
+    this.store.setState({ pendingImages: images })
+    void this.checkVision()
+  }
+
+  /** `/api/show` capability check for the active model; shows the picker when it lacks vision. */
+  async checkVision(): Promise<void> {
+    const generation = ++this.visionGeneration
+    await this.ready
+    if (generation !== this.visionGeneration) return
+    const model = this.activeModel
+    const caps = await invoke<string[]>('capabilities', { model }).catch((err) => {
+      logCaughtError(EXT_ID, err, 'capabilities')
+      return [] as string[]
+    })
+    if (generation !== this.visionGeneration || this.state.pendingImages.length === 0) return
+    if (Array.isArray(caps) && caps.includes('vision')) {
+      this.store.setState({ visionAlert: false })
+      this.maybeAutoSubmit()
+      return
+    }
+    const models = await invoke<string[]>('visionModels').catch((err) => {
+      logCaughtError(EXT_ID, err, 'visionModels')
+      return [] as string[]
+    })
+    if (generation !== this.visionGeneration) return
+    this.store.setState({
+      visionAlert: true,
+      visionModels: Array.isArray(models) ? models : [],
+      pickerIndex: 0,
+    })
+  }
+
+  private maybeAutoSubmit(): void {
+    if (!this.autoSubmit) return
+    this.autoSubmit = false
+    if (this.state.query.trim()) void this.handleSend()
+  }
+
+  /** Uses `model` for this conversation only (not written to settings). */
+  pickVisionModel(model: string): void {
+    this.visionGeneration++
+    this.store.setState({ visionModel: model, visionAlert: false })
+    window.core?.shell?.refreshShellActions()
+    this.maybeAutoSubmit()
+  }
+
+  movePicker(delta: number): void {
+    const max = Math.max(0, this.state.visionModels.length - 1)
+    const next = Math.min(Math.max(this.state.pickerIndex + delta, 0), max)
+    this.store.setState({ pickerIndex: next })
+  }
+
+  /** Drops the image and carries on as a text chat. */
+  dismissVision(): void {
+    this.visionGeneration++
+    this.autoSubmit = false
+    this.store.setState({ pendingImages: [], visionAlert: false })
+  }
+
+  /** `nuxy://com.nuxy.ollama/ask?q=…` arrives as committedQuery: put the text in the omnibar. */
+  handleCommittedQuery(committed: string): void {
+    const text = parseAskDeeplink(committed)
+    if (!text || text === this.lastAsk) return
+    this.lastAsk = text
+    window.core?.shell?.controlOmniBar({ type: 'set', value: text })
   }
 
   /**
@@ -113,12 +252,34 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
   async handleSend(overrideText?: string): Promise<void> {
     const text = overrideText ?? this.state.query.trim()
     if (!text || this.state.loading) return
+    const pending = this.state.pendingImages
+    // Images can't go to a model without vision: the alert's picker decides first.
+    if (pending.length > 0 && this.state.visionAlert) return
 
     if (!overrideText) {
       window.core?.shell?.controlOmniBar('clear')
     }
 
-    const next: ChatMessage[] = [...this.state.messages, { role: 'user', content: text }]
+    let userMessage: ChatMessage = { role: 'user', content: text }
+    if (pending.length > 0) {
+      this.store.setState({ pendingImages: [] })
+      try {
+        const images = await Promise.all(
+          pending.map((a) => invoke<string>('image:read', { path: a.path }))
+        )
+        userMessage = {
+          ...userMessage,
+          images,
+          thumbs: pending.map((a) => attachmentThumbUrl(a.path)),
+        }
+      } catch (err) {
+        logCaughtError(EXT_ID, err, 'image:read')
+        this.store.setState({ error: (err as Error)?.message ?? String(err) })
+        return
+      }
+    }
+
+    const next: ChatMessage[] = [...this.state.messages, userMessage]
     this.store.setState({ messages: next, error: null })
     await this.streamChat(next)
   }
@@ -177,19 +338,20 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
     let assistantContent = ''
 
     try {
-      if (this.state.selectedModel) {
+      const sessionModel = this.state.visionModel
+      if (!sessionModel && this.state.selectedModel) {
         await invoke('configure', { model: this.state.selectedModel })
       }
       const cfg = await invoke<OllamaConfig>('getConfig')
       const host = cfg?.host ?? DEFAULT_HOST
-      const model = cfg?.model ?? this.state.selectedModel
+      const model = sessionModel ?? cfg?.model ?? this.state.selectedModel
 
       this.store.setState({ messages: [...next, { role: 'assistant', content: '', model }] })
 
       const response = await fetch(`${host}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages: next, stream: true }),
+        body: JSON.stringify({ model, messages: next.map(toWireMessage), stream: true }),
         signal: controller.signal,
       })
 
@@ -235,7 +397,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         { role: 'assistant', content: assistantContent, model },
       ]
       this.store.setState({ messages: finalMessages })
-      invoke('history:save', { messages: finalMessages }).catch((err) =>
+      invoke('history:save', { messages: withoutImages(finalMessages) }).catch((err) =>
         logCaughtError(EXT_ID, err, 'history:save')
       )
     } catch (err) {
@@ -248,7 +410,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
             { role: 'assistant', content: assistantContent, model },
           ]
           this.store.setState({ messages: partial })
-          invoke('history:save', { messages: partial }).catch((err) =>
+          invoke('history:save', { messages: withoutImages(partial) }).catch((err) =>
             logCaughtError(EXT_ID, err, 'history:save')
           )
         } else {
@@ -287,7 +449,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
   }
 
   handleClearChat(): void {
-    this.store.setState({ messages: [] })
+    this.store.setState({ messages: [], visionModel: null })
     invoke('history:clear').catch((err) => logCaughtError(EXT_ID, err, 'history:clear'))
   }
 
@@ -318,13 +480,39 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         key: 'Enter',
         label: loading && query.trim().length > 0 ? t('actions.queue') : t('actions.send'),
         hint: '↵',
-        activeOn: () => this.state.query.trim().length > 0,
+        activeOn: () => this.state.query.trim().length > 0 && !this.state.visionAlert,
         handler: () => {
           const text = this.state.query.trim()
           if (!text) return
           if (this.state.loading) this.handleQueue(text)
           else void this.handleSend()
         },
+      },
+      pairedKeyAction({
+        id: 'ollama-vision-navigate',
+        label: t('vision.pickerTitle'),
+        activeOn: () => this.state.visionAlert && this.state.visionModels.length > 1,
+        negative: () => this.movePicker(-1),
+        positive: () => this.movePicker(1),
+      }),
+      {
+        id: 'ollama-vision-pick',
+        key: 'Enter',
+        label: t('vision.pick'),
+        hint: '↵',
+        activeOn: () => this.state.visionAlert && this.state.visionModels.length > 0,
+        handler: () => {
+          const model = this.state.visionModels[this.state.pickerIndex]
+          if (model) this.pickVisionModel(model)
+        },
+      },
+      {
+        id: 'ollama-vision-dismiss',
+        key: 'Escape',
+        label: t('vision.dismiss'),
+        hint: 'Esc',
+        activeOn: () => this.state.visionAlert && !this.state.loading,
+        handler: () => this.dismissVision(),
       },
       {
         id: 'ollama-stop',

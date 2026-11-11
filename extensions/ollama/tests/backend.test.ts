@@ -94,6 +94,9 @@ describe('ollama backend', () => {
       expect(result.items).toHaveLength(1)
       expect(result.items[0]).toMatchObject({
         id: 'com.nuxy.ollama',
+        // A row in "Tool actions", not a result card that would sit above every query.
+        display: 'row',
+        icon: 'ai',
         execute: {
           channel: 'openWithQuery',
           payload: { text: 'explain quantum computing' },
@@ -225,10 +228,10 @@ describe('ollama backend', () => {
   })
 
   describe('models handler', () => {
-    it('registers models as a public IPC channel', async () => {
+    it('registers models (plus the omnibar eval/openWithQuery) as public IPC channels', async () => {
       const { core, publicChannels } = createCore()
       await register(core)
-      expect(publicChannels).toEqual(new Set(['models']))
+      expect(publicChannels).toEqual(new Set(['models', 'eval', 'openWithQuery']))
     })
 
     it('returns an array of model name strings', async () => {

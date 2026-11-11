@@ -24,7 +24,9 @@
   },
   "provider": {
     "askOllama": "Ollamaに聞く",
-    "subtitle": "ollama — \"{text}\""
+    "subtitle": "ollama — \"{text}\"",
+    "askImage": "この画像について AI に質問",
+    "imageSubtitle": "ollama · 質問を入力するか Enter を押してください"
   },
   "settings": {
     "host": {
@@ -66,5 +68,13 @@
   },
   "error": {
     "modelNotFound": "モデル「{model}」が見つかりません — モデルリストを更新しています..."
+  },
+  "vision": {
+    "notSupported": "このモデルは画像を処理できません ({model})。下から画像対応モデルを選んでください（この会話のみで使用されます）。",
+    "noModels": "このモデルは画像を処理できません ({model})。画像対応のモデルがインストールされていません。例: ollama pull gemma3",
+    "pick": "このモデルを使う",
+    "dismiss": "画像なしで送信",
+    "attached": "画像を添付しました",
+    "pickerTitle": "画像対応モデル"
   }
 }

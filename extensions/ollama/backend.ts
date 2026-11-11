@@ -13,7 +13,12 @@ import type {
   OpenWithQueryPayload,
   OpenWithQueryResult,
   HistorySavePayload,
+  EvalPayload,
+  ImageReadPayload,
+  CapabilitiesPayload,
+  OllamaShowResponse,
 } from './types.ts'
+import { bytesToBase64, isAttachmentPath } from './utils/vision.ts'
 
 const DEFAULT_MODEL = 'llama3'
 const DEFAULT_HOST = 'http://localhost:11434'
@@ -67,27 +72,98 @@ export async function register(core: CoreContext): Promise<void> {
   core.registry.registerTool({ name: 'ollama' })
   core.registry.registerProvider({ name: 'ollama' })
 
-  core.ipc.handle('openWithQuery', async (payload: unknown): Promise<OpenWithQueryResult> => {
-    const { text } = payload as OpenWithQueryPayload
-    return { toolId: EXT_ID, query: text }
+  async function showCapabilities(model: string): Promise<string[]> {
+    try {
+      const response = await fetch(`${config.host}/api/show`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model }),
+      })
+      if (!response.ok) return []
+      const data = (await response.json()) as OllamaShowResponse
+      return Array.isArray(data.capabilities) ? data.capabilities : []
+    } catch {
+      return []
+    }
+  }
+
+  // Public: the shell opens the tool through this from the omnibar item.
+  core.ipc.handle(
+    'openWithQuery',
+    async (payload: unknown): Promise<OpenWithQueryResult> => {
+      const text = (payload as Partial<OpenWithQueryPayload> | null | undefined)?.text
+      return { toolId: EXT_ID, query: typeof text === 'string' ? text : '' }
+    },
+    { expose: 'public' }
+  )
+
+  core.ipc.handle(
+    'eval',
+    async (payload: unknown): Promise<EvalResult> => {
+      const p = (payload ?? {}) as EvalPayload
+      const text = p.text ?? ''
+      const hasImage = (p.attachments ?? []).some((a) => a?.kind === 'image')
+      if (hasImage) {
+        return {
+          items: [
+            {
+              id: EXT_ID,
+              display: 'row',
+              icon: 'ai',
+              title: core.i18n.t('provider.askImage'),
+              subtitle: text.trim()
+                ? core.i18n.t('provider.subtitle', { text })
+                : core.i18n.t('provider.imageSubtitle'),
+              execute: { channel: 'openWithQuery', payload: { text } },
+            },
+          ],
+        }
+      }
+      if (!text.trim()) return { items: [] }
+
+      return {
+        items: [
+          {
+            id: EXT_ID,
+            display: 'row',
+            icon: 'ai',
+            title: core.i18n.t('provider.askOllama'),
+            subtitle: core.i18n.t('provider.subtitle', { text }),
+            execute: {
+              channel: 'openWithQuery',
+              payload: { text },
+            },
+          },
+        ],
+      }
+    },
+    { expose: 'public' }
+  )
+
+  // Private: reads an omnibar attachment for a vision message.
+  core.ipc.handle('image:read', async (payload: unknown): Promise<string> => {
+    const path = (payload as Partial<ImageReadPayload> | null | undefined)?.path
+    if (!isAttachmentPath(path)) throw new Error('Not an omnibar attachment')
+    return bytesToBase64(await core.fs.readFileBinary(path))
   })
 
-  core.ipc.handle('eval', async (payload: unknown): Promise<EvalResult> => {
-    const text = (payload as { text?: string } | null | undefined)?.text ?? ''
-    if (!text.trim()) return { items: [] }
+  core.ipc.handle('capabilities', async (payload: unknown): Promise<string[]> => {
+    const model = (payload as Partial<CapabilitiesPayload> | null | undefined)?.model
+    if (typeof model !== 'string' || !model) return []
+    return showCapabilities(model)
+  })
 
-    return {
-      items: [
-        {
-          id: EXT_ID,
-          title: core.i18n.t('provider.askOllama'),
-          subtitle: core.i18n.t('provider.subtitle', { text }),
-          execute: {
-            channel: 'openWithQuery',
-            payload: { text },
-          },
-        },
-      ],
+  // `/api/tags` does not report vision reliably; ask `/api/show` per model.
+  core.ipc.handle('visionModels', async (): Promise<string[]> => {
+    try {
+      const response = await fetch(`${config.host}/api/tags`)
+      if (!response.ok) return []
+      const data = (await response.json()) as OllamaTagsResponse
+      const names = (data.models ?? []).map((m) => m.name)
+      const caps = await Promise.all(names.map((n) => showCapabilities(n)))
+      return names.filter((_, i) => caps[i].includes('vision'))
+    } catch {
+      return []
     }
   })
 

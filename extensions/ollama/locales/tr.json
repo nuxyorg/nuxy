@@ -24,7 +24,9 @@
   },
   "provider": {
     "askOllama": "Ollama'ya Sor",
-    "subtitle": "ollama — \"{text}\""
+    "subtitle": "ollama — \"{text}\"",
+    "askImage": "Bu görseli yapay zekâya sor",
+    "imageSubtitle": "ollama · bir soru yazın ya da Enter'a basın"
   },
   "settings": {
     "host": {
@@ -66,5 +68,13 @@
   },
   "error": {
     "modelNotFound": "\"{model}\" modeli bulunamadı — model listesi yenileniyor..."
+  },
+  "vision": {
+    "notSupported": "Bu model görselleri işleyemiyor ({model}). Aşağıdan görsel destekli bir model seçin; yalnızca bu sohbette kullanılır.",
+    "noModels": "Bu model görselleri işleyemiyor ({model}) ve yüklü modellerin hiçbiri görsel desteklemiyor. Örneğin ollama pull gemma3 ile bir model indirin.",
+    "pick": "Modeli kullan",
+    "dismiss": "Görsel olmadan gönder",
+    "attached": "Görsel eklendi",
+    "pickerTitle": "Görsel destekli modeller"
   }
 }

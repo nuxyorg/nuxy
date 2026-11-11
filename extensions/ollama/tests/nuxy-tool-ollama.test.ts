@@ -83,4 +83,36 @@ describe('nuxy-tool-ollama element', () => {
     el.disconnectedCallback()
     expect(window.core.shell!.registerShellActions).toHaveBeenCalledWith(null)
   })
+
+  it('hands attachments set before connecting to the controller', () => {
+    const Ctor = customElements.get('nuxy-tool-ollama')!
+    const el = new Ctor() as any
+    const sha = '3c'.repeat(20)
+    const image = {
+      kind: 'image',
+      path: `/home/u/.cache/nuxy/attachments/${sha}.png`,
+      mime: 'image/png',
+      width: 1,
+      height: 1,
+      size: 1,
+      sha1: sha,
+    }
+    el.attachments = [image]
+    el.connectedCallback()
+    expect(el.attachments).toEqual([image])
+    expect(el.controller.state.pendingImages).toEqual([image])
+    el.disconnectedCallback()
+  })
+
+  it('an ask deeplink committedQuery fills the omnibar', () => {
+    const Ctor = customElements.get('nuxy-tool-ollama')!
+    const el = new Ctor() as any
+    el.connectedCallback()
+    el.committedQuery = 'ask?q=OCR%20text'
+    expect(window.core.shell!.controlOmniBar).toHaveBeenCalledWith({
+      type: 'set',
+      value: 'OCR text',
+    })
+    el.disconnectedCallback()
+  })
 })

@@ -24,7 +24,9 @@
   },
   "provider": {
     "askOllama": "Ask Ollama",
-    "subtitle": "ollama — \"{text}\""
+    "subtitle": "ollama — \"{text}\"",
+    "askImage": "Ask AI about this image",
+    "imageSubtitle": "ollama · type a question or press Enter"
   },
   "settings": {
     "host": {
@@ -66,5 +68,13 @@
   },
   "error": {
     "modelNotFound": "Model \"{model}\" not found — refreshing model list..."
+  },
+  "vision": {
+    "notSupported": "This model can't process images ({model}). Pick a vision model below — it is used for this conversation only.",
+    "noModels": "This model can't process images ({model}) and no installed model supports vision. Pull one, e.g. ollama pull gemma3.",
+    "pick": "Use model",
+    "dismiss": "Send without the image",
+    "attached": "Image attached",
+    "pickerTitle": "Vision models"
   }
 }
