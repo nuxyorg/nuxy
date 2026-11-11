@@ -1,0 +1,108 @@
+{
+  "meta": { "name": "Hatırlatıcılar" },
+  "reminder": { "untitled": "Hatırlatıcı" },
+  "notification": {
+    "title": "Hatırlatıcı",
+    "snooze": "{count} dk ertele",
+    "missedBody": "{text} (kaçırıldı, zamanı {time} idi)"
+  },
+  "provider": {
+    "title": "{text} — {time} ({remaining} sonra)",
+    "subtitle": "Hatırlatıcı kur"
+  },
+  "glance": {
+    "title": {
+      "one": "1 hatırlatıcı · sıradaki {time}",
+      "other": "{count} hatırlatıcı · sıradaki {time}"
+    }
+  },
+  "error": {
+    "invalid": "Zaman bulunamadı. “10dk çay” veya “yarın 9'da fatura” deneyin.",
+    "invalidTime": "Bu zaman anlaşılamadı",
+    "notFound": "Hatırlatıcı bulunamadı"
+  },
+  "repeat": {
+    "day": "her gün {time}",
+    "weekday": "hafta içi {time}",
+    "week": "her {day} {time}"
+  },
+  "search": { "placeholder": "Hatırlatıcıları filtrele ya da eklemek için “10dk çay” yaz…" },
+  "summary": {
+    "reminders": { "one": "{count} hatırlatıcı", "other": "{count} hatırlatıcı" },
+    "selected": "{count} seçili"
+  },
+  "item": {
+    "missed": "kaçırıldı",
+    "done": "bitti",
+    "repeat": "tekrarlı",
+    "snoozed": "ertelendi"
+  },
+  "status": { "active": "Etkin", "done": "Bitti", "missed": "Kaçırıldı" },
+  "detail": {
+    "select": "Bir hatırlatıcı seçin",
+    "properties": "Ayrıntılar",
+    "due": "Zaman",
+    "remaining": "Kalan",
+    "created": "Oluşturuldu",
+    "repeat": "Tekrar",
+    "snoozedFrom": "İlk zamanı",
+    "firedAt": "Çaldı",
+    "lastFired": "Son çalma",
+    "status": "Durum"
+  },
+  "form": {
+    "editTitle": "Hatırlatıcıyı düzenle",
+    "newTitle": "Yeni hatırlatıcı",
+    "text": "Metin",
+    "time": "Zaman",
+    "preview": "→ {time}",
+    "invalid": "Zaman anlaşılamadı"
+  },
+  "empty": {
+    "none": "Henüz hatırlatıcı yok",
+    "hint": "“10dk çay”, “yarın 9'da faturayı öde” ya da “her pazartesi 10:00 toplantı” yazın",
+    "noMatch": "Eşleşen hatırlatıcı yok"
+  },
+  "loading": "Hatırlatıcılar yükleniyor…",
+  "actions": {
+    "navigate": "Gezin",
+    "field": "Alan değiştir",
+    "edit": "Düzenle",
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "create": "Hatırlatıcı ekle",
+    "toggle": "Seç",
+    "selectAll": "Tümünü seç",
+    "delete": "Sil",
+    "deleteMany": { "one": "{count} hatırlatıcıyı sil", "other": "{count} hatırlatıcıyı sil" },
+    "deleteCancelled": "Silme iptal edildi",
+    "clearSelection": "Seçimi temizle",
+    "refresh": "Yenile"
+  },
+  "menu": {
+    "show": "Göster",
+    "states": {
+      "active": "Etkin",
+      "done": "Biten",
+      "missed": "Kaçırılan",
+      "all": "Tümü",
+      "today": "Bugün"
+    },
+    "sort": "Sırala",
+    "sorts": { "due": "Kalan süre", "created": "Son eklenen" },
+    "snooze": "Ertele",
+    "snoozeMin": "{count} dk",
+    "clearDone": "Bitenleri temizle",
+    "clear": "Filtreleri temizle"
+  },
+  "toast": {
+    "created": "Hatırlatıcı kuruldu: {time}",
+    "saved": "Hatırlatıcı kaydedildi",
+    "deleted": { "one": "{count} hatırlatıcı silindi", "other": "{count} hatırlatıcı silindi" },
+    "snoozed": { "one": "{count} hatırlatıcı ertelendi", "other": "{count} hatırlatıcı ertelendi" },
+    "cleared": {
+      "one": "{count} hatırlatıcı temizlendi",
+      "other": "{count} hatırlatıcı temizlendi"
+    }
+  }
+}

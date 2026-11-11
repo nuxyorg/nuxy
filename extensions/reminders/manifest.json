@@ -1,0 +1,33 @@
+{
+  "id": "com.nuxy.reminders",
+  "name": "Reminders",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "productivity",
+  "icon": "alarm",
+  "providerGlance": true,
+  "permissions": ["storage", "notifications"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "create"],
+    "samples": {
+      "eval": { "text": "10dk çay" },
+      "create": { "text": "in 2h stretch" }
+    }
+  },
+  "deeplinks": {
+    "schemes": ["reminder/:id"]
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-reminders"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

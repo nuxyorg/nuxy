@@ -1,0 +1,102 @@
+{
+  "meta": { "name": "Reminders" },
+  "reminder": { "untitled": "Reminder" },
+  "notification": {
+    "title": "Reminder",
+    "snooze": "Snooze {count} min",
+    "missedBody": "{text} (missed, was due {time})"
+  },
+  "provider": {
+    "title": "{text} — {time} (in {remaining})",
+    "subtitle": "Set a reminder"
+  },
+  "glance": {
+    "title": { "one": "1 reminder · next {time}", "other": "{count} reminders · next {time}" }
+  },
+  "error": {
+    "invalid": "Could not find a time. Try “10m tea” or “tomorrow 9am pay bills”.",
+    "invalidTime": "Could not understand that time",
+    "notFound": "Reminder not found"
+  },
+  "repeat": {
+    "day": "every day {time}",
+    "weekday": "weekdays {time}",
+    "week": "every {day} {time}"
+  },
+  "search": { "placeholder": "Filter reminders, or type “10m tea” to add one…" },
+  "summary": {
+    "reminders": { "one": "{count} reminder", "other": "{count} reminders" },
+    "selected": "{count} selected"
+  },
+  "item": {
+    "missed": "missed",
+    "done": "done",
+    "repeat": "repeats",
+    "snoozed": "snoozed"
+  },
+  "status": { "active": "Active", "done": "Done", "missed": "Missed" },
+  "detail": {
+    "select": "Select a reminder",
+    "properties": "Details",
+    "due": "Due",
+    "remaining": "Remaining",
+    "created": "Created",
+    "repeat": "Repeat",
+    "snoozedFrom": "Originally due",
+    "firedAt": "Fired",
+    "lastFired": "Last fired",
+    "status": "Status"
+  },
+  "form": {
+    "editTitle": "Edit reminder",
+    "newTitle": "New reminder",
+    "text": "Text",
+    "time": "Time",
+    "preview": "→ {time}",
+    "invalid": "Time not recognized"
+  },
+  "empty": {
+    "none": "No reminders yet",
+    "hint": "Type “10m tea”, “tomorrow 9am pay bills” or “every monday 10:00 standup”",
+    "noMatch": "No reminders match"
+  },
+  "loading": "Loading reminders…",
+  "actions": {
+    "navigate": "Navigate",
+    "field": "Switch field",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "create": "Add reminder",
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "delete": "Delete",
+    "deleteMany": { "one": "Delete {count} reminder", "other": "Delete {count} reminders" },
+    "deleteCancelled": "Delete cancelled",
+    "clearSelection": "Clear selection",
+    "refresh": "Refresh"
+  },
+  "menu": {
+    "show": "Show",
+    "states": {
+      "active": "Active",
+      "done": "Done",
+      "missed": "Missed",
+      "all": "All",
+      "today": "Due today"
+    },
+    "sort": "Sort",
+    "sorts": { "due": "Time remaining", "created": "Recently created" },
+    "snooze": "Snooze",
+    "snoozeMin": "{count} min",
+    "clearDone": "Clear completed",
+    "clear": "Clear filters"
+  },
+  "toast": {
+    "created": "Reminder set for {time}",
+    "saved": "Reminder saved",
+    "deleted": { "one": "Deleted {count} reminder", "other": "Deleted {count} reminders" },
+    "snoozed": { "one": "Snoozed {count} reminder", "other": "Snoozed {count} reminders" },
+    "cleared": { "one": "Cleared {count} reminder", "other": "Cleared {count} reminders" }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "meta": { "name": "リマインダー" },
+  "reminder": { "untitled": "リマインダー" },
+  "notification": {
+    "title": "リマインダー",
+    "snooze": "{count}分後に再通知",
+    "missedBody": "{text}（見逃し：予定 {time}）"
+  },
+  "provider": {
+    "title": "{text} — {time}（あと{remaining}）",
+    "subtitle": "リマインダーを設定"
+  },
+  "glance": {
+    "title": { "other": "リマインダー{count}件 · 次 {time}" }
+  },
+  "error": {
+    "invalid": "時刻が見つかりません。「10m お茶」や「tomorrow 9am 支払い」を試してください。",
+    "invalidTime": "時刻を解釈できません",
+    "notFound": "リマインダーが見つかりません"
+  },
+  "repeat": {
+    "day": "毎日 {time}",
+    "weekday": "平日 {time}",
+    "week": "毎週{day} {time}"
+  },
+  "search": { "placeholder": "リマインダーを絞り込む、または「10m お茶」で追加…" },
+  "summary": {
+    "reminders": { "other": "{count}件" },
+    "selected": "{count}件選択"
+  },
+  "item": {
+    "missed": "見逃し",
+    "done": "完了",
+    "repeat": "繰り返し",
+    "snoozed": "スヌーズ"
+  },
+  "status": { "active": "有効", "done": "完了", "missed": "見逃し" },
+  "detail": {
+    "select": "リマインダーを選択",
+    "properties": "詳細",
+    "due": "予定",
+    "remaining": "残り",
+    "created": "作成",
+    "repeat": "繰り返し",
+    "snoozedFrom": "元の予定",
+    "firedAt": "通知済み",
+    "lastFired": "前回の通知",
+    "status": "状態"
+  },
+  "form": {
+    "editTitle": "リマインダーを編集",
+    "newTitle": "新しいリマインダー",
+    "text": "内容",
+    "time": "時刻",
+    "preview": "→ {time}",
+    "invalid": "時刻を認識できません"
+  },
+  "empty": {
+    "none": "リマインダーはまだありません",
+    "hint": "「10m お茶」「tomorrow 9am 支払い」「every monday 10:00 定例」のように入力",
+    "noMatch": "一致するリマインダーはありません"
+  },
+  "loading": "リマインダーを読み込み中…",
+  "actions": {
+    "navigate": "移動",
+    "field": "項目切替",
+    "edit": "編集",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "create": "リマインダーを追加",
+    "toggle": "選択",
+    "selectAll": "すべて選択",
+    "delete": "削除",
+    "deleteMany": { "other": "{count}件を削除" },
+    "deleteCancelled": "削除をキャンセルしました",
+    "clearSelection": "選択を解除",
+    "refresh": "更新"
+  },
+  "menu": {
+    "show": "表示",
+    "states": {
+      "active": "有効",
+      "done": "完了",
+      "missed": "見逃し",
+      "all": "すべて",
+      "today": "今日"
+    },
+    "sort": "並べ替え",
+    "sorts": { "due": "残り時間", "created": "作成日時" },
+    "snooze": "スヌーズ",
+    "snoozeMin": "{count}分",
+    "clearDone": "完了したものを削除",
+    "clear": "フィルターを解除"
+  },
+  "toast": {
+    "created": "{time} にリマインダーを設定しました",
+    "saved": "リマインダーを保存しました",
+    "deleted": { "other": "{count}件削除しました" },
+    "snoozed": { "other": "{count}件スヌーズしました" },
+    "cleared": { "other": "{count}件削除しました" }
+  }
+}
