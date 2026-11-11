@@ -3,6 +3,7 @@
   "name": "Clipboard Manager",
   "version": "1.0.0",
   "type": "tool",
+  "category": "productivity",
   "icon": "clipboard",
   "permissions": ["clipboard", "storage", "fs"],
   "capabilities": {

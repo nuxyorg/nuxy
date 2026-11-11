@@ -3,6 +3,7 @@
   "name": "File Transfer",
   "version": "1.0.0",
   "type": "tool",
+  "category": "media",
   "icon": "file",
   "permissions": ["fs", "clipboard", "storage"],
   "capabilities": {

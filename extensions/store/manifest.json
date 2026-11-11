@@ -3,6 +3,7 @@
   "name": "Store",
   "version": "1.0.0",
   "type": "tool",
+  "category": "system",
   "icon": "download",
   "permissions": ["network"],
   "capabilities": {

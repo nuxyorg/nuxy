@@ -3,6 +3,7 @@
   "name": "Download Manager",
   "version": "1.0.0",
   "type": "tool",
+  "category": "media",
   "providerGroup": "actions",
   "providerGroupLabel": "Tool actions",
   "icon": "download",

@@ -3,6 +3,7 @@
   "name": "qBittorrent",
   "version": "1.0.0",
   "type": "tool",
+  "category": "media",
   "icon": "download",
   "permissions": ["network", "clipboard", "shell"],
   "capabilities": {

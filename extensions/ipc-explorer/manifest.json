@@ -3,6 +3,7 @@
   "name": "IPC Explorer",
   "version": "1.0.0",
   "type": "tool",
+  "category": "developer",
   "icon": "code",
   "permissions": [],
   "capabilities": {

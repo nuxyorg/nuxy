@@ -3,6 +3,7 @@
   "name": "Settings",
   "version": "1.0.0",
   "type": "tool",
+  "category": "system",
   "icon": "settings",
   "permissions": ["storage", "settings.read", "settings.write", "extensions.manage"],
   "capabilities": {

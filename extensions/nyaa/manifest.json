@@ -3,6 +3,7 @@
   "name": "Nyaa Search",
   "version": "1.0.0",
   "type": "tool",
+  "category": "media",
   "icon": "search",
   "permissions": ["network", "clipboard", "shell"],
   "capabilities": {
