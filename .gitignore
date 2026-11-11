@@ -79,4 +79,7 @@ bun.lock
 .turbo/
 *.pem
 
+# Electron/Chromium fontconfig junk (created in process cwd on Linux)
+LOCAL_APPDATA_FONTCONFIG_CACHE/
+
 *.nuxyext

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// cspell:words Fexample Ffile
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DeeplinkController } from '../controllers/deeplink-controller.ts'

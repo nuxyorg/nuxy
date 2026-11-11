@@ -98,5 +98,88 @@
     ".git/**",
     "reports/**",
     "playwright-report/**"
+  ],
+  "dictionaryDefinitions": [
+    {
+      "name": "project-words",
+      "path": "./.cspell/project-words.txt",
+      "addWords": true
+    }
+  ],
+  "dictionaries": ["project-words"],
+  "overrides": [
+    {
+      "filename": "extensions/download-manager/tests/controller.test.ts",
+      "words": ["Fexample", "Ffile"]
+    },
+    {
+      "filename": "extensions/download-manager/tests/frontend.test.ts",
+      "words": ["Fexample", "Ffile"]
+    },
+    {
+      "filename": "extensions/download-manager/tests/parse-deeplink.test.ts",
+      "words": ["Fexample", "Ffile"]
+    },
+    {
+      "filename": "extensions/power/tests/match.test.ts",
+      "words": ["kapat", "oturum", "uyku", "Yeniden", "ÇIKIŞ"]
+    },
+    {
+      "filename": "extensions/power/utils/match.ts",
+      "words": [
+        "askiya",
+        "baslat",
+        "bilgisayari",
+        "cikis",
+        "kapat",
+        "oturum",
+        "oturumu",
+        "sistem",
+        "uyku",
+        "uyut",
+        "yeniden",
+        "ÇIKIŞ"
+      ]
+    },
+    {
+      "filename": "extensions/stremio/tests/backend.test.ts",
+      "words": ["strem"]
+    },
+    {
+      "filename": "extensions/stremio/tests/stremio-api.test.ts",
+      "words": ["Luffy", "strem", "Usopp", "Zoro"]
+    },
+    {
+      "filename": "extensions/video-downloader/backend.ts",
+      "words": ["mult"]
+    },
+    {
+      "filename": "extensions/video-downloader/utils/map-error.ts",
+      "words": ["propert"]
+    },
+    {
+      "filename": "packages/core/src/i18n.test.ts",
+      "words": ["Ayarı", "kapat"]
+    },
+    {
+      "filename": "src/electron/attachments/image-info.test.ts",
+      "words": ["IHDR"]
+    },
+    {
+      "filename": "src/electron/attachments/image-info.ts",
+      "words": ["ftypavif"]
+    },
+    {
+      "filename": "src/electron/attachments/store.test.ts",
+      "words": ["IHDR"]
+    },
+    {
+      "filename": "src/electron/deeplink/parse.test.ts",
+      "words": ["Fexample"]
+    },
+    {
+      "filename": "src/electron/ipc/kernel-handlers/i18n.test.ts",
+      "words": ["Ayarı", "kapat"]
+    }
   ]
 }
