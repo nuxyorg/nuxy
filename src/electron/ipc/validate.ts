@@ -26,6 +26,7 @@ const KERNEL_CHANNELS = new Set([
   'getToolElementTag',
   'listCompositionSlots',
   'validateCompositionClaim',
+  'attachments:save',
 ])
 
 export function validateExtInvokeArgs(

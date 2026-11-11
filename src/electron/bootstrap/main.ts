@@ -20,6 +20,7 @@ import { kernelLogger } from '@nuxyorg/core'
 import { platformId, getNowPlaying } from '../media/index.js'
 import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
+import { cleanupAttachments } from '../attachments/store.js'
 
 // Linux: disable Vulkan (breaks on Wayland). Do not force X11 or disable GPU by default —
 // both break transparent windows on Wayland desktops.
@@ -159,6 +160,9 @@ if (!gotTheLock) {
 
     log.silly('Registering IPC handlers')
     registerIpc()
+
+    // Omnibar attachments (pasted images) are transient: drop the ones older than 24 h.
+    cleanupAttachments()
 
     log.info('Scanning extensions...')
     await scanExtensions()

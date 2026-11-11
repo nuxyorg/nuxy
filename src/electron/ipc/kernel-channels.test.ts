@@ -46,6 +46,12 @@ describe('handleKernelChannel', () => {
     expect(result.success).toBe(true)
   })
 
+  it('dispatches to attachmentHandlers (attachments:save)', async () => {
+    const result = await handleKernelChannel('attachments:save', {})
+    expect(result).not.toMatchObject({ code: 'UNKNOWN_CHANNEL' })
+    expect(result).toMatchObject({ success: false, code: 'INVALID_ARGS' })
+  })
+
   it('returns UNKNOWN_CHANNEL for an unrecognized channel name', async () => {
     const result = await handleKernelChannel('totallyMadeUpChannel', { foo: 'bar' })
     expect(result).toEqual({

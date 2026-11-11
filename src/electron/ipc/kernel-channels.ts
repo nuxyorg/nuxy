@@ -5,6 +5,7 @@ import { compositionHandlers } from './kernel-handlers/composition.js'
 import { themeHandlers } from './kernel-handlers/themes.js'
 import { i18nHandlers } from './kernel-handlers/i18n.js'
 import { systemHandlers } from './kernel-handlers/system.js'
+import { attachmentHandlers } from './kernel-handlers/attachments.js'
 
 const handlers: Record<string, (payload: unknown) => IpcResult | Promise<IpcResult>> = {
   ...extensionHandlers,
@@ -12,6 +13,7 @@ const handlers: Record<string, (payload: unknown) => IpcResult | Promise<IpcResu
   ...themeHandlers,
   ...i18nHandlers,
   ...systemHandlers,
+  ...attachmentHandlers,
 }
 
 export async function handleKernelChannel(ch: string, pl: unknown): Promise<IpcResult> {

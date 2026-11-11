@@ -113,6 +113,12 @@ describe('validateExtInvokeArgs', () => {
     if (r.ok) expect(r.channel).toBe('getToolElementTag')
   })
 
+  it('allows kernel attachments:save', () => {
+    const r = validateExtInvokeArgs('kernel', 'attachments:save', { clipboard: true })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.channel).toBe('attachments:save')
+  })
+
   it('rejects unknown kernel channel', () => {
     const r = validateExtInvokeArgs('kernel', 'deleteEverything', {})
     expect(r.ok).toBe(false)

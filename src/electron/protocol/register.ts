@@ -7,6 +7,8 @@ import { resolveExtensionFile } from './resolve.js'
 import { createJsonModuleResponse, MODULE_HEADERS } from './response.js'
 import { bundleExtensionFrontend } from '../extensions/bundle-frontend.js'
 import { buildRuntimeVirtualModule } from './virtual-runtime-module.js'
+import { ATTACHMENT_PROTOCOL_HOST, resolveAttachmentFile } from '../attachments/store.js'
+import { pathToFileURL } from 'url'
 
 const log = kernelLogger.child('Protocol')
 
@@ -26,6 +28,13 @@ export function registerProtocols() {
 
     if (extId === 'sdk') {
       return new Response(SDK_VIRTUAL_SCRIPT, { headers: MODULE_HEADERS })
+    }
+
+    // nuxy-ext://attachments/<sha1>.<ext> — stored omnibar attachments (thumbnails, previews).
+    if (extId === ATTACHMENT_PROTOCOL_HOST) {
+      const file = resolveAttachmentFile(filePath)
+      if (!file) return new Response('Not Found', { status: 404 })
+      return net.fetch(pathToFileURL(file).toString())
     }
 
     const resolved = resolveExtensionFile(extId, filePath)
