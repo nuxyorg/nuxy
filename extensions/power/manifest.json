@@ -1,0 +1,45 @@
+{
+  "id": "com.nuxy.power",
+  "name": "Power",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "power",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Tool actions",
+  "permissions": ["shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "power:run", "power:confirm"],
+    "samples": {
+      "eval": {
+        "text": "shutdown"
+      },
+      "power:run": {
+        "action": "suspend"
+      },
+      "power:confirm": {
+        "action": "restart"
+      }
+    }
+  },
+  "behavior": {
+    "windowSize": {
+      "width": "auto",
+      "height": "auto"
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-power",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

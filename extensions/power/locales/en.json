@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "name": "Power"
+  },
+  "search": {
+    "placeholder": "Filter power actions"
+  },
+  "actions": {
+    "suspend": "Suspend",
+    "logout": "Log Out",
+    "restart": "Restart",
+    "shutdown": "Shut Down",
+    "navigate": "Navigate",
+    "run": "Run",
+    "holdToConfirm": "Hold to confirm",
+    "cancelled": "Cancelled — hold Enter to confirm"
+  },
+  "descriptions": {
+    "suspend": "Put the computer to sleep",
+    "logout": "End the current session",
+    "restart": "Reboot the computer",
+    "shutdown": "Turn the computer off"
+  },
+  "provider": {
+    "subtitle": "Power",
+    "confirmSubtitle": "Power · confirm in the next step"
+  },
+  "error": {
+    "failed": "Could not run {action}"
+  },
+  "empty": {
+    "noMatching": "No matching power action."
+  },
+  "settings": {
+    "logoutCommand": {
+      "label": "Log Out Command",
+      "placeholder": "gnome-session-quit --logout --no-prompt",
+      "description": "Custom command used to log out. Leave empty to auto-detect (Hyprland, then loginctl)."
+    }
+  }
+}

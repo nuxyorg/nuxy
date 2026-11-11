@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "logoutCommand",
+      "label": "Log Out Command",
+      "type": "text",
+      "default": "",
+      "placeholder": "gnome-session-quit --logout --no-prompt",
+      "description": "Custom command used to log out. Leave empty to auto-detect (Hyprland, then loginctl)."
+    }
+  ]
+}

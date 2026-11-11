@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "name": "電源"
+  },
+  "search": {
+    "placeholder": "電源操作を絞り込む"
+  },
+  "actions": {
+    "suspend": "スリープ",
+    "logout": "ログアウト",
+    "restart": "再起動",
+    "shutdown": "シャットダウン",
+    "navigate": "移動",
+    "run": "実行",
+    "holdToConfirm": "長押しで確定",
+    "cancelled": "キャンセルしました — Enter を長押しして確定"
+  },
+  "descriptions": {
+    "suspend": "コンピューターをスリープ状態にします",
+    "logout": "現在のセッションを終了します",
+    "restart": "コンピューターを再起動します",
+    "shutdown": "コンピューターの電源を切ります"
+  },
+  "provider": {
+    "subtitle": "電源",
+    "confirmSubtitle": "電源 · 次の画面で確定"
+  },
+  "error": {
+    "failed": "{action} を実行できませんでした"
+  },
+  "empty": {
+    "noMatching": "一致する電源操作はありません。"
+  },
+  "settings": {
+    "logoutCommand": {
+      "label": "ログアウトコマンド",
+      "placeholder": "gnome-session-quit --logout --no-prompt",
+      "description": "ログアウトに使うカスタムコマンド。空欄の場合は自動検出します（Hyprland、次に loginctl）。"
+    }
+  }
+}

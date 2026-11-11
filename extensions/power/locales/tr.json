@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "name": "Güç"
+  },
+  "search": {
+    "placeholder": "Güç işlemlerini filtrele"
+  },
+  "actions": {
+    "suspend": "Uyku",
+    "logout": "Oturumu Kapat",
+    "restart": "Yeniden Başlat",
+    "shutdown": "Bilgisayarı Kapat",
+    "navigate": "Gezin",
+    "run": "Çalıştır",
+    "holdToConfirm": "Onaylamak için basılı tut",
+    "cancelled": "İptal edildi — onaylamak için Enter'a basılı tutun"
+  },
+  "descriptions": {
+    "suspend": "Bilgisayarı uyku moduna al",
+    "logout": "Geçerli oturumu sonlandır",
+    "restart": "Bilgisayarı yeniden başlat",
+    "shutdown": "Bilgisayarı kapat"
+  },
+  "provider": {
+    "subtitle": "Güç",
+    "confirmSubtitle": "Güç · sonraki adımda onaylanır"
+  },
+  "error": {
+    "failed": "{action} çalıştırılamadı"
+  },
+  "empty": {
+    "noMatching": "Eşleşen güç işlemi yok."
+  },
+  "settings": {
+    "logoutCommand": {
+      "label": "Oturum Kapatma Komutu",
+      "placeholder": "gnome-session-quit --logout --no-prompt",
+      "description": "Oturumu kapatmak için özel komut. Otomatik algılama için boş bırakın (Hyprland, ardından loginctl)."
+    }
+  }
+}
