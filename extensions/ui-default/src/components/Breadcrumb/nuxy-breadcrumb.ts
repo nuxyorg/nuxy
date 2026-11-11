@@ -44,7 +44,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     .nuxy-breadcrumb__link {
-      color: var(--syntax-comment);
+      color: var(--muted-text, var(--syntax-comment));
       text-decoration: none;
       cursor: pointer;
       transition: color 0.15s ease;
@@ -71,7 +71,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     .nuxy-breadcrumb__sep {
-      color: var(--syntax-comment);
+      color: var(--muted-text, var(--syntax-comment));
       padding: 0 var(--space-1);
       user-select: none;
       opacity: 0.5;

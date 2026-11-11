@@ -56,14 +56,14 @@ export class NuxyRadioGroupElement extends LitElement {
     }
 
     .nuxy-radio--checked .nuxy-radio__circle {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent, var(--syntax-operator));
     }
 
     .nuxy-radio__dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--syntax-operator);
+      background: var(--control-accent, var(--syntax-operator));
       opacity: 0;
       transition: opacity 0.15s ease;
     }

@@ -28,7 +28,9 @@ export class NuxyGridElement extends LitElement {
       position: absolute;
       top: 0;
       left: 0;
-      background-color: var(--syntax-comment);
+      box-sizing: border-box;
+      background-color: var(--highlight-bg, var(--syntax-comment));
+      border: 1px solid var(--highlight-border, transparent);
       border-radius: var(--radius-md);
       pointer-events: none;
       opacity: 0;

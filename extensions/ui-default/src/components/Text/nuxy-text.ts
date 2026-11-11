@@ -29,7 +29,7 @@ export class NuxyTextElement extends LitElement {
       font-size: var(--font-xl);
     }
     .nuxy-text--muted {
-      color: var(--syntax-comment);
+      color: var(--muted-text, var(--syntax-comment));
     }
     .nuxy-text--accent {
       color: var(--syntax-operator);

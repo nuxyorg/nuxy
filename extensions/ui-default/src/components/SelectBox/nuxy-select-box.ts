@@ -96,10 +96,10 @@ export class NuxySelectBoxElement extends LitElement {
   declare scrollSpeed: number
 
   @queryDecorator('.nuxy-select-box__trigger')
-  private triggerQuery!: HTMLButtonElement
+  declare private triggerQuery: HTMLButtonElement
 
   @queryDecorator('nuxy-select-dropdown')
-  private dropdownComponentQuery!: NuxySelectDropdownElement | null
+  declare private dropdownComponentQuery: NuxySelectDropdownElement | null
 
   private triggerRef: HTMLButtonElement | null = null
 

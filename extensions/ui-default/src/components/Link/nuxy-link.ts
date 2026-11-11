@@ -22,7 +22,7 @@ export class NuxyLinkElement extends LitElement {
       text-decoration-color: var(--syntax-operator);
     }
     .nuxy-link--muted {
-      color: var(--syntax-comment);
+      color: var(--muted-text, var(--syntax-comment));
     }
     .nuxy-link--muted:hover {
       color: var(--syntax-variable);

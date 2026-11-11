@@ -32,7 +32,7 @@ export class NuxyEmptyStateElement extends LitElement {
 
     .nuxy-empty-state__message {
       font-size: var(--font-md);
-      color: var(--syntax-keyword);
+      color: var(--empty-state-text, var(--syntax-keyword));
       font-weight: 500;
       margin: 0 0 var(--space-3);
     }
@@ -44,8 +44,8 @@ export class NuxyEmptyStateElement extends LitElement {
 
     .nuxy-empty-state__hint {
       font-size: var(--font-sm);
-      color: var(--syntax-keyword);
-      opacity: 0.6;
+      color: var(--empty-state-hint, var(--syntax-keyword));
+      opacity: var(--empty-state-hint-opacity, 0.6);
       margin: 0;
     }
 

@@ -30,7 +30,7 @@ export class NuxySwitchElement extends LitElement {
     }
 
     :host([checked]) .nuxy-switch__track {
-      background: var(--syntax-operator);
+      background: var(--control-accent, var(--syntax-operator));
     }
 
     .nuxy-switch__thumb {

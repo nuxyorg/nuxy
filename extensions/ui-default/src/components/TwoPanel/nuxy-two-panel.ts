@@ -39,7 +39,7 @@ export class NuxyTwoPanelElement extends LitElement {
       flex: 1;
       min-height: 0;
       min-width: 0;
-      border-left: 1px solid var(--border);
+      border-left: 1px solid var(--panel-divider, var(--border));
     }
 
     ::slotted([slot='right']:not(nuxy-two-panel)) {
@@ -58,7 +58,7 @@ export class NuxyTwoPanelElement extends LitElement {
       margin: 0 -4px;
       cursor: col-resize;
       z-index: 1;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       transition: background 150ms;
     }
 

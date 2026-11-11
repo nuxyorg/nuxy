@@ -8,14 +8,12 @@ export class NuxyListItemMetaElement extends LitElement {
       display: flex;
       align-items: center;
       gap: var(--space-2);
+      min-width: 0;
     }
 
     .nuxy-list-item-meta__text {
       font-size: var(--font-xs);
-      color: var(--syntax-keyword);
-    }
-
-    :host-context(nuxy-list[uniform-items]) .nuxy-list-item-meta__text {
+      color: var(--muted-text, var(--syntax-keyword));
       display: block;
       min-width: 0;
       white-space: nowrap;

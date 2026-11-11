@@ -13,7 +13,7 @@ export class NuxyItemLeadingElement extends LitElement {
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       overflow: hidden;
       background: var(--bg-subtle);
     }

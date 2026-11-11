@@ -2,9 +2,15 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .nuxy-list-item-meta__text {
   font-size: var(--font-xs);
-  color: var(--syntax-keyword);
+  color: var(--muted-text, var(--syntax-keyword));
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

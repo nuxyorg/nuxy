@@ -37,7 +37,9 @@ export class NuxyListItemElement extends LitElement {
       bottom: 0;
       left: var(--space-2);
       right: var(--space-2);
-      background-color: var(--syntax-comment);
+      box-sizing: border-box;
+      background-color: var(--highlight-bg, var(--syntax-comment));
+      border: 1px solid var(--highlight-border, transparent);
       border-radius: var(--radius-md);
       z-index: -1;
       pointer-events: none;
