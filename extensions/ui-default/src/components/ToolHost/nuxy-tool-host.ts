@@ -1,5 +1,7 @@
 import { LitElement, html, css, nothing, customElement, property, state } from '@nuxyorg/core'
-import type { NuxyToolElement } from '@nuxyorg/core'
+import type { NuxyToolElement, QueryAttachment } from '@nuxyorg/core'
+
+const NO_ATTACHMENTS: QueryAttachment[] = []
 
 async function loadFrontendModule(extId: string): Promise<void> {
   const dynamicImport = new Function('url', 'return import(url)')
@@ -34,6 +36,7 @@ export class NuxyToolHostElement extends LitElement {
   private _extensionId: string | null = null
   private _query = ''
   private _committedQuery = ''
+  private _attachments: QueryAttachment[] = NO_ATTACHMENTS
   private toolEl: NuxyToolElement | null = null
   private swapGeneration = 0
   private _loadingTimer: ReturnType<typeof setTimeout> | null = null
@@ -121,10 +124,25 @@ export class NuxyToolHostElement extends LitElement {
     this.syncToolProps()
   }
 
+  /** Omnibar attachments (e.g. a pasted image), handed to the tool as `attachments`. */
+  get attachments(): QueryAttachment[] {
+    return this._attachments
+  }
+
+  set attachments(value: QueryAttachment[] | null | undefined) {
+    const next = Array.isArray(value) ? value : NO_ATTACHMENTS
+    if (this._attachments === next) return
+    this._attachments = next
+    this.syncToolProps()
+  }
+
   private syncToolProps() {
     if (this.toolEl) {
       this.toolEl.query = this._query
       this.toolEl.committedQuery = this._committedQuery
+      if (this.toolEl.attachments !== this._attachments) {
+        this.toolEl.attachments = this._attachments
+      }
     }
   }
 
@@ -167,6 +185,7 @@ export class NuxyToolHostElement extends LitElement {
         el.extensionId = extId
         el.query = this._query
         el.committedQuery = this._committedQuery
+        el.attachments = this._attachments
         this.loading = false
         this.appendChild(el)
         this.toolEl = el

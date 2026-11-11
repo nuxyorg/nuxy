@@ -234,7 +234,7 @@ describe('ProviderController', () => {
 
     expect(ctrl.providerStates['p1']?.loading).toBe(true)
     expect(ctrl.providerStates['p1']?.items).toEqual(staleItems)
-    expect(ctrl.listResults).toEqual(staleItems)
+    expect(ctrl.listResults).toEqual(staleItems.map((i) => ({ ...i, providerId: 'p1' })))
   })
 
   it('sync ignores stale responses when a newer query is issued', async () => {

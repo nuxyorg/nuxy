@@ -5,6 +5,7 @@ import {
   buildOmnibarSections,
   buildNavigableResults,
   buildProviderCardItems,
+  buildProviderCardGroups,
 } from '../utils/list-results.ts'
 import type { Tool, ProviderState, Provider, ListItem } from '../types.ts'
 
@@ -269,6 +270,66 @@ describe('buildOmnibarSections', () => {
     expect(sections[0].items).toHaveLength(2)
   })
 
+  it('orders items in a grouped section by confidence, highest first', () => {
+    const providerStates: Record<string, ProviderState> = {
+      notes: {
+        loading: false,
+        type: 'list',
+        name: 'Notes',
+        items: [{ id: 'note', title: 'Save as note', confidence: 0.1 }],
+      },
+      video: {
+        loading: false,
+        type: 'list',
+        name: 'Video',
+        items: [{ id: 'video', title: 'Download video', confidence: 0.95 }],
+      },
+    }
+    const providers: Provider[] = ['notes', 'video'].map((id) => ({
+      id,
+      manifest: { name: id, providerGroup: 'actions' } as Provider['manifest'],
+    }))
+    const { sections } = buildOmnibarSections(
+      [],
+      'https://youtu.be/x',
+      providerStates,
+      [],
+      providers
+    )
+    expect(sections[0].items.map((i) => i.id)).toEqual(['video', 'note'])
+  })
+
+  it('treats a missing or invalid confidence as 0.5 and keeps ties in provider order', () => {
+    const providerStates: Record<string, ProviderState> = {
+      a: { loading: false, type: 'list', name: 'A', items: [{ id: 'a', title: 'A' }] },
+      b: {
+        loading: false,
+        type: 'list',
+        name: 'B',
+        items: [{ id: 'b', title: 'B', confidence: Number.NaN }],
+      },
+      c: {
+        loading: false,
+        type: 'list',
+        name: 'C',
+        items: [{ id: 'c', title: 'C', confidence: 0.2 }],
+      },
+      d: {
+        loading: false,
+        type: 'list',
+        name: 'D',
+        items: [{ id: 'd', title: 'D', confidence: 0.6 }],
+      },
+    }
+    const providers: Provider[] = ['a', 'b', 'c', 'd'].map((id) => ({
+      id,
+      manifest: { name: id, providerGroup: 'actions' } as Provider['manifest'],
+    }))
+    const { sections, flatItems } = buildOmnibarSections([], 'q', providerStates, [], providers)
+    expect(sections[0].items.map((i) => i.id)).toEqual(['d', 'a', 'b', 'c'])
+    expect(flatItems.map((i) => i.id)).toEqual(['d', 'a', 'b', 'c'])
+  })
+
   it('uses providerGroupLabel when set', () => {
     const providerStates: Record<string, ProviderState> = {
       p1: {
@@ -414,5 +475,82 @@ describe('buildNavigableResults', () => {
       { id: 'p1', manifest: { name: 'Notes' } as Provider['manifest'] },
     ])
     expect(navigable.map((i) => i.id)).toEqual(['calc-result', 't1', 'note-action'])
+  })
+})
+
+describe('mixed item presentation (display) and providerId stamping', () => {
+  const calendarStates = (): Record<string, ProviderState> => ({
+    cal: {
+      loading: false,
+      type: 'result',
+      name: 'Calendar',
+      items: [
+        { id: 'today', title: 'Today', value: '09:00 Standup' },
+        { id: 'add', title: 'Add to calendar', display: 'row', execute: { channel: 'compose' } },
+      ],
+    },
+    notes: {
+      loading: false,
+      type: 'list',
+      name: 'Notes',
+      items: [
+        { id: 'save', title: 'Save as note' },
+        { id: 'big', title: 'Pinned note', value: 'v', display: 'card' },
+      ],
+    },
+  })
+  const providers: Provider[] = [
+    { id: 'cal', manifest: { name: 'Calendar' } as Provider['manifest'] },
+    { id: 'notes', manifest: { name: 'Notes' } as Provider['manifest'] },
+  ]
+
+  it('row items of a result provider go to the list sections', () => {
+    const { sections } = buildOmnibarSections([], 'x', calendarStates(), [], providers)
+    const cal = sections.find((s) => s.id === 'cal')
+    expect(cal?.items.map((i) => i.id)).toEqual(['add'])
+    expect(cal?.label).toBe('Calendar')
+    const notes = sections.find((s) => s.id === 'notes')
+    expect(notes?.items.map((i) => i.id)).toEqual(['save'])
+  })
+
+  it('card items of any provider go to the card zone', () => {
+    const cards = buildProviderCardItems(calendarStates(), providers)
+    expect(cards.map((c) => c.id)).toEqual(['today', 'big'])
+    const groups = buildProviderCardGroups(calendarStates(), providers)
+    expect(groups.map((g) => [g.id, g.type, g.items.length])).toEqual([
+      ['cal', 'result', 1],
+      ['notes', 'result', 1],
+    ])
+  })
+
+  it('stamps providerId on cards and rows (keeps an explicit one)', () => {
+    const states = calendarStates()
+    states.cal.items[0].providerId = 'explicit'
+    const cards = buildProviderCardItems(states, providers)
+    expect(cards.map((c) => c.providerId)).toEqual(['explicit', 'notes'])
+    const { flatItems } = buildOmnibarSections([], 'x', states, [], providers)
+    expect(flatItems.find((i) => i.id === 'add')?.providerId).toBe('cal')
+  })
+
+  it('navigable order matches: cards then rows', () => {
+    const { flatItems } = buildOmnibarSections([], 'x', calendarStates(), [], providers)
+    const nav = buildNavigableResults(flatItems, calendarStates(), providers)
+    expect(nav.map((i) => i.id)).toEqual(['today', 'big', 'add', 'save'])
+  })
+
+  it('does not dedupe distinct execute items that share id and channel', () => {
+    const states: Record<string, ProviderState> = {
+      qs: {
+        loading: false,
+        type: 'list',
+        name: 'QS',
+        items: [
+          { id: 'qs', title: 'Wi-Fi', execute: { channel: 'qs:apply', payload: { id: 'wifi' } } },
+          { id: 'qs', title: 'BT', execute: { channel: 'qs:apply', payload: { id: 'bt' } } },
+        ],
+      },
+    }
+    const { flatItems } = buildOmnibarSections([], 'x', states, [])
+    expect(flatItems.map((i) => i.title)).toEqual(['Wi-Fi', 'BT'])
   })
 })

@@ -12,7 +12,12 @@
   },
   "sections": {
     "tools": "ツール",
-    "actions": "ツールアクション"
+    "actions": "ツールアクション",
+    "pinned": "★ ピン留め",
+    "recent": "最近",
+    "categories": "カテゴリ",
+    "attachment": "添付",
+    "image": "画像"
   },
   "footer": {
     "extensionsLoaded": "{count}個の拡張機能が読み込まれました",
@@ -22,13 +27,15 @@
     "uikit__other": "{count}個のUIキット",
     "pressToRun": "押して",
     "toRun": "実行",
-    "toActions": "アクション"
+    "toActions": "アクション",
+    "toOpenTool": "ツールで開く"
   },
   "loading": "読み込み中…",
   "commandPalette": {
     "searchPlaceholder": "コマンドを検索...",
     "noActions": "利用可能なアクションがありません。",
-    "openSettings": "設定を開く"
+    "openSettings": "設定を開く",
+    "back": "戻る"
   },
   "keyboard": {
     "focusTabs": "タブにフォーカス",
@@ -36,5 +43,46 @@
     "selectConfirm": "選択 / 確定",
     "navigate": "移動",
     "select": "選択"
+  },
+  "categories": {
+    "system": "システム",
+    "productivity": "生産性",
+    "media": "メディア",
+    "ai": "AI",
+    "developer": "開発",
+    "search": "検索",
+    "utilities": "ユーティリティ"
+  },
+  "home": {
+    "more": "+{count}",
+    "hiddenTag": "非表示",
+    "actions": {
+      "pin": "ホームにピン留め",
+      "unpin": "ピン留めを解除",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "hide": "ホームから非表示",
+      "unhide": "ホームに表示"
+    }
+  },
+  "settings": {
+    "homeGlance": {
+      "label": "概要行",
+      "description": "対応するプロバイダーの短い情報（時刻、天気、次の予定…）をホームの上部に表示します。"
+    },
+    "showHiddenTools": {
+      "label": "非表示のツールを表示",
+      "description": "ホームから非表示にしたツール（Ctrl+K → ホームから非表示）を薄く表示します。"
+    }
+  },
+  "attachments": {
+    "useAsAttachment": "添付として使用",
+    "placeholder": "画像について質問…",
+    "errors": {
+      "tooLarge": "画像が 20 MB を超えています",
+      "unsupported": "対応していない画像形式です",
+      "notFound": "画像ファイルが見つかりません",
+      "failed": "画像を添付できませんでした"
+    }
   }
 }

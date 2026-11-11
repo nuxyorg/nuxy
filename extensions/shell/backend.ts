@@ -1,9 +1,14 @@
+/* cspell:ignore prefs unhides */
 import type { CoreContext } from '@nuxyorg/extension-sdk'
 import type { UsageStats } from './types.ts'
+import { DEFAULT_HOME_SETTINGS, sanitizeHomePrefs, type HomePrefs } from './utils/home-prefs.ts'
+
+const HOME_PREFS_FILE = 'home-prefs.json'
 
 export function register(core: CoreContext): void {
   let recentTools: string[] = []
   let usageStats: UsageStats = {}
+  let homePrefs: HomePrefs = { pinned: [], hidden: [] }
 
   async function init() {
     try {
@@ -18,7 +23,44 @@ export function register(core: CoreContext): void {
     } catch {
       usageStats = {}
     }
+    try {
+      homePrefs = sanitizeHomePrefs(await core.storage.read<HomePrefs>(HOME_PREFS_FILE))
+    } catch {
+      homePrefs = { pinned: [], hidden: [] }
+    }
   }
+
+  const ready = init()
+
+  async function readBoolSetting(key: string, fallback: boolean): Promise<boolean> {
+    try {
+      const v = await core.settings.read<boolean>(key)
+      return typeof v === 'boolean' ? v : fallback
+    } catch {
+      return fallback
+    }
+  }
+
+  /** Pinned/hidden tools plus the home-related shell settings. */
+  core.ipc.handle('getHomePrefs', async () => {
+    await ready
+    return {
+      ...homePrefs,
+      showHidden: await readBoolSetting('showHiddenTools', DEFAULT_HOME_SETTINGS.showHidden),
+      homeGlance: await readBoolSetting('homeGlance', DEFAULT_HOME_SETTINGS.homeGlance),
+    }
+  })
+
+  core.ipc.handle('setHomePrefs', async (payload: unknown) => {
+    await ready
+    homePrefs = sanitizeHomePrefs(payload)
+    try {
+      await core.storage.write(HOME_PREFS_FILE, homePrefs)
+    } catch (err) {
+      core.logger.error('Failed to persist home prefs', err)
+    }
+    return homePrefs
+  })
 
   core.ipc.handle('getRecentTools', async () => recentTools)
 
@@ -64,6 +106,4 @@ export function register(core: CoreContext): void {
     }
     return recentTools
   })
-
-  init()
 }

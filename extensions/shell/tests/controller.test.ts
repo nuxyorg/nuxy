@@ -1,3 +1,4 @@
+// cspell:words Arama
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ShellController } from '../controller.ts'
 import { parseCoordinate } from '../utils.ts'
@@ -59,6 +60,40 @@ describe('ShellController handleItemClick execute actions', () => {
       { callerExtId: 'com.nuxy.shell' }
     )
     expect(ctrl.state.activeTool).toBe('com.nuxy.download-manager')
+  })
+})
+
+describe('ShellController handleItemClick execute hide', () => {
+  it('hides the window when the execute result asks for it', async () => {
+    const hide = vi.fn()
+    ;(window.core as any).window = { hide }
+    vi.mocked(window.core!.ipc.invoke).mockResolvedValue({
+      success: true,
+      data: { reminder: { id: 'r1' }, hide: true },
+    })
+    const ctrl = new ShellController(() => {})
+    await ctrl.handleItemClick({
+      id: 'com.nuxy.reminders',
+      title: 'tea',
+      execute: { channel: 'create', payload: { text: '10dk tea' } },
+    })
+    expect(hide).toHaveBeenCalledTimes(1)
+    expect(ctrl.state.activeTool).toBeNull()
+    delete (window.core as any).window
+  })
+
+  it('does not hide without the flag', async () => {
+    const hide = vi.fn()
+    ;(window.core as any).window = { hide }
+    vi.mocked(window.core!.ipc.invoke).mockResolvedValue({ success: true, data: {} })
+    const ctrl = new ShellController(() => {})
+    await ctrl.handleItemClick({
+      id: 'x',
+      title: 'x',
+      execute: { channel: 'run', payload: {} },
+    })
+    expect(hide).not.toHaveBeenCalled()
+    delete (window.core as any).window
   })
 })
 
@@ -418,7 +453,8 @@ describe('ShellController returnToShell selection', () => {
 
     ctrl.returnToShell()
 
-    expect(ctrl.store.getState().selectedIndex).toBe(1)
+    // Home groups tools by category: the exiting tool's category is opened and it is selected.
+    expect(ctrl.store.getState().selectedIndex).toBeGreaterThan(0)
     expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe(
       'com.nuxy.stremio'
     )
@@ -533,5 +569,371 @@ describe('ShellController returnToShell positioning', () => {
     const expectedY = parseCoordinate('1/2', 600, 320)
     expect(animatePositionSpy).toHaveBeenCalledTimes(2)
     expect(animatePositionSpy.mock.calls[1][0].y).toBe(expectedY)
+  })
+})
+
+describe('ShellController auto-sized tools', () => {
+  const cfg = {
+    windowWidth: 800,
+    windowMaxHeight: 600,
+    windowPosition: '1/2, 1/2',
+    opacity: 1,
+    theme: 'dark',
+    zoom: '100%',
+    font: 'system',
+    holdMs: 'long' as const,
+  }
+
+  beforeEach(() => {
+    window.innerWidth = 1920
+    window.innerHeight = 1080
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0)
+      return 0
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function setup() {
+    const container = { offsetHeight: 180, offsetWidth: 800 } as HTMLElement
+    const ctrl = new ShellController(() => {})
+    ctrl.refs.container = container
+    ctrl.refs.toolHost = { firstElementChild: {} } as HTMLElement
+    ctrl.refs.cfg = cfg
+    ctrl.store.setState({ settings: cfg })
+    ctrl.tools.setTools([
+      {
+        id: 'com.nuxy.power',
+        manifest: {
+          id: 'com.nuxy.power',
+          name: 'Power',
+          version: '1.0.0',
+          type: 'tool',
+          behavior: { windowSize: { width: 'auto', height: 'auto' } },
+        },
+      },
+      {
+        id: 'com.nuxy.notes',
+        manifest: { id: 'com.nuxy.notes', name: 'Notes', version: '1.0.0', type: 'tool' },
+      },
+    ] as never[])
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    const heightSpy = vi
+      .spyOn(ctrl.win, 'animateToHeight')
+      .mockImplementation((_t, _f, cb) => cb?.())
+    const posSpy = vi.spyOn(ctrl.win, 'animatePosition')
+    const measureSpy = vi
+      .spyOn(ctrl, 'measureToolNaturalSize')
+      .mockReturnValue({ width: 440, height: 280 })
+    return { ctrl, container, heightSpy, posSpy, measureSpy }
+  }
+
+  it('does not grow to windowMaxHeight when opening an auto-sized tool', () => {
+    const { ctrl, heightSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    expect(heightSpy.mock.calls.map((c) => c[0])).not.toContain(600)
+    // Holds the current height until the content is measured — no jump to windowMaxHeight.
+    expect(ctrl.win.toolSize).toEqual({ width: null, height: 180 })
+    expect(ctrl.containerStyle().height).toBe('180px')
+  })
+
+  it('animates to the measured size and recenters on it', () => {
+    const { ctrl, heightSpy, posSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    expect(ctrl.win.toolSize).toEqual({ width: 440, height: 280 })
+    expect(heightSpy).toHaveBeenLastCalledWith(280, expect.any(Number))
+    expect(posSpy).toHaveBeenLastCalledWith({
+      x: parseCoordinate('1/2', 1920, 440),
+      y: parseCoordinate('1/2', 1080, 280),
+    })
+  })
+
+  it('animates width with the spring, starting together with the position', () => {
+    const { ctrl, container } = setup()
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    ctrl.openTool('com.nuxy.power')
+    ;(container as any).offsetWidth = 800
+    ctrl.syncToolAutoSize()
+    expect(widthSpy).toHaveBeenLastCalledWith(440, 800)
+  })
+
+  it('animates width back to windowWidth when returning to the shell', () => {
+    const { ctrl, container } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ;(container as any).offsetWidth = 440
+    const holdSpy = vi.spyOn(ctrl.win, 'holdWidth')
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    ctrl.returnToShell()
+    expect(holdSpy).toHaveBeenCalledWith(440)
+    expect(widthSpy).toHaveBeenLastCalledWith(800, 440)
+    // Height completion (finishReturn) must not restart the width spring from 440.
+    expect(widthSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing when the measured size has not changed', () => {
+    const { ctrl, heightSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    const calls = heightSpy.mock.calls.length
+    ctrl.syncToolAutoSize()
+    expect(heightSpy.mock.calls.length).toBe(calls)
+  })
+
+  it('ignores auto sizing for tools without windowSize', () => {
+    const { ctrl, measureSpy } = setup()
+    ctrl.openTool('com.nuxy.notes')
+    ctrl.syncToolAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+    expect(ctrl.win.toolSize).toBeNull()
+  })
+
+  it('clears the tool size when switching to a regular tool', () => {
+    const { ctrl, heightSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ctrl.openTool('com.nuxy.notes')
+    expect(ctrl.win.toolSize).toBeNull()
+    expect(heightSpy).toHaveBeenLastCalledWith(600, expect.any(Number))
+  })
+
+  it('clears the tool size and recenters on windowWidth when returning to the shell', () => {
+    const { ctrl, posSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ctrl.returnToShell()
+    expect(ctrl.win.toolSize).toBeNull()
+    expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 800))
+  })
+
+  it('clears the tool size when the active tool is reset by any path (e.g. shell-reset)', () => {
+    const { ctrl } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ctrl.tools.setActiveTool(null)
+    expect(ctrl.win.toolSize).toBeNull()
+    expect(ctrl.win.effectiveSize).toEqual({ width: null, height: null })
+  })
+
+  it('waits until the tool element is mounted before measuring', () => {
+    const { ctrl, measureSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.refs.toolHost = { firstElementChild: null } as unknown as HTMLElement
+    ctrl.syncToolAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+  })
+
+  it('cancels a running height animation when the tool is closed', () => {
+    const { ctrl } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    const cancelSpy = vi.spyOn(ctrl.win, 'cancelHeightAnimation')
+    ctrl.tools.setActiveTool(null)
+    expect(cancelSpy).toHaveBeenCalled()
+  })
+
+  it('does not auto-size once the user has dragged the window', () => {
+    const { ctrl, measureSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.refs.hasDragged = true
+    ctrl.syncToolAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('ShellController omnibar set control', () => {
+  it('controlOmniBar({ type: "set" }) replaces the omnibar query', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    let handler: ((a: unknown) => void) | null = null
+    const shell = window.core!.shell as any
+    const prev = shell.subscribeOmniBarControl
+    shell.subscribeOmniBarControl = (h: (a: unknown) => void) => {
+      handler = h
+      return () => {}
+    }
+    try {
+      const ctrl = new ShellController(() => {})
+      vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+      ;(ctrl as any)._bindOmniBarControl()
+      ctrl.tools.setActiveTool('com.nuxy.packages')
+      handler!({ type: 'set', value: '@aur mpv' })
+      expect(ctrl.state.query).toBe('@aur mpv')
+      expect(ctrl.state.savedQuery).toBe('@aur mpv')
+    } finally {
+      shell.subscribeOmniBarControl = prev
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('ShellController Backspace on empty query in a tool', () => {
+  const tool = {
+    id: 'com.nuxy.reminders',
+    manifest: { id: 'com.nuxy.reminders', name: 'Reminders', version: '1.0.0', type: 'tool' },
+  }
+  const keyEvent = () =>
+    ({
+      key: 'Backspace',
+      preventDefault: vi.fn(),
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }) as unknown as KeyboardEvent
+
+  afterEach(() => {
+    delete (window.core!.shell as any).getShellActionsGetter
+  })
+
+  it('returns to the shell when the tool has no active Backspace action', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.tools.setActiveTool('com.nuxy.reminders')
+    const spy = vi.spyOn(ctrl, 'returnToShell').mockImplementation(() => {})
+    ;(window.core!.shell as any).getShellActionsGetter = () => () => [
+      { key: 'Backspace', label: 'x', handler: vi.fn(), activeOn: () => false },
+    ]
+    ctrl.handleOmniKeyDown(keyEvent())
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves Backspace to the tool when it has an active Backspace action', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.tools.setActiveTool('com.nuxy.reminders')
+    const spy = vi.spyOn(ctrl, 'returnToShell').mockImplementation(() => {})
+    ;(window.core!.shell as any).getShellActionsGetter = () => () => [
+      { key: 'Backspace', label: 'x', handler: vi.fn(), activeOn: () => true },
+    ]
+    ctrl.handleOmniKeyDown(keyEvent())
+    expect(spy).not.toHaveBeenCalled()
+  })
+})
+
+describe('ShellController openToolFromApi (core.shell.openTool)', () => {
+  const pkgTool = {
+    id: 'com.nuxy.packages',
+    manifest: { id: 'com.nuxy.packages', name: 'Packages', version: '1.0.0', type: 'tool' },
+  }
+
+  it('opens a known tool with the query as omnibar text', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([pkgTool] as never[])
+    ctrl.openToolFromApi('com.nuxy.packages', 'evolution-data-server python-gobject')
+    expect(ctrl.state.activeTool).toBe('com.nuxy.packages')
+    expect(ctrl.state.query).toBe('evolution-data-server python-gobject')
+  })
+
+  it('ignores unknown tool ids', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([pkgTool] as never[])
+    ctrl.openToolFromApi('com.nuxy.nope', 'x')
+    expect(ctrl.state.activeTool).toBeNull()
+  })
+
+  it('binds itself to core.shell.bindOpenTool on connect', () => {
+    let bound: ((id: string, q: string) => void) | null = null
+    ;(window.core!.shell as any).bindOpenTool = vi.fn((h) => {
+      bound = h
+      return () => {}
+    })
+    const ctrl = new ShellController(() => {})
+    const spy = vi.spyOn(ctrl, 'openToolFromApi').mockImplementation(() => {})
+    ;(ctrl as any)._bindOpenTool()
+    bound!('com.nuxy.packages', 'q')
+    expect(spy).toHaveBeenCalledWith('com.nuxy.packages', 'q')
+    delete (window.core!.shell as any).bindOpenTool
+  })
+})
+
+describe('ShellController provider item routing', () => {
+  it('routes execute to the provider id when the item id differs', async () => {
+    vi.mocked(window.core!.ipc.invoke).mockResolvedValue({ success: true, data: {} })
+    const ctrl = new ShellController(() => {})
+    await ctrl.handleItemClick({
+      id: 'qs-toggle-wifi',
+      providerId: 'com.nuxy.quick-settings',
+      title: 'Wi-Fi off',
+      execute: { channel: 'qs:apply', payload: { id: 'wifi' } },
+    })
+    expect(window.core!.ipc.invoke).toHaveBeenLastCalledWith(
+      'com.nuxy.quick-settings',
+      'qs:apply',
+      { id: 'wifi' },
+      { callerExtId: 'com.nuxy.shell' }
+    )
+  })
+
+  const clockTool = {
+    id: 'com.nuxy.world-clock',
+    manifest: { id: 'com.nuxy.world-clock', name: 'World Clock', version: '1.0.0', type: 'tool' },
+  }
+
+  it('openItemTool opens the provider tool with toolQuery', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([clockTool] as never[])
+    expect(
+      ctrl.openItemTool({
+        id: 'tokyo',
+        providerId: 'com.nuxy.world-clock',
+        title: 'Tokyo',
+        toolQuery: 'Tokyo',
+      })
+    ).toBe(true)
+    expect(ctrl.state.activeTool).toBe('com.nuxy.world-clock')
+    expect(ctrl.state.query).toBe('Tokyo')
+  })
+
+  it('openItemTool prefers item.openTool over the provider id', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([clockTool] as never[])
+    ctrl.openItemTool({
+      id: 'x',
+      providerId: 'com.nuxy.other',
+      openTool: 'com.nuxy.world-clock',
+      title: 'x',
+    })
+    expect(ctrl.state.activeTool).toBe('com.nuxy.world-clock')
+  })
+
+  it('openItemTool returns false when the provider has no tool', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([clockTool] as never[])
+    expect(ctrl.openItemTool({ id: 'x', providerId: 'com.nuxy.calculator-less', title: 'x' })).toBe(
+      false
+    )
+    expect(ctrl.state.activeTool).toBeNull()
+  })
+
+  it('Shift+Enter on a provider item opens its tool instead of executing', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([clockTool] as never[])
+    ;(ctrl.providers as any)._providerStates = {
+      'com.nuxy.world-clock': {
+        loading: false,
+        type: 'result',
+        name: 'World Clock',
+        items: [
+          { id: 'tokyo', providerId: 'com.nuxy.world-clock', title: 'Tokyo', value: '09:00' },
+        ],
+      },
+    }
+    ctrl.store.setState({ savedQuery: 'time tokyo', query: 'time tokyo', selectedIndex: 0 })
+    ctrl.providers.recompute(ctrl.tools.tools, 'time tokyo', [], {})
+    const clickSpy = vi.spyOn(ctrl, 'handleItemClick').mockResolvedValue(undefined)
+    const openSpy = vi.spyOn(ctrl, 'openItemTool')
+    const event = {
+      key: 'Enter',
+      shiftKey: true,
+      preventDefault: vi.fn(),
+    } as unknown as KeyboardEvent
+    ctrl.handleOmniKeyDown(event)
+    expect(clickSpy).not.toHaveBeenCalled()
+    expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'tokyo' }))
+    expect(ctrl.state.activeTool).toBe('com.nuxy.world-clock')
   })
 })

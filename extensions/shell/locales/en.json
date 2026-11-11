@@ -12,7 +12,12 @@
   },
   "sections": {
     "tools": "Tools",
-    "actions": "Tool actions"
+    "actions": "Tool actions",
+    "pinned": "★ Pinned",
+    "recent": "Recent",
+    "categories": "Categories",
+    "attachment": "Attachment",
+    "image": "Image"
   },
   "footer": {
     "extensionsLoaded": "{count} extensions loaded",
@@ -26,13 +31,15 @@
     "uikit__other": "{count} ui kits",
     "pressToRun": "Press",
     "toRun": "to run",
-    "toActions": "to actions"
+    "toActions": "to actions",
+    "toOpenTool": "to open in tool"
   },
   "loading": "Loading…",
   "commandPalette": {
     "searchPlaceholder": "Search commands...",
     "noActions": "No actions available.",
-    "openSettings": "Open settings"
+    "openSettings": "Open settings",
+    "back": "Back"
   },
   "keyboard": {
     "focusTabs": "Focus tabs",
@@ -40,5 +47,46 @@
     "selectConfirm": "Select / confirm",
     "navigate": "Navigate",
     "select": "Select"
+  },
+  "categories": {
+    "system": "System",
+    "productivity": "Productivity",
+    "media": "Media",
+    "ai": "AI",
+    "developer": "Developer",
+    "search": "Search",
+    "utilities": "Utilities"
+  },
+  "home": {
+    "more": "+{count}",
+    "hiddenTag": "hidden",
+    "actions": {
+      "pin": "Pin to home",
+      "unpin": "Unpin",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "hide": "Hide from home",
+      "unhide": "Show on home"
+    }
+  },
+  "settings": {
+    "homeGlance": {
+      "label": "Glance row",
+      "description": "Show a compact line (time, weather, next event…) at the top of the home page from providers that support it."
+    },
+    "showHiddenTools": {
+      "label": "Show hidden tools",
+      "description": "List tools you hid from the home page (Ctrl+K → Hide from home), dimmed."
+    }
+  },
+  "attachments": {
+    "useAsAttachment": "Use as attachment",
+    "placeholder": "Ask something about the image…",
+    "errors": {
+      "tooLarge": "Image is larger than 20 MB",
+      "unsupported": "Unsupported image format",
+      "notFound": "Image file not found",
+      "failed": "Could not attach the image"
+    }
   }
 }

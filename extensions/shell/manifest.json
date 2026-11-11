@@ -31,7 +31,8 @@
   },
   "entry": {
     "backend": "backend.ts",
-    "frontend": "frontend.ts"
+    "frontend": "frontend.ts",
+    "settings": "settings.json"
   },
   "locales": {
     "default": "en",

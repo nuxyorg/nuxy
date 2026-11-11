@@ -1,4 +1,14 @@
+import type { QueryAttachment } from '@nuxyorg/core'
 import type { Tool, ListItem, ProviderState, Provider, UsageStats } from '../types.ts'
+import { buildHomeSections, toolListItem, type HomeOptions } from './home-sections.ts'
+import { ATTACH_PATH_ITEM_ID, acceptsAttachments, imagePathFromQuery } from './attachments.ts'
+
+/** Omnibar attachment state for `buildOmnibarSections`. */
+export interface AttachmentOptions {
+  attachments: QueryAttachment[]
+  /** Title of the "Use as attachment" row (translated by the caller). */
+  useAsAttachmentLabel?: string
+}
 
 export interface OmnibarSection {
   id: string
@@ -7,6 +17,8 @@ export interface OmnibarSection {
   labelKey?: string
   items: ListItem[]
   loading?: boolean
+  /** Home-page section (glance, pinned, recent, categories): rendered in the tools zone. */
+  home?: boolean
 }
 
 export interface OmnibarSectionsResult {
@@ -24,20 +36,18 @@ function affinityScore(toolId: string, query: string, usageStats: UsageStats): n
   return entry.queries.filter((q) => q.startsWith(query) || query.startsWith(q)).length
 }
 
+/** Small ranking nudges for typed results: pinned beats recent, both lose to real affinity. */
+const PINNED_BOOST = 1
+const RECENT_BOOST = 0.5
+
 function filterTools(
   tools: Tool[],
   savedQuery: string,
   recentToolIds: string[],
-  usageStats: UsageStats = {}
+  usageStats: UsageStats = {},
+  home?: HomeOptions
 ): ListItem[] {
-  const toolItems: ListItem[] = tools.map((t) => ({
-    id: t.id,
-    title: t.manifest.name,
-    subtitle: (t.manifest as { id?: string }).id || 'Tool',
-    icon: t.manifest.icon,
-    isTool: true,
-    value: t.manifest.name,
-  }))
+  const toolItems: ListItem[] = tools.map(toolListItem)
 
   if (savedQuery.trim().length > 0) {
     const filtered = toolItems.filter(
@@ -45,8 +55,16 @@ function filterTools(
         item.title.toLowerCase().includes(savedQuery.toLowerCase()) ||
         item.id.toLowerCase().includes(savedQuery.toLowerCase())
     )
-    if (Object.keys(usageStats).length > 0) {
-      const lq = savedQuery.trim().toLowerCase()
+    const lq = savedQuery.trim().toLowerCase()
+    if (home) {
+      const pinnedSet = new Set(home.pinned)
+      const recentSet = new Set(recentToolIds)
+      const score = (id: string) =>
+        affinityScore(id, lq, usageStats) +
+        (pinnedSet.has(id) ? PINNED_BOOST : 0) +
+        (recentSet.has(id) ? RECENT_BOOST : 0)
+      filtered.sort((a, b) => score(b.id) - score(a.id))
+    } else if (Object.keys(usageStats).length > 0) {
       filtered.sort(
         (a, b) => affinityScore(b.id, lq, usageStats) - affinityScore(a.id, lq, usageStats)
       )
@@ -67,8 +85,23 @@ function filterTools(
 }
 
 function itemDedupeKey(item: ListItem): string {
-  if (item.execute) return `execute:${item.id}:${item.execute.channel}`
+  if (item.execute) {
+    const payload = item.execute.payload === undefined ? '' : JSON.stringify(item.execute.payload)
+    return `execute:${item.providerId ?? item.id}:${item.id}:${item.execute.channel}:${payload}`
+  }
   return item.id
+}
+
+/** Whether a provider item renders as a card (top zone) given its provider's type. */
+function isCardItem(item: ListItem, type: ProviderState['type']): boolean {
+  if (item.display === 'card') return true
+  if (item.display === 'row') return false
+  return type === 'result' || type === 'compare'
+}
+
+/** Stamps the producing provider's id so execute / Shift+Enter can route to it. */
+function withProviderId(item: ListItem, providerId: string): ListItem {
+  return item.providerId ? item : { ...item, providerId }
 }
 
 function dedupeItems(items: ListItem[], seenKeys: Set<string>): ListItem[] {
@@ -82,23 +115,73 @@ function dedupeItems(items: ListItem[], seenKeys: Set<string>): ListItem[] {
   return out
 }
 
+const NEUTRAL_CONFIDENCE = 0.5
+
+function confidenceOf(item: ListItem): number {
+  const c = item.confidence
+  if (typeof c !== 'number' || Number.isNaN(c)) return NEUTRAL_CONFIDENCE
+  return Math.min(1, Math.max(0, c))
+}
+
+/** Stable in-place sort, highest confidence first; ties keep provider order. */
+function sortByConfidence(items: ListItem[]): void {
+  items.sort((a, b) => confidenceOf(b) - confidenceOf(a))
+}
+
 export function buildOmnibarSections(
   tools: Tool[],
   savedQuery: string,
   providerStates: Record<string, ProviderState>,
   recentToolIds: string[],
   providers: Provider[] = [],
-  usageStats: UsageStats = {}
+  usageStats: UsageStats = {},
+  home?: HomeOptions,
+  attachmentOptions?: AttachmentOptions
 ): OmnibarSectionsResult {
   const sections: OmnibarSection[] = []
   const seenKeys = new Set<string>()
+  const attachments = attachmentOptions?.attachments ?? []
+  const attachMode = attachments.length > 0
 
-  const filteredTools = dedupeItems(
-    filterTools(tools, savedQuery, recentToolIds, usageStats),
-    seenKeys
-  )
-  if (filteredTools.length > 0) {
-    sections.push({ id: 'tools', label: 'Tools', labelKey: 'sections.tools', items: filteredTools })
+  if (attachMode) {
+    // An attachment narrows the omnibar to the providers that accept it: no tools, no home.
+  } else if (home && savedQuery.trim().length === 0) {
+    // Home rows may list a tool twice (pinned + its category), so no dedupe here.
+    sections.push(...buildHomeSections(tools, recentToolIds, home))
+  } else {
+    const filteredTools = dedupeItems(
+      filterTools(tools, savedQuery, recentToolIds, usageStats, home),
+      seenKeys
+    )
+    if (filteredTools.length > 0) {
+      sections.push({
+        id: 'tools',
+        label: 'Tools',
+        labelKey: 'sections.tools',
+        items: filteredTools,
+      })
+    }
+  }
+
+  if (!attachMode && attachmentOptions) {
+    const imagePath = imagePathFromQuery(savedQuery)
+    if (imagePath) {
+      sections.unshift({
+        id: 'attach',
+        label: 'Attachment',
+        labelKey: 'sections.attachment',
+        items: [
+          {
+            id: ATTACH_PATH_ITEM_ID,
+            kind: 'attach',
+            title: attachmentOptions.useAsAttachmentLabel ?? 'Use as attachment',
+            subtitle: imagePath,
+            icon: 'image',
+            value: imagePath,
+          },
+        ],
+      })
+    }
   }
 
   const providerOrder =
@@ -107,10 +190,18 @@ export function buildOmnibarSections(
 
   for (const provId of providerOrder) {
     const state = providerStates[provId]
-    if (!state || state.type !== 'list') continue
+    if (!state) continue
+    const rowItems = (state.items ?? [])
+      .filter((item) => !isCardItem(item, state.type))
+      .map((item) => withProviderId(item, provId))
+    // Result/compare providers only contribute explicit `display: 'row'` items here.
+    if (state.type !== 'list' && rowItems.length === 0) continue
+    const rowsLoading = state.type === 'list' && state.loading
 
     const provider = providers.find((p) => p.id === provId)
-    if (savedQuery.trim().length === 0 && provider?.manifest?.providerGroup) continue
+    if (attachMode) {
+      if (provider && !acceptsAttachments(provider, attachments)) continue
+    } else if (savedQuery.trim().length === 0 && provider?.manifest?.providerGroup) continue
 
     const groupKey = provider?.manifest?.providerGroup
     const sectionKey = groupKey || provId
@@ -118,10 +209,10 @@ export function buildOmnibarSections(
       ? (provider?.manifest?.providerGroupLabel ?? DEFAULT_GROUP_LABELS[groupKey] ?? groupKey)
       : state.name
 
-    const hasItems = Boolean(state.items && state.items.length > 0)
-    if (!state.loading && !hasItems) continue
+    const hasItems = rowItems.length > 0
+    if (!rowsLoading && !hasItems) continue
 
-    const items = hasItems ? dedupeItems(state.items!, seenKeys) : []
+    const items = hasItems ? dedupeItems(rowItems, seenKeys) : []
 
     let section = sectionByKey.get(sectionKey)
     if (!section) {
@@ -136,9 +227,11 @@ export function buildOmnibarSections(
       sections.push(section)
     }
 
-    if (state.loading) section.loading = true
+    if (rowsLoading) section.loading = true
     section.items.push(...items)
   }
+
+  for (const section of sectionByKey.values()) sortByConfidence(section.items)
 
   const flatItems = sections.flatMap((s) => s.items)
   return { sections, flatItems }
@@ -155,34 +248,67 @@ export function buildListResults(
     .flatItems
 }
 
+/** One provider's cards in the top results zone. */
+export interface ProviderCardGroup {
+  id: string
+  name: string
+  /** Card style: compare cards for compare providers, result cards otherwise. */
+  type: 'result' | 'compare'
+  loading: boolean
+  items: ListItem[]
+}
+
+/**
+ * Card groups in UI order. Result/compare providers contribute their items
+ * (minus `display: 'row'`), any provider contributes `display: 'card'` items.
+ * A result/compare provider that is still loading with no items yields an
+ * empty group (skeleton).
+ */
+export function buildProviderCardGroups(
+  providerStates: Record<string, ProviderState>,
+  providers: Provider[] = []
+): ProviderCardGroup[] {
+  const order = providers.length > 0 ? providers.map((p) => p.id) : Object.keys(providerStates)
+  const groups: ProviderCardGroup[] = []
+
+  for (const provId of order) {
+    const state = providerStates[provId]
+    if (!state) continue
+    const cardProvider = state.type === 'result' || state.type === 'compare'
+    const type: ProviderCardGroup['type'] = state.type === 'compare' ? 'compare' : 'result'
+    const items: ListItem[] = []
+    for (const item of state.items ?? []) {
+      if (!isCardItem(item, state.type)) continue
+      if (type === 'compare') {
+        const meta = (item as ListItem & { meta?: { left?: unknown; right?: unknown } }).meta
+        if (!meta?.left || !meta?.right) continue
+      }
+      items.push({
+        ...withProviderId(item, provId),
+        value: item.value != null ? String(item.value) : item.value,
+        isProviderCard: true,
+      })
+    }
+    const showSkeleton = cardProvider && state.loading && (state.items?.length ?? 0) === 0
+    if (items.length === 0 && !showSkeleton) continue
+    groups.push({
+      id: provId,
+      name: state.name,
+      type,
+      loading: cardProvider && state.loading,
+      items,
+    })
+  }
+
+  return groups
+}
+
 /** Result/compare provider cards in the top results zone (UI order). */
 export function buildProviderCardItems(
   providerStates: Record<string, ProviderState>,
   providers: Provider[] = []
 ): ListItem[] {
-  const order = providers.length > 0 ? providers.map((p) => p.id) : Object.keys(providerStates)
-  const items: ListItem[] = []
-
-  for (const provId of order) {
-    const state = providerStates[provId]
-    if (!state) continue
-    if (state.type !== 'result' && state.type !== 'compare') continue
-    if (!state.items?.length) continue
-
-    for (const item of state.items) {
-      if (state.type === 'compare') {
-        const meta = (item as ListItem & { meta?: { left?: unknown; right?: unknown } }).meta
-        if (!meta?.left || !meta?.right) continue
-      }
-      items.push({
-        ...item,
-        value: item.value != null ? String(item.value) : item.value,
-        isProviderCard: true,
-      })
-    }
-  }
-
-  return items
+  return buildProviderCardGroups(providerStates, providers).flatMap((g) => g.items)
 }
 
 /** Flat navigable list matching on-screen order: cards, then tools, then list providers. */

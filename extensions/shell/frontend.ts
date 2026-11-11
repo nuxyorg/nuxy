@@ -17,8 +17,11 @@ import './nuxy-shell-omni-bar.ts'
 import './nuxy-command-palette.ts'
 import type { ShellAction } from '@nuxyorg/core'
 import { isShellActionClickable } from '@nuxyorg/core'
-import type { HoldProgress, ProviderState } from './types.ts'
+import type { HoldProgress, Provider, ProviderState } from './types.ts'
+import { renderGlanceRow, renderListRow } from './home-rows.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
+import { buildProviderCardGroups } from './utils/list-results.ts'
+import { syncToolAttachments } from './utils/attachments.ts'
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
   if (!holdProgress || action.trigger !== 'hold') return false
@@ -114,7 +117,7 @@ export class NuxyShellViewElement extends LitElement {
       background-color: var(--bg-base);
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
-      border-radius: calc(var(--radius-xl) - 2px);
+      border-radius: max(0px, calc(var(--radius-xl) - var(--shell-frame-width, 1px)));
       z-index: 1;
     }
 
@@ -217,6 +220,48 @@ export class NuxyShellViewElement extends LitElement {
       justify-content: space-between;
     }
 
+    .nuxy-shell-glance {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1);
+      margin: var(--space-2) var(--space-2) 0;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-size: var(--font-sm);
+      color: var(--syntax-variable);
+      cursor: pointer;
+    }
+
+    .nuxy-shell-glance[data-active] {
+      background-color: var(--highlight-bg, var(--syntax-comment));
+      border-color: var(--highlight-border, transparent);
+    }
+
+    .nuxy-shell-glance__sep {
+      opacity: 0.5;
+    }
+
+    .nuxy-shell-glance__segment {
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+
+    .nuxy-shell-glance__segment:hover,
+    .nuxy-shell-glance[data-active] .nuxy-shell-glance__segment[data-current] {
+      background-color: var(--syntax-comment);
+      color: var(--syntax-keyword, inherit);
+    }
+
+    .nuxy-shell-row--indent {
+      padding-left: calc(var(--space-5) + var(--space-6));
+    }
+
+    .nuxy-shell-row--hidden {
+      opacity: 0.55;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .nuxy-shell-tool-loading {
         animation: none;
@@ -233,15 +278,17 @@ export class NuxyShellViewElement extends LitElement {
       })
     | null = null
   private lastActiveTool: string | null = null
+  private _autoSizeObserver: MutationObserver | null = null
+  private _autoSizeRaf: number | null = null
   private _inputEl: HTMLInputElement | null = null
   private _didInitialPosition = false
   private readonly _shellRef = createRef<HTMLElement>()
 
   @queryDecorator('nuxy-shell-omni-bar')
-  private omniBarEl!: HTMLElement & { nativeInput?: HTMLInputElement }
+  declare private omniBarEl: HTMLElement & { nativeInput?: HTMLInputElement }
 
   @queryDecorator('nuxy-command-palette')
-  private commandPaletteEl!: (HTMLElement & { nativeInput?: HTMLInputElement | null }) | null
+  declare private commandPaletteEl: (HTMLElement & { nativeInput?: HTMLInputElement | null }) | null
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -252,10 +299,47 @@ export class NuxyShellViewElement extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this._unobserveToolContent()
     this.controller?.disconnect()
     this.controller = null
     this._inputEl = null
     this._didInitialPosition = false
+  }
+
+  /**
+   * Re-fits auto-sized tools (`behavior.windowSize`) whenever their DOM changes —
+   * first render after the frontend loads, filtering, async results. Batched per frame.
+   */
+  private _observeToolContent(host: HTMLElement): void {
+    this._unobserveToolContent()
+    if (this.controller) this.controller.refs.toolHost = host
+    if (typeof MutationObserver === 'undefined') return
+    const schedule = (): void => {
+      // The tool element mounts asynchronously; hand it the omnibar attachments once it exists.
+      if (this.controller) syncToolAttachments(host, this.controller.toolAttachments)
+      if (this._autoSizeRaf !== null) return
+      this._autoSizeRaf = requestAnimationFrame(() => {
+        this._autoSizeRaf = null
+        this.controller?.syncToolAutoSize()
+      })
+    }
+    this._autoSizeObserver = new MutationObserver(schedule)
+    this._autoSizeObserver.observe(host, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+    schedule()
+  }
+
+  private _unobserveToolContent(): void {
+    if (this.controller) this.controller.refs.toolHost = null
+    this._autoSizeObserver?.disconnect()
+    this._autoSizeObserver = null
+    if (this._autoSizeRaf !== null) {
+      cancelAnimationFrame(this._autoSizeRaf)
+      this._autoSizeRaf = null
+    }
   }
 
   protected updated(): void {
@@ -310,6 +394,11 @@ export class NuxyShellViewElement extends LitElement {
         ?static=${!showOmniBar}
         ?disabled=${!showOmniBar}
         ?loading=${isLoading}
+        .attachments=${ctrl.state.attachments}
+        .attachmentSelected=${ctrl.state.attachmentSelected}
+        @paste=${(e: ClipboardEvent) => ctrl.handlePaste(e)}
+        @dragover=${(e: DragEvent) => ctrl.handleDragOver(e)}
+        @drop=${(e: DragEvent) => ctrl.handleDrop(e)}
         @mousedown=${(e: MouseEvent) => ctrl.handleDragMouseDown(e)}
         @click=${() => showOmniBar && ctrl.refs.input?.focus()}
         @nuxy-omni-input=${(e: CustomEvent<{ value: string }>) => {
@@ -351,26 +440,20 @@ export class NuxyShellViewElement extends LitElement {
     providerStates: Record<string, ProviderState>,
     copiedId: string | null,
     selectedIndex: number,
-    providers: { id: string }[],
+    providers: Provider[],
     cardStartIndex = 0
   ) {
     const ctrl = this.controller
     if (!ctrl) return nothing
-    const providerOrder =
-      providers.length > 0 ? providers.map((p) => p.id) : Object.keys(providerStates)
     let flatIndex = cardStartIndex
 
     return html`
-      ${providerOrder.map((id) => {
-        const state = providerStates[id]
-        if (!state || (state.type !== 'result' && state.type !== 'compare')) return nothing
-
-        if (!state.items || state.items.length === 0) {
-          if (!state.loading) return nothing
-          const skeletonHeight = state.type === 'compare' ? 70 : 52
+      ${buildProviderCardGroups(providerStates, providers).map((group) => {
+        if (group.items.length === 0) {
+          const skeletonHeight = group.type === 'compare' ? 70 : 52
           return html`
             <section class="nuxy-shell-results-section">
-              ${this.renderSectionHeader(state.name, true)}
+              ${this.renderSectionHeader(group.name, true)}
               <div class="nuxy-shell-results-section__skeletons">
                 <nuxy-skeleton height=${skeletonHeight}></nuxy-skeleton>
               </div>
@@ -378,12 +461,12 @@ export class NuxyShellViewElement extends LitElement {
           `
         }
 
-        if (state.type === 'result') {
+        if (group.type === 'result') {
           return html`
             <section class="nuxy-shell-results-section">
-              ${this.renderSectionHeader(state.name, state.loading)}
+              ${this.renderSectionHeader(group.name, group.loading)}
               <div class="nuxy-shell-results-section__body">
-                ${state.items.map((item) => {
+                ${group.items.map((item) => {
                   const currentIndex = flatIndex++
                   const active = currentIndex === selectedIndex
                   return html`
@@ -391,13 +474,16 @@ export class NuxyShellViewElement extends LitElement {
                       item-id=${item.id}
                       title=${item.title}
                       value=${item.value || nothing}
-                      provider-name=${state.name}
+                      icon=${item.icon || nothing}
+                      provider-name=${group.name}
+                      ?actionable=${Boolean(item.execute)}
                       ?copied=${copiedId === item.id}
                       ?data-active=${active}
                       role="option"
                       aria-selected=${active ? 'true' : 'false'}
                       @nuxy-result-card-copy=${(e: CustomEvent<{ id: string }>) =>
                         ctrl.handleCopy(e.detail.id)}
+                      @nuxy-result-card-activate=${() => void ctrl.handleItemClick(item)}
                     ></nuxy-result-card>
                   `
                 })}
@@ -408,11 +494,10 @@ export class NuxyShellViewElement extends LitElement {
 
         return html`
           <section class="nuxy-shell-results-section">
-            ${this.renderSectionHeader(state.name, state.loading)}
+            ${this.renderSectionHeader(group.name, group.loading)}
             <div class="nuxy-shell-results-section__body">
-              ${state.items.map((item) => {
+              ${group.items.map((item) => {
                 const meta = (item as ResultItem).meta
-                if (!meta?.left || !meta?.right) return nothing
                 const currentIndex = flatIndex++
                 const active = currentIndex === selectedIndex
                 return html`
@@ -447,29 +532,24 @@ export class NuxyShellViewElement extends LitElement {
     const renderedSections = sections.map((section) => {
       if (section.items.length === 0 && !section.loading) return nothing
 
+      if (section.id === 'glance') {
+        const glanceIndex = flatIndex++
+        return renderGlanceRow(section.items[0], {
+          active: glanceIndex === selectedIndex,
+          currentSegment: this.controller?.glanceIndex ?? 0,
+          onSegment: (seg) => void this.controller?.runGlanceSegment(seg),
+        })
+      }
+
       const sectionStart = flatIndex
 
       const listItems = section.items.map((item) => {
         const currentIndex = flatIndex++
-        const active = currentIndex === selectedIndex
-        return html`
-          <nuxy-list-item
-            .active=${active}
-            role="option"
-            aria-selected=${active ? 'true' : 'false'}
-            @click=${() => this.controller?.handleItemClick(item)}
-          >
-            ${item.icon
-              ? html`<nuxy-icon name=${item.icon} size="16" style="flex-shrink:0"></nuxy-icon>`
-              : nothing}
-            <nuxy-list-item-body>
-              <nuxy-list-item-text>${item.title}</nuxy-list-item-text>
-              ${item.subtitle
-                ? html`<nuxy-list-item-meta>${item.subtitle}</nuxy-list-item-meta>`
-                : nothing}
-            </nuxy-list-item-body>
-          </nuxy-list-item>
-        `
+        return renderListRow(item, {
+          active: currentIndex === selectedIndex,
+          hiddenLabel: this.controller?.t.t('home.hiddenTag') || 'hidden',
+          onClick: (it) => void this.controller?.handleItemClick(it),
+        })
       })
 
       const sectionEnd = flatIndex
@@ -516,10 +596,7 @@ export class NuxyShellViewElement extends LitElement {
   }
 
   private hasVisibleProviderResults(providerStates: Record<string, ProviderState>): boolean {
-    return Object.values(providerStates).some((state) => {
-      if (state.type === 'list') return false
-      return state.loading || Boolean(state.items?.length)
-    })
+    return buildProviderCardGroups(providerStates).length > 0
   }
 
   private renderResultsPanel(
@@ -533,8 +610,10 @@ export class NuxyShellViewElement extends LitElement {
     if (!ctrl) return nothing
 
     const hasProviderContent = this.hasVisibleProviderResults(providerStates)
-    const toolSections = sections.filter((section) => section.id === 'tools')
-    const listProviderSections = sections.filter((section) => section.id !== 'tools')
+    const isToolZone = (section: OmnibarSection) =>
+      section.id === 'tools' || section.id === 'attach' || Boolean(section.home)
+    const toolSections = sections.filter(isToolZone)
+    const listProviderSections = sections.filter((section) => !isToolZone(section))
     const hasToolsContent = toolSections.some((section) => section.items.length > 0)
     const hasListProviderContent =
       listProviderSections.some((section) => section.items.length > 0 || section.loading) ||
@@ -682,6 +761,22 @@ export class NuxyShellViewElement extends LitElement {
                 <span>${t('footer.pressToRun')}</span>
                 <nuxy-kbd keys="↵"></nuxy-kbd>
                 <span>${t('footer.toRun')}</span>
+                ${ctrl.itemToolId(navigableResults[selectedIndex])
+                  ? html`
+                      <nuxy-shortcut-sep></nuxy-shortcut-sep>
+                      <nuxy-kbd keys="⇧"></nuxy-kbd>
+                      <nuxy-kbd keys="↵"></nuxy-kbd>
+                      <span>${t('footer.toOpenTool')}</span>
+                    `
+                  : nothing}
+                ${toolActions.length > 0
+                  ? html`
+                      <nuxy-shortcut-sep></nuxy-shortcut-sep>
+                      <nuxy-kbd keys="Ctrl"></nuxy-kbd>
+                      <nuxy-kbd keys="K"></nuxy-kbd>
+                      <span>${t('footer.toActions')}</span>
+                    `
+                  : nothing}
               `
             : toolActions.length > 0
               ? html`
@@ -713,13 +808,16 @@ export class NuxyShellViewElement extends LitElement {
         const newHost = createToolHost(ctrl)
         this.toolHostEl = newHost
         this.lastActiveTool = s.activeTool
+        this._observeToolContent(newHost)
       } else if (this.toolHostEl) {
         this.toolHostEl.extensionId = s.activeTool
         this.toolHostEl.query = s.query
         this.toolHostEl.committedQuery = s.deeplinkPath ?? s.savedQuery
       }
+      syncToolAttachments(this.toolHostEl, ctrl.toolAttachments)
       toolHostEl = this.toolHostEl
     } else {
+      if (this.toolHostEl) this._unobserveToolContent()
       this.lastActiveTool = null
       this.toolHostEl = null
     }

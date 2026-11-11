@@ -7,7 +7,9 @@ import {
   property,
   query as queryDecorator,
   type TemplateResult,
+  type QueryAttachment,
 } from '@nuxyorg/core'
+import { renderAttachmentChips } from './attachment-chips.ts'
 
 @customElement('nuxy-shell-omni-bar')
 export class NuxyShellOmniBarElement extends LitElement {
@@ -32,7 +34,7 @@ export class NuxyShellOmniBarElement extends LitElement {
 
     .nuxy-shell-omni-bar__icon {
       display: flex;
-      color: var(--syntax-comment);
+      color: var(--omnibar-icon, var(--syntax-comment));
       flex-shrink: 0;
       z-index: var(--z-1);
     }
@@ -48,7 +50,7 @@ export class NuxyShellOmniBarElement extends LitElement {
 
     .nuxy-shell-omni-bar__tool-name {
       font-size: var(--font-body);
-      color: var(--syntax-operator);
+      color: var(--omnibar-accent, var(--syntax-operator));
       font-weight: 500;
       letter-spacing: 0.01em;
       flex-shrink: 0;
@@ -64,8 +66,18 @@ export class NuxyShellOmniBarElement extends LitElement {
       color: var(--syntax-variable);
       font-size: var(--font-body);
       font-family: inherit;
-      caret-color: var(--syntax-operator);
+      caret-color: var(--omnibar-accent, var(--syntax-operator));
       z-index: var(--z-1);
+    }
+
+    .nuxy-shell-omni-bar__input::selection {
+      background: var(--omnibar-selection, Highlight);
+      color: var(--omnibar-selection-text, HighlightText);
+    }
+
+    .nuxy-shell-omni-bar__input::-moz-selection {
+      background: var(--omnibar-selection, Highlight);
+      color: var(--omnibar-selection-text, HighlightText);
     }
 
     .nuxy-shell-omni-bar__input::placeholder {
@@ -74,6 +86,38 @@ export class NuxyShellOmniBarElement extends LitElement {
 
     .nuxy-shell-omni-bar__input:disabled {
       pointer-events: none;
+    }
+
+    .nuxy-shell-omni-bar__chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      flex-shrink: 0;
+      padding: 2px var(--space-2) 2px 2px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--syntax-comment);
+      color: var(--syntax-variable);
+      font-size: var(--font-sm);
+      z-index: var(--z-1);
+      cursor: default;
+    }
+
+    .nuxy-shell-omni-bar__chip[data-selected='true'] {
+      border-color: var(--omnibar-accent, var(--syntax-operator));
+      background: var(--highlight-bg, var(--syntax-comment));
+    }
+
+    .nuxy-shell-omni-bar__chip-thumb {
+      width: 24px;
+      height: 24px;
+      object-fit: cover;
+      border-radius: var(--radius-sm);
+      display: block;
+    }
+
+    .nuxy-shell-omni-bar__chip-label {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .nuxy-shell-omni-bar__portal {
@@ -118,6 +162,12 @@ export class NuxyShellOmniBarElement extends LitElement {
   declare disabled: boolean
   @property({ type: Boolean })
   declare loading: boolean
+  /** Attachment chips shown left of the input. */
+  @property({ attribute: false })
+  declare attachments: QueryAttachment[]
+  /** Highlights the last chip (Backspace on empty text). */
+  @property({ type: Boolean, attribute: false })
+  declare attachmentSelected: boolean
 
   @queryDecorator('input') private _inputEl!: HTMLInputElement | null
 
@@ -151,6 +201,7 @@ export class NuxyShellOmniBarElement extends LitElement {
             <span class="nuxy-shell-omni-bar__sep">›</span>
           `
         : nothing}
+      ${renderAttachmentChips(this.attachments ?? [], Boolean(this.attachmentSelected))}
       <input
         class="nuxy-shell-omni-bar__input"
         autofocus

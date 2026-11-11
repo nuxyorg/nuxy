@@ -12,7 +12,12 @@
   },
   "sections": {
     "tools": "Araçlar",
-    "actions": "Araç işlemleri"
+    "actions": "Araç işlemleri",
+    "pinned": "★ Sabitlenenler",
+    "recent": "Son kullanılanlar",
+    "categories": "Kategoriler",
+    "attachment": "Ek",
+    "image": "Görsel"
   },
   "footer": {
     "extensionsLoaded": "{count} uzantı yüklendi",
@@ -26,13 +31,15 @@
     "uikit__other": "{count} ui kit",
     "pressToRun": "Çalıştırmak için",
     "toRun": "tuşuna basın",
-    "toActions": "işlemler için"
+    "toActions": "işlemler için",
+    "toOpenTool": "araçta açmak için"
   },
   "loading": "Yükleniyor…",
   "commandPalette": {
     "searchPlaceholder": "Komut ara...",
     "noActions": "Kullanılabilir işlem yok.",
-    "openSettings": "Ayarları aç"
+    "openSettings": "Ayarları aç",
+    "back": "Geri"
   },
   "keyboard": {
     "focusTabs": "Sekmelere odaklan",
@@ -40,5 +47,46 @@
     "selectConfirm": "Seç / onayla",
     "navigate": "Gezin",
     "select": "Seç"
+  },
+  "categories": {
+    "system": "Sistem",
+    "productivity": "Verimlilik",
+    "media": "Medya",
+    "ai": "Yapay zekâ",
+    "developer": "Geliştirici",
+    "search": "Arama",
+    "utilities": "Araçlar"
+  },
+  "home": {
+    "more": "+{count}",
+    "hiddenTag": "gizli",
+    "actions": {
+      "pin": "Ana sayfaya sabitle",
+      "unpin": "Sabitlemeyi kaldır",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "hide": "Ana sayfada gizle",
+      "unhide": "Ana sayfada göster"
+    }
+  },
+  "settings": {
+    "homeGlance": {
+      "label": "Özet satırı",
+      "description": "Destekleyen sağlayıcılardan gelen kısa bir satırı (saat, hava durumu, sıradaki etkinlik…) ana sayfanın üstünde göster."
+    },
+    "showHiddenTools": {
+      "label": "Gizli araçları göster",
+      "description": "Ana sayfada gizlediğin araçları (Ctrl+K → Ana sayfada gizle) soluk olarak listele."
+    }
+  },
+  "attachments": {
+    "useAsAttachment": "Ek olarak kullan",
+    "placeholder": "Görsel hakkında bir şey sor…",
+    "errors": {
+      "tooLarge": "Görsel 20 MB'tan büyük",
+      "unsupported": "Desteklenmeyen görsel biçimi",
+      "notFound": "Görsel dosyası bulunamadı",
+      "failed": "Görsel eklenemedi"
+    }
   }
 }

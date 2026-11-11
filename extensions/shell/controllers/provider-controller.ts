@@ -1,12 +1,15 @@
-import type { ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
+import type { ProviderEvalPayload, ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import type { Provider, Tool, ProviderState, ListItem, UsageStats } from '../types.ts'
 import {
   buildOmnibarSections,
   buildNavigableResults,
   buildProviderCardItems,
+  type AttachmentOptions,
   type OmnibarSection,
 } from '../utils/list-results.ts'
+import type { HomeOptions } from '../utils/home-sections.ts'
+import { acceptsAttachments } from '../utils/attachments.ts'
 
 interface SyncOptions {
   /** When true, only non-action providers are evaluated (debounced list/search providers). */
@@ -26,6 +29,8 @@ export class ProviderController implements ReactiveController {
   private _debounceTimer: ReturnType<typeof setTimeout> | null = null
   private _loadingTimers: ReturnType<typeof setTimeout>[] = []
   private _actionLoadingTimers: ReturnType<typeof setTimeout>[] = []
+  private _homeOptions: (() => HomeOptions | undefined) | null = null
+  private _attachmentOptions: (() => AttachmentOptions) | null = null
 
   get providers(): Provider[] {
     return this._providers
@@ -55,8 +60,46 @@ export class ProviderController implements ReactiveController {
 
   hostConnected(): void {}
 
+  /**
+   * Supplies the home-page state (pinned/hidden/expanded/glance). When set, an
+   * empty query renders the grouped home sections instead of the flat tool list.
+   */
+  setHomeOptionsGetter(getter: (() => HomeOptions | undefined) | null): void {
+    this._homeOptions = getter
+  }
+
+  /**
+   * Supplies the omnibar attachments. While any is present only providers whose
+   * manifest `providerAccepts` covers it are evaluated (with `{ text, attachments }`,
+   * even for empty text) and the tool list is hidden.
+   */
+  setAttachmentsGetter(getter: (() => AttachmentOptions) | null): void {
+    this._attachmentOptions = getter
+  }
+
+  private _attachments() {
+    return this._attachmentOptions?.()?.attachments ?? []
+  }
+
+  /** Providers that may be evaluated for the current attachments (all when there are none). */
+  private _eligible(provider: Provider): boolean {
+    const attachments = this._attachments()
+    return attachments.length === 0 || acceptsAttachments(provider, attachments)
+  }
+
   setProviders(providers: Provider[]): void {
     this._providers = providers
+    this.host.requestUpdate()
+  }
+
+  /** Removes states of providers that are not eligible for the current attachments. */
+  private _dropIneligibleStates(): void {
+    const next: Record<string, ProviderState> = {}
+    for (const [id, state] of Object.entries(this._providerStates)) {
+      const provider = this._providers.find((p) => p.id === id)
+      if (provider && this._eligible(provider)) next[id] = state
+    }
+    this._providerStates = next
     this.host.requestUpdate()
   }
 
@@ -78,7 +121,9 @@ export class ProviderController implements ReactiveController {
       this._providerStates,
       recentToolIds,
       this._providers,
-      usageStats
+      usageStats,
+      this._homeOptions?.(),
+      this._attachmentOptions?.() ?? undefined
     )
     this._omnibarSections = sections
     this._listResults = flatItems
@@ -126,12 +171,15 @@ export class ProviderController implements ReactiveController {
     recentToolIds: string[],
     usageStats: UsageStats = {}
   ): void {
-    if (activeTool || query.trim().length === 0) {
+    const hasAttachments = this._attachments().length > 0
+    if (activeTool || (query.trim().length === 0 && !hasAttachments)) {
       this._clearActionProviderStates(tools, query, recentToolIds, usageStats)
       return
     }
 
-    const actionProviders = this._providers.filter((p) => this._isActionProvider(p))
+    const actionProviders = this._providers.filter(
+      (p) => this._isActionProvider(p) && this._eligible(p)
+    )
     if (actionProviders.length === 0) return
 
     this._actionLoadingTimers.forEach(clearTimeout)
@@ -181,20 +229,38 @@ export class ProviderController implements ReactiveController {
       this._loadingTimers = []
     }
 
-    if (activeTool || query.trim().length === 0) {
+    const hasAttachments = this._attachments().length > 0
+    if (activeTool || (query.trim().length === 0 && !hasAttachments)) {
       this.clearProviderStates()
       this.recompute(tools, query, recentToolIds, usageStats)
       return
     }
 
-    const targets = options.skipActionProviders
-      ? this._providers.filter((p) => !this._isActionProvider(p))
-      : this._providers
-    if (targets.length === 0) return
+    const targets = (
+      options.skipActionProviders
+        ? this._providers.filter((p) => !this._isActionProvider(p))
+        : this._providers
+    ).filter((p) => this._eligible(p))
+    if (targets.length === 0) {
+      if (hasAttachments) {
+        // Nothing (else) accepts the attachment: drop results of the text-only query —
+        // but keep accepting action providers' results when only list providers were synced.
+        if (options.skipActionProviders) this._dropIneligibleStates()
+        else this.clearProviderStates()
+        this.recompute(tools, query, recentToolIds, usageStats)
+      }
+      return
+    }
 
     const generation = ++this._queryGeneration
     this._debounceTimer = setTimeout(() => {
-      const nextStates = options.skipActionProviders ? { ...this._providerStates } : {}
+      const nextStates: Record<string, ProviderState> = {}
+      if (options.skipActionProviders) {
+        for (const [id, state] of Object.entries(this._providerStates)) {
+          const p = this._providers.find((x) => x.id === id)
+          if (!p || this._eligible(p)) nextStates[id] = state
+        }
+      }
       for (const provider of targets) {
         const type = (provider.manifest?.providerType as ProviderState['type']) || 'list'
         const name = provider.manifest?.name || provider.id
@@ -256,8 +322,14 @@ export class ProviderController implements ReactiveController {
     }, 150)
     loadingTimers.push(loadingTimer)
 
+    const attachments = this._attachments()
+    const payload: ProviderEvalPayload =
+      attachments.length > 0 && acceptsAttachments(provider, attachments)
+        ? { text: query, attachments }
+        : { text: query }
+
     window.core?.ipc
-      ?.invoke(provider.id, 'eval', { text: query })
+      ?.invoke(provider.id, 'eval', payload)
       .then((res: unknown) => {
         clearTimeout(loadingTimer)
         if (generation !== currentGeneration()) return

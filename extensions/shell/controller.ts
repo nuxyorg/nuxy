@@ -1,8 +1,10 @@
-import type { ShellBridgeSnapshot, ReactiveControllerHost } from '@nuxyorg/core'
-import { logCaughtError } from '@nuxyorg/core'
+/* cspell:ignore prefs unhides */
+import type { ShellBridgeSnapshot, ReactiveControllerHost, ToolWindowSize } from '@nuxyorg/core'
+import { flattenShellActions, logCaughtError } from '@nuxyorg/core'
 import { createStore, type Store, createTranslator, type Translator } from '@nuxyorg/extension-sdk'
 import { getZoom } from './utils/zoom.ts'
 import { resolveLayoutHeight, resolveLayoutWidth } from './utils.ts'
+import { measureNaturalSize, resolveToolWindowSize, type NaturalSize } from './utils/auto-size.ts'
 import { SHELL_EXT_ID } from './utils.ts'
 import { resolveHoldMs } from './hold-ms.ts'
 import { CommandPaletteController } from './controllers/command-palette-controller.ts'
@@ -37,6 +39,34 @@ import type {
 } from './types.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { resolveOmniBarPlaceholder as computeOmniBarPlaceholder } from './utils/omni-bar-placeholder.ts'
+import type { ExtensionCategory } from '@nuxyorg/core'
+import { toolCategory, type HomeOptions } from './utils/home-sections.ts'
+import {
+  DEFAULT_HOME_SETTINGS,
+  sanitizeHomePrefs,
+  type HomePrefs,
+  type HomeSettings,
+} from './utils/home-prefs.ts'
+import { buildHomePaletteActions } from './utils/home-palette.ts'
+import { collectGlance } from './utils/glance.ts'
+import type { IpcResult, QueryAttachment } from '@nuxyorg/core'
+import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENTS_SAVE_CHANNEL,
+  blobToDataUrl,
+  resolveDropAttachment,
+  resolvePasteAttachment,
+  type AttachSource,
+} from './utils/attachments.ts'
+
+const NO_ATTACHMENTS: QueryAttachment[] = []
+
+/** i18n keys for kernel `attachments:save` error codes. */
+const ATTACH_ERROR_KEYS: Record<string, string> = {
+  TOO_LARGE: 'attachments.errors.tooLarge',
+  UNSUPPORTED_IMAGE: 'attachments.errors.unsupported',
+  NOT_FOUND: 'attachments.errors.notFound',
+}
 
 export type { OmnibarSection }
 
@@ -47,6 +77,9 @@ const EMPTY_SNAPSHOT: ShellBridgeSnapshot = {
   footerPortal: null,
   searchPlaceholder: null,
 }
+
+/** Retry delay for auto-size measurement while a width transition is running. */
+const AUTO_SIZE_RETRY_MS = 120
 
 const DEFAULT_SETTINGS: ShellConfig = {
   windowWidth: 800,
@@ -86,6 +119,10 @@ export interface ShellCoreState {
   bridge: ShellBridgeSnapshot
   holdProgress: HoldProgress | null
   extensionSummary: ExtensionSummary | null
+  /** Omnibar attachments (pasted/dropped images); see QueryController. */
+  attachments: QueryAttachment[]
+  /** Last chip selected by Backspace on empty text. */
+  attachmentSelected: boolean
 }
 
 // Keep the old alias for any code that still reads ctrl.state
@@ -112,6 +149,8 @@ export interface ShellControllerRefs {
   input: HTMLInputElement | null
   commandPaletteInput: HTMLInputElement | null
   cfg: ShellConfig | null
+  /** Mounted `nuxy-tool-host`; its first child is the active tool element. */
+  toolHost?: HTMLElement | null
   hasDragged: boolean
   selectionSource: 'type' | 'nav'
 }
@@ -140,6 +179,17 @@ export class ShellController {
   private copiedTimer: ReturnType<typeof setTimeout> | null = null
   private initialLoadTimer: ReturnType<typeof setTimeout> | null = null
   private _queryDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  private _autoSizeRetryPending = false
+
+  // Home page state (see utils/home-sections.ts)
+  private _homePrefs: HomePrefs = { pinned: [], hidden: [] }
+  private _homeSettings: HomeSettings = { ...DEFAULT_HOME_SETTINGS }
+  /** Open category accordions; in-memory only, cleared on shell reset/Esc. */
+  private _expandedCategories = new Set<string>()
+  private _glanceSegments: ListItem[] = []
+  private _glanceGeneration = 0
+  /** Active segment of the glance row (←/→ while it is selected). */
+  private _glanceIndex = 0
 
   constructor(private onUpdate: () => void) {
     this._host = {
@@ -157,6 +207,19 @@ export class ShellController {
     this.tools = new ToolController(this._host, {
       onToolChange: (toolId) => {
         const manifest = toolId ? this.tools.tools.find((t) => t.id === toolId)?.manifest : null
+        // Any path that leaves an auto-sized tool (returnToShell, shell-reset, tool switch)
+        // must drop its size so layout and centering fall back to windowWidth/MaxHeight.
+        if (!manifest?.behavior?.windowSize && this.win.toolSize) {
+          this.win.setToolSize(null)
+          // A leftover height spring would pin layout/centering to the tool's height.
+          if (toolId === null) {
+            this.win.cancelHeightAnimation()
+            this.win.cancelWidthAnimation()
+          }
+          // Paths like shell-reset do not recenter by themselves; do it once the
+          // default layout has rendered.
+          requestAnimationFrame(() => this._sync?.updatePosition(true))
+        }
         syncBlurSuppression(toolId, manifest)
         window.core?.shell?.resetToolState({ clearSearchPlaceholder: toolId === null })
         if (toolId) {
@@ -172,6 +235,15 @@ export class ShellController {
       },
     })
     this.providers = new ProviderController(this._host)
+    this.providers.setHomeOptionsGetter(() => this._homeOptions())
+    const t = (): Translator | undefined => this.t
+    this.providers.setAttachmentsGetter(() => ({
+      attachments: this.query.attachments,
+      // Lazy: only translated when a typed image path offers the "Use as attachment" row.
+      get useAsAttachmentLabel() {
+        return t()?.t('attachments.useAsAttachment') || undefined
+      },
+    }))
 
     this.store = createStore<ShellCoreState>({
       query: '',
@@ -186,6 +258,8 @@ export class ShellController {
       bridge: EMPTY_SNAPSHOT,
       holdProgress: null,
       extensionSummary: null,
+      attachments: [],
+      attachmentSelected: false,
     })
     ;(this._host as any).store = this.store
 
@@ -208,14 +282,7 @@ export class ShellController {
       toggleCommandPalette: () => this.toggleCommandPalette(),
       closeCommandPalette: () => this.closeCommandPalette(),
       returnToShell: () => this.returnToShell(),
-      clearQueryAndEsc: () => {
-        this.query.reset()
-        this.navigation.reset()
-        this.providers.clearProviderStates()
-        this._syncProviders()
-        this._recompute()
-        window.core?.window?.esc?.()
-      },
+      clearQueryAndEsc: () => this.handleEscape(),
       setHoldProgress: (progress) => this.store.setState({ holdProgress: progress }),
       getHoldMs: () => resolveHoldMs(this.store.getState().settings.holdMs),
       hasCommandPaletteActions: () => this.commandPaletteActions().length > 0,
@@ -256,7 +323,7 @@ export class ShellController {
       getCommandPaletteInput: () => this.refs.commandPaletteInput,
       getCfg: () => this.refs.cfg,
       getSettings: () => this.store.getState().settings,
-      getSize: () => this.win.size,
+      getSize: () => this.win.effectiveSize,
       getActiveTool: () => this.tools.activeTool,
       getSpringHeight: () => this.win.springHeight,
       setCfg: (cfg) => {
@@ -271,6 +338,8 @@ export class ShellController {
       setBridge: (snapshot) => this.store.setState({ bridge: snapshot }),
       getEmptyBridge: () => EMPTY_SNAPSHOT,
       resetTool: () => {
+        this._expandedCategories.clear()
+        this._glanceIndex = 0
         this.tools.setActiveTool(null)
         this.query.reset()
         this.navigation.reset()
@@ -338,7 +407,10 @@ export class ShellController {
     this._deeplink.bind()
     this._bindQuerySelectionSync()
     this._bindOmniBarControl()
+    this._bindOpenTool()
     this._bindPositionClamp()
+    this._bindHomeSettings()
+    this.loadHomePrefs()
     this.providers.recompute(this.tools.tools, '', this.tools.recentToolIds, this.tools.usageStats)
     this.initialLoadTimer = setTimeout(() => {
       this.store.setState({ isInitialLoad: false })
@@ -373,6 +445,9 @@ export class ShellController {
   }
 
   resolveOmniBarPlaceholder(): string {
+    if (!this.tools.activeTool && this.query.attachments.length > 0) {
+      return this.t.t('attachments.placeholder')
+    }
     return computeOmniBarPlaceholder(
       this.store.getState().bridge,
       this.activeToolName,
@@ -388,6 +463,7 @@ export class ShellController {
    * to the owning extension — only visible while that tool is active.
    */
   commandPaletteActions(): import('@nuxyorg/core').ShellAction[] {
+    if (!this.tools.activeTool) return this._homePaletteActions()
     const callerActions = buildCallerCommandActions(this.tools.tools, this.tools.activeTool)
     const autoSettingsAction = buildAutoSettingsAction(
       this.tools.tools,
@@ -398,6 +474,357 @@ export class ShellController {
       ...callerActions,
       ...autoSettingsAction,
     ])
+  }
+
+  // ── Home page ────────────────────────────────────────────────────────────
+
+  get homePrefs(): HomePrefs {
+    return this._homePrefs
+  }
+
+  get homeSettings(): HomeSettings {
+    return this._homeSettings
+  }
+
+  get glanceIndex(): number {
+    return this._glanceIndex
+  }
+
+  /** Loads pinned/hidden tools and the home settings from the shell backend. */
+  loadHomePrefs(): void {
+    window.core?.ipc
+      ?.invoke(SHELL_EXT_ID, 'getHomePrefs', {})
+      .then((res: unknown) => {
+        const r = res as {
+          success: boolean
+          data?: HomePrefs & Partial<HomeSettings>
+        } | null
+        if (!r?.success || !r.data) return
+        this._homePrefs = sanitizeHomePrefs(r.data)
+        this.setHomeSettings({
+          ...(typeof r.data.showHidden === 'boolean' ? { showHidden: r.data.showHidden } : {}),
+          ...(typeof r.data.homeGlance === 'boolean' ? { homeGlance: r.data.homeGlance } : {}),
+        })
+      })
+      .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'getHomePrefs'))
+  }
+
+  /** Applies new pinned/hidden lists, keeps the selection on `focusId`, persists them. */
+  applyHomePrefs(prefs: HomePrefs, focusId?: string): void {
+    const prevItem = this._selectedItem()
+    this._homePrefs = prefs
+    this._recompute()
+    if (focusId) this._selectAfterPrefsChange(focusId, prevItem)
+    void Promise.resolve(
+      window.core?.ipc?.invoke(SHELL_EXT_ID, 'setHomePrefs', {
+        pinned: prefs.pinned,
+        hidden: prefs.hidden,
+      })
+    ).catch((err) => logCaughtError(SHELL_EXT_ID, err, 'setHomePrefs'))
+  }
+
+  setHomeSettings(next: Partial<HomeSettings>): void {
+    const prev = this._homeSettings
+    this._homeSettings = { ...prev, ...next }
+    if (!this._homeSettings.homeGlance) {
+      this._glanceGeneration++
+      this._glanceSegments = []
+    }
+    this._recompute()
+    if (this._homeSettings.homeGlance && !prev.homeGlance) this._refreshGlance()
+  }
+
+  /** Opens/closes a category accordion on the home page. */
+  toggleCategory(category: ExtensionCategory | string): void {
+    if (this._expandedCategories.has(category)) this._expandedCategories.delete(category)
+    else this._expandedCategories.add(category)
+    this._recompute()
+  }
+
+  /** Collapses every category (window hide / shell reset). */
+  resetHomeState(): void {
+    this._expandedCategories.clear()
+    this._glanceIndex = 0
+    this._recompute()
+  }
+
+  /** Runs one glance segment: its `execute` on the provider, else opens the provider's tool. */
+  async runGlanceSegment(segment: ListItem): Promise<void> {
+    const providerId = segment.providerId ?? segment.id
+    if (segment.execute) {
+      await this.handleItemClick({ ...segment, id: providerId, kind: undefined })
+      return
+    }
+    if (this.tools.tools.some((t) => t.id === providerId)) this.openTool(providerId)
+  }
+
+  private _isHome(): boolean {
+    return (
+      !this.tools.activeTool &&
+      this.store.getState().savedQuery.trim().length === 0 &&
+      this.query.attachments.length === 0
+    )
+  }
+
+  // ── Attachments ──────────────────────────────────────────────────────────
+
+  /** Attachments handed to the active tool (`NuxyToolElement.attachments`); empty on the shell. */
+  get toolAttachments(): QueryAttachment[] {
+    return this.tools.activeTool ? this.query.attachments : NO_ATTACHMENTS
+  }
+
+  /**
+   * Stores an image via the kernel (`attachments:save`) and adds it as a chip.
+   * Only on the shell screen (not while a tool is active). Returns true on success.
+   */
+  async attach(source: AttachSource, options: { clearText?: boolean } = {}): Promise<boolean> {
+    if (this.tools.activeTool) return false
+    let payload: Record<string, unknown>
+    if ('file' in source) {
+      if (source.file.size > ATTACHMENT_MAX_BYTES) {
+        this._attachError('TOO_LARGE')
+        return false
+      }
+      try {
+        payload = { dataUrl: await blobToDataUrl(source.file) }
+      } catch (err) {
+        logCaughtError(SHELL_EXT_ID, err, 'attachments:read')
+        this._attachError('READ_FAILED')
+        return false
+      }
+    } else {
+      payload = { ...source }
+    }
+
+    let res: IpcResult | null = null
+    try {
+      res = (await window.core?.ipc?.invoke(
+        'kernel',
+        ATTACHMENTS_SAVE_CHANNEL,
+        payload
+      )) as IpcResult | null
+    } catch (err) {
+      logCaughtError(SHELL_EXT_ID, err, ATTACHMENTS_SAVE_CHANNEL)
+    }
+    if (!res?.success || !res.data) {
+      const code = res && !res.success ? res.code : undefined
+      if (code !== 'NO_IMAGE') this._attachError(code)
+      return false
+    }
+    if (this.tools.activeTool) return false
+
+    this.query.addAttachment(res.data as QueryAttachment)
+    if (options.clearText) this.query.handleChange('')
+    this._afterAttachmentsChange()
+    return true
+  }
+
+  /** Omnibar paste: an image (see `resolvePasteAttachment`) becomes a chip instead of text. */
+  handlePaste(e: ClipboardEvent): void {
+    if (this.tools.activeTool || !e.clipboardData) return
+    const source = resolvePasteAttachment(e.clipboardData)
+    if (!source) return
+    e.preventDefault()
+    void this.attach(source)
+  }
+
+  handleDragOver(e: DragEvent): void {
+    if (this.tools.activeTool || !e.dataTransfer) return
+    const types = Array.from(e.dataTransfer.types ?? [])
+    if (!types.includes('Files') && !types.includes('text/uri-list')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  /** Dropping an image file on the omnibar goes through the same path as paste. */
+  handleDrop(e: DragEvent): void {
+    if (this.tools.activeTool || !e.dataTransfer) return
+    const source = resolveDropAttachment(e.dataTransfer)
+    if (!source) return
+    e.preventDefault()
+    void this.attach(source)
+  }
+
+  /** Removes the last chip (second Backspace on empty text). */
+  removeLastAttachment(): void {
+    this.query.removeLastAttachment()
+    this._afterAttachmentsChange()
+  }
+
+  clearAttachments(): void {
+    this.query.clearAttachments()
+    this._afterAttachmentsChange()
+  }
+
+  /**
+   * Esc on the shell screen. With an attachment: clear the text first, then the
+   * chips, and only then hide. Without one: clear everything and hide.
+   */
+  handleEscape(): void {
+    if (this.query.attachments.length > 0) {
+      if (this.store.getState().savedQuery !== '' || this.query.query !== '') {
+        this.query.handleChange('')
+        this.navigation.reset()
+        this._syncProviders()
+        this._recompute()
+      } else {
+        this.clearAttachments()
+      }
+      return
+    }
+    this._expandedCategories.clear()
+    this.query.reset()
+    this.navigation.reset()
+    this.providers.clearProviderStates()
+    this._syncProviders()
+    this._recompute()
+    window.core?.window?.esc?.()
+  }
+
+  private _afterAttachmentsChange(): void {
+    this._glanceGeneration++
+    this.refs.selectionSource = 'type'
+    this.navigation.reset()
+    this.providers.clearProviderStates()
+    this._syncProviders()
+    this._recompute()
+  }
+
+  private _attachError(code?: string): void {
+    const key = (code && ATTACH_ERROR_KEYS[code]) || 'attachments.errors.failed'
+    window.UI?.toast?.(this.t.t(key), { type: 'error' })
+  }
+
+  private _homeOptions(): HomeOptions {
+    return {
+      pinned: this._homePrefs.pinned,
+      hidden: this._homePrefs.hidden,
+      showHidden: this._homeSettings.showHidden,
+      expanded: this._expandedCategories,
+      glance: this._homeSettings.homeGlance ? this._glanceSegments : [],
+      t: this.t.t,
+    }
+  }
+
+  private _selectedItem(): ListItem | null {
+    const index = this.navigation.selectedIndex
+    return index >= 0 ? (this.providers.navigableResults[index] ?? null) : null
+  }
+
+  private _homePaletteActions(): import('@nuxyorg/core').ShellAction[] {
+    const item = this._selectedItem()
+    const tool = item ? this.tools.tools.find((t) => t.id === item.id) : undefined
+    return buildHomePaletteActions({
+      item: tool ? item : null,
+      prefs: this._homePrefs,
+      hasSettings: Boolean(tool?.manifest.entry?.settings),
+      t: this.t.t,
+      onChange: (prefs, focusId) => this.applyHomePrefs(prefs, focusId),
+      openSettings: (toolId) => {
+        void window.core?.deeplink?.dispatch?.(`nuxy://settings/extension/${toolId}`)
+      },
+    })
+  }
+
+  /**
+   * After pin/move/hide, keep the cursor on the same tool: in the pinned section
+   * when it is pinned now, else in the section it was in, else the nearest row.
+   */
+  private _selectAfterPrefsChange(focusId: string, prevItem: ListItem | null): void {
+    const results = this.providers.navigableResults
+    const prevIndex = this.navigation.selectedIndex
+    const pinned = this._homePrefs.pinned.includes(focusId)
+    const find = (pred: (r: ListItem) => boolean) => results.findIndex(pred)
+    let index = pinned ? find((r) => r.id === focusId && r.homeSection === 'pinned') : -1
+    if (index < 0 && prevItem) {
+      index = find((r) => r.id === focusId && r.homeSection === prevItem.homeSection)
+    }
+    if (index < 0) index = find((r) => r.id === focusId)
+    if (index < 0) index = Math.min(prevIndex, results.length - 1)
+    this.refs.selectionSource = 'nav'
+    this.navigation.setSelectedIndex(index)
+  }
+
+  /** Re-collects glance segments for the home page (stale answers are dropped). */
+  private _refreshGlance(): void {
+    if (!this._homeSettings.homeGlance || !this._isHome()) return
+    const invoke = window.core?.ipc?.invoke
+    if (!invoke) return
+    const generation = ++this._glanceGeneration
+    void collectGlance(this.providers.providers, (id, ch, payload) =>
+      Promise.resolve(window.core.ipc.invoke(id, ch, payload))
+    )
+      .then((segments) => {
+        if (generation !== this._glanceGeneration) return
+        this._glanceSegments = segments
+        if (this._glanceIndex >= segments.length) this._glanceIndex = 0
+        this._recompute()
+      })
+      .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'glance'))
+  }
+
+  /** Home settings (`showHiddenTools`, `homeGlance`) changed in the Settings tool. */
+  private _bindHomeSettings(): void {
+    const off = window.core?.events?.on('extension-settings-updated', (detail) => {
+      const d = detail as { extId?: string; values?: Record<string, unknown> } | undefined
+      if (d?.extId !== SHELL_EXT_ID || !d.values) return
+      const next: Partial<HomeSettings> = {}
+      if (typeof d.values.showHiddenTools === 'boolean') next.showHidden = d.values.showHiddenTools
+      if (typeof d.values.homeGlance === 'boolean') next.homeGlance = d.values.homeGlance
+      this.setHomeSettings(next)
+    })
+    if (off) this.cleanups.push(off)
+  }
+
+  /**
+   * Home-only keys: →/Enter open a category, ←/Enter close it (← on a child
+   * row closes its parent), ←/→ pick a glance segment, Enter runs it.
+   * Returns true when the key was handled.
+   */
+  private _handleHomeKey(e: KeyboardEvent, item: ListItem | undefined, index: number): boolean {
+    if (!item || index < 0) return false
+    if (item.kind === 'category' && item.category) {
+      const open = Boolean(item.expanded)
+      if ((e.key === 'ArrowRight' && !open) || (e.key === 'ArrowLeft' && open)) {
+        e.preventDefault()
+        this.toggleCategory(item.category)
+        return true
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        this.toggleCategory(item.category)
+        return true
+      }
+      return e.key === 'ArrowRight' || e.key === 'ArrowLeft'
+    }
+    if (item.indent && item.category && e.key === 'ArrowLeft') {
+      e.preventDefault()
+      this._expandedCategories.delete(item.category)
+      this._recompute()
+      const header = this.providers.navigableResults.findIndex(
+        (r) => r.kind === 'category' && r.category === item.category
+      )
+      this.refs.selectionSource = 'nav'
+      this.navigation.setSelectedIndex(header)
+      return true
+    }
+    if (item.kind === 'glance') {
+      const count = item.segments?.length ?? 0
+      if (count === 0) return false
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        const delta = e.key === 'ArrowRight' ? 1 : -1
+        this._glanceIndex = (this._glanceIndex + delta + count) % count
+        this.onUpdate()
+        return true
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        void this.runGlanceSegment(item.segments![Math.min(this._glanceIndex, count - 1)])
+        return true
+      }
+    }
+    return false
   }
 
   /** Settings deeplink for the active tool, or null when it declares no settings. */
@@ -451,13 +878,21 @@ export class ShellController {
   openTool(toolId: string, initialQuery = ''): void {
     const queryBeforeOpen = this.store.getState().savedQuery
     const container = this.refs.container
+    const autoSized = this._toolWindowSizeSpec(toolId) !== null
     if (container && !this.refs.hasDragged) {
       const fromH = container.offsetHeight
       // Only record resting height when not mid-animation (e.g. switching tools)
-      if (!this.win.isAnimatingHeight) this.win.recordRestingHeight(fromH)
-      const targetH = this.store.getState().settings.windowMaxHeight ?? 600
-      this.win.animateToHeight(targetH, fromH)
-      this._sync.updatePosition(true, targetH)
+      if (!this.win.isAnimatingHeight && !this.tools.activeTool) {
+        this.win.recordRestingHeight(fromH)
+      }
+      // Auto-sized tools hold the current height until their content is measured
+      // (syncToolAutoSize), instead of jumping to windowMaxHeight first.
+      this.win.setToolSize(autoSized ? { width: null, height: fromH } : null)
+      if (!autoSized) {
+        const targetH = this.store.getState().settings.windowMaxHeight ?? 600
+        this.win.animateToHeight(targetH, fromH)
+        this._sync.updatePosition(true, targetH)
+      }
     }
     this.store.setState({ deeplinkPath: null })
     this.tools.setActiveTool(toolId)
@@ -481,18 +916,63 @@ export class ShellController {
     this.store.setState({ deeplinkPath: path })
   }
 
+  /** `core.shell.openTool(toolId, query)` from a tool/extension frontend. Unknown ids are ignored. */
+  openToolFromApi(toolId: string, query = ''): void {
+    if (!this.tools.tools.some((t) => t.id === toolId)) return
+    this.openTool(toolId, query)
+  }
+
+  /**
+   * Secondary action (Shift+Enter) on a provider item: open `item.openTool`
+   * (default: the provider's own tool) with `item.toolQuery`. Returns false
+   * when there is no matching tool.
+   */
+  openItemTool(item: ListItem): boolean {
+    const toolId = this.itemToolId(item)
+    if (!toolId) return false
+    this.openTool(toolId, item.toolQuery ?? '')
+    return true
+  }
+
+  /** Tool a provider item can be opened in with Shift+Enter, or null. */
+  itemToolId(item: ListItem | undefined): string | null {
+    if (!item?.providerId || item.kind === 'glance') return null
+    const toolId = item.openTool ?? item.providerId
+    return this.tools.tools.some((t) => t.id === toolId) ? toolId : null
+  }
+
   async handleItemClick(item: ListItem): Promise<void> {
+    if (item.kind === 'attach') {
+      if (item.value) await this.attach({ path: String(item.value) }, { clearText: true })
+      return
+    }
+    if (item.kind === 'category' && item.category) {
+      this.toggleCategory(item.category)
+      return
+    }
+    if (item.kind === 'glance') {
+      const segment = item.segments?.[this._glanceIndex] ?? item.segments?.[0]
+      if (segment) await this.runGlanceSegment(segment)
+      return
+    }
     if (item.execute) {
       try {
+        // Route to the provider that produced the item; legacy items use `id === extId`.
         const res = await window.core.ipc.invoke(
-          item.id,
+          item.providerId ?? item.id,
           item.execute.channel,
           item.execute.payload,
           { callerExtId: SHELL_EXT_ID }
         )
-        const r = res as { success: boolean; data?: { toolId?: string; query?: string } } | null
+        const r = res as {
+          success: boolean
+          data?: { toolId?: string; query?: string; hide?: boolean }
+        } | null
         if (r?.success && r.data?.toolId) {
           this.openTool(r.data.toolId, r.data.query || '')
+        } else if (r?.success && r.data?.hide) {
+          // Fire-and-forget actions (e.g. "remind me in 10 min") close the launcher.
+          window.core?.window?.hide?.()
         }
       } catch (e) {
         console.error('Failed to execute item action:', e)
@@ -531,12 +1011,32 @@ export class ShellController {
     }
   }
 
+  /**
+   * True when the active tool registered an unmodified Backspace action that is
+   * currently active (e.g. an edit form clearing a field) — then Backspace on an
+   * empty omnibar belongs to the tool and must not return to the shell.
+   */
+  private _toolHandlesBackspace(): boolean {
+    const actions = flattenShellActions(window.core?.shell?.getShellActionsGetter?.()?.() ?? [])
+    return actions.some(
+      (a) =>
+        a.key === 'Backspace' &&
+        !a.modifiers?.length &&
+        (typeof a.activeOn !== 'function' || a.activeOn())
+    )
+  }
+
   handleOmniKeyDown(e: KeyboardEvent): void {
     const { savedQuery, selectedIndex } = this.store.getState()
     const { activeTool } = this.tools
     const navigableResults = this.providers.navigableResults
 
-    if (activeTool && this.store.getState().query === '' && e.key === 'Backspace') {
+    if (
+      activeTool &&
+      this.store.getState().query === '' &&
+      e.key === 'Backspace' &&
+      !this._toolHandlesBackspace()
+    ) {
       e.preventDefault()
       this.returnToShell()
       return
@@ -544,12 +1044,26 @@ export class ShellController {
 
     if (activeTool) return
 
+    if (this.query.attachments.length > 0) {
+      if (e.key === 'Backspace' && this.store.getState().query === '') {
+        e.preventDefault()
+        if (this.query.attachmentSelected) this.removeLastAttachment()
+        else this.query.setAttachmentSelected(true)
+        return
+      }
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        this.query.setAttachmentSelected(false)
+      }
+    }
+
     if (navigableResults.length === 0) {
       if (e.key === 'Enter' && savedQuery.trim()) {
         void this.tryOrchestratorRoute()
       }
       return
     }
+
+    if (this._handleHomeKey(e, navigableResults[selectedIndex], selectedIndex)) return
 
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -574,7 +1088,11 @@ export class ShellController {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const index = selectedIndex >= 0 && navigableResults[selectedIndex] ? selectedIndex : 0
-      void this.handleItemClick(navigableResults[index])
+      const item = navigableResults[index]
+      if (e.shiftKey && this.openItemTool(item)) {
+        return
+      }
+      void this.handleItemClick(item)
     }
   }
 
@@ -605,7 +1123,19 @@ export class ShellController {
   returnToShell(options?: { selectedIndex?: number }): void {
     const container = this.refs.container
     const fromH = container?.offsetHeight ?? 0
+    const fromW = container?.offsetWidth ?? 0
     const exitingToolId = this.tools.activeTool
+    // Leaving an auto-width tool: pin the current width so it does not jump to
+    // windowWidth before the width spring starts alongside the position spring.
+    let animateWidth = this.win.toolSize?.width != null && fromW > 0
+    if (animateWidth) this.win.holdWidth(fromW)
+    this.win.setToolSize(null)
+    const startWidthSpring = (): void => {
+      if (!animateWidth) return
+      animateWidth = false // once — finishReturn runs again after the height spring
+      const toW = this.store.getState().settings.windowWidth ?? 800
+      this.win.animateToWidth(toW, fromW)
+    }
 
     this.tools.setActiveTool(null)
     this.query.reset()
@@ -620,6 +1150,7 @@ export class ShellController {
     this.navigation.setSelectedIndex(selectedIndex)
 
     const finishReturn = (): void => {
+      startWidthSpring()
       requestAnimationFrame(() => {
         this._sync.updatePosition(true)
         this.ensureShellFocus()
@@ -634,6 +1165,7 @@ export class ShellController {
           return
         }
         this.win.recordRestingHeight(toH)
+        startWidthSpring()
         this._sync.updatePosition(true, toH)
         if (Math.abs(fromH - toH) >= 1) {
           this.win.animateToHeight(null, fromH, finishReturn)
@@ -652,8 +1184,79 @@ export class ShellController {
   ): number {
     if (explicitIndex !== undefined) return explicitIndex
     if (!exitingToolId) return -1
-    const idx = this.providers.navigableResults.findIndex((r) => r.id === exitingToolId)
+    const find = () => this.providers.navigableResults.findIndex((r) => r.id === exitingToolId)
+    let idx = find()
+    if (idx < 0 && this._isHome()) {
+      // Not pinned/recent: open its category so the cursor lands on it.
+      const tool = this.tools.tools.find((t) => t.id === exitingToolId)
+      if (tool) {
+        this._expandedCategories.add(toolCategory(tool))
+        this._recompute()
+        idx = find()
+      }
+    }
     return idx >= 0 ? idx : -1
+  }
+
+  private _toolWindowSizeSpec(toolId: string | null): ToolWindowSize | null {
+    if (!toolId) return null
+    const tool = this.tools.tools.find((t) => t.id === toolId)
+    return tool?.manifest.behavior?.windowSize ?? null
+  }
+
+  /** Natural content size of the shell for the active tool. Separate for testability. */
+  measureToolNaturalSize(): NaturalSize | null {
+    const container = this.refs.container
+    const spec = this.tools.activeToolWindowSize
+    if (!container || !spec) return null
+    const toolEl = (this.refs.toolHost?.firstElementChild as HTMLElement | null) ?? null
+    return measureNaturalSize(container, spec, this.store.getState().settings, toolEl)
+  }
+
+  /**
+   * Fits the shell to an auto-sized tool's content: width via the CSS width transition,
+   * height and position via springs, staying anchored to `windowPosition` (centered by default).
+   * Called whenever the tool's DOM changes; no-op when the size is unchanged.
+   */
+  syncToolAutoSize(): void {
+    const container = this.refs.container
+    const spec = this.tools.activeToolWindowSize
+    if (!container || !spec || this.refs.hasDragged) return
+    // The tool frontend loads asynchronously; measuring before it mounts would size the
+    // shell to the empty host and then grow again (a visible bounce).
+    if (!this.refs.toolHost?.firstElementChild) return
+    const natural = this.measureToolNaturalSize()
+    if (!natural) {
+      // A width transition is running; measure again once it has settled.
+      if (!this._autoSizeRetryPending) {
+        this._autoSizeRetryPending = true
+        setTimeout(() => {
+          this._autoSizeRetryPending = false
+          this.syncToolAutoSize()
+        }, AUTO_SIZE_RETRY_MS)
+      }
+      return
+    }
+    const target = resolveToolWindowSize(spec, natural, this.store.getState().settings)
+    if (!target) return
+    const current = this.win.toolSize
+    const same =
+      current !== null &&
+      Math.abs((current.width ?? 0) - (target.width ?? 0)) < 1 &&
+      Math.abs((current.height ?? 0) - (target.height ?? 0)) < 1
+    if (same) return
+
+    const fromH = container.offsetHeight
+    const fromW = container.offsetWidth
+    this.win.setToolSize(target)
+    const settings = this.store.getState().settings
+    const toH = target.height ?? settings.windowMaxHeight ?? 600
+    const toW = target.width ?? settings.windowWidth ?? 800
+    // Width, height and position springs start in the same frame with the same
+    // parameters, so the window stays anchored while it resizes.
+    this.win.animateToWidth(toW, fromW)
+    this.win.animateToHeight(toH, fromH)
+    this._sync.updatePosition(true, toH, toW)
   }
 
   containerStyle(): Record<string, string | undefined> {
@@ -680,7 +1283,10 @@ export class ShellController {
         height: maxHeightChanged ? null : this.win.size.height,
       })
     }
-    requestAnimationFrame(() => this._sync.updatePosition(true))
+    requestAnimationFrame(() => {
+      this._sync.updatePosition(true)
+      if (widthChanged || maxHeightChanged) this.syncToolAutoSize()
+    })
   }
 
   private _recordToolUsed(toolId: string, query = ''): void {
@@ -723,6 +1329,7 @@ export class ShellController {
       this.tools.recentToolIds,
       this.tools.usageStats
     )
+    this._refreshGlance()
   }
 
   private _syncActionProviders(): void {
@@ -784,7 +1391,9 @@ export class ShellController {
       if (selectedIndex === -1 || this.refs.selectionSource === 'type') {
         if (this.query.query !== savedQuery) this.query.setQuery(savedQuery)
       } else if (navigableResults[selectedIndex]) {
-        const title = navigableResults[selectedIndex].title
+        const item = navigableResults[selectedIndex]
+        // Category/glance rows are not search text; keep the box showing the query.
+        const title = item.kind === 'category' || item.kind === 'glance' ? savedQuery : item.title
         if (this.query.query !== title) this.query.setQuery(title)
       }
     })
@@ -805,6 +1414,10 @@ export class ShellController {
         requestAnimationFrame(() => {
           requestAnimationFrame(() => this.ensureShellFocus())
         })
+      } else if (typeof action === 'object' && action?.type === 'set') {
+        this.query.handleChange(action.value)
+        this._recompute()
+        requestAnimationFrame(() => this.ensureShellFocus())
       } else if (action === 'clear') {
         this.query.reset()
         this.navigation.reset()
@@ -816,6 +1429,14 @@ export class ShellController {
     this.cleanups.push(offOmni)
   }
 
+  /** Serve `core.shell.openTool` from the shell bridge. */
+  private _bindOpenTool(): void {
+    const off = window.core?.shell?.bindOpenTool?.((toolId, query) =>
+      this.openToolFromApi(toolId, query)
+    )
+    if (off) this.cleanups.push(off)
+  }
+
   /** Clamp window position to viewport bounds whenever store updates. */
   private _bindPositionClamp(): void {
     this.store.subscribe(() => {
@@ -825,9 +1446,10 @@ export class ShellController {
       const dw = window.innerWidth / zoom
       const dh = window.innerHeight / zoom
       const settings = this.store.getState().settings
-      const winWidth = resolveLayoutWidth(el, settings, this.win.size.width)
+      const effective = this.win.effectiveSize
+      const winWidth = resolveLayoutWidth(el, settings, effective.width)
       const winHeight = resolveLayoutHeight(el, settings, {
-        manualHeight: this.win.size.height,
+        manualHeight: effective.height,
         springHeight: this.win.springHeight,
         activeTool: this.tools.activeTool !== null,
       })

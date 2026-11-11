@@ -107,4 +107,17 @@ describe('nuxy-command-palette submenu navigation', () => {
     // Selection should still be on "Beta" (index 1), so Enter re-opens its submenu.
     expect(palette.shadowRoot?.textContent).toContain('Beta One')
   })
+
+  it('renders the back button with the arrow-left icon instead of a text glyph', async () => {
+    press(palette, 'ArrowDown')
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+
+    const backButton = palette.shadowRoot!.querySelector(
+      '.nuxy-command-palette__back'
+    ) as HTMLButtonElement
+    expect(backButton.querySelector('nuxy-icon')?.getAttribute('name')).toBe('arrow-left')
+    expect(backButton.textContent?.trim()).toBe('')
+    expect(backButton.getAttribute('aria-label')).toBe('commandPalette.back')
+  })
 })

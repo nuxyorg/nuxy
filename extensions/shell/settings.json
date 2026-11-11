@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "homeGlance",
+      "label": "Glance row",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a compact line (time, weather, next event…) at the top of the home page from providers that support it."
+    },
+    {
+      "key": "showHiddenTools",
+      "label": "Show hidden tools",
+      "type": "toggle",
+      "default": false,
+      "description": "List tools you hid from the home page (Ctrl+K → Hide from home), dimmed."
+    }
+  ]
+}

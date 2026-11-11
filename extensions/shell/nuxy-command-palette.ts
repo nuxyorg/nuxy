@@ -124,9 +124,10 @@ export class NuxyCommandPaletteElement extends LitElement {
       border: none;
       color: var(--syntax-comment);
       cursor: pointer;
-      font-size: var(--font-lg);
-      padding: 0 4px;
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px;
       border-radius: var(--radius-sm);
       transition:
         color 150ms,
@@ -425,8 +426,13 @@ export class NuxyCommandPaletteElement extends LitElement {
           })}
         >
           <div class="nuxy-command-palette__breadcrumb" ?hidden=${!showBreadcrumb}>
-            <button type="button" class="nuxy-command-palette__back" @click=${() => this._goBack()}>
-              ←
+            <button
+              type="button"
+              class="nuxy-command-palette__back"
+              aria-label=${this._translate('commandPalette.back')}
+              @click=${() => this._goBack()}
+            >
+              <nuxy-icon name="arrow-left" size="16"></nuxy-icon>
             </button>
             <span class="nuxy-command-palette__breadcrumb-path"
               >${this._pathLabels.join(' › ')}</span
