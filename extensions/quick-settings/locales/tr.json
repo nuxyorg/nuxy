@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "name": "Hızlı Ayarlar"
+  },
+  "search": {
+    "placeholder": "Ayar, ağ, cihaz filtrele · @wifi @bluetooth @audio @power"
+  },
+  "sections": {
+    "toggles": "Hızlı",
+    "power": "Güç modu",
+    "output": "Ses çıkışı",
+    "input": "Mikrofon",
+    "wifi": "Wi-Fi ağları",
+    "bluetooth": "Bluetooth cihazları",
+    "audio": "Ses"
+  },
+  "toggles": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "airplane": "Uçak modu",
+    "nightLight": "Gece ışığı",
+    "dnd": "Rahatsız etme",
+    "darkStyle": "Karanlık stil",
+    "idleLock": "Otomatik ekran kilidi"
+  },
+  "power": {
+    "power-saver": "Güç tasarrufu",
+    "balanced": "Dengeli",
+    "performance": "Performans"
+  },
+  "state": {
+    "on": "Açık",
+    "off": "Kapalı"
+  },
+  "inline": {
+    "toggle": "{name}: {from} → {to}",
+    "subtitle": "Hızlı Ayarlar",
+    "openSubtitle": "Hızlı Ayarlar'da aç",
+    "connect": "Bağlan: {name}",
+    "knownNetwork": "Kayıtlı Wi-Fi ağı",
+    "openWifi": "Wi-Fi ağları",
+    "openAudio": "Ses cihazları",
+    "power": "Güç modu: {from} → {to}",
+    "powerActive": "Güç modu: {name}",
+    "volumeSet": "Ses %{percent}",
+    "micSet": "Mikrofon %{percent}",
+    "volumeNow": "{name} · şu an %{percent}",
+    "volumeMute": "Sesi kapat",
+    "volumeUnmute": "Sesi aç",
+    "micMute": "Mikrofonu kapat",
+    "micUnmute": "Mikrofonu aç"
+  },
+  "item": {
+    "active": "Etkin",
+    "connected": "Bağlı",
+    "saved": "Kayıtlı",
+    "default": "Varsayılan",
+    "muted": "Sessiz",
+    "degraded": "Sınırlı",
+    "battery": "%{percent}",
+    "signal": "%{signal}",
+    "secured": "Şifreli"
+  },
+  "detail": {
+    "select": "Bir ayar seçin",
+    "loading": "Ayrıntılar yükleniyor…",
+    "ssid": "Ağ",
+    "signal": "Sinyal",
+    "frequency": "Frekans",
+    "channel": "Kanal",
+    "security": "Güvenlik",
+    "open": "Açık",
+    "address": "IP adresi",
+    "gateway": "Ağ geçidi",
+    "dns": "DNS",
+    "status": "Durum",
+    "notConnected": "Bağlı değil",
+    "mac": "Adres",
+    "battery": "Pil",
+    "trusted": "Güvenilir",
+    "yes": "Evet",
+    "no": "Hayır",
+    "volume": "Ses düzeyi",
+    "device": "Cihaz",
+    "degraded": "Sınırlı: {reason}",
+    "toggleHint": "Enter veya Boşluk ile {state} yapılır.",
+    "enterprise": "Bu ağ kurumsal giriş istiyor. Bağlanmak için GNOME Ayarları'nı kullanın."
+  },
+  "form": {
+    "title": "{ssid} ağına bağlan",
+    "password": "Parola",
+    "placeholder": "Wi-Fi parolası",
+    "connecting": "Bağlanıyor…",
+    "invalid": "Parola 8–64 karakter olmalı."
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "turnOn": "Aç",
+    "turnOff": "Kapat",
+    "select": "Seç",
+    "setDefault": "Varsayılan yap",
+    "connect": "Bağlan",
+    "disconnect": "Bağlantıyı kes",
+    "connected": "Bağlı",
+    "volume": "Ses ±%5",
+    "volumeFine": "Ses ±%1",
+    "mute": "Sessize al",
+    "unmute": "Sesi aç",
+    "forget": "Ağı unut",
+    "removePairing": "Eşleştirmeyi kaldır",
+    "holdCancelled": "İptal edildi — onaylamak için Delete'e basılı tutun",
+    "refresh": "Yenile",
+    "openSettings": "GNOME Ayarları'nı aç",
+    "sections": "Bölüm göster",
+    "allSections": "Tüm bölümler",
+    "cancel": "Vazgeç",
+    "installMissing": "Eksik araçları kur"
+  },
+  "settingsPages": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "sound": "Ses",
+    "power": "Güç"
+  },
+  "toast": {
+    "connected": "{name} ağına bağlanıldı",
+    "forgot": "{name} unutuldu",
+    "removed": "{name} kaldırıldı",
+    "failed": "Başarısız: {error}"
+  },
+  "empty": {
+    "noMatching": "Eşleşen ayar yok. @wifi, @bluetooth, @audio, @power veya @toggles deneyin.",
+    "loading": "Sistem ayarları okunuyor…",
+    "nothing": "Bu sistemde desteklenen ayar bulunamadı."
+  },
+  "missing": {
+    "title": "Kurulu değil: {list}. Ctrl+K → Eksik araçları kur."
+  },
+  "error": {
+    "missing": "{cmd} kurulu değil",
+    "noDevice": "Varsayılan ses cihazı yok",
+    "unknownNetwork": "{name} kayıtlı bir ağ değil",
+    "unsupportedSecurity": "Bu ağ türü burada desteklenmiyor; GNOME Ayarları'nı kullanın",
+    "invalidPassword": "Parola 8–64 karakter olmalı"
+  }
+}

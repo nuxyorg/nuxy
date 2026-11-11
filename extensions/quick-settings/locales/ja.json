@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "name": "クイック設定"
+  },
+  "search": {
+    "placeholder": "設定・ネットワーク・デバイスを絞り込み · @wifi @bluetooth @audio @power"
+  },
+  "sections": {
+    "toggles": "クイック",
+    "power": "電源モード",
+    "output": "サウンド出力",
+    "input": "マイク",
+    "wifi": "Wi-Fi ネットワーク",
+    "bluetooth": "Bluetooth デバイス",
+    "audio": "サウンド"
+  },
+  "toggles": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "airplane": "機内モード",
+    "nightLight": "夜間モード",
+    "dnd": "通知を停止",
+    "darkStyle": "ダークスタイル",
+    "idleLock": "自動画面ロック"
+  },
+  "power": {
+    "power-saver": "省電力",
+    "balanced": "バランス",
+    "performance": "パフォーマンス"
+  },
+  "state": {
+    "on": "オン",
+    "off": "オフ"
+  },
+  "inline": {
+    "toggle": "{name}: {from} → {to}",
+    "subtitle": "クイック設定",
+    "openSubtitle": "クイック設定で開く",
+    "connect": "接続: {name}",
+    "knownNetwork": "保存済み Wi-Fi ネットワーク",
+    "openWifi": "Wi-Fi ネットワーク",
+    "openAudio": "サウンドデバイス",
+    "power": "電源モード: {from} → {to}",
+    "powerActive": "電源モード: {name}",
+    "volumeSet": "音量 {percent}%",
+    "micSet": "マイク {percent}%",
+    "volumeNow": "{name} · 現在 {percent}%",
+    "volumeMute": "ミュート",
+    "volumeUnmute": "ミュート解除",
+    "micMute": "マイクをミュート",
+    "micUnmute": "マイクのミュート解除"
+  },
+  "item": {
+    "active": "使用中",
+    "connected": "接続済み",
+    "saved": "保存済み",
+    "default": "既定",
+    "muted": "ミュート",
+    "degraded": "制限中",
+    "battery": "{percent}%",
+    "signal": "{signal}%",
+    "secured": "保護"
+  },
+  "detail": {
+    "select": "設定を選択してください",
+    "loading": "詳細を読み込み中…",
+    "ssid": "ネットワーク",
+    "signal": "信号",
+    "frequency": "周波数",
+    "channel": "チャンネル",
+    "security": "セキュリティ",
+    "open": "なし",
+    "address": "IP アドレス",
+    "gateway": "ゲートウェイ",
+    "dns": "DNS",
+    "status": "状態",
+    "notConnected": "未接続",
+    "mac": "アドレス",
+    "battery": "バッテリー",
+    "trusted": "信頼済み",
+    "yes": "はい",
+    "no": "いいえ",
+    "volume": "音量",
+    "device": "デバイス",
+    "degraded": "制限中: {reason}",
+    "toggleHint": "Enter または Space で{state}にします。",
+    "enterprise": "このネットワークにはエンタープライズ認証が必要です。GNOME 設定から接続してください。"
+  },
+  "form": {
+    "title": "{ssid} に接続",
+    "password": "パスワード",
+    "placeholder": "Wi-Fi パスワード",
+    "connecting": "接続中…",
+    "invalid": "パスワードは 8〜64 文字です。"
+  },
+  "actions": {
+    "navigate": "移動",
+    "turnOn": "オンにする",
+    "turnOff": "オフにする",
+    "select": "選択",
+    "setDefault": "既定に設定",
+    "connect": "接続",
+    "disconnect": "切断",
+    "connected": "接続済み",
+    "volume": "音量 ±5%",
+    "volumeFine": "音量 ±1%",
+    "mute": "ミュート",
+    "unmute": "ミュート解除",
+    "forget": "ネットワークを削除",
+    "removePairing": "ペアリングを解除",
+    "holdCancelled": "キャンセルしました — Delete を長押しして確定",
+    "refresh": "再読み込み",
+    "openSettings": "GNOME 設定を開く",
+    "sections": "セクションを表示",
+    "allSections": "すべてのセクション",
+    "cancel": "キャンセル",
+    "installMissing": "不足しているツールをインストール"
+  },
+  "settingsPages": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "sound": "サウンド",
+    "power": "電源"
+  },
+  "toast": {
+    "connected": "{name} に接続しました",
+    "forgot": "{name} を削除しました",
+    "removed": "{name} を解除しました",
+    "failed": "失敗: {error}"
+  },
+  "empty": {
+    "noMatching": "一致する設定がありません。@wifi、@bluetooth、@audio、@power、@toggles を試してください。",
+    "loading": "システム設定を読み込み中…",
+    "nothing": "このシステムで対応している設定が見つかりません。"
+  },
+  "missing": {
+    "title": "未インストール: {list}。Ctrl+K → 不足しているツールをインストール"
+  },
+  "error": {
+    "missing": "{cmd} がインストールされていません",
+    "noDevice": "既定のオーディオデバイスがありません",
+    "unknownNetwork": "{name} は保存済みのネットワークではありません",
+    "unsupportedSecurity": "この種類のネットワークはここでは未対応です。GNOME 設定を使用してください",
+    "invalidPassword": "パスワードは 8〜64 文字です"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "name": "Quick Settings"
+  },
+  "search": {
+    "placeholder": "Filter settings, networks, devices · @wifi @bluetooth @audio @power"
+  },
+  "sections": {
+    "toggles": "Quick",
+    "power": "Power mode",
+    "output": "Sound output",
+    "input": "Microphone",
+    "wifi": "Wi-Fi networks",
+    "bluetooth": "Bluetooth devices",
+    "audio": "Sound"
+  },
+  "toggles": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "airplane": "Airplane mode",
+    "nightLight": "Night light",
+    "dnd": "Do not disturb",
+    "darkStyle": "Dark style",
+    "idleLock": "Automatic screen lock"
+  },
+  "power": {
+    "power-saver": "Power saver",
+    "balanced": "Balanced",
+    "performance": "Performance"
+  },
+  "state": {
+    "on": "On",
+    "off": "Off"
+  },
+  "inline": {
+    "toggle": "{name}: {from} → {to}",
+    "subtitle": "Quick Settings",
+    "openSubtitle": "Open in Quick Settings",
+    "connect": "Connect to: {name}",
+    "knownNetwork": "Saved Wi-Fi network",
+    "openWifi": "Wi-Fi networks",
+    "openAudio": "Sound devices",
+    "power": "Power mode: {from} → {to}",
+    "powerActive": "Power mode: {name}",
+    "volumeSet": "Volume {percent}%",
+    "micSet": "Microphone {percent}%",
+    "volumeNow": "{name} · now {percent}%",
+    "volumeMute": "Mute sound",
+    "volumeUnmute": "Unmute sound",
+    "micMute": "Mute microphone",
+    "micUnmute": "Unmute microphone"
+  },
+  "item": {
+    "active": "Active",
+    "connected": "Connected",
+    "saved": "Saved",
+    "default": "Default",
+    "muted": "Muted",
+    "degraded": "Limited",
+    "battery": "{percent}%",
+    "signal": "{signal}%",
+    "secured": "Secured"
+  },
+  "detail": {
+    "select": "Select a setting",
+    "loading": "Loading details…",
+    "ssid": "Network",
+    "signal": "Signal",
+    "frequency": "Frequency",
+    "channel": "Channel",
+    "security": "Security",
+    "open": "Open",
+    "address": "IP address",
+    "gateway": "Gateway",
+    "dns": "DNS",
+    "status": "Status",
+    "notConnected": "Not connected",
+    "mac": "Address",
+    "battery": "Battery",
+    "trusted": "Trusted",
+    "yes": "Yes",
+    "no": "No",
+    "volume": "Volume",
+    "device": "Device",
+    "degraded": "Limited because of {reason}",
+    "toggleHint": "Enter or Space switches it {state}.",
+    "enterprise": "This network needs an enterprise login. Use GNOME Settings to connect."
+  },
+  "form": {
+    "title": "Connect to {ssid}",
+    "password": "Password",
+    "placeholder": "Wi-Fi password",
+    "connecting": "Connecting…",
+    "invalid": "The password must be 8–64 characters."
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "select": "Select",
+    "setDefault": "Set as default",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "connected": "Connected",
+    "volume": "Volume ±5%",
+    "volumeFine": "Volume ±1%",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "forget": "Forget network",
+    "removePairing": "Remove pairing",
+    "holdCancelled": "Cancelled — hold Delete to confirm",
+    "refresh": "Refresh",
+    "openSettings": "Open GNOME Settings",
+    "sections": "Show section",
+    "allSections": "All sections",
+    "cancel": "Cancel",
+    "installMissing": "Install missing tools"
+  },
+  "settingsPages": {
+    "wifi": "Wi-Fi",
+    "bluetooth": "Bluetooth",
+    "sound": "Sound",
+    "power": "Power"
+  },
+  "toast": {
+    "connected": "Connected to {name}",
+    "forgot": "Forgot {name}",
+    "removed": "Removed {name}",
+    "failed": "Failed: {error}"
+  },
+  "empty": {
+    "noMatching": "No matching setting. Try @wifi, @bluetooth, @audio, @power or @toggles.",
+    "loading": "Reading system settings…",
+    "nothing": "No supported settings found on this system."
+  },
+  "missing": {
+    "title": "Not installed: {list}. Open Ctrl+K → Install missing tools."
+  },
+  "error": {
+    "missing": "{cmd} is not installed",
+    "noDevice": "No default audio device",
+    "unknownNetwork": "{name} is not a saved network",
+    "unsupportedSecurity": "This network type is not supported here; use GNOME Settings",
+    "invalidPassword": "The password must be 8–64 characters"
+  }
+}

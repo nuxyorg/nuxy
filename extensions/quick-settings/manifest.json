@@ -1,0 +1,32 @@
+{
+  "id": "com.nuxy.quick-settings",
+  "name": "Quick Settings",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "settings",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Quick settings",
+  "permissions": ["shell", "fs", "storage"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "qs:apply", "qs:open"],
+    "samples": {
+      "eval": { "text": "ses 40" },
+      "qs:apply": { "kind": "toggle", "id": "nightLight", "on": true },
+      "qs:open": { "section": "wifi" }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-quick-settings"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}
