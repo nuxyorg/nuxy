@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "name": "Görsel İşlemleri"
+  },
+  "search": {
+    "placeholder": "Paragrafları filtrele"
+  },
+  "actions": {
+    "ocr": "Metni çıkar (OCR)",
+    "installOcr": "OCR dillerini yükle",
+    "lens": "Google Lens ile ara",
+    "copy": "Görseli kopyala",
+    "save": "Görseli kaydet",
+    "ask": "Bu görseli yapay zekâya sor",
+    "navigate": "Gezin",
+    "copyAll": "Tümünü kopyala",
+    "copySelected": {
+      "one": "{count} paragrafı kopyala",
+      "other": "{count} paragrafı kopyala"
+    },
+    "toggle": "Seç",
+    "selectAll": "Tümünü seç",
+    "clearSelection": "Seçimi temizle",
+    "refresh": "OCR'ı yeniden çalıştır",
+    "askText": "Metni yapay zekâya sor",
+    "imageMenu": "Görsel"
+  },
+  "provider": {
+    "ocrSubtitle": "Görsel · diller: {langs}",
+    "installSubtitle": "Görsel · Paket Yöneticisi'ni açar: {packages}",
+    "lensSubtitle": "Görsel · görsel Google'a gönderilir",
+    "copySubtitle": "Görsel · panoya kopyala",
+    "saveSubtitle": "Görsel · Resimler/Nuxy klasörüne kaydet",
+    "askSubtitle": "Görsel · Ollama'ya sorar"
+  },
+  "summary": {
+    "paragraphs": {
+      "one": "{count} paragraf",
+      "other": "{count} paragraf"
+    },
+    "selected": "{count} seçili"
+  },
+  "detail": {
+    "size": "Boyut",
+    "dimensions": "Çözünürlük",
+    "languages": "Diller",
+    "characters": "Karakter"
+  },
+  "loading": {
+    "ocr": "Metin okunuyor…"
+  },
+  "empty": {
+    "noImage": "Ekli görsel yok",
+    "noImageHint": "Omnibar'a bir görsel yapıştırın veya sürükleyin, ardından Metni çıkar'ı seçin.",
+    "noText": "Bu görselde metin bulunamadı",
+    "noTextHint": "Daha net bir görsel deneyin ya da dilini ayarlardan ekleyin (ocrLanguages)."
+  },
+  "error": {
+    "missing": "OCR dilleri yüklü değil: {packages}. Paket Yöneticisi ile yükleyin, örneğin \"OCR dillerini yükle\" öğesiyle.",
+    "failed": "OCR başarısız: {message}",
+    "actionFailed": "İşlem tamamlanamadı"
+  },
+  "toast": {
+    "copied": "Kopyalandı",
+    "copiedImage": "Görsel kopyalandı",
+    "saved": "Kaydedildi: {path}"
+  },
+  "settings": {
+    "ocrLanguages": {
+      "label": "OCR Dilleri",
+      "placeholder": "tur+eng",
+      "description": "+ ile birleştirilmiş Tesseract dil kodları. Yalnızca yüklü diller kullanılır."
+    }
+  }
+}

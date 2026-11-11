@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "ocrLanguages",
+      "label": "OCR Languages",
+      "type": "text",
+      "default": "tur+eng",
+      "placeholder": "tur+eng",
+      "description": "Tesseract language codes joined with +. Only installed languages are used."
+    }
+  ]
+}

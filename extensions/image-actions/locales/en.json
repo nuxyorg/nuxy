@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "name": "Image Actions"
+  },
+  "search": {
+    "placeholder": "Filter paragraphs"
+  },
+  "actions": {
+    "ocr": "Extract text (OCR)",
+    "installOcr": "Install OCR languages",
+    "lens": "Search with Google Lens",
+    "copy": "Copy image",
+    "save": "Save image",
+    "ask": "Ask AI about this image",
+    "navigate": "Navigate",
+    "copyAll": "Copy all",
+    "copySelected": {
+      "one": "Copy {count} paragraph",
+      "other": "Copy {count} paragraphs"
+    },
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "refresh": "Run OCR again",
+    "askText": "Ask AI about the text",
+    "imageMenu": "Image"
+  },
+  "provider": {
+    "ocrSubtitle": "Image · languages: {langs}",
+    "installSubtitle": "Image · opens the Package Manager: {packages}",
+    "lensSubtitle": "Image · the image is sent to Google",
+    "copySubtitle": "Image · copy to the clipboard",
+    "saveSubtitle": "Image · save to Pictures/Nuxy",
+    "askSubtitle": "Image · asks Ollama"
+  },
+  "summary": {
+    "paragraphs": {
+      "one": "{count} paragraph",
+      "other": "{count} paragraphs"
+    },
+    "selected": "{count} selected"
+  },
+  "detail": {
+    "size": "Size",
+    "dimensions": "Dimensions",
+    "languages": "Languages",
+    "characters": "Characters"
+  },
+  "loading": {
+    "ocr": "Reading text…"
+  },
+  "empty": {
+    "noImage": "No image attached",
+    "noImageHint": "Paste or drop an image into the omnibar, then choose Extract text.",
+    "noText": "No text found in this image",
+    "noTextHint": "Try a sharper image or add its language in the settings (ocrLanguages)."
+  },
+  "error": {
+    "missing": "OCR languages are not installed: {packages}. Install them with the Package Manager, e.g. via the \"Install OCR languages\" item.",
+    "failed": "OCR failed: {message}",
+    "actionFailed": "Could not complete the action"
+  },
+  "toast": {
+    "copied": "Copied",
+    "copiedImage": "Image copied",
+    "saved": "Saved to {path}"
+  },
+  "settings": {
+    "ocrLanguages": {
+      "label": "OCR Languages",
+      "placeholder": "tur+eng",
+      "description": "Tesseract language codes joined with +. Only installed languages are used."
+    }
+  }
+}

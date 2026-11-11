@@ -1,0 +1,54 @@
+{
+  "id": "com.nuxy.image-actions",
+  "name": "Image Actions",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "utilities",
+  "icon": "image",
+  "description": "Extract text, search with Google Lens, copy or save an image pasted into the omnibar.",
+  "providerGroup": "image",
+  "providerGroupLabel": "Image",
+  "providerAccepts": ["image"],
+  "permissions": ["shell", "clipboard", "fs", "network"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "ocr:open", "ocr:install", "lens", "copy", "save", "ask"],
+    "samples": {
+      "eval": {
+        "text": "ocr",
+        "attachments": []
+      },
+      "ocr:open": {},
+      "ocr:install": {
+        "packages": ["tesseract-data-tur", "tesseract-data-eng"]
+      },
+      "lens": {
+        "path": "/home/user/.cache/nuxy/attachments/0000000000000000000000000000000000000000.png",
+        "mime": "image/png"
+      },
+      "copy": {
+        "path": "/home/user/.cache/nuxy/attachments/0000000000000000000000000000000000000000.png",
+        "mime": "image/png"
+      },
+      "save": {
+        "path": "/home/user/.cache/nuxy/attachments/0000000000000000000000000000000000000000.png"
+      },
+      "ask": {
+        "text": "What is in this image?"
+      }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-image-actions",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

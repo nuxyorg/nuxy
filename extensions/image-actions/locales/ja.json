@@ -1,0 +1,73 @@
+{
+  "meta": {
+    "name": "画像アクション"
+  },
+  "search": {
+    "placeholder": "段落を絞り込む"
+  },
+  "actions": {
+    "ocr": "テキストを抽出 (OCR)",
+    "installOcr": "OCR 言語をインストール",
+    "lens": "Google レンズで検索",
+    "copy": "画像をコピー",
+    "save": "画像を保存",
+    "ask": "この画像について AI に質問",
+    "navigate": "移動",
+    "copyAll": "すべてコピー",
+    "copySelected": {
+      "other": "{count} 段落をコピー"
+    },
+    "toggle": "選択",
+    "selectAll": "すべて選択",
+    "clearSelection": "選択を解除",
+    "refresh": "OCR を再実行",
+    "askText": "テキストについて AI に質問",
+    "imageMenu": "画像"
+  },
+  "provider": {
+    "ocrSubtitle": "画像 · 言語: {langs}",
+    "installSubtitle": "画像 · パッケージマネージャーを開きます: {packages}",
+    "lensSubtitle": "画像 · 画像は Google に送信されます",
+    "copySubtitle": "画像 · クリップボードにコピー",
+    "saveSubtitle": "画像 · ピクチャ/Nuxy に保存",
+    "askSubtitle": "画像 · Ollama に質問"
+  },
+  "summary": {
+    "paragraphs": {
+      "other": "{count} 段落"
+    },
+    "selected": "{count} 件選択"
+  },
+  "detail": {
+    "size": "サイズ",
+    "dimensions": "解像度",
+    "languages": "言語",
+    "characters": "文字数"
+  },
+  "loading": {
+    "ocr": "テキストを読み取り中…"
+  },
+  "empty": {
+    "noImage": "画像が添付されていません",
+    "noImageHint": "オムニバーに画像を貼り付けるかドロップし、「テキストを抽出」を選んでください。",
+    "noText": "この画像にテキストが見つかりません",
+    "noTextHint": "より鮮明な画像を試すか、設定 (ocrLanguages) で言語を追加してください。"
+  },
+  "error": {
+    "missing": "OCR 言語がインストールされていません: {packages}。パッケージマネージャーでインストールしてください（「OCR 言語をインストール」項目など）。",
+    "failed": "OCR に失敗しました: {message}",
+    "actionFailed": "操作を完了できませんでした"
+  },
+  "toast": {
+    "copied": "コピーしました",
+    "copiedImage": "画像をコピーしました",
+    "saved": "保存しました: {path}"
+  },
+  "settings": {
+    "ocrLanguages": {
+      "label": "OCR 言語",
+      "placeholder": "tur+eng",
+      "description": "+ で連結した Tesseract の言語コード。インストール済みの言語のみ使用されます。"
+    }
+  }
+}
