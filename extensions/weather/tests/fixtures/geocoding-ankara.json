@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "id": 323786,
+      "name": "Ankara",
+      "latitude": 39.91987,
+      "longitude": 32.85427,
+      "elevation": 850.0,
+      "country_code": "TR",
+      "timezone": "Europe/Istanbul",
+      "country": "Turkey",
+      "admin1": "Ankara"
+    },
+    {
+      "id": 4045045,
+      "name": "Ankara",
+      "latitude": 13.5,
+      "longitude": 2.1,
+      "country_code": "NE",
+      "timezone": "Africa/Niamey",
+      "country": "Niger"
+    }
+  ]
+}

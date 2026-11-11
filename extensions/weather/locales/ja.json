@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "name": "天気"
+  },
+  "search": {
+    "placeholder": "都市を検索・地点を絞り込み · @hourly @daily @units:c"
+  },
+  "card": {
+    "today": "{desc} · 最高 {max} / 最低 {min}",
+    "day": "{day} · {desc} · 最高 {max} / 最低 {min} · {precip}%",
+    "stale": "古いデータ"
+  },
+  "glance": {
+    "subtitle": "{desc} · 最高 {max} / 最低 {min}"
+  },
+  "summary": {
+    "locations": {
+      "other": "{count} 地点"
+    },
+    "selected": "{count} 件選択"
+  },
+  "section": {
+    "saved": "地点",
+    "results": "都市を追加",
+    "searching": "都市を検索中…",
+    "noResults": "「{query}」に一致する都市はありません",
+    "hourly": "24 時間",
+    "daily": "7 日間"
+  },
+  "item": {
+    "default": "既定",
+    "stale": "古い",
+    "add": "追加"
+  },
+  "detail": {
+    "select": "地点を選択してください",
+    "loading": "予報を読み込み中…",
+    "error": "予報を読み込めませんでした: {error}",
+    "updated": "{time} 更新",
+    "staleNote": "オフライン — {time} のデータを表示中",
+    "feelsLike": "体感温度",
+    "humidity": "湿度",
+    "wind": "風",
+    "uv": "UV 指数",
+    "precip": "降水確率",
+    "sunrise": "日の出",
+    "sunset": "日の入り",
+    "today": "今日",
+    "highLow": "最高 {max} / 最低 {min}"
+  },
+  "empty": {
+    "noLocations": "保存された地点はありません。都市名（例: 東京）を入力して追加します。",
+    "noMatching": "「{query}」に一致する地点はありません",
+    "hint": "@hourly、@daily、@units:f を試してください"
+  },
+  "error": {
+    "load": "地点を読み込めませんでした: {error}",
+    "action": "天気: {error}"
+  },
+  "toast": {
+    "added": "{name} を追加しました",
+    "removed": {
+      "other": "{count} 地点を削除しました"
+    },
+    "defaultSet": "{name} を既定の地点にしました"
+  },
+  "actions": {
+    "navigate": "移動",
+    "add": "都市を追加",
+    "setDefault": "既定にする",
+    "isDefault": "既定の地点",
+    "toggle": "選択",
+    "selectAll": "すべて選択",
+    "clearSelection": "選択を解除",
+    "remove": "削除",
+    "removeMany": {
+      "other": "{count} 地点を削除"
+    },
+    "removeCancelled": "キャンセルしました — 削除するには Delete を長押し",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "reorder": "並べ替え",
+    "refresh": "更新"
+  },
+  "menu": {
+    "show": "表示",
+    "focus": {
+      "hourly": "時間ごとのみ",
+      "daily": "7 日間のみ"
+    },
+    "units": "単位",
+    "unit": {
+      "c": "摂氏 (°C)",
+      "f": "華氏 (°F)"
+    },
+    "clear": "フィルターを解除"
+  },
+  "units": {
+    "wind": "{speed} km/h {dir}"
+  },
+  "settings": {
+    "units": {
+      "label": "温度の単位",
+      "description": "自動: GNOME 天気、次に地域設定に従います。",
+      "options": {
+        "auto": "自動",
+        "c": "摂氏 (°C)",
+        "f": "華氏 (°F)"
+      }
+    },
+    "syncWithGnomeWeather": {
+      "label": "GNOME 天気と同期",
+      "description": "GNOME 天気の地点リスト (org.gnome.Weather) を読み書きします。"
+    }
+  },
+  "wmo": {
+    "clear": "快晴",
+    "mainlyClear": "晴れ",
+    "partlyCloudy": "晴れ時々曇り",
+    "overcast": "曇り",
+    "fog": "霧",
+    "rimeFog": "着氷性の霧",
+    "drizzleLight": "弱い霧雨",
+    "drizzleModerate": "霧雨",
+    "drizzleDense": "強い霧雨",
+    "freezingDrizzleLight": "弱い着氷性の霧雨",
+    "freezingDrizzleDense": "着氷性の霧雨",
+    "rainSlight": "小雨",
+    "rainModerate": "雨",
+    "rainHeavy": "大雨",
+    "freezingRainLight": "弱い着氷性の雨",
+    "freezingRainHeavy": "着氷性の雨",
+    "snowSlight": "小雪",
+    "snowModerate": "雪",
+    "snowHeavy": "大雪",
+    "snowGrains": "霧雪",
+    "showersSlight": "弱いにわか雨",
+    "showersModerate": "にわか雨",
+    "showersViolent": "激しいにわか雨",
+    "snowShowersSlight": "弱いにわか雪",
+    "snowShowersHeavy": "にわか雪",
+    "thunderstorm": "雷雨",
+    "thunderstormHailSlight": "ひょうを伴う雷雨",
+    "thunderstormHailHeavy": "激しいひょうを伴う雷雨",
+    "unknown": "不明"
+  }
+}

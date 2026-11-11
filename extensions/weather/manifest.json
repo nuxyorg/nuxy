@@ -1,0 +1,36 @@
+{
+  "id": "com.nuxy.weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "productivity",
+  "icon": "cloud-sun",
+  "providerType": "result",
+  "providerGlance": true,
+  "permissions": ["network", "storage", "shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "weather:open"],
+    "samples": {
+      "eval": {
+        "text": "weather ankara tomorrow"
+      },
+      "weather:open": {
+        "query": "Ankara"
+      }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-weather",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

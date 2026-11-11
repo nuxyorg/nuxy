@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "name": "Weather"
+  },
+  "search": {
+    "placeholder": "Search a city or filter locations · @hourly @daily @units:c"
+  },
+  "card": {
+    "today": "{desc} · H {max} / L {min}",
+    "day": "{day} · {desc} · H {max} / L {min} · {precip}%",
+    "stale": "stale"
+  },
+  "glance": {
+    "subtitle": "{desc} · H {max} / L {min}"
+  },
+  "summary": {
+    "locations": {
+      "one": "{count} location",
+      "other": "{count} locations"
+    },
+    "selected": "{count} selected"
+  },
+  "section": {
+    "saved": "Locations",
+    "results": "Add city",
+    "searching": "Searching cities…",
+    "noResults": "No city found for “{query}”",
+    "hourly": "Next 24 hours",
+    "daily": "7 days"
+  },
+  "item": {
+    "default": "Default",
+    "stale": "Stale",
+    "add": "Add"
+  },
+  "detail": {
+    "select": "Select a location",
+    "loading": "Loading forecast…",
+    "error": "Could not load the forecast: {error}",
+    "updated": "Updated {time}",
+    "staleNote": "Offline — showing data from {time}",
+    "feelsLike": "Feels like",
+    "humidity": "Humidity",
+    "wind": "Wind",
+    "uv": "UV index",
+    "precip": "Precipitation chance",
+    "sunrise": "Sunrise",
+    "sunset": "Sunset",
+    "today": "Today",
+    "highLow": "H {max} / L {min}"
+  },
+  "empty": {
+    "noLocations": "No saved locations. Type a city name, e.g. “Ankara”, to add one.",
+    "noMatching": "No location matches “{query}”",
+    "hint": "Try @hourly, @daily or @units:f"
+  },
+  "error": {
+    "load": "Could not load locations: {error}",
+    "action": "Weather: {error}"
+  },
+  "toast": {
+    "added": "Added {name}",
+    "removed": {
+      "one": "Removed {count} location",
+      "other": "Removed {count} locations"
+    },
+    "defaultSet": "{name} is now the default location"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "add": "Add city",
+    "setDefault": "Set as default",
+    "isDefault": "Default location",
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "remove": "Remove",
+    "removeMany": {
+      "one": "Remove {count} location",
+      "other": "Remove {count} locations"
+    },
+    "removeCancelled": "Cancelled — hold Delete to remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "reorder": "Reorder",
+    "refresh": "Refresh"
+  },
+  "menu": {
+    "show": "Show",
+    "focus": {
+      "hourly": "Hourly only",
+      "daily": "7 days only"
+    },
+    "units": "Units",
+    "unit": {
+      "c": "Celsius (°C)",
+      "f": "Fahrenheit (°F)"
+    },
+    "clear": "Clear filters"
+  },
+  "units": {
+    "wind": "{speed} km/h {dir}"
+  },
+  "settings": {
+    "units": {
+      "label": "Temperature Unit",
+      "description": "Auto follows GNOME Weather, then your region.",
+      "options": {
+        "auto": "Auto",
+        "c": "Celsius (°C)",
+        "f": "Fahrenheit (°F)"
+      }
+    },
+    "syncWithGnomeWeather": {
+      "label": "Sync with GNOME Weather",
+      "description": "Read and write the location list of GNOME Weather (org.gnome.Weather)."
+    }
+  },
+  "wmo": {
+    "clear": "Clear sky",
+    "mainlyClear": "Mainly clear",
+    "partlyCloudy": "Partly cloudy",
+    "overcast": "Overcast",
+    "fog": "Fog",
+    "rimeFog": "Freezing fog",
+    "drizzleLight": "Light drizzle",
+    "drizzleModerate": "Drizzle",
+    "drizzleDense": "Heavy drizzle",
+    "freezingDrizzleLight": "Light freezing drizzle",
+    "freezingDrizzleDense": "Freezing drizzle",
+    "rainSlight": "Light rain",
+    "rainModerate": "Rain",
+    "rainHeavy": "Heavy rain",
+    "freezingRainLight": "Light freezing rain",
+    "freezingRainHeavy": "Freezing rain",
+    "snowSlight": "Light snow",
+    "snowModerate": "Snow",
+    "snowHeavy": "Heavy snow",
+    "snowGrains": "Snow grains",
+    "showersSlight": "Light showers",
+    "showersModerate": "Rain showers",
+    "showersViolent": "Violent showers",
+    "snowShowersSlight": "Light snow showers",
+    "snowShowersHeavy": "Snow showers",
+    "thunderstorm": "Thunderstorm",
+    "thunderstormHailSlight": "Thunderstorm with hail",
+    "thunderstormHailHeavy": "Thunderstorm with heavy hail",
+    "unknown": "Unknown"
+  }
+}

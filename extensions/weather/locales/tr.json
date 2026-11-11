@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "name": "Hava Durumu"
+  },
+  "search": {
+    "placeholder": "Şehir ara veya konumları süz · @hourly @daily @units:c"
+  },
+  "card": {
+    "today": "{desc} · Y {max} / D {min}",
+    "day": "{day} · {desc} · Y {max} / D {min} · %{precip}",
+    "stale": "eski veri"
+  },
+  "glance": {
+    "subtitle": "{desc} · Y {max} / D {min}"
+  },
+  "summary": {
+    "locations": {
+      "one": "{count} konum",
+      "other": "{count} konum"
+    },
+    "selected": "{count} seçili"
+  },
+  "section": {
+    "saved": "Konumlar",
+    "results": "Şehir ekle",
+    "searching": "Şehirler aranıyor…",
+    "noResults": "“{query}” için şehir bulunamadı",
+    "hourly": "Sonraki 24 saat",
+    "daily": "7 gün"
+  },
+  "item": {
+    "default": "Varsayılan",
+    "stale": "Eski",
+    "add": "Ekle"
+  },
+  "detail": {
+    "select": "Bir konum seçin",
+    "loading": "Tahmin yükleniyor…",
+    "error": "Tahmin yüklenemedi: {error}",
+    "updated": "Güncellendi {time}",
+    "staleNote": "Çevrimdışı — {time} verisi gösteriliyor",
+    "feelsLike": "Hissedilen",
+    "humidity": "Nem",
+    "wind": "Rüzgâr",
+    "uv": "UV indeksi",
+    "precip": "Yağış olasılığı",
+    "sunrise": "Gün doğumu",
+    "sunset": "Gün batımı",
+    "today": "Bugün",
+    "highLow": "Y {max} / D {min}"
+  },
+  "empty": {
+    "noLocations": "Kayıtlı konum yok. Eklemek için bir şehir adı yazın, ör. “Ankara”.",
+    "noMatching": "“{query}” ile eşleşen konum yok",
+    "hint": "@hourly, @daily veya @units:f deneyin"
+  },
+  "error": {
+    "load": "Konumlar yüklenemedi: {error}",
+    "action": "Hava durumu: {error}"
+  },
+  "toast": {
+    "added": "{name} eklendi",
+    "removed": {
+      "one": "{count} konum kaldırıldı",
+      "other": "{count} konum kaldırıldı"
+    },
+    "defaultSet": "{name} artık varsayılan konum"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "add": "Şehir ekle",
+    "setDefault": "Varsayılan yap",
+    "isDefault": "Varsayılan konum",
+    "toggle": "Seç",
+    "selectAll": "Tümünü seç",
+    "clearSelection": "Seçimi temizle",
+    "remove": "Kaldır",
+    "removeMany": {
+      "one": "{count} konumu kaldır",
+      "other": "{count} konumu kaldır"
+    },
+    "removeCancelled": "İptal edildi — kaldırmak için Delete'e basılı tutun",
+    "moveUp": "Yukarı taşı",
+    "moveDown": "Aşağı taşı",
+    "reorder": "Sırala",
+    "refresh": "Yenile"
+  },
+  "menu": {
+    "show": "Göster",
+    "focus": {
+      "hourly": "Yalnızca saatlik",
+      "daily": "Yalnızca 7 gün"
+    },
+    "units": "Birim",
+    "unit": {
+      "c": "Celsius (°C)",
+      "f": "Fahrenheit (°F)"
+    },
+    "clear": "Süzgeçleri temizle"
+  },
+  "units": {
+    "wind": "{speed} km/sa {dir}"
+  },
+  "settings": {
+    "units": {
+      "label": "Sıcaklık Birimi",
+      "description": "Otomatik: önce GNOME Hava Durumu, sonra bölgeniz.",
+      "options": {
+        "auto": "Otomatik",
+        "c": "Celsius (°C)",
+        "f": "Fahrenheit (°F)"
+      }
+    },
+    "syncWithGnomeWeather": {
+      "label": "GNOME Hava Durumu ile eşitle",
+      "description": "GNOME Hava Durumu'nun konum listesini (org.gnome.Weather) okur ve yazar."
+    }
+  },
+  "wmo": {
+    "clear": "Açık",
+    "mainlyClear": "Çoğunlukla açık",
+    "partlyCloudy": "Parçalı bulutlu",
+    "overcast": "Kapalı",
+    "fog": "Sis",
+    "rimeFog": "Kırağılı sis",
+    "drizzleLight": "Hafif çisenti",
+    "drizzleModerate": "Çisenti",
+    "drizzleDense": "Yoğun çisenti",
+    "freezingDrizzleLight": "Hafif donan çisenti",
+    "freezingDrizzleDense": "Donan çisenti",
+    "rainSlight": "Hafif yağmur",
+    "rainModerate": "Yağmur",
+    "rainHeavy": "Şiddetli yağmur",
+    "freezingRainLight": "Hafif donan yağmur",
+    "freezingRainHeavy": "Donan yağmur",
+    "snowSlight": "Hafif kar",
+    "snowModerate": "Kar",
+    "snowHeavy": "Yoğun kar",
+    "snowGrains": "Kar taneleri",
+    "showersSlight": "Hafif sağanak",
+    "showersModerate": "Sağanak yağış",
+    "showersViolent": "Şiddetli sağanak",
+    "snowShowersSlight": "Hafif kar sağanağı",
+    "snowShowersHeavy": "Kar sağanağı",
+    "thunderstorm": "Gök gürültülü fırtına",
+    "thunderstormHailSlight": "Dolulu fırtına",
+    "thunderstormHailHeavy": "Şiddetli dolulu fırtına",
+    "unknown": "Bilinmiyor"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "units",
+      "label": "Temperature Unit",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Auto" },
+        { "value": "c", "label": "Celsius (°C)" },
+        { "value": "f", "label": "Fahrenheit (°F)" }
+      ],
+      "description": "Auto follows GNOME Weather, then your region."
+    },
+    {
+      "key": "syncWithGnomeWeather",
+      "label": "Sync with GNOME Weather",
+      "type": "toggle",
+      "default": true,
+      "description": "Read and write the location list of GNOME Weather (org.gnome.Weather)."
+    }
+  ]
+}
