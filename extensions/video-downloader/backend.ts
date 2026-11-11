@@ -7,7 +7,8 @@ import type {
   VideoFormat,
   VideoMetadata,
 } from './types.ts'
-import { isVideoUrl } from './utils/video-url.ts'
+import { isHttpUrl, isVideoUrl } from './utils/video-url.ts'
+import { classifyYtdlpError } from './utils/classify-error.ts'
 import { assertJobControl } from './utils/job-control.ts'
 import { parseExtraArgs } from './utils/parse-args.ts'
 import { resolveThumbnailUrl } from './utils/fetch-thumbnail.ts'
@@ -94,7 +95,7 @@ export function register(core: CoreContext): void {
     'eval',
     async (payload: unknown): Promise<{ items: unknown[] }> => {
       const text = (payload as { text?: string } | null | undefined)?.text?.trim() ?? ''
-      if (!isVideoUrl(text)) return { items: [] }
+      if (!isHttpUrl(text)) return { items: [] }
 
       return {
         items: [
@@ -104,6 +105,9 @@ export function register(core: CoreContext): void {
             subtitle: core.i18n.t('provider.subtitle', { url: text }),
             isTool: true,
             initialQuery: text,
+            // Known video hosts are almost certainly meant to be downloaded; any other
+            // page may still work via yt-dlp's generic extractor, so rank it lower.
+            confidence: isVideoUrl(text) ? 0.95 : 0.6,
           },
         ],
       }
@@ -164,9 +168,10 @@ export function register(core: CoreContext): void {
     const execArgs = ['-J', '--no-download', ...extraArgs, url]
 
     let stdout: string
+    let stderr: string | undefined
     let code: number
     try {
-      ;({ stdout, code } = await core.shell.exec(bin, execArgs, {
+      ;({ stdout, stderr, code } = await core.shell.exec(bin, execArgs, {
         maxBuffer: 10 * 1024 * 1024,
       }))
     } catch (err) {
@@ -178,7 +183,11 @@ export function register(core: CoreContext): void {
     }
 
     if (code !== 0) {
-      throw new Error(core.i18n.t('errors.fetchFailed'))
+      // Line 1: localized cause; line 2 (optional): yt-dlp's own message.
+      const { kind, detail } = classifyYtdlpError(stderr ?? '')
+      const message =
+        kind === 'unknown' ? core.i18n.t('errors.fetchFailed') : core.i18n.t(`errors.${kind}`)
+      throw new Error(detail ? `${message}\n${detail}` : message)
     }
 
     let parsed: unknown

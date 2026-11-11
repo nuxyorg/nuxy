@@ -5,7 +5,7 @@ import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { mapVideoDownloaderError } from './utils/map-error.ts'
 import { filterFormats } from './utils/format.ts'
-import { isVideoUrl } from './utils/video-url.ts'
+import { isHttpUrl } from './utils/video-url.ts'
 import type { TabId, VideoFormat, VideoMetadata } from './types.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
@@ -23,6 +23,8 @@ export interface VideoDownloaderState {
   metadata: VideoMetadata | null
   loading: boolean
   error: string | null
+  /** Raw yt-dlp message shown under `error`, so the cause is distinguishable. */
+  errorDetail: string | null
   activeTab: TabId
   selectedIndex: number
   focusedPanel: 'left' | 'right'
@@ -40,6 +42,7 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
         metadata: null,
         loading: false,
         error: null,
+        errorDetail: null,
         activeTab: 'recommended',
         selectedIndex: -1,
         focusedPanel: 'right',
@@ -86,7 +89,7 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
       focusedPanel: 'right',
     })
     window.core?.shell?.refreshShellActions()
-    if (isVideoUrl(url)) void this.getFormats()
+    if (isHttpUrl(url)) void this.getFormats()
   }
 
   /** Mouse click on a tab — switches category and focuses the format list. */
@@ -135,7 +138,7 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
   async getFormats(): Promise<void> {
     const { url } = this.state
     if (!url.trim()) return
-    this.store.setState({ error: null, metadata: null, loading: true })
+    this.store.setState({ error: null, errorDetail: null, metadata: null, loading: true })
     try {
       const metadata = await invoke<VideoMetadata>('getFormats', { url: url.trim() })
       const formats = filterFormats(metadata.formats, 'recommended')
@@ -147,8 +150,10 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
         focusedPanel: 'right',
       })
     } catch (e) {
+      const [message, ...rest] = mapVideoDownloaderError(e, this.t.t).split('\n')
       this.store.setState({
-        error: mapVideoDownloaderError(e, this.t.t),
+        error: message,
+        errorDetail: rest.join('\n').trim() || null,
         loading: false,
       })
     }

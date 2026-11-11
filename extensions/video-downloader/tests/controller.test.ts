@@ -165,6 +165,23 @@ describe('VideoDownloaderController two-panel navigation', () => {
     controller.disconnect()
   })
 
+  it('auto-fetches formats for any http(s) URL, not only known video hosts', async () => {
+    mockInvoke((channel) => {
+      if (channel === 'status') return { installed: true }
+      if (channel === 'getFormats') return sampleMetadata
+      return null
+    })
+
+    const controller = new VideoDownloaderController(() => {})
+    controller.connect()
+    controller.setQuery('https://example.com/some/video-page')
+
+    await vi.waitFor(() => {
+      expect(controller.state.metadata).not.toBeNull()
+    })
+    controller.disconnect()
+  })
+
   it('does not auto-fetch when setQuery receives non-video text', async () => {
     mockInvoke((channel) => {
       if (channel === 'status') return { installed: true }
@@ -222,6 +239,39 @@ describe('VideoDownloaderController two-panel navigation', () => {
     await controller.getFormats()
 
     expect(controller.state.error).toBe(enTranslations['errors.fetchFailed'])
+    controller.disconnect()
+  })
+
+  it('splits a categorised backend error into a message and yt-dlp detail', async () => {
+    mockInvoke((channel) => {
+      if (channel === 'status') return { installed: true }
+      if (channel === 'getFormats')
+        throw new Error('Login required.\nERROR-DETAIL: [instagram] abc: login required')
+      return null
+    })
+
+    const controller = new VideoDownloaderController(() => {})
+    controller.connect()
+    controller.store.setState({ url: 'https://example.com/watch?v=1' })
+
+    await controller.getFormats()
+
+    expect(controller.state.error).toBe('Login required.')
+    expect(controller.state.errorDetail).toBe('ERROR-DETAIL: [instagram] abc: login required')
+    controller.disconnect()
+  })
+
+  it('clears a previous error detail when fetching again', async () => {
+    mockInvoke((channel) => {
+      if (channel === 'status') return { installed: true }
+      if (channel === 'getFormats') return sampleMetadata
+      return null
+    })
+    const controller = new VideoDownloaderController(() => {})
+    controller.connect()
+    controller.store.setState({ url: 'https://example.com/watch?v=1', errorDetail: 'old' })
+    await controller.getFormats()
+    expect(controller.state.errorDetail).toBeNull()
     controller.disconnect()
   })
 

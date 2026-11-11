@@ -76,8 +76,16 @@ export class NuxyToolVideoDownloaderElement extends LitElement implements NuxyTo
   render(): TemplateResult | typeof nothing {
     if (!this.controller) return nothing
     const t = this.controller.t.t
-    const { ytdlpInstalled, loading, error, metadata, activeTab, selectedIndex, focusedPanel } =
-      this.controller.state
+    const {
+      ytdlpInstalled,
+      loading,
+      error,
+      errorDetail,
+      metadata,
+      activeTab,
+      selectedIndex,
+      focusedPanel,
+    } = this.controller.state
 
     if (ytdlpInstalled === false) {
       return html`
@@ -110,7 +118,14 @@ export class NuxyToolVideoDownloaderElement extends LitElement implements NuxyTo
     }
 
     if (error) {
-      return html`<nuxy-alert variant="danger">${error}</nuxy-alert>`
+      return html`<nuxy-alert variant="danger">
+        <div>${error}</div>
+        ${errorDetail
+          ? html`<nuxy-text size="xs" mono variant="muted" class="nuxy-video-dl-error-detail"
+              >${errorDetail}</nuxy-text
+            >`
+          : nothing}
+      </nuxy-alert>`
     }
 
     if (!metadata) {

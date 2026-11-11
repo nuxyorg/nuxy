@@ -29,6 +29,22 @@
     "download": "İndir",
     "openTab": "Aç"
   },
+  "errors": {
+    "generic": "Bir şeyler ters gitti. Lütfen tekrar dene.",
+    "fetchFailed": "Bu video yüklenemedi. Bağlantı geçersiz, gizli ya da kullanılamıyor olabilir.",
+    "noFormats": "Bu video için indirilebilir format bulunamadı.",
+    "downloadFailed": "İndirme başlatılamadı. Lütfen tekrar dene.",
+    "unsupported": "Bu site yt-dlp tarafından desteklenmiyor.",
+    "noVideo": "Bu sayfada video bulunamadı.",
+    "botCheck": "Site bot olmadığını doğrulamanı istiyor. Tarayıcı çerezlerini kullanmak (--cookies-from-browser) genelde çözer.",
+    "ageRestricted": "Bu video yaş kısıtlamalı. Tarayıcı çerezleriyle (--cookies-from-browser) giriş yapılmış olması gerekiyor.",
+    "loginRequired": "Bu video için giriş yapmak gerekiyor. Ek argümanlara --cookies-from-browser ekleyerek tarayıcı oturumunu kullanabilirsin.",
+    "geoBlocked": "Bu video bölgende kullanılamıyor.",
+    "unavailable": "Bu video kullanılamıyor — kaldırılmış ya da gizli yapılmış olabilir.",
+    "rateLimited": "Site istekleri sınırlıyor. Biraz bekleyip tekrar dene.",
+    "drm": "Bu video DRM ile korunuyor, indirilemez.",
+    "network": "Siteye ulaşılamadı. Bağlantını veya proxy ayarlarını kontrol et."
+  },
   "install": {
     "notInstalled": "yt-dlp kurulu değil.",
     "viaPip": "pip ile kur",

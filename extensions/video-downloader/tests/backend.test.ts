@@ -101,6 +101,14 @@ describe('video-downloader backend', () => {
       })
     })
 
+    it('reports high confidence for a video URL', async () => {
+      const result = (await handlers.eval({
+        text: 'https://www.youtube.com/watch?v=abc123',
+      })) as { items: Array<{ confidence?: number }> }
+      expect(result.items[0].confidence).toBeGreaterThanOrEqual(0.9)
+      expect(result.items[0].confidence).toBeLessThanOrEqual(1)
+    })
+
     it('matches other supported video hosts such as vimeo and tiktok', async () => {
       const vimeo = (await handlers.eval({ text: 'https://vimeo.com/12345' })) as {
         items: unknown[]
@@ -113,16 +121,25 @@ describe('video-downloader backend', () => {
       expect(tiktok.items).toHaveLength(1)
     })
 
-    it('returns no items for non-video text or unsupported URLs', async () => {
-      const empty = (await handlers.eval({ text: '' })) as { items: unknown[] }
-      const plainText = (await handlers.eval({ text: 'hello world' })) as { items: unknown[] }
-      const unsupported = (await handlers.eval({ text: 'https://example.com/page' })) as {
-        items: unknown[]
+    it('returns no items for text that is not an http(s) URL', async () => {
+      for (const text of ['', 'hello world', 'ftp://example.com/a.mp4', 'javascript:alert(1)']) {
+        const result = (await handlers.eval({ text })) as { items: unknown[] }
+        expect(result.items).toHaveLength(0)
+      }
+    })
+
+    it('offers a download for any other http(s) URL, ranked below known video hosts', async () => {
+      const generic = (await handlers.eval({ text: 'https://example.com/watch/123' })) as {
+        items: Array<{ confidence: number; initialQuery: string }>
+      }
+      const known = (await handlers.eval({ text: 'https://youtu.be/abc' })) as {
+        items: Array<{ confidence: number }>
       }
 
-      expect(empty.items).toHaveLength(0)
-      expect(plainText.items).toHaveLength(0)
-      expect(unsupported.items).toHaveLength(0)
+      expect(generic.items).toHaveLength(1)
+      expect(generic.items[0].initialQuery).toBe('https://example.com/watch/123')
+      expect(generic.items[0].confidence).toBeGreaterThan(0.1) // above "save as note"
+      expect(generic.items[0].confidence).toBeLessThan(known.items[0].confidence)
     })
   })
 
@@ -253,6 +270,21 @@ describe('video-downloader backend', () => {
       await expect(handlers.getFormats({ url: 'https://example.com/video' })).rejects.toThrow(
         'errors.fetchFailed'
       )
+    })
+
+    it("throws a categorised error carrying yt-dlp's own message on the second line", async () => {
+      vi.mocked(core.shell.exec).mockResolvedValueOnce({
+        stdout: '',
+        stderr: 'ERROR: [youtube] abc: Sign in to confirm you’re not a bot.\n',
+        code: 1,
+      })
+
+      const err = (await handlers
+        .getFormats({ url: 'https://youtube.com/watch?v=abc' })
+        .catch((e: Error) => e)) as Error
+      const [message, detail] = err.message.split('\n')
+      expect(message).toBe('errors.botCheck')
+      expect(detail).toBe('[youtube] abc: Sign in to confirm you’re not a bot.')
     })
 
     it('throws a friendly error when yt-dlp returns null JSON', async () => {
