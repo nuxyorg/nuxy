@@ -2,6 +2,7 @@ import { logCaughtError } from '@nuxyorg/core'
 import { applyUiFontSettings } from '@nuxyorg/extension-sdk'
 import type { ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
 import type { ShellConfig } from '../types.ts'
+import { applyThemeVars } from '../utils/theme-vars.ts'
 
 export class SettingsController implements ReactiveController {
   private _settings: ShellConfig = {}
@@ -52,9 +53,7 @@ export class SettingsController implements ReactiveController {
         } | null
         if (!tr?.success || !tr.data) return
         const { colors, tokens } = tr.data
-        const root = document.documentElement
-        if (colors) Object.entries(colors).forEach(([k, v]) => root.style.setProperty(`--${k}`, v))
-        if (tokens) Object.entries(tokens).forEach(([k, v]) => root.style.setProperty(`--${k}`, v))
+        applyThemeVars(document.documentElement, colors, tokens)
       })
       .catch((err) => logCaughtError('com.nuxy.shell', err, 'getThemeByName'))
   }

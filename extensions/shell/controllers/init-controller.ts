@@ -3,6 +3,7 @@ import type { ShellConfig, Tool, Provider, Orchestrator, UsageStats } from '../t
 import type { ExtensionSummary } from '../controller.ts'
 import { SHELL_EXT_ID } from '../utils.ts'
 import { syncToolSearchPlaceholder } from '../utils/tool-search-placeholder.ts'
+import { applyThemeVars } from '../utils/theme-vars.ts'
 
 export interface InitControllerCallbacks {
   getActiveTool: () => string | null
@@ -92,10 +93,7 @@ export class InitController {
       }
       if (r.success && r.data?.styles) this.callbacks.setThemeStyles(r.data.styles)
       if (r.success && r.data?.colors) {
-        const root = document.documentElement
-        Object.entries(r.data.colors).forEach(([key, val]) =>
-          root.style.setProperty(`--${key}`, val)
-        )
+        applyThemeVars(document.documentElement, r.data.colors)
       }
     })
   }

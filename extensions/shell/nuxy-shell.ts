@@ -40,9 +40,9 @@ export class NuxyShellElement extends LitElement {
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
       display: flex;
       flex-direction: column;
-      padding: 2px;
+      padding: var(--shell-frame-width, 1px);
       box-sizing: border-box;
-      background: var(--syntax-comment);
+      background: var(--shell-frame, var(--syntax-comment));
       overflow: hidden;
     }
 
