@@ -304,6 +304,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/extension-sdk
 
+  extensions/calendar:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/file-transfer:
     devDependencies:
       '@nuxyorg/ext-devserver':
@@ -319,6 +325,12 @@ importers:
         version: link:../../packages/ext-devserver
 
   extensions/icons-default: {}
+
+  extensions/image-actions:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
 
   extensions/ipc-explorer:
     devDependencies:
@@ -349,6 +361,30 @@ importers:
         version: link:../../packages/ext-devserver
 
   extensions/ollama:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/packages:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/power:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/quick-settings:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/reminders:
     dependencies:
       '@nuxyorg/extension-sdk':
         specifier: workspace:*
@@ -403,6 +439,18 @@ importers:
       vite:
         specifier: ^4.4.5
         version: 4.5.14(@types/node@25.8.0)
+
+  extensions/weather:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/world-clock:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
 
   packages/core:
     dependencies:
@@ -3342,6 +3390,7 @@ packages:
   eslint@9.39.4:
     resolution: {integrity: sha512-XoMjdBOwe/esVgEvLmNsD3IRHkm7fbKIUGvrleloJXUZgDHig2IPWNniv+GwjyJXzuNqVjlr5+4yVUZjycJwfQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'
