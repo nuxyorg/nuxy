@@ -77,6 +77,18 @@ describe('notes backend', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'notes' })
   })
 
+  it('reports low confidence for the generic "save as note" action', async () => {
+    const register = await freshBackend()
+    const { core, handlers } = createCore()
+    await register(core)
+    const result = (await handlers.eval({ text: 'https://www.youtube.com/watch?v=abc' })) as {
+      items: Array<{ title: string; confidence?: number; execute?: unknown }>
+    }
+    const save = result.items.find((i) => i.execute)!
+    expect(save.confidence).toBeGreaterThanOrEqual(0)
+    expect(save.confidence).toBeLessThanOrEqual(0.2)
+  })
+
   it('exposes eval publicly, matching manifest.ipc.public', async () => {
     const register = await freshBackend()
     const { core, publicChannels } = createCore()

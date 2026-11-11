@@ -214,6 +214,8 @@ export async function register(core: CoreContext): Promise<void> {
           channel: 'notes:create_from_provider',
           payload: { text },
         },
+        // Generic fallback that matches any text — rank below specific actions.
+        confidence: 0.1,
       })
 
       return { items }

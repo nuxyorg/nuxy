@@ -3,6 +3,7 @@
   "name": "Notes",
   "version": "1.0.0",
   "type": "tool",
+  "category": "productivity",
   "providerGroup": "actions",
   "providerGroupLabel": "Tool actions",
   "icon": "notes",
