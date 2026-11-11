@@ -20,7 +20,7 @@ const name = process.argv[2]
 
 function runDoctor(targets, extra = []) {
   const targetList = Array.isArray(targets) ? targets : [targets]
-  const args = ['dlx', 'lit-analyzer', ...extra, ...targetList]
+  const args = ['exec', 'lit-analyzer', ...extra, ...targetList]
   const proc = spawn('pnpm', args, { cwd: ROOT, stdio: 'inherit' })
   proc.on('exit', (code) => process.exit(code ?? 0))
 }
