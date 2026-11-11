@@ -11,6 +11,11 @@ import { getNowPlaying } from '../media/index.js'
 import { extensionDataDir } from './migrate-data.js'
 import { registerExtensionTheme } from '../themes/extension-themes.js'
 import { registerIconPack } from '../icons/registry.js'
+import {
+  showNotification,
+  closeNotification,
+  validateNotificationOptions,
+} from '../notifications/notifier.js'
 
 const log = kernelLogger.child('HostHandlers')
 
@@ -188,6 +193,21 @@ export async function handleHostCall(
             manifest: { name: ext.manifest.name },
           }))
         return { result: tools }
+      }
+
+      case HostChannel.NOTIFICATION_SHOW: {
+        const opts = validateNotificationOptions(payload)
+        if (typeof opts === 'string') return { error: opts }
+        return { result: showNotification(extId, opts) }
+      }
+
+      case HostChannel.NOTIFICATION_CLOSE: {
+        const id = (payload as { id?: unknown } | null)?.id
+        if (typeof id !== 'string') {
+          return { error: 'NOTIFICATION_CLOSE: payload must be { id: string }' }
+        }
+        closeNotification(extId, id)
+        return { result: true }
       }
 
       default:

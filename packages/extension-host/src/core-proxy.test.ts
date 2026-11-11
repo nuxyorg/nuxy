@@ -74,6 +74,20 @@ describe('createCoreProxy', () => {
       expect(handle).toBeTruthy()
     })
 
+    it('throws for db.path without the "db" permission', () => {
+      const { core } = build([])
+      expect(() => core.db.path('mydb')).toThrow(/Permission Denied/)
+    })
+
+    it('db.path returns the same file db.open uses', () => {
+      vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined)
+      const { core } = build(['db'])
+      core.db.open('mydb')
+      const opened = DatabaseSyncMock.mock.calls[0][0] as string
+      expect(core.db.path('mydb')).toBe(opened)
+      expect(opened).toMatch(/com\.nuxy\.test[\\/]mydb\.db$/)
+    })
+
     it('throws for media APIs without the "media" permission', () => {
       const { core } = build([])
       expect(() => core.media.getNowPlaying()).toThrow(/Permission Denied/)
@@ -206,6 +220,58 @@ describe('createCoreProxy', () => {
         channel: 'doThing',
         payload: { a: 1 },
       })
+    })
+  })
+
+  describe('notifications', () => {
+    it('throws without the "notifications" permission', () => {
+      const { core } = build([])
+      expect(() => core.notifications.show({ title: 'x' })).toThrow(/Permission Denied/)
+      expect(() => core.notifications.close('n1')).toThrow(/Permission Denied/)
+      expect(() => core.notifications.onAction(() => {})).toThrow(/Permission Denied/)
+    })
+
+    it('show delegates to the notifications:show host channel', async () => {
+      callHost.mockResolvedValueOnce({ id: 'n1' })
+      const { core } = build(['notifications'])
+      const opts = { title: 'Tea', body: 'ready', actions: [{ id: 'snooze', label: 'Snooze' }] }
+      await expect(core.notifications.show(opts)).resolves.toEqual({ id: 'n1' })
+      expect(callHost).toHaveBeenCalledWith('notifications:show', opts)
+    })
+
+    it('close delegates to the notifications:close host channel', async () => {
+      const { core } = build(['notifications'])
+      await core.notifications.close('n1')
+      expect(callHost).toHaveBeenCalledWith('notifications:close', { id: 'n1' })
+    })
+
+    it('dispatchNotificationEvent fans out to onAction listeners until unsubscribed', () => {
+      const proxy = build(['notifications'])
+      const a = vi.fn()
+      const b = vi.fn()
+      const offA = proxy.core.notifications.onAction(a)
+      proxy.core.notifications.onAction(b)
+
+      proxy.dispatchNotificationEvent({ id: 'n1', action: 'snooze' })
+      expect(a).toHaveBeenCalledWith({ id: 'n1', action: 'snooze' })
+      expect(b).toHaveBeenCalledWith({ id: 'n1', action: 'snooze' })
+
+      offA()
+      proxy.dispatchNotificationEvent({ id: 'n2', clicked: true })
+      expect(a).toHaveBeenCalledTimes(1)
+      expect(b).toHaveBeenCalledTimes(2)
+    })
+
+    it('a throwing listener does not prevent others from running', () => {
+      const proxy = build(['notifications'])
+      const ok = vi.fn()
+      proxy.core.notifications.onAction(() => {
+        throw new Error('boom')
+      })
+      proxy.core.notifications.onAction(ok)
+      proxy.dispatchNotificationEvent({ id: 'n1', clicked: true })
+      expect(ok).toHaveBeenCalled()
+      expect(logger.error).toHaveBeenCalled()
     })
   })
 })

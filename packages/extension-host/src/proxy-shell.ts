@@ -39,17 +39,23 @@ export function buildShellApi(
     },
     exec: (cmd: string, args: string[], opts?: { maxBuffer?: number }) => {
       checkPermission('shell', 'core.shell.exec')
-      return new Promise<{ stdout: string; code: number }>((resolve, reject) => {
-        execFile(cmd, args, { maxBuffer: opts?.maxBuffer ?? 1024 * 1024 }, (err, stdout) => {
-          if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
-            reject(err)
-          } else {
-            resolve({
-              stdout: stdout ?? '',
-              code: (err as NodeJS.ErrnoException & { code?: number })?.code ?? (err ? 1 : 0),
-            })
+      return new Promise<{ stdout: string; stderr: string; code: number }>((resolve, reject) => {
+        execFile(
+          cmd,
+          args,
+          { maxBuffer: opts?.maxBuffer ?? 1024 * 1024 },
+          (err, stdout, stderr) => {
+            if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+              reject(err)
+            } else {
+              resolve({
+                stdout: stdout ?? '',
+                stderr: stderr ?? '',
+                code: (err as NodeJS.ErrnoException & { code?: number })?.code ?? (err ? 1 : 0),
+              })
+            }
           }
-        })
+        )
       })
     },
     spawn: (cmd: string, args: string[]) => {

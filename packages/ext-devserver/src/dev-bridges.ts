@@ -20,6 +20,7 @@ export function createShellBridge(): CoreShell {
   let footerPortal: HTMLElement | null = null
   let searchPlaceholder: string | null = null
   let returnToShellHandler: (() => void) | null = null
+  let openToolHandler: ((toolId: string, query: string) => void) | null = null
   let shellResetPaused = false
   const listeners = new Set<() => void>()
   const omniBarControlListeners = new Set<(action: OmniBarControlAction) => void>()
@@ -112,6 +113,17 @@ export function createShellBridge(): CoreShell {
       returnToShellHandler = handler
       return () => {
         if (returnToShellHandler === handler) returnToShellHandler = null
+      }
+    },
+
+    openTool(toolId, query = '') {
+      openToolHandler?.(toolId, query)
+    },
+
+    bindOpenTool(handler) {
+      openToolHandler = handler
+      return () => {
+        if (openToolHandler === handler) openToolHandler = null
       }
     },
 

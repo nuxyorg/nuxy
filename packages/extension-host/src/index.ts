@@ -3,6 +3,7 @@ import { createCoreProxy } from './core-proxy.js'
 import { loadExtensionModule } from './load-extension.js'
 import { createWorkerLogger } from './worker-log.js'
 import { createCallHost, resolveHostReply } from './call-host.js'
+import { NOTIFICATION_EVENT_TYPE } from '@nuxyorg/core'
 import type { HostToWorkerMessage, WorkerToHostMessage } from '@nuxyorg/core'
 
 interface WorkerData {
@@ -49,6 +50,11 @@ parentPort!.on('message', (msg: HostToWorkerMessage) => {
     return
   }
 
+  if (msg?.type === NOTIFICATION_EVENT_TYPE) {
+    dispatchNotificationEvent(msg.event)
+    return
+  }
+
   if ('channel' in msg && msg.channel && msg.id) {
     const handler = channelHandlers.get(msg.channel)
     if (!handler) return
@@ -70,7 +76,7 @@ parentPort!.on('message', (msg: HostToWorkerMessage) => {
 
 const callHost = createCallHost(pendingHostCalls, (msg) => parentPort!.postMessage(msg))
 
-const { core, initI18n, getSyncPayload } = createCoreProxy(
+const { core, initI18n, getSyncPayload, dispatchNotificationEvent } = createCoreProxy(
   callHost,
   logger,
   (channel, handler) => {

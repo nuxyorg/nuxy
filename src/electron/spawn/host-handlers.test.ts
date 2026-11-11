@@ -40,6 +40,8 @@ vi.mock('@nuxyorg/core', () => ({
     ICONPACK_REGISTER: 'iconpack:register',
     IPC_BROADCAST: 'ipc:broadcast',
     REGISTRY_GET_CALLABLE_TOOLS: 'registry:getCallableTools',
+    NOTIFICATION_SHOW: 'notifications:show',
+    NOTIFICATION_CLOSE: 'notifications:close',
   },
   kernelLogger: {
     child: vi.fn(() => ({
@@ -84,12 +86,21 @@ vi.mock('../icons/registry.js', () => ({
   registerIconPack: vi.fn(),
 }))
 
+vi.mock('../notifications/notifier.js', () => ({
+  showNotification: vi.fn(() => ({ id: 'n-1' })),
+  closeNotification: vi.fn(),
+  validateNotificationOptions: vi.fn((p: any) =>
+    p && typeof p.title === 'string' ? { ...p, actions: [], openTool: true } : 'bad payload'
+  ),
+}))
+
 import { handleHostCall } from './host-handlers.js'
 import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
 import { assertHostPermission } from '../config/permissions.js'
 import { registerExtensionTheme } from '../themes/extension-themes.js'
 import { registerIconPack } from '../icons/registry.js'
+import { showNotification, closeNotification } from '../notifications/notifier.js'
 import { clipboard, nativeImage } from 'electron'
 import fs from 'fs'
 import fsPromises from 'fs/promises'
@@ -540,5 +551,46 @@ describe('handleHostCall', () => {
   it('returns error for unknown channel', async () => {
     const result = await handleHostCall('com.nuxy.test', 'unknown:thing', null)
     expect(result).toEqual({ error: 'Unknown host channel: unknown:thing' })
+  })
+
+  // ---------------------------------------------------------------------------
+  // NOTIFICATIONS
+  // ---------------------------------------------------------------------------
+
+  it('NOTIFICATION_SHOW: validates and shows for the calling extension', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'notifications:show', { title: 'Tea' })
+    expect(result).toEqual({ result: { id: 'n-1' } })
+    expect(showNotification).toHaveBeenCalledWith(
+      'com.nuxy.test',
+      expect.objectContaining({ title: 'Tea', openTool: true })
+    )
+  })
+
+  it('NOTIFICATION_SHOW: returns the validation error for a bad payload', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'notifications:show', { body: 'x' })
+    expect(result).toEqual({ error: 'bad payload' })
+    expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  it('NOTIFICATION_SHOW: is denied when the permission check fails', async () => {
+    vi.mocked(assertHostPermission).mockReturnValue({
+      success: false,
+      error: 'Permission denied: notifications',
+      code: 'PERMISSION_DENIED',
+    } as any)
+    const result = await handleHostCall('com.nuxy.test', 'notifications:show', { title: 'x' })
+    expect(result).toEqual({ error: 'Permission denied: notifications' })
+    expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  it('NOTIFICATION_CLOSE: closes by id scoped to the caller', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'notifications:close', { id: 'n-1' })
+    expect(result).toEqual({ result: true })
+    expect(closeNotification).toHaveBeenCalledWith('com.nuxy.test', 'n-1')
+  })
+
+  it('NOTIFICATION_CLOSE: rejects a payload without id', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'notifications:close', {})
+    expect(result.error).toMatch(/NOTIFICATION_CLOSE/)
   })
 })

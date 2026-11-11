@@ -78,6 +78,19 @@ describe('createShellBridge', () => {
     expect(handler).toHaveBeenCalledOnce()
   })
 
+  it('openTool forwards tool id and query to the bound handler', () => {
+    const bridge = createShellBridge()
+    const handler = vi.fn()
+    const off = bridge.bindOpenTool(handler)
+    bridge.openTool('com.nuxy.packages', 'evolution-data-server')
+    expect(handler).toHaveBeenCalledWith('com.nuxy.packages', 'evolution-data-server')
+    bridge.openTool('com.nuxy.weather')
+    expect(handler).toHaveBeenLastCalledWith('com.nuxy.weather', '')
+    off()
+    bridge.openTool('com.nuxy.packages')
+    expect(handler).toHaveBeenCalledTimes(2)
+  })
+
   it('includes display groups with hints in footer snapshot', () => {
     const bridge = createShellBridge()
     bridge.registerShellActions(() => [

@@ -175,7 +175,7 @@ function createServerCore(handlers: Record<string, (p?: unknown) => Promise<unkn
     i18n: { locale: 'en', dir: 'ltr' as const, t: (key: string) => key },
     config: { get: async () => ({}) },
     extensions: { invoke: async () => ({ success: true, data: null }) },
-    db: { open: async () => null },
+    db: { open: async () => null, path: (name: string) => `/tmp/nuxy-devserver/${name}.db` },
     shell: { open: async () => {}, exec: async () => '', spawn: async () => null },
     media: { getNowPlaying: async () => null },
   }

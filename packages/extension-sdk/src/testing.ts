@@ -149,7 +149,7 @@ export function createMockCore(overrides?: any): {
       homedir: vi.fn().mockReturnValue('/home/user'),
       tmpdir: vi.fn().mockReturnValue('/tmp'),
     },
-    db: { open: vi.fn() },
+    db: { open: vi.fn(), path: vi.fn((name: string) => `/home/user/.nxy/data/test/${name}.db`) },
     shell: { open: vi.fn(), exec: vi.fn(), spawn: vi.fn() },
     media: { getNowPlaying: vi.fn() },
     extensions: { invoke: vi.fn() },

@@ -37,11 +37,11 @@ describe('buildShellApi', () => {
   })
 
   it('exec checks permission and resolves stdout/code on success', async () => {
-    execFileMock.mockImplementation((_cmd, _args, _opts, cb) => cb(null, 'output\n'))
+    execFileMock.mockImplementation((_cmd, _args, _opts, cb) => cb(null, 'output\n', ''))
 
     const result = await api.exec('echo', ['hi'])
     expect(checkPermission).toHaveBeenCalledWith('shell', 'core.shell.exec')
-    expect(result).toEqual({ stdout: 'output\n', code: 0 })
+    expect(result).toEqual({ stdout: 'output\n', stderr: '', code: 0 })
   })
 
   it('exec rejects with ENOENT when the binary is missing', async () => {
@@ -53,10 +53,10 @@ describe('buildShellApi', () => {
 
   it('exec resolves with a non-zero code for non-ENOENT failures', async () => {
     const err = Object.assign(new Error('failed'), { code: 1 })
-    execFileMock.mockImplementation((_cmd, _args, _opts, cb) => cb(err, ''))
+    execFileMock.mockImplementation((_cmd, _args, _opts, cb) => cb(err, '', 'ERROR: nope\n'))
 
     const result = await api.exec('false', [])
-    expect(result).toEqual({ stdout: '', code: 1 })
+    expect(result).toEqual({ stdout: '', stderr: 'ERROR: nope\n', code: 1 })
   })
 
   it('spawn checks permission and returns a handle that wires onData/onClose/kill', () => {

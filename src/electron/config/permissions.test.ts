@@ -43,4 +43,16 @@ describe('assertHostPermission', () => {
   it('allows storage by default', () => {
     expect(assertHostPermission(base, HostChannel.STORAGE_READ)).toBeNull()
   })
+
+  it('gates notification channels on the "notifications" permission', () => {
+    expect(assertHostPermission(base, HostChannel.NOTIFICATION_SHOW)?.code).toBe(
+      'PERMISSION_DENIED'
+    )
+    expect(assertHostPermission(base, HostChannel.NOTIFICATION_CLOSE)?.code).toBe(
+      'PERMISSION_DENIED'
+    )
+    const ok = { ...base, permissions: ['notifications' as const] }
+    expect(assertHostPermission(ok, HostChannel.NOTIFICATION_SHOW)).toBeNull()
+    expect(assertHostPermission(ok, HostChannel.NOTIFICATION_CLOSE)).toBeNull()
+  })
 })

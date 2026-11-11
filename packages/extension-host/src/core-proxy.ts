@@ -12,6 +12,8 @@ import type {
   IconPackDefinition,
   DbHandle,
   ExtensionManifest,
+  NotificationEvent,
+  NotificationShowResult,
 } from '@nuxyorg/core'
 import {
   HostChannel,
@@ -39,6 +41,7 @@ export function createCoreProxy(
   core: CoreContext
   initI18n: () => Promise<void>
   getSyncPayload: () => ExtensionRuntimeMeta
+  dispatchNotificationEvent: (event: NotificationEvent) => void
 } {
   const privateIpcChannels: string[] = []
   const publicIpcChannels: string[] = []
@@ -116,10 +119,25 @@ export function createCoreProxy(
     }
   }
 
+  const notificationListeners = new Set<(event: NotificationEvent) => void>()
+
+  function dispatchNotificationEvent(event: NotificationEvent): void {
+    for (const listener of [...notificationListeners]) {
+      try {
+        listener(event)
+      } catch (err) {
+        logger.error('notifications: onAction listener threw', err)
+      }
+    }
+  }
+
+  function dbPath(name: string): string {
+    return path.join(dataDir, `${name}.db`)
+  }
+
   function openDb(name: string): DbHandle {
     fs.mkdirSync(dataDir, { recursive: true })
-    const dbPath = path.join(dataDir, `${name}.db`)
-    return new DatabaseSync(dbPath) as unknown as DbHandle
+    return new DatabaseSync(dbPath(name)) as unknown as DbHandle
   }
 
   const core: CoreContext = {
@@ -151,6 +169,10 @@ export function createCoreProxy(
         checkPermission('db', 'core.db.open')
         return openDb(name)
       },
+      path: (name: string) => {
+        checkPermission('db', 'core.db.path')
+        return dbPath(name)
+      },
     },
     shell: buildShellApi(checkPermission),
     media: {
@@ -167,6 +189,23 @@ export function createCoreProxy(
       write: <T>(file: string, data: T) => {
         checkPermission('storage', 'core.storage.write')
         return callHost(HostChannel.STORAGE_WRITE, { file, data }) as Promise<void>
+      },
+    },
+    notifications: {
+      show: (options) => {
+        checkPermission('notifications', 'core.notifications.show')
+        return callHost(HostChannel.NOTIFICATION_SHOW, options) as Promise<NotificationShowResult>
+      },
+      close: (id: string) => {
+        checkPermission('notifications', 'core.notifications.close')
+        return callHost(HostChannel.NOTIFICATION_CLOSE, { id }) as Promise<void>
+      },
+      onAction: (listener) => {
+        checkPermission('notifications', 'core.notifications.onAction')
+        notificationListeners.add(listener)
+        return () => {
+          notificationListeners.delete(listener)
+        }
       },
     },
     ipc: {
@@ -271,6 +310,7 @@ export function createCoreProxy(
   return {
     core,
     initI18n,
+    dispatchNotificationEvent,
     getSyncPayload: (): ExtensionRuntimeMeta => ({
       ipcChannels: [...privateIpcChannels, ...publicIpcChannels],
       privateIpcChannels: [...privateIpcChannels],
