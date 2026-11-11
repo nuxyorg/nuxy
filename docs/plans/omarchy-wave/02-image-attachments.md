@@ -1,0 +1,22 @@
+# 02-image-attachments (shell + core)
+
+- **Core type:** `QueryAttachment { kind:'image'; path; mime; width; height; size; sha1 }` (`packages/core/src/shell.ts`).
+- **Kernel channel `attachments:save`** (`src/electron/ipc`):
+  - Takes a data URL or a file path.
+  - Writes to `~/.cache/nuxy/attachments/<sha1>.png` and returns a `QueryAttachment`.
+  - Files older than 24 hours are cleaned up at startup. Size limit is 20 MB.
+- **Omnibar paste** (`nuxy-shell-omni-bar.ts`):
+  - On `paste`, check `clipboardData.items` for an image.
+  - If there is none, fall back to `files` or `text/uri-list` (an image file copied from Nautilus).
+  - If that also fails, use the kernel `clipboard.readImage`.
+  - When an image is found, text pasting is prevented.
+  - Typed or pasted image paths (`classifyQuery`'s `image` type) are **also offered** as a "Use as attachment" item.
+  - **Chip:** a 24px thumbnail plus dimensions, to the left of the input.
+  - Backspace with empty text selects the chip, and a second Backspace deletes it.
+  - Esc clears the text first, then the chip, then hides the window.
+  - Drag and drop of an image file goes through the same path.
+- **State:** `attachments` lives in the query controller.
+  - Eval payload: `{ text, attachments }`.
+  - **When an attachment exists, only providers whose manifest declares `providerAccepts: ["image"]` are called.** The tool list is hidden and the image action section is shown at the top. With an empty text, the eval still runs.
+- **`openTool`:** passes the attachments to the tool as a new optional `attachments` property on `NuxyToolElement`. They are cleared when returning to the shell.
+- **Tests:** paste priority order, chip key behaviour, eval filtering, attachment handoff in `openTool`, and the save handler (size limit, cleanup).

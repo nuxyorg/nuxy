@@ -121,6 +121,115 @@ Only declare what you actually use. Available values:
 
 Using a `core.*` API without declaring the matching permission is a bug. The kernel will reject it at runtime with `PERMISSION_DENIED`.
 
+### Category (home grouping)
+
+Every `tool` should declare `"category"`. The shell's home page (empty omnibar) groups tools under one collapsible row per category, in this order:
+
+`system` | `productivity` | `media` | `ai` | `developer` | `search` | `utilities`
+
+```json
+{ "type": "tool", "category": "media" }
+```
+
+- A missing or unknown value puts the tool under `utilities`.
+- Categories only affect the home page. While the user types, all tools are ranked in one flat list.
+- Users can additionally pin, reorder and hide tools from home through the home Ctrl+K menu (stored by the shell, not by your extension).
+
+### Home glance (`providerGlance`)
+
+A provider can contribute one short segment to the compact "glance" row at the top of the home page (e.g. `14:32 · İstanbul 18° · Next: 15:00 Meeting`). Declare it in the manifest:
+
+```json
+{ "providerGlance": true }
+```
+
+With an empty query the shell calls your `eval` channel with `{ text: '', glance: true }` (`ProviderEvalPayload`) and expects at most **one** item:
+
+```ts
+core.ipc.handle('eval', async (payload: ProviderEvalPayload) => {
+  if (payload.glance) {
+    return { items: [{ id: EXT_ID, title: '14:32', subtitle: 'Europe/Istanbul' }] }
+  }
+  // …normal query handling
+})
+```
+
+- Keep it short (a few words) and cheap: each provider gets **300 ms**, slower answers are dropped from the row.
+- Only the first item is used. `title` is the visible text; `subtitle` becomes the tooltip.
+- Enter/click on the segment runs the item's `execute` (`{ channel, payload }`) on your extension, like any provider item. Without `execute` the shell opens your tool (when the extension is also a tool).
+- Return `{ items: [] }` when there is nothing worth showing; the segment is skipped. The whole row can be turned off by the user (shell setting "Glance row").
+
+### Image attachments (`providerAccepts`)
+
+The user can paste an image into the omnibar (Ctrl+V of a screenshot, an image file copied in a file manager), drop an image file on it, or pick "Use as attachment" for a typed image path. The kernel stores it under `~/.cache/nuxy/attachments/<sha1>.<ext>` (max 20 MB, removed after 24 h) and the shell shows it as a chip left of the input (Backspace on empty text selects it, a second Backspace removes it; Esc clears the text first, then the chip).
+
+A provider that can do something with an image declares it:
+
+```json
+{ "providerAccepts": ["image"] }
+```
+
+- While an attachment is present, **only** providers whose `providerAccepts` covers its kind are evaluated. Other providers and the tool list are hidden, and your section is shown first.
+- Your `eval` channel then receives `ProviderEvalPayload` with `attachments` (`QueryAttachment[]`), **also when `text` is empty**. Providers without `providerAccepts` never receive `attachments`.
+
+```ts
+import type { ProviderEvalPayload } from '@nuxyorg/core'
+
+core.ipc.handle('eval', async (payload: ProviderEvalPayload) => {
+  const image = payload.attachments?.find((a) => a.kind === 'image')
+  if (image) {
+    // image.path (absolute), image.mime, image.width, image.height, image.size, image.sha1
+    return {
+      items: [
+        {
+          id: EXT_ID,
+          title: t('actions.describe'),
+          execute: { channel: 'describe', payload: { path: image.path } },
+        },
+      ],
+    }
+  }
+  // …normal text handling
+})
+```
+
+- Read the file through `core.fs` with its `path`; never trust the original file name (there is none: the stored name is `<sha1>.<ext>`). Copy it if you need it for longer than 24 h.
+- To display it in a frontend, use `nuxy-ext://attachments/<sha1>.<ext>` (the file name of `path`); `file://` URLs do not load in the renderer.
+- **Tools:** when a tool is opened while an attachment is present (e.g. from an `execute` that returns `{ toolId }`), the shell sets `attachments` on the tool element (`NuxyToolElement.attachments`), like `committedQuery`. Declare it as a Lit property (`@property({ attribute: false }) declare attachments: QueryAttachment[]`); it may arrive just after the element is connected. It is cleared when the user returns to the shell.
+
+### Provider items: `execute`, cards and rows
+
+Every item a provider returns from `eval` is a `ListItem`. The fields the shell acts on:
+
+| Field                   | Effect                                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `execute`               | `{ channel, payload }` invoked on **the provider that returned the item** when the user presses Enter or clicks it (also on result cards). The item `id` no longer has to equal your extension id. |
+| `value`                 | Without `execute`, Enter/click copies `value` to the clipboard.                                                                                                                                    |
+| `icon`                  | Icon name, shown on rows and on result cards (e.g. a weather condition).                                                                                                                           |
+| `display`               | `'card'` or `'row'`: overrides the manifest `providerType` for this item, so one provider can return a result card **and** action rows (e.g. a calendar agenda card + an "Add to calendar" row).   |
+| `openTool`, `toolQuery` | Shift+Enter on the item opens `openTool` (default: your own tool) with `toolQuery` as the omnibar text. The footer shows a "⇧↵ to open in tool" hint when this is available.                       |
+
+The `execute` handler's return value decides what happens next:
+
+```ts
+core.ipc.handle(
+  'create',
+  async (p) => {
+    await save(p)
+    return { hide: true } // fire-and-forget action: close the launcher
+  },
+  { expose: 'public' }
+)
+
+core.ipc.handle('open', async () => ({ toolId: EXT_ID, query: '' }), { expose: 'public' })
+```
+
+- `{ toolId, query? }` opens that tool with `query` in the omnibar.
+- `{ hide: true }` hides the window (e.g. "remind me in 10 min", "turn Wi-Fi off").
+- Anything else leaves the shell as it is.
+
+Give items unique `id`s when you return several with the same `execute.channel`; identical items (same provider, id, channel and payload) are de-duplicated.
+
 ### Capabilities
 
 - `callable: true` — other extensions may invoke this one via `core.extensions.invoke`
@@ -132,6 +241,7 @@ Configure optional shell/runtime integration behaviors:
 
 - `onComplete`: `"hide"` | `"stay"` — action to take when the tool completes.
 - `suppressBlurHide`: `true` | `false` — if `true`, the shell will not auto-hide/close when focus is lost (blur), e.g., when opening a native file picker dialogue or sub-window. Used in `com.nuxy.file-transfer`.
+- `windowSize`: `{ "width"?: "auto" | number, "height"?: "auto" | number }` — shell size while the tool is active. `"auto"` fits the tool's content: the shell measures it whenever the tool's DOM changes and animates width (CSS transition), height and position (springs) while staying anchored to `windowPosition` (centered by default). Numbers are fixed pixels. Both are capped by `windowWidth` / `windowMaxHeight` (auto has a 360×120 minimum); an omitted dimension uses the default layout. Skipped once the user drags/resizes the window. Best for short, fixed lists (e.g. `com.nuxy.power`); avoid for tools with scrolling content.
 
 ### UIKit Extensions (`type: "uikit"`)
 
@@ -543,6 +653,33 @@ await invokeExtensionIpc('com.nuxy.qbittorrent', 'getStatus', {}, 'com.nuxy.nyaa
 ```
 
 Prefer a thin `utils/ipc.ts` wrapper per extension that calls `invokeExtensionIpc` with the extension's own id.
+
+### 4.10 Notifications via `core.notifications`
+
+Requires `"permissions": ["notifications"]`. Desktop notifications are shown by the kernel (on Linux via `notify-send`, so action buttons work on GNOME; elsewhere via Electron `Notification`).
+
+```ts
+const { id } = await core.notifications.show({
+  title: core.i18n.t('reminder.title'),
+  body: 'Tea',
+  urgency: 'normal', // 'low' | 'normal' | 'critical'
+  actions: [{ id: 'snooze', label: core.i18n.t('reminder.snooze') }], // max 3
+  tag: `reminder:${reminder.id}`, // same tag replaces the previous notification
+  openTool: `reminder/${reminder.id}`, // body click → nuxy://<extId>/reminder/<id>
+})
+
+const off = core.notifications.onAction((e) => {
+  // e = { id, tag?, clicked?: true, action?: 'snooze' }
+  if (e.action === 'snooze') snooze(e.tag)
+})
+
+await core.notifications.close(id) // e.g. when the reminder is deleted
+```
+
+- A body click shows the Nuxy window and opens **your own** tool through the normal deeplink path (`openTool` defaults to `true`; a string is a deeplink path/query; `false` only reports the click). Action buttons never open the tool.
+- `onAction` is the only way to learn about interaction — `show()` resolves immediately with the id. Register the listener once at backend start; events are only delivered while the worker is running.
+- Action ids must match `[A-Za-z0-9_.:-]` and must not be `default`. Labels must already be localised.
+- Do not spam: one notification per user-visible event, and use `tag` for anything that updates.
 
 ---
 
@@ -978,6 +1115,21 @@ Communicate with the shell via `window.dispatchEvent(new CustomEvent(...))` for 
 
 Do not dispatch or listen for arbitrary custom events not listed here.
 
+#### Shell API (`window.core.shell`)
+
+Besides the footer/Ctrl+K registration (`registerShellActions`), tools may use:
+
+| Call                                 | Purpose                                                                                                                                                                                              |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controlOmniBar(action)`             | `'show'` / `'hide'` / `'clear'`, or `{ type: 'set', value }` to replace the query (e.g. inserting a filter token).                                                                                   |
+| `openTool(toolId, query?)`           | Switch to another tool with `query` as its omnibar text, e.g. `openTool('com.nuxy.packages', 'libgweather-4 python-gobject')` for an "install missing dependencies" action. Unknown ids are ignored. |
+| `returnToShell()`                    | Leave the tool and go back to the home page.                                                                                                                                                         |
+| `setSearchPlaceholder(text \| null)` | Override the omnibar placeholder while the tool is active.                                                                                                                                           |
+
+Prefer `openTool` over dispatching a `nuxy://<tool-id>/…` deeplink for in-app navigation. Deeplinks still work (the path arrives as `committedQuery`); the Package Manager accepts `nuxy://com.nuxy.packages/<packages>` and `nuxy://com.nuxy.packages/search?q=<packages>` and puts the packages in the omnibar.
+
+**Backspace precedence.** Backspace on an empty omnibar returns to the shell, **unless** the tool has an active, unmodified `Backspace` `ShellAction` (no `modifiers`, `activeOn()` true). In that case the key stays in the tool (e.g. "go up one level"). Make such actions' `activeOn` false when there is nothing to go back to, so the user can still leave the tool.
+
 ### 5.12 Scroll viewports — never use native `scrollIntoView`
 
 Never use the native browser `el.scrollIntoView()` directly in extension views or hooks. Calling native `scrollIntoView` on deep elements causes side-effects that scroll the main window viewport/shell, breaking the fixed dual-pane layout.
@@ -1355,6 +1507,10 @@ core.storage.read<T>(file)            // → Promise<T | null>   (JSON, namespac
 core.storage.write<T>(file, data)     // → Promise<void>
 
 core.media.getNowPlaying()            // → Promise<NowPlaying | null>
+
+core.notifications.show(opts)         // → Promise<{ id }>   (needs "notifications")
+core.notifications.close(id)          // → Promise<void>
+core.notifications.onAction(cb)       // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
 
 core.extensions.invoke(id, ch, data)  // → Promise<IpcResult>
 
@@ -1768,6 +1924,8 @@ Before submitting or merging an extension, verify every item:
 - [ ] `id` follows `com.nuxy.<name>` convention
 - [ ] All used `core.*` APIs have a matching entry in `permissions`
 - [ ] `capabilities.caller` is only `true` if the extension calls other extensions
+- [ ] Tools declare a `category` (`system` | `productivity` | `media` | `ai` | `developer` | `search` | `utilities`)
+- [ ] `providerGlance: true` providers answer `eval({ glance: true })` with at most one short item, well under 300 ms
 - [ ] If the extension ships translations, `locales.default` and `locales.supported` are declared
 - [ ] Every `{ expose: 'public' }` handler is listed in `manifest.ipc.public`
 - [ ] Every channel in `manifest.ipc.public` has a matching `manifest.ipc.samples` entry (use `{}` when no payload)
