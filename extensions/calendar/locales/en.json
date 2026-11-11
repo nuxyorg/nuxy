@@ -1,0 +1,157 @@
+{
+  "meta": { "name": "Calendar" },
+  "search": {
+    "placeholder": "Search events, @today @week, a date…",
+    "formPlaceholder": "Type the field value"
+  },
+  "loading": "Loading events…",
+  "day": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "allDay": "All day"
+  },
+  "provider": {
+    "todayTitle": "Today · {date}",
+    "noEventsToday": "No events today",
+    "more": "+{count} more",
+    "addTitle": "Add to calendar",
+    "installTitle": "Calendar",
+    "missingDeps": "Install evolution-data-server to use the calendar"
+  },
+  "glance": { "next": "Next: {time} {title}" },
+  "summary": {
+    "events": { "one": "{count} event", "other": "{count} events" },
+    "selected": "{count} selected"
+  },
+  "empty": {
+    "agenda": "Nothing planned",
+    "noMatch": "No events match “{query}”",
+    "day": "No events on this day",
+    "hint": "Ctrl+K → New event, or type “tomorrow 14:00 dentist” on the home screen"
+  },
+  "errors": {
+    "load": "Could not read the calendar",
+    "readOnly": "This calendar is read-only",
+    "retryHint": "Press Ctrl+R to try again",
+    "missingDeps": "Evolution Data Server (with Python GObject bindings) is not available.",
+    "missingDepsTitle": "Calendar backend missing",
+    "missingDepsHint": "Press Enter to install {packages} with the Package Manager"
+  },
+  "item": { "recurring": "Repeats", "readOnly": "Read-only" },
+  "detail": {
+    "select": "Select an event to see its details",
+    "untitled": "(No title)",
+    "title": "Details",
+    "when": "When",
+    "calendar": "Calendar",
+    "repeat": "Repeats",
+    "reminder": "Reminder",
+    "organizer": "Organizer",
+    "attendees": "Attendees"
+  },
+  "repeat": {
+    "daily": { "one": "Every day", "other": "Every {count} days" },
+    "weekly": { "one": "Every week", "other": "Every {count} weeks" },
+    "monthly": { "one": "Every month", "other": "Every {count} months" },
+    "yearly": { "one": "Every year", "other": "Every {count} years" }
+  },
+  "form": {
+    "createTitle": "New event",
+    "editTitle": "Edit event",
+    "fields": {
+      "title": "Title",
+      "start": "Starts",
+      "end": "Ends / length",
+      "allDay": "All day",
+      "calendar": "Calendar",
+      "location": "Location",
+      "reminder": "Reminder",
+      "description": "Notes"
+    },
+    "placeholders": {
+      "title": "Type a title",
+      "start": "e.g. tomorrow 14:00, 12 nov",
+      "end": "e.g. 1h, 90m, 16:00",
+      "location": "Optional",
+      "description": "Optional"
+    },
+    "reminderNone": "None",
+    "reminderBefore": { "one": "{count} minute before", "other": "{count} minutes before" },
+    "errors": {
+      "title": "Enter a title",
+      "start": "Could not understand the start",
+      "end": "Could not understand the end",
+      "endBeforeStart": "The end is before the start",
+      "calendar": "No writable calendar"
+    }
+  },
+  "confirm": {
+    "deleteTitle": {
+      "one": "Delete a repeating event?",
+      "other": "Delete {count} events, some repeating?"
+    },
+    "deleteThis": { "one": "Only this occurrence", "other": "Only these occurrences" },
+    "deleteAll": { "one": "All occurrences", "other": "All occurrences of each series" },
+    "updateTitle": "Change a repeating event?",
+    "updateThis": "Only this occurrence",
+    "updateAll": "All occurrences",
+    "hint": "↑↓ to choose, Enter to confirm, Esc to cancel"
+  },
+  "toast": {
+    "created": "Added “{title}”",
+    "updated": "Saved “{title}”",
+    "deleted": { "one": "Event deleted", "other": "{count} events deleted" },
+    "moved": { "one": "Moved to {calendar}", "other": "{count} events moved to {calendar}" }
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "moveDay": "Move",
+    "month": "Month",
+    "openDay": "Open day",
+    "edit": "Edit",
+    "toggle": "Select",
+    "selectAll": "Select all",
+    "delete": "Delete",
+    "deleteMany": { "one": "Delete {count} event", "other": "Delete {count} events" },
+    "deleteCancelled": "Hold Delete to delete",
+    "back": "Back",
+    "clearSelection": "Clear selection",
+    "install": "Install with Package Manager",
+    "refresh": "Refresh",
+    "newEvent": "New event",
+    "moveTo": { "one": "Move to calendar…", "other": "Move {count} events to calendar…" },
+    "openMap": "Open location in map",
+    "nextField": "Next field",
+    "change": "Change",
+    "toggleAllDay": "Toggle all day",
+    "save": "Save",
+    "cancel": "Cancel",
+    "choose": "Choose",
+    "confirm": "Confirm"
+  },
+  "menu": {
+    "view": "View",
+    "views": { "agenda": "Agenda", "month": "Month" },
+    "range": "Range",
+    "ranges": { "today": "Today", "week": "Next 7 days", "month": "Next month" },
+    "calendar": "Calendar",
+    "clear": "Clear filters"
+  },
+  "settings": {
+    "defaultCalendar": {
+      "label": "Default calendar",
+      "placeholder": "Personal",
+      "description": "Calendar (name) new events go to. Leave empty to use the first writable calendar."
+    },
+    "defaultDuration": {
+      "label": "Default event length",
+      "description": "Length used when the input names no duration"
+    },
+    "defaultReminder": {
+      "label": "Default reminder",
+      "description": "Reminder for new events (shown by GNOME's own reminder service)"
+    },
+    "weekStart": { "label": "First day of the week" }
+  }
+}
