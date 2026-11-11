@@ -15,7 +15,7 @@
 
 .nuxy-properties-panel__grid {
   display: grid;
-  grid-template-columns: 90px 1fr;
+  grid-template-columns: 90px minmax(0, 1fr);
   gap: var(--space-2) var(--space-4);
 }
 
@@ -27,4 +27,11 @@
 
 .nuxy-properties-panel__value {
   color: var(--text-primary, rgba(255, 255, 255, 0.85));
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--_max-lines, 3);
+  line-clamp: var(--_max-lines, 3);
+  overflow: hidden;
 }

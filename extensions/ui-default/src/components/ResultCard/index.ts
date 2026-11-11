@@ -4,4 +4,6 @@ export interface ResultCardProps extends Record<string, unknown> {
   value: string
   providerName?: string
   copied?: boolean
+  icon?: string
+  actionable?: boolean
 }

@@ -1,6 +1,5 @@
-import { LitElement, html, css, nothing, customElement, property, state } from '@nuxyorg/core'
+import { LitElement, html, css, nothing, customElement, property } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
-import { parseNum } from '../../utils/parse.ts'
 
 @customElement('nuxy-slider')
 export class NuxySliderElement extends LitElement {
@@ -33,7 +32,7 @@ export class NuxySliderElement extends LitElement {
 
     .nuxy-slider__input::-webkit-slider-runnable-track {
       height: 4px;
-      border-radius: 2px;
+      border-radius: var(--radius-xs);
       background: var(--syntax-comment);
     }
 
@@ -55,7 +54,7 @@ export class NuxySliderElement extends LitElement {
 
     .nuxy-slider__input::-moz-range-track {
       height: 4px;
-      border-radius: 2px;
+      border-radius: var(--radius-xs);
       background: var(--syntax-comment);
     }
 
@@ -102,22 +101,25 @@ export class NuxySliderElement extends LitElement {
   @property({ type: String })
   declare id: string
 
-  @state()
-  declare private currentValue: number | null
+  /**
+   * Current value. Reactive (attribute `value` or property), so programmatic
+   * updates always apply — including after the user dragged the thumb.
+   */
+  @property({ type: Number })
+  declare value: number | undefined
+  @property({ attribute: 'default-value', type: Number })
+  declare defaultValue: number | undefined
 
   private getCurrent(): number {
-    if (this.currentValue !== null) return this.currentValue
-    if (this.hasAttribute('value')) {
-      return parseNum(this.getAttribute('value'), 0) ?? 0
-    }
-    return parseNum(this.getAttribute('default-value'), 0) ?? 0
+    const v = this.value ?? this.defaultValue
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0
   }
 
   private clamp(value: number): number {
     const min = this.min
     const max = this.max
-    if (value < min) value = min
-    if (value > max) value = max
+    if (typeof min === 'number' && value < min) value = min
+    if (typeof max === 'number' && value > max) value = max
     return value
   }
 
@@ -125,8 +127,9 @@ export class NuxySliderElement extends LitElement {
     if (this.disabled) return
     const input = e.target as HTMLInputElement
     const next = this.clamp(Number(input.value))
-    this.currentValue = next
-    this.setAttribute('value', String(next))
+    // Keep the property in sync with the DOM so Lit's committed `.value`
+    // matches what the user sees and later programmatic updates are applied.
+    this.value = next
     this.dispatchEvent(
       new CustomEvent('nuxy-slider-change', { detail: { value: next }, bubbles: true })
     )
@@ -148,9 +151,9 @@ export class NuxySliderElement extends LitElement {
         <input
           type="range"
           class="nuxy-slider__input"
-          min=${min}
-          max=${max}
-          step=${step}
+          min=${min ?? nothing}
+          max=${max ?? nothing}
+          step=${step ?? nothing}
           .value=${String(current)}
           ?disabled=${disabled}
           aria-valuemin=${min}

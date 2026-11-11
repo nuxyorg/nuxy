@@ -145,7 +145,13 @@ export class NuxyFileInputElement extends LitElement {
   declare private internalFiles: File[]
 
   @queryDecorator('.nuxy-file-input__native')
-  private nativeFileInput!: HTMLInputElement
+  declare private nativeFileInput: HTMLInputElement
+
+  constructor() {
+    super()
+    this.dragOver = false
+    this.internalFiles = []
+  }
 
   static get observedAttributes(): string[] {
     return [

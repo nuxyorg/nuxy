@@ -37,7 +37,7 @@ export class NuxyPropertiesPanelElement extends LitElement {
 
     .nuxy-properties-panel__grid {
       display: grid;
-      grid-template-columns: 90px 1fr;
+      grid-template-columns: 90px minmax(0, 1fr);
       gap: var(--space-2) var(--space-4);
     }
 
@@ -49,6 +49,13 @@ export class NuxyPropertiesPanelElement extends LitElement {
 
     .nuxy-properties-panel__value {
       color: var(--text-primary, rgba(255, 255, 255, 0.85));
+      min-width: 0;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--_max-lines, 3);
+      line-clamp: var(--_max-lines, 3);
+      overflow: hidden;
     }
   `
 
@@ -56,6 +63,19 @@ export class NuxyPropertiesPanelElement extends LitElement {
   declare title: string
   @property({ type: String })
   declare rows: string
+  /** Max visible lines per value before it is cut with an ellipsis (full value shows on hover). */
+  @property({ type: Number, attribute: 'max-lines' })
+  declare maxLines: number
+
+  constructor() {
+    super()
+    this.maxLines = 3
+  }
+
+  protected updated(): void {
+    const n = Number.isFinite(this.maxLines) && this.maxLines > 0 ? Math.floor(this.maxLines) : 3
+    this.style.setProperty('--_max-lines', String(n))
+  }
 
   render(): TemplateResult {
     const rows = parseRows(this.rows)
@@ -66,7 +86,7 @@ export class NuxyPropertiesPanelElement extends LitElement {
         ${rows.map(
           (row) => html`
             <div class="nuxy-properties-panel__label">${row.label}</div>
-            <div class="nuxy-properties-panel__value">${row.value}</div>
+            <div class="nuxy-properties-panel__value" title=${row.value}>${row.value}</div>
           `
         )}
       </div>
