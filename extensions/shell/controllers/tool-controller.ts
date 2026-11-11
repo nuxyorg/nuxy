@@ -1,4 +1,4 @@
-import type { ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
+import type { ReactiveController, ReactiveControllerHost, ToolWindowSize } from '@nuxyorg/core'
 import type { Tool, Orchestrator, UsageStats } from '../types.ts'
 
 export interface ToolControllerOptions {
@@ -80,5 +80,12 @@ export class ToolController implements ReactiveController {
     if (!this._activeTool) return 'top'
     const tool = this._tools.find((t) => t.id === this._activeTool)
     return tool?.manifest.behavior?.omniBarPosition ?? 'top'
+  }
+
+  /** `behavior.windowSize` of the active tool, or null for the default layout. */
+  get activeToolWindowSize(): ToolWindowSize | null {
+    if (!this._activeTool) return null
+    const tool = this._tools.find((t) => t.id === this._activeTool)
+    return tool?.manifest.behavior?.windowSize ?? null
   }
 }

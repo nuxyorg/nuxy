@@ -19,6 +19,8 @@ const SIZE_TRANSITION_MS = 350
 const SHADOW_TRANSITION_MS = 2500
 const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const STATIC_TRANSITION = `width ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, max-width ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, box-shadow ${SHADOW_TRANSITION_MS}ms ${EASE_OUT}`
+/** While the JS width spring drives width, CSS must not also transition it. */
+const SPRING_WIDTH_TRANSITION = `max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, box-shadow ${SHADOW_TRANSITION_MS}ms ${EASE_OUT}`
 
 /** @deprecated Use SIZE_TRANSITION_MS — kept for any external importers */
 export const TRANSITION_DURATION_MS = SIZE_TRANSITION_MS
@@ -27,6 +29,9 @@ export const TRANSITION_DURATION_MS = SIZE_TRANSITION_MS
 // v = (v + (target - x) * stiffness) * damping
 const HEIGHT_SPRING = { stiffness: 0.5, damping: 0.25 } // ~25 frames to rest
 const POSITION_SPRING = { stiffness: 0.5, damping: 0.25 }
+// Must equal POSITION_SPRING: x = (display − width) / 2 is linear in width, so two springs
+// with identical parameters started in the same frame keep the window centered every frame.
+const WIDTH_SPRING = POSITION_SPRING
 
 interface Spring1D {
   value: number
@@ -43,6 +48,8 @@ function tickSpring(s: Spring1D, stiffness: number, damping: number): boolean {
 export class WindowController implements ReactiveController {
   private _position: Position
   private _size: Size = { width: null, height: null }
+  /** Size requested by the active tool (`behavior.windowSize`); manual resize wins. */
+  private _toolSize: Size | null = null
   private _isDraggingState = false
   private _isDragging = false
   hasDragged = false
@@ -52,6 +59,10 @@ export class WindowController implements ReactiveController {
   private _heightSpring: Spring1D | null = null
   private _restingHeight: number | null = null
   private _onHeightComplete: (() => void) | null = null
+
+  // Width spring (tool auto-size); position-synced, see WIDTH_SPRING
+  private _springWidth: number | null = null
+  private _widthSpring: Spring1D | null = null
 
   // Position spring
   private _posSpring: { x: Spring1D; y: Spring1D } | null = null
@@ -65,6 +76,16 @@ export class WindowController implements ReactiveController {
   get size(): Size {
     return this._size
   }
+  get toolSize(): Size | null {
+    return this._toolSize
+  }
+  /** Manual size, falling back to the active tool's requested size. */
+  get effectiveSize(): Size {
+    return {
+      width: this._size.width ?? this._toolSize?.width ?? null,
+      height: this._size.height ?? this._toolSize?.height ?? null,
+    }
+  }
   get isDraggingState(): boolean {
     return this._isDraggingState
   }
@@ -76,6 +97,9 @@ export class WindowController implements ReactiveController {
   }
   get springHeight(): number | null {
     return this._springHeight
+  }
+  get springWidth(): number | null {
+    return this._springWidth
   }
 
   recordRestingHeight(h: number): void {
@@ -94,7 +118,51 @@ export class WindowController implements ReactiveController {
       onComplete?.()
     }
     this._springHeight = Math.round(startValue)
+    // Render the start height in this frame; otherwise the container paints its
+    // static height for one frame before the first spring tick.
+    this.host.requestUpdate()
     this._startTick()
+  }
+
+  /** Stops an in-flight height spring; the container falls back to its static height. */
+  cancelHeightAnimation(): void {
+    if (!this._heightSpring) return
+    this._heightSpring = null
+    this._springHeight = null
+    this._onHeightComplete = null
+    this.host.requestUpdate()
+  }
+
+  /**
+   * Springs the container width from its current (or `fromW`) value to `toW`.
+   * Start it in the same frame as `animatePosition` to keep the window anchored.
+   */
+  animateToWidth(toW: number, fromW: number): void {
+    const startValue = this._widthSpring?.value ?? fromW
+    const startVelocity = this._widthSpring?.velocity ?? 0
+    this._widthSpring = { value: startValue, velocity: startVelocity, target: toW }
+    this._springWidth = Math.round(startValue)
+    this.host.requestUpdate()
+    this._startTick()
+  }
+
+  /**
+   * Pins the width (no motion) until `animateToWidth` or `cancelWidthAnimation`.
+   * A running spring is left as is: `animateToWidth` retargets it with its velocity,
+   * matching the position spring, so a mid-flight reversal stays anchored.
+   */
+  holdWidth(w: number): void {
+    if (this._widthSpring) return
+    this._widthSpring = { value: w, velocity: 0, target: w }
+    this._springWidth = Math.round(w)
+    this.host.requestUpdate()
+  }
+
+  cancelWidthAnimation(): void {
+    if (!this._widthSpring) return
+    this._widthSpring = null
+    this._springWidth = null
+    this.host.requestUpdate()
   }
 
   animatePosition(pos: Position): void {
@@ -129,6 +197,26 @@ export class WindowController implements ReactiveController {
         const cb = this._onHeightComplete
         this._onHeightComplete = null
         cb?.()
+      }
+    }
+
+    if (this._widthSpring) {
+      const target = Math.round(this._widthSpring.target)
+      const still = tickSpring(this._widthSpring, WIDTH_SPRING.stiffness, WIDTH_SPRING.damping)
+      if (still) {
+        this._springWidth = Math.round(this._widthSpring.value)
+        moving = true
+      } else if (this._springWidth !== target) {
+        // Settle on the exact target for one frame before handing width back to CSS.
+        // Releasing at a rounded value (e.g. 799 → 800) would start a 350ms CSS width
+        // transition, which also blocks auto-size measurement while it runs.
+        this._widthSpring.value = this._widthSpring.target
+        this._widthSpring.velocity = 0
+        this._springWidth = target
+        moving = true
+      } else {
+        this._widthSpring = null
+        this._springWidth = null
       }
     }
 
@@ -187,6 +275,11 @@ export class WindowController implements ReactiveController {
     this.host.requestUpdate()
   }
 
+  setToolSize(size: Size | null): void {
+    this._toolSize = size
+    this.host.requestUpdate()
+  }
+
   setDragging(dragging: boolean): void {
     this._isDraggingState = dragging
     this._isDragging = dragging
@@ -198,17 +291,27 @@ export class WindowController implements ReactiveController {
     activeTool: string | null,
     isInitialLoad: boolean
   ): Record<string, string | undefined> {
-    const { _position: position, _size: size, _isDraggingState: isDraggingState } = this
-    const transition = isDraggingState || isInitialLoad ? 'none' : STATIC_TRANSITION
+    const { _position: position, _isDraggingState: isDraggingState } = this
+    const size = activeTool ? this.effectiveSize : this._size
+    const springWidth = this._springWidth
+    const transition =
+      isDraggingState || isInitialLoad
+        ? 'none'
+        : springWidth !== null
+          ? SPRING_WIDTH_TRANSITION
+          : STATIC_TRANSITION
 
     return {
       left: `${position.x}px`,
       top: `${position.y}px`,
-      width: size.width
-        ? `${size.width}px`
-        : settings?.windowWidth
-          ? `${settings.windowWidth}px`
-          : undefined,
+      width:
+        springWidth !== null
+          ? `${springWidth}px`
+          : size.width
+            ? `${size.width}px`
+            : settings?.windowWidth
+              ? `${settings.windowWidth}px`
+              : undefined,
       height:
         this._springHeight !== null
           ? `${this._springHeight}px`
@@ -217,11 +320,12 @@ export class WindowController implements ReactiveController {
             : activeTool
               ? `${settings?.windowMaxHeight ?? 600}px`
               : undefined,
-      maxWidth: size.width
-        ? 'none'
-        : settings?.windowWidth
-          ? `${settings.windowWidth}px`
-          : undefined,
+      maxWidth:
+        springWidth !== null || size.width
+          ? 'none'
+          : settings?.windowWidth
+            ? `${settings.windowWidth}px`
+            : undefined,
       maxHeight: size.height ? 'none' : `${settings?.windowMaxHeight ?? 600}px`,
       '--shell-max-height': `${settings?.windowMaxHeight ?? 600}px`,
       opacity: settings?.opacity !== undefined ? String(settings.opacity) : undefined,

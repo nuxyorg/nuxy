@@ -174,3 +174,29 @@ describe('ToolController', () => {
     expect(ctrl.activeToolOmniBarPosition).toBe('bottom')
   })
 })
+
+describe('ToolController activeToolWindowSize', () => {
+  it('returns the manifest windowSize of the active tool, or null', async () => {
+    const { ToolController } = await import('../controllers/tool-controller.ts')
+    const host = { addController: () => {}, requestUpdate: () => {} } as any
+    const ctrl = new ToolController(host)
+    ctrl.setTools([
+      {
+        id: 'a',
+        manifest: {
+          id: 'a',
+          name: 'A',
+          version: '1',
+          type: 'tool',
+          behavior: { windowSize: { width: 'auto', height: 'auto' } },
+        },
+      },
+      { id: 'b', manifest: { id: 'b', name: 'B', version: '1', type: 'tool' } },
+    ] as any)
+    expect(ctrl.activeToolWindowSize).toBeNull()
+    ctrl.setActiveTool('a')
+    expect(ctrl.activeToolWindowSize).toEqual({ width: 'auto', height: 'auto' })
+    ctrl.setActiveTool('b')
+    expect(ctrl.activeToolWindowSize).toBeNull()
+  })
+})

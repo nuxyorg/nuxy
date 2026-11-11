@@ -204,3 +204,155 @@ describe('WindowController', () => {
     })
   })
 })
+
+describe('WindowController tool size', () => {
+  let WindowController: typeof import('../controllers/window-controller.ts').WindowController
+
+  beforeEach(async () => {
+    vi.resetModules()
+    ;({ WindowController } = await import('../controllers/window-controller.ts'))
+  })
+
+  it('sizes the container to the tool size while a tool is active', () => {
+    const ctrl = new WindowController(makeHost())
+    ctrl.setToolSize({ width: 420, height: 260 })
+    const style = ctrl.containerStyle(defaultSettings, 'com.nuxy.power', false)
+    expect(style.width).toBe('420px')
+    expect(style.maxWidth).toBe('none')
+    expect(style.height).toBe('260px')
+  })
+
+  it('a manual resize wins over the tool size', () => {
+    const ctrl = new WindowController(makeHost())
+    ctrl.setToolSize({ width: 420, height: 260 })
+    ctrl.setSize({ width: 900, height: 500 })
+    const style = ctrl.containerStyle(defaultSettings, 'com.nuxy.power', false)
+    expect(style.width).toBe('900px')
+    expect(style.height).toBe('500px')
+  })
+
+  it('effectiveSize merges manual and tool sizes', () => {
+    const ctrl = new WindowController(makeHost())
+    expect(ctrl.effectiveSize).toEqual({ width: null, height: null })
+    ctrl.setToolSize({ width: 420, height: null })
+    expect(ctrl.effectiveSize).toEqual({ width: 420, height: null })
+    ctrl.setToolSize(null)
+    expect(ctrl.toolSize).toBeNull()
+    const style = ctrl.containerStyle(defaultSettings, null, false)
+    expect(style.width).toBe('800px')
+  })
+
+  it('cancelHeightAnimation drops the spring height', () => {
+    const ctrl = new WindowController(makeHost())
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    ctrl.animateToHeight(300, 600)
+    expect(ctrl.springHeight).toBe(600)
+    ctrl.cancelHeightAnimation()
+    expect(ctrl.springHeight).toBeNull()
+    expect(ctrl.isAnimatingHeight).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('animateToHeight renders the start height right away (no one-frame flash)', () => {
+    const host = makeHost()
+    const ctrl = new WindowController(host)
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    host.requestUpdate.mockClear()
+    ctrl.animateToHeight(600, 350)
+    expect(ctrl.springHeight).toBe(350)
+    expect(host.requestUpdate).toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('width spring and position spring stay in lockstep (center fixed every frame)', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const ctrl = new WindowController(makeHost())
+    const dw = 1920
+    ctrl.setPosition({ x: (dw - 800) / 2, y: 100 })
+    ctrl.animateToWidth(360, 800)
+    ctrl.animatePosition({ x: (dw - 360) / 2, y: 100 })
+    let maxOff = 0
+    for (let i = 0; i < 120 && frames.length; i++) {
+      frames.shift()!(0)
+      const w = ctrl.springWidth ?? 360
+      maxOff = Math.max(maxOff, Math.abs(ctrl.position.x + w / 2 - dw / 2))
+    }
+    expect(ctrl.springWidth).toBeNull()
+    expect(ctrl.position.x).toBe((dw - 360) / 2)
+    expect(maxOff).toBeLessThanOrEqual(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('while the width spring runs, width comes from it and is not CSS-transitioned', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    const ctrl = new WindowController(makeHost())
+    ctrl.animateToWidth(360, 800)
+    const style = ctrl.containerStyle(defaultSettings, 'com.nuxy.power', false)
+    expect(style.width).toBe('800px')
+    expect(style.maxWidth).toBe('none')
+    expect(style.transition).not.toMatch(/(^|, )width /)
+    expect(style.transition).not.toMatch(/max-width/)
+    vi.unstubAllGlobals()
+  })
+
+  it('holdWidth pins the current width until a spring takes over', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    const ctrl = new WindowController(makeHost())
+    ctrl.holdWidth(363)
+    expect(ctrl.containerStyle(defaultSettings, null, false).width).toBe('363px')
+    ctrl.animateToWidth(800, 0)
+    expect(ctrl.springWidth).toBe(363)
+    vi.unstubAllGlobals()
+  })
+
+  it('holdWidth keeps a running width spring (velocity) so a mid-flight reversal stays in sync', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const ctrl = new WindowController(makeHost())
+    const dw = 1920
+    ctrl.setPosition({ x: (dw - 800) / 2, y: 100 })
+    ctrl.animateToWidth(360, 800)
+    ctrl.animatePosition({ x: (dw - 360) / 2, y: 100 })
+    for (let i = 0; i < 4; i++) frames.shift()!(0)
+    // Reverse mid-flight, as returnToShell does: hold, then retarget both in one frame.
+    ctrl.holdWidth(ctrl.springWidth!)
+    ctrl.animateToWidth(800, 0)
+    ctrl.animatePosition({ x: (dw - 800) / 2, y: 100 })
+    let maxOff = 0
+    for (let i = 0; i < 120 && frames.length; i++) {
+      frames.shift()!(0)
+      const w = ctrl.springWidth ?? 800
+      maxOff = Math.max(maxOff, Math.abs(ctrl.position.x + w / 2 - dw / 2))
+    }
+    expect(maxOff).toBeLessThanOrEqual(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('hands width back to CSS only after a frame at the exact target (no tiny CSS transition)', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const ctrl = new WindowController(makeHost())
+    ctrl.animateToWidth(800, 363)
+    const seen: Array<number | null> = []
+    for (let i = 0; i < 200 && frames.length; i++) {
+      frames.shift()!(0)
+      seen.push(ctrl.springWidth)
+    }
+    const lastSpring = seen.filter((w) => w !== null).at(-1)
+    expect(lastSpring).toBe(800)
+    // The frame before release already showed 800 with the spring transition list.
+    const releaseIdx = seen.indexOf(null)
+    expect(seen[releaseIdx - 1]).toBe(800)
+    vi.unstubAllGlobals()
+  })
+})
