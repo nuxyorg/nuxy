@@ -117,6 +117,7 @@ Only declare what you actually use. Available values:
 | `clipboard`     | `core.clipboard.*`   |
 | `network`       | outbound HTTP/fetch  |
 | `notifications` | system notifications |
+| `island`        | `core.island.*`      |
 | `media`         | `core.media.*`       |
 
 Using a `core.*` API without declaring the matching permission is a bug. The kernel will reject it at runtime with `PERMISSION_DENIED`.
@@ -386,15 +387,31 @@ Extensions declare user-configurable settings via a `settings.json` schema file.
 
 **Available field types:**
 
-| Type       | Description                                    |
-| ---------- | ---------------------------------------------- |
-| `text`     | Free-text string input                         |
-| `password` | Free-text string input, masked like a password |
-| `select`   | Dropdown from a static `options` list          |
-| `toggle`   | Boolean on/off switch                          |
-| `location` | Folder picker (resolves `~` to home directory) |
-| `color`    | Color picker                                   |
-| `list`     | Multi-value string list                        |
+| Type                | Description                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `text`              | Free-text string input                                                                   |
+| `password`          | Free-text string input, masked like a password                                           |
+| `select`            | Dropdown from a static `options` list                                                    |
+| `toggle`            | Boolean on/off switch                                                                    |
+| `location`          | Folder picker (resolves `~` to home directory)                                           |
+| `color`             | Color picker                                                                             |
+| `list`              | Multi-value string list                                                                  |
+| `extension-toggles` | One on/off switch per installed extension whose manifest sets `manifestFlag` (see below) |
+
+**Per-extension switches with `extension-toggles`:** lists every installed, enabled extension whose manifest has `manifestFlag` set to `true`, one switch each (labelled `<field label> › <extension name>`). The stored value is the **list of extension ids turned off**, so an extension installed later starts on. Example: the shell's "Glance shows" lists every `providerGlance` extension:
+
+```json
+{
+  "key": "glanceHidden",
+  "label": "Glance shows",
+  "type": "extension-toggles",
+  "manifestFlag": "providerGlance",
+  "orderKey": "glanceOrder",
+  "default": []
+}
+```
+
+Add `orderKey` to make the list reorderable: Shift+↑↓ on a row moves it, and the order (extension ids) is saved under that key. Extensions missing from the saved order follow in their installed order. The field `description` is shown under the first row.
 
 **Conditional fields with `showIf`:** a field can declare `"showIf": { "key": "<otherFieldKey>", "equals": <value> }` to render only when another field in the same schema currently equals that value (falling back to that field's `default` if unset). Useful for things like an "auth method" selector that swaps which credential fields are shown:
 
@@ -680,6 +697,51 @@ await core.notifications.close(id) // e.g. when the reminder is deleted
 - `onAction` is the only way to learn about interaction — `show()` resolves immediately with the id. Register the listener once at backend start; events are only delivered while the worker is running.
 - Action ids must match `[A-Za-z0-9_.:-]` and must not be `default`. Labels must already be localised.
 - Do not spam: one notification per user-visible event, and use `tag` for anything that updates.
+- **Sound**: `sound: 'kalimba'` plays a sound with the notification (also on `core.island.show`, played once when the activity appears). The name resolves to your own `sounds/<name>.oga`, then a GNOME Clocks alarm (`glass-bell`, `sparkling`, …), then a freedesktop sound theme name. Names match `[a-z0-9-]`, never paths. The kernel plays at 20% volume and stays silent in GNOME Do Not Disturb. Make sound opt-out with a `settings.json` select (see the reminders extension).
+
+### 4.11 Dynamic island via `core.island`
+
+Requires `"permissions": ["island"]`. The island is a kernel-owned surface that springs out of a panel dot (the `nuxy-island@nuxyorg` GNOME Shell extension in `packaging/gnome/`). Use it for short, glanceable moments: a reminder is due, a countdown ends.
+
+```ts
+const { id, available } = await core.island.show({
+  title: 'Tea',
+  body: core.i18n.t('island.caption'),
+  icon: 'alarm', // icon name from the active icon pack
+  priority: 'high', // 'low' | 'normal' | 'high' | 'urgent'
+  duration: 12_000, // ms on screen, clamped to 1500–60000 (default 6000)
+  actions: [{ id: 'snooze', label: core.i18n.t('reminder.snooze') }], // max 2
+  tag: `reminder:${reminder.id}`, // same tag replaces the previous activity
+  openTool: `reminder/${reminder.id}`, // island click → nuxy://<extId>/reminder/<id>
+})
+if (!available) {
+  // No anchor connected (GNOME extension missing) — nothing was shown.
+  await core.notifications.show({ title: 'Tea' })
+}
+
+const off = core.island.onAction((e) => {
+  // e = { id, tag?, clicked?: true, action?: 'snooze' }
+})
+
+await core.island.dismiss(id) // on screen or still queued
+```
+
+- One activity is on screen at a time. A higher `priority` interrupts the current one (which comes back later with its full duration), equal priority lets the newest win, and lower priority waits.
+- While the anchor's monitor is fullscreen nothing is shown; queued activities appear when fullscreen ends.
+- Clicking the panel dot closes what is open. When nothing is open it shows the **overview**: one status row per extension, with a live countdown to `endsAt` (a clock when no extension has a status). Clicking a row opens that extension's tool.
+
+```ts
+// One status per extension; call again to update, null to clear.
+await core.island.setStatus({
+  title: 'Tea',
+  body: core.i18n.t('island.more', { count: 2 }),
+  icon: 'alarm',
+  endsAt: reminder.dueAt, // optional, epoch ms → live countdown
+  openTool: `reminder/${reminder.id}`,
+})
+```
+
+- Always handle `available: false` with a fallback (usually `core.notifications`).
 
 ---
 
@@ -1052,6 +1114,23 @@ _useToolKeyActions([
 - When `activeOn()` returns `false`, the handler is **not** called even if the key is pressed.
 - The shortcut-bar **hint is also hidden** when `activeOn()` returns `false`.
 - `activeOn` is evaluated at keydown time, using the latest state via the `actionsRef` pattern.
+- `activeOn` also decides Ctrl+K visibility for `showInMenu` actions, unless you set `menuActiveOn`.
+
+#### `menuActiveOn` — Ctrl+K acts on the visible selection
+
+Keys like Delete or Space are often gated on **list focus** (`listFocused`), so typing in the omnibar never deletes or toggles a row. The Ctrl+K palette is an explicit choice, though: it should act on the row that **shows** as selected, even before the user has arrowed into the list. Give such actions a `menuActiveOn` without the focus check; the palette uses it instead of `activeOn`, and the key binding keeps `activeOn`:
+
+```typescript
+{
+  id: 'weather-remove',
+  key: 'Delete',
+  label: t('actions.remove'),
+  showInMenu: removeCount > 0,
+  activeOn: () => (listFocused || checked.length > 0) && removeTargets.length > 0, // the key
+  menuActiveOn: () => removeTargets.length > 0, // Ctrl+K
+  handler: () => removeSelected(),
+}
+```
 
 **Triggering hint refresh:** When your selection state changes, dispatch `nuxy-key-hints-changed` so the shell re-evaluates which hints to show:
 
@@ -1511,6 +1590,11 @@ core.media.getNowPlaying()            // → Promise<NowPlaying | null>
 core.notifications.show(opts)         // → Promise<{ id }>   (needs "notifications")
 core.notifications.close(id)          // → Promise<void>
 core.notifications.onAction(cb)       // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
+
+core.island.show(opts)                // → Promise<{ id, available }>   (needs "island")
+core.island.dismiss(id)               // → Promise<void>
+core.island.setStatus(status | null)  // → Promise<void>   (dot-click overview row)
+core.island.onAction(cb)              // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
 
 core.extensions.invoke(id, ch, data)  // → Promise<IpcResult>
 
