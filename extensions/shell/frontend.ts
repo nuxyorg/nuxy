@@ -561,7 +561,7 @@ export class NuxyShellViewElement extends LitElement {
                   <nuxy-compare-card
                     item-id=${item.id}
                     value=${item.value || nothing}
-                    .meta=${meta}
+                    .meta=${meta ?? null}
                     ?copied=${copiedId === item.id}
                     ?data-active=${active}
                     role="option"
@@ -754,7 +754,7 @@ export class NuxyShellViewElement extends LitElement {
                           ?data-overflow=${i >= visibleCount}
                           @click=${clickable ? () => a.handler?.() : undefined}
                         >
-                          ${(Array.isArray(a.hint) ? a.hint : [a.hint]).map(
+                          ${(Array.isArray(a.hint) ? a.hint : a.hint ? [a.hint] : []).map(
                             (k) => html`
                               <nuxy-kbd
                                 .keys=${k}

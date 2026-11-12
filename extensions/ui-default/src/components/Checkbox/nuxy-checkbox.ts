@@ -98,7 +98,7 @@ export class NuxyCheckboxElement extends LitElement {
         class="nuxy-checkbox__input"
         .checked=${this.checked}
         .disabled=${this.disabled}
-        aria-checked=${String(this.checked)}
+        aria-checked=${this.checked ? 'true' : 'false'}
         @change=${this.handleChange}
       />
       <span class="nuxy-checkbox__box" aria-hidden="true" @click=${this.handleBoxClick}

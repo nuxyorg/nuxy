@@ -1,6 +1,7 @@
 import { LitElement, html, css, customElement, property, nothing } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import { mirrorAttrs } from '../../utils/mirror-attrs.ts'
+import { buttonType } from '../../utils/button-type.ts'
 
 const MIRROR_ATTRS = ['disabled', 'type', 'aria-label', 'aria-disabled', 'tabindex', 'title']
 
@@ -91,7 +92,7 @@ export class NuxyIconButtonElement extends LitElement {
       <button
         class=${className}
         ?disabled=${this.hasAttribute('disabled')}
-        type=${mirroredAttrs['type'] ?? 'button'}
+        type=${buttonType(mirroredAttrs['type'])}
         aria-label=${mirroredAttrs['aria-label'] ?? nothing}
         title=${mirroredAttrs['title'] ?? nothing}
         tabindex=${mirroredAttrs['tabindex'] ?? nothing}

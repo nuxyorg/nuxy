@@ -2,6 +2,7 @@ import './index.css'
 import { LitElement, html, css, customElement, property, nothing } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import { mirrorAttrs } from '../../utils/mirror-attrs.ts'
+import { buttonType } from '../../utils/button-type.ts'
 
 const MIRROR_ATTRS = [
   'disabled',
@@ -102,7 +103,7 @@ export class NuxyButtonElement extends LitElement {
       <button
         class=${className}
         ?disabled=${this.hasAttribute('disabled')}
-        type=${mirrored['type'] ?? 'button'}
+        type=${buttonType(mirrored['type'])}
         name=${mirrored['name'] ?? nothing}
         value=${mirrored['value'] ?? nothing}
         aria-label=${mirrored['aria-label'] ?? nothing}

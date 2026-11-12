@@ -85,9 +85,6 @@ export class NuxyCommandPaletteElement extends LitElement {
       padding: 0;
     }
 
-    .nuxy-command-palette__list::-webkit-scrollbar {
-    }
-
     .nuxy-command-palette__empty {
       padding: 12px 16px;
       color: var(--syntax-comment);

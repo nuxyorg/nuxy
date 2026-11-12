@@ -133,7 +133,7 @@ export class NuxyTabsElement extends LitElement {
               type="button"
               role="tab"
               id="tab-${item.id}"
-              aria-selected=${String(isActive)}
+              aria-selected=${isActive ? 'true' : 'false'}
               aria-controls="panel-${item.id}"
               ?disabled=${Boolean(item.disabled)}
               class="nuxy-tabs__trigger ${isActive ? 'nuxy-tabs__trigger--active' : ''}"

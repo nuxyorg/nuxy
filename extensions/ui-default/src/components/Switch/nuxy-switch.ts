@@ -88,7 +88,7 @@ export class NuxySwitchElement extends LitElement {
         class="nuxy-switch__input"
         .checked=${this.checked}
         .disabled=${this.disabled}
-        aria-checked=${String(this.checked)}
+        aria-checked=${this.checked ? 'true' : 'false'}
         @change=${this.handleChange}
       />
       <span class="nuxy-switch__track" aria-hidden="true" @click=${this.handleTrackClick}

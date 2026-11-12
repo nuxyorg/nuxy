@@ -3,9 +3,6 @@ import { LitElement, html, css, customElement, state, type TemplateResult } from
 @customElement('nuxy-collapsible')
 export class NuxyCollapsibleElement extends LitElement {
   static styles = css`
-    :host {
-    }
-
     :host([data-sep]) {
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
@@ -85,7 +82,7 @@ export class NuxyCollapsibleElement extends LitElement {
       <button
         type="button"
         class="nuxy-collapsible__trigger"
-        aria-expanded=${String(this.isOpen)}
+        aria-expanded=${this.isOpen ? 'true' : 'false'}
         @click=${this.onToggle}
       >
         <slot name="trigger"></slot>
@@ -93,7 +90,7 @@ export class NuxyCollapsibleElement extends LitElement {
           <nuxy-icon name="ChevronDown" size="14" opacity="1"></nuxy-icon>
         </span>
       </button>
-      <div class="nuxy-collapsible__content" aria-hidden=${String(!this.isOpen)}>
+      <div class="nuxy-collapsible__content" aria-hidden=${!this.isOpen ? 'true' : 'false'}>
         <slot name="content"></slot>
       </div>
     `

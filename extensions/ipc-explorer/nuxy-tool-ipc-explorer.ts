@@ -322,7 +322,7 @@ export class NuxyToolIpcExplorerElement extends LitElement implements NuxyToolEl
                     <nuxy-code-block
                       .code=${resultText}
                       language="json"
-                      show-copy
+                      show-copy="true"
                     ></nuxy-code-block>
                   </div>
                 `

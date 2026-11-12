@@ -1,5 +1,9 @@
 import { LitElement, html, css, customElement, property } from '@nuxyorg/core'
 import type { CompositionSlotDeclaration } from '@nuxyorg/core'
+import { registerShellCssProperties } from './utils/css-properties.ts'
+
+// The frame's spinning gradients animate registered angles (see css-properties.ts).
+registerShellCssProperties(globalThis.CSS)
 
 export const SHELL_COMPOSITION_SLOTS: CompositionSlotDeclaration[] = [
   {
@@ -56,12 +60,6 @@ export class NuxyShellElement extends LitElement {
       --gradient-color-4: var(--gradient-4, #b2c7f8);
     }
 
-    @property --nuxy-rainbow-angle {
-      syntax: '<angle>';
-      initial-value: 0deg;
-      inherits: false;
-    }
-
     @keyframes nuxy-rainbow-spin {
       to {
         --nuxy-rainbow-angle: 360deg;
@@ -83,12 +81,6 @@ export class NuxyShellElement extends LitElement {
       box-shadow:
         0 25px 50px -12px rgba(0, 0, 0, 0.6),
         0 0 30px -4px rgba(180, 100, 255, 0.4);
-    }
-
-    @property --nuxy-bit-angle {
-      syntax: '<angle>';
-      initial-value: 0deg;
-      inherits: false;
     }
 
     @keyframes nuxy-bit-spin {

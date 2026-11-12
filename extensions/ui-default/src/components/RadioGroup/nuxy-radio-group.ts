@@ -135,7 +135,7 @@ export class NuxyRadioGroupElement extends LitElement {
               value=${opt.value}
               .checked=${isChecked}
               ?disabled=${isDisabled}
-              aria-checked=${String(isChecked)}
+              aria-checked=${isChecked ? 'true' : 'false'}
               @change=${() => this.select(opt.value, opt.disabled)}
             />
             <span

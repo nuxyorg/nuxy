@@ -57,7 +57,7 @@ export class NuxySelectOptionElement extends LitElement {
     return html`
       <div
         role="option"
-        aria-selected=${String(this.selected)}
+        aria-selected=${this.selected ? 'true' : 'false'}
         data-option-index=${this.index}
         class=${[
           'nuxy-select-box__option',

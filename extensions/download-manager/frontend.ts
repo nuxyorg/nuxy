@@ -246,7 +246,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
                 <nuxy-progress-bar
                   class="nuxy-dm-progress"
                   value=${knownSize ? item.bytesDownloaded : nothing}
-                  max=${knownSize ? item.totalBytes : 100}
+                  max=${knownSize ? (item.totalBytes ?? 100) : 100}
                   size="sm"
                 ></nuxy-progress-bar>
               `

@@ -50,7 +50,6 @@ export class NuxyKbdElement extends LitElement {
       fill: none;
       stroke: currentColor;
       stroke-width: 2;
-      vector-effect: non-scaling-stroke;
       stroke-linecap: round;
       stroke-dasharray: 100;
       stroke-dashoffset: 100;
@@ -128,6 +127,7 @@ export class NuxyKbdElement extends LitElement {
         rx="14"
         ry="14"
         pathLength="100"
+        vector-effect="non-scaling-stroke"
       />
     </svg>`
   }
