@@ -351,7 +351,7 @@ describe('createQbitClient', () => {
 
     it('falls back to legacy pause/resume endpoints on qBittorrent 4.x', async () => {
       const getCredentials = vi.fn().mockResolvedValue(creds())
-      const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const fetchMock = vi.fn().mockImplementation((url: string, _init?: RequestInit) => {
         if (url.endsWith('/api/v2/auth/login')) {
           return Promise.resolve(makeResponse('Ok.', { cookie: 'SID=sess; path=/' }))
         }

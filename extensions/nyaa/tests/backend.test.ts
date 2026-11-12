@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { type CoreContext } from '@nuxyorg/extension-sdk'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
-import { register, type ActionSettings } from '../backend.ts'
+import { register } from '../backend.ts'
 import type { NyaaResult } from '../types.ts'
 
 const SAMPLE_HTML = `<!DOCTYPE html><html><body>

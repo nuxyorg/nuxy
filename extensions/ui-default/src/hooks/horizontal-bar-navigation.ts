@@ -18,7 +18,7 @@ export interface HorizontalBarNavigationOptions {
 export function createHorizontalBarKeyActions(
   options: HorizontalBarNavigationOptions
 ): ShellAction[] {
-  const { getActiveIndex, setActiveIndex, getItemCount, activeOn, allowRepeat = true } = options
+  const { setActiveIndex, getItemCount, activeOn, allowRepeat = true } = options
 
   return [
     pairedKeyAction({

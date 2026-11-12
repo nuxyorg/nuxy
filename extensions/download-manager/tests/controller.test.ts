@@ -446,7 +446,7 @@ describe('DownloadManagerController keyboard actions', () => {
   })
 
   it('shows the omnibar after removing the only download', async () => {
-    mockInvoke((channel, payload) => {
+    mockInvoke((channel, _payload) => {
       if (channel === 'list') return []
       if (channel === 'remove') return null
       return null
@@ -524,7 +524,7 @@ describe('DownloadManagerController keyboard actions', () => {
   })
 
   it('exits multi-select mode after removing the last download individually', async () => {
-    mockInvoke((channel, payload) => {
+    mockInvoke((channel, _payload) => {
       if (channel === 'list') return []
       if (channel === 'remove') return null
       return null
