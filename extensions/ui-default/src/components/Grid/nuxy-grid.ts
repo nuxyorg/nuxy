@@ -6,7 +6,6 @@ import { KeyActionsController } from '../../hooks/useToolKeyActions'
 import {
   createListIndicatorState,
   findListIndicatorElement,
-  resolveActiveItem,
   resolveGridIndicatorTarget,
   updateGridIndicatorElement,
   type ListIndicatorState,
@@ -101,7 +100,7 @@ export class NuxyGridElement extends LitElement {
       createGridKeyActions({
         getActiveIndex: () => (Number.isFinite(this.activeIndex) ? this.activeIndex : -1),
         setActiveIndex: (index) => this._setActiveIndex(index),
-        getItemCount: () => this.querySelectorAll('nuxy-grid-item').length,
+        getItemCount: () => this._gridItems().length,
         getCols: () => this._effectiveCols(),
         omnibarHandoff: this.omnibarHandoff,
       })
@@ -194,7 +193,7 @@ export class NuxyGridElement extends LitElement {
 
   /** Count items in the first row — used for keyboard navigation with auto-fill grids. */
   private _readComputedCols(): number {
-    const items = Array.from(this.querySelectorAll('nuxy-grid-item')) as NuxyGridItemElement[]
+    const items = this._gridItems()
     if (items.length === 0) return 1
 
     let cols = 0
@@ -225,7 +224,8 @@ export class NuxyGridElement extends LitElement {
 
   private _updateIndicator(): void {
     if (this.offsetHeight === 0) return
-    const item = resolveActiveItem(this, this.activeIndex, 'nuxy-grid-item')
+    const index = this.activeIndex
+    const item = Number.isInteger(index) && index >= 0 ? (this._gridItems()[index] ?? null) : null
     const target = resolveGridIndicatorTarget(item)
     if (target && target.offsetHeight === 0) return
     const indicator = findListIndicatorElement(this)
@@ -233,9 +233,21 @@ export class NuxyGridElement extends LitElement {
     this._indicatorState = updateGridIndicatorElement(indicator, target, this._indicatorState)
   }
 
+  private _slot: HTMLSlotElement | null = null
+
+  private _onSlotRef = (el: Element | undefined): void => {
+    this._slot = (el as HTMLSlotElement | undefined) ?? null
+  }
+
+  /** The grid's `<nuxy-grid-item>` children, in order (from the default slot). */
+  private _gridItems(): NuxyGridItemElement[] {
+    const assigned = this._slot?.assignedElements({ flatten: true }) ?? []
+    return assigned.filter((el): el is NuxyGridItemElement => el.localName === 'nuxy-grid-item')
+  }
+
   render() {
     return html`<div class="indicator"></div>
-      <slot></slot>`
+      <slot ${ref(this._onSlotRef)}></slot>`
   }
 }
 

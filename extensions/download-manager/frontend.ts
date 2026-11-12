@@ -5,6 +5,7 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
@@ -53,7 +54,10 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
   private controller: DownloadManagerController | null = null
   private _query = ''
   private _deeplinkApplied = false
-  private readonly footerStatusEl = document.createElement('span')
+  /** Rendered `<span class="nuxy-dm-footer-status">`, handed to the shell footer portal. */
+  private footerStatusEl: HTMLElement | null = null
+  /** Element last given to `setFooterPortal` (null = none), to skip redundant calls. */
+  private footerPortalEl: HTMLElement | null = null
 
   get query(): string {
     return this._query
@@ -68,35 +72,43 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
 
   connectedCallback(): void {
     super.connectedCallback()
-    this.footerStatusEl.className = 'nuxy-dm-footer-status'
-    this.controller = new DownloadManagerController(() => {
-      this.syncFooterStatus()
-      this.requestUpdate()
-    })
+    // The footer status follows each render (see updated()).
+    this.controller = new DownloadManagerController(() => this.requestUpdate())
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
     if (this.committedQuery) this.applyDeeplink(this.committedQuery)
-    this.syncFooterStatus()
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
     this.controller?.disconnect()
     this.controller = null
+    this.footerPortalEl = null
     window.core?.shell?.setFooterPortal(null)
   }
 
-  private syncFooterStatus(): void {
-    if (!this.controller) {
-      this.footerStatusEl.textContent = ''
-      window.core?.shell?.setFooterPortal(null)
-      return
-    }
-    const t = this.controller.t.t
+  private onFooterStatusRef = (el: Element | undefined): void => {
+    this.footerStatusEl = (el as HTMLElement | undefined) ?? null
+  }
+
+  private currentFooterText(): string {
+    if (!this.controller) return ''
     const { multiSelectMode, checkedIds } = this.controller.state
-    const text = this.footerStatusText(t, multiSelectMode, checkedIds.size)
-    this.footerStatusEl.textContent = text
-    window.core?.shell?.setFooterPortal(text ? this.footerStatusEl : null)
+    return this.footerStatusText(this.controller.t.t, multiSelectMode, checkedIds.size)
+  }
+
+  /** Shows the rendered status span in the shell footer while it has text. */
+  private syncFooterStatus(): void {
+    const next = this.currentFooterText() && this.footerStatusEl ? this.footerStatusEl : null
+    if (next === this.footerPortalEl) return
+    this.footerPortalEl = next
+    window.core?.shell?.setFooterPortal(next)
+  }
+
+  private renderFooterStatus(): TemplateResult {
+    return html`<span class="nuxy-dm-footer-status" ${ref(this.onFooterStatusRef)}
+      >${this.currentFooterText()}</span
+    >`
   }
 
   private footerStatusText(t: TranslateFn, multiSelectMode: boolean, count: number): string {
@@ -111,6 +123,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
    * approach — `applyDeeplinkPath` is itself idempotent for the same path.
    */
   protected updated(): void {
+    this.syncFooterStatus()
     if (this.committedQuery && this.controller && !this._deeplinkApplied) {
       this.applyDeeplink(this.committedQuery)
     }
@@ -156,6 +169,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
             hint=${query && items.length > 0 ? '' : t('empty.hint')}
           ></nuxy-empty-state>
         </div>
+        ${this.renderFooterStatus()}
       `
     }
 
@@ -185,6 +199,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
           </nuxy-list>
         </div>
       </div>
+      ${this.renderFooterStatus()}
     `
   }
 

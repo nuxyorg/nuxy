@@ -1,10 +1,9 @@
-import { LitElement, html, css, customElement, property } from '@nuxyorg/core'
+import { LitElement, html, css, customElement, property, ref } from '@nuxyorg/core'
 import { repeat } from 'lit/directives/repeat.js'
 import {
   createListIndicatorState,
   computeListIndicatorPosition,
   findListIndicatorElement,
-  resolveActiveItem,
   updateListIndicatorElement,
   type ListIndicatorState,
 } from '../../hooks/list-indicator'
@@ -39,7 +38,6 @@ function parseItems(raw: string): PriorityListItem[] {
   }
 }
 
-const ITEM_SELECTOR = '.nuxy-priority-list__item'
 const FLIP_MS = 180
 const FLIP_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
 
@@ -127,23 +125,43 @@ export class NuxyPriorityListElement extends LitElement {
   private _indicatorState: ListIndicatorState = createListIndicatorState()
   private _flipPositions = new Map<string, number>()
   private _prevIndicatorTop: number | null = null
+  /** Rendered row elements by item value (kept by per-row `ref()` callbacks). */
+  private _itemEls = new Map<string, HTMLElement>()
+  private _itemRefs = new Map<string, (el: Element | undefined) => void>()
+  /** Item values in the order of the last render, i.e. the current DOM order. */
+  private _renderedValues: string[] = []
+
+  private _itemRef(value: string): (el: Element | undefined) => void {
+    let fn = this._itemRefs.get(value)
+    if (!fn) {
+      fn = (el) => {
+        if (el) this._itemEls.set(value, el as HTMLElement)
+        else this._itemEls.delete(value)
+      }
+      this._itemRefs.set(value, fn)
+    }
+    return fn
+  }
+
+  /** Rendered rows in DOM order. */
+  private _renderedItems(): HTMLElement[] {
+    return this._renderedValues
+      .map((value) => this._itemEls.get(value))
+      .filter((el): el is HTMLElement => el !== undefined)
+  }
 
   protected willUpdate(changedProperties: Map<string, unknown>): void {
-    if (!this.shadowRoot) return
-    const list = this.shadowRoot.querySelector('.nuxy-priority-list')
-    if (!list) return
+    // Runs before the next render, so the rows are still the ones on screen.
+    if (this._itemEls.size === 0) return
 
     if (changedProperties.has('items')) {
       const positions = new Map<string, number>()
-      for (const el of list.querySelectorAll<HTMLElement>(ITEM_SELECTOR)) {
-        const value = el.dataset.value
-        if (value) positions.set(value, el.offsetTop)
-      }
+      for (const [value, el] of this._itemEls) positions.set(value, el.offsetTop)
       if (positions.size > 0) this._flipPositions = positions
     }
 
     if (changedProperties.has('items') || changedProperties.has('activeIndex')) {
-      const target = this._resolveActiveItem(list)
+      const target = this._resolveActiveItem()
       if (target) this._prevIndicatorTop = target.offsetTop
     }
   }
@@ -181,12 +199,7 @@ export class NuxyPriorityListElement extends LitElement {
   }
 
   private _runFlipAnimation(): void {
-    const list = this.shadowRoot?.querySelector('.nuxy-priority-list')
-    if (!list) return
-
-    for (const el of list.querySelectorAll<HTMLElement>(ITEM_SELECTOR)) {
-      const value = el.dataset.value
-      if (!value) continue
+    for (const [value, el] of this._itemEls) {
       const prevTop = this._flipPositions.get(value)
       if (prevTop === undefined) continue
       const delta = prevTop - el.offsetTop
@@ -207,10 +220,9 @@ export class NuxyPriorityListElement extends LitElement {
     }
   }
 
-  private _resolveActiveItem(container?: ParentNode): HTMLElement | null {
-    const list = container ?? this.shadowRoot?.querySelector('.nuxy-priority-list')
-    if (!list || !this.editing || this.activeIndex < 0) return null
-    return resolveActiveItem(list, this.activeIndex, ITEM_SELECTOR)
+  private _resolveActiveItem(): HTMLElement | null {
+    if (!this.editing || !Number.isInteger(this.activeIndex) || this.activeIndex < 0) return null
+    return this._renderedItems()[this.activeIndex] ?? null
   }
 
   private _updateIndicator(): void {
@@ -244,6 +256,7 @@ export class NuxyPriorityListElement extends LitElement {
 
   render() {
     const parsed = parseItems(this.items)
+    this._renderedValues = parsed.map((item) => item.value)
     if (parsed.length === 0) return html``
 
     return html`
@@ -259,6 +272,7 @@ export class NuxyPriorityListElement extends LitElement {
                 : ''}"
               role="listitem"
               data-value=${item.value}
+              ${ref(this._itemRef(item.value))}
             >
               <span class="nuxy-priority-list__rank">${index + 1}.</span>
               <span class="nuxy-priority-list__label">${item.label}</span>

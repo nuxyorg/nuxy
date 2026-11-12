@@ -1,4 +1,4 @@
-import { LitElement, html, css, customElement, property } from '@nuxyorg/core'
+import { LitElement, html, css, customElement, property, ref } from '@nuxyorg/core'
 import { getZoom } from '../../utils/zoom'
 import { parseRatio, clampSplitRatio, isSplitLocked } from '../../utils/parse-ratio'
 
@@ -155,14 +155,19 @@ export class NuxyTwoPanelElement extends LitElement {
     this._positionInitialized = true
   }
 
+  private _handle: HTMLElement | null = null
+
+  private _onHandleRef = (el: Element | undefined): void => {
+    this._handle = (el as HTMLElement | undefined) ?? null
+  }
+
   private getHandle(): HTMLElement | null {
-    return this.shadowRoot?.querySelector<HTMLElement>('.handle') ?? null
+    return this._handle
   }
 
   private getLeft(): HTMLElement | undefined {
-    return (this.querySelector('[slot="left"]') ?? Array.from(this.children)[0]) as
-      | HTMLElement
-      | undefined
+    const children = Array.from(this.children) as HTMLElement[]
+    return children.find((child) => child.slot === 'left') ?? children[0]
   }
 
   private assignSlots(): void {
@@ -230,6 +235,7 @@ export class NuxyTwoPanelElement extends LitElement {
       <slot name="left"></slot>
       <div
         class="handle"
+        ${ref(this._onHandleRef)}
         ?hidden=${this.locked}
         @pointerdown=${this._onPointerDown}
         @pointermove=${this._onPointerMove}
