@@ -94,3 +94,5 @@ ytdlp
 zfox
 znver
 digitone
+glanceable
+taskbars
