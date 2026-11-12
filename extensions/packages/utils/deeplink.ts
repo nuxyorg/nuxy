@@ -12,7 +12,8 @@ function decode(value: string): string {
 /**
  * Turns a `nuxy://com.nuxy.packages/<path>?<query>` suffix (delivered to the
  * tool as `committedQuery`) into an omnibar search query:
- * `search?q=a+b` / `?q=a+b` → "a b", `a%20b` → "a b", `install/ffmpeg` → "ffmpeg".
+ * `search?q=a+b` / `?q=a+b` / `search/a%20b` → "a b" (free text);
+ * `a%20b` / `install/a%20b` → "a, b" (a package list, see `splitQueryGroups`).
  * Returns null when nothing usable is present.
  */
 export function deeplinkQuery(committed: string): string | null {
@@ -25,8 +26,15 @@ export function deeplinkQuery(committed: string): string | null {
   }
   const path = (qIndex >= 0 ? raw.slice(0, qIndex) : raw).replace(/^\/+|\/+$/g, '')
   const segments = path.split('/').filter(Boolean)
-  if (segments.length > 1 && ACTION_PREFIXES.has(segments[0])) segments.shift()
-  else if (segments.length === 1 && ACTION_PREFIXES.has(segments[0])) return null
+  const action = segments.length > 0 && ACTION_PREFIXES.has(segments[0]) ? segments[0] : null
+  if (action && segments.length === 1) return null
+  if (action) segments.shift()
   const text = decode(segments.join('/')).trim()
-  return text || null
+  if (!text) return null
+  // search/… is free text; a bare path or install/… names packages: one list entry each.
+  if (action === 'search') return text
+  return text
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .join(', ')
 }

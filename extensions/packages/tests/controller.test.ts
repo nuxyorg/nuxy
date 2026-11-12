@@ -22,7 +22,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
 import { PackagesController, SEARCH_DEBOUNCE_MS, DETAIL_DEBOUNCE_MS } from '../controller.ts'
 import type { InstalledPackage, PackageGroup } from '../types.ts'
@@ -365,6 +365,24 @@ describe('PackagesController', () => {
   })
 
   describe('remove', () => {
+    it('Ctrl+K offers Remove / Select all for the visibly selected row before focusing the list', async () => {
+      await query('mpv')
+      expect(controller.state.listFocused).toBe(false)
+      const ids = computeMenuActions(controller.getKeyActions()).map((a) => a.id)
+      expect(ids).toContain('packages-remove')
+      expect(ids).toContain('packages-select-all')
+      expect(action(controller, 'Delete')).toBeUndefined()
+    })
+
+    it('Space / Delete act on the visibly selected row while the omnibar is empty', async () => {
+      await query('') // installed packages, nothing typed
+      expect(controller.state.listFocused).toBe(false)
+      expect(action(controller, ' ')).toBeDefined()
+      expect(action(controller, 'Delete')).toBeDefined()
+      await query('@updates') // a filter token is typed text: keys stay with the omnibar
+      expect(action(controller, ' ')).toBeUndefined()
+    })
+
     it('is a hold-Delete action, only on installed packages with list focus', async () => {
       await query('mpv')
       await press(controller, 'ArrowDown')
@@ -457,13 +475,32 @@ describe('PackagesController', () => {
       })
     })
 
-    it('the @updates header counts updates and offers "Update all"', async () => {
+    it('the @updates header counts updates', async () => {
       await query('@updates')
       expect(controller.updatesView).toBe(true)
       expect(controller.summary).toBe('2 updates')
-      await controller.updateAll()
+    })
+
+    it('Ctrl+U in @updates runs "Update all" and shows it in the status bar', async () => {
+      await query('@updates')
+      const updateAll = action(controller, 'u', ['ctrl'])
+      expect(updateAll).toBeDefined()
+      expect(updateAll!.label).toBe('Update all')
+      expect(updateAll!.hint).toEqual(['⌃', 'U'])
+      await press(controller, 'u', ['ctrl'])
       expect(calls).toContainEqual({ channel: 'update', payload: { kind: 'system' } })
       expect(window.core!.shell!.returnToShell).toHaveBeenCalled()
+    })
+
+    it('Ctrl+U is inactive outside @updates and while the update warning is open', async () => {
+      await query('mpv')
+      expect(action(controller, 'u', ['ctrl'])).toBeUndefined()
+      await query('@updates')
+      await press(controller, 'ArrowDown')
+      await press(controller, ' ')
+      await press(controller, 'Enter')
+      expect(controller.state.updateWarning).not.toBeNull()
+      expect(action(controller, 'u', ['ctrl'])).toBeUndefined()
     })
 
     it('Ctrl+K offers system, firmware and Flatpak updates everywhere', async () => {

@@ -226,3 +226,38 @@ describe('collectFacets', () => {
     expect(f.categories).toEqual([{ value: 'AudioVideo', count: 1 }])
   })
 })
+
+describe('comma-separated text filter', () => {
+  const pkg = (name: string, description = ''): InstalledPackage =>
+    ({
+      name,
+      version: '1',
+      description,
+      repo: 'extra',
+      foreign: false,
+      explicit: true,
+      orphan: false,
+      installDate: 0,
+      installedSize: 0,
+      groups: [],
+      categories: [],
+      requiredBy: [],
+      fields: [],
+    }) as InstalledPackage
+
+  it('shows packages matching any comma group (AND within a group)', () => {
+    const installed = [
+      pkg('mpv', 'a free media player'),
+      pkg('fish', 'smart shell'),
+      pkg('ffmpeg', 'video converter'),
+    ]
+    const rows = buildLocalRows(installed, parseQuery('@installed mpv, ffmpeg'), new Map())
+    expect(rows.map((r) => r.name).sort()).toEqual(['ffmpeg', 'mpv'])
+    const andRows = buildLocalRows(
+      installed,
+      parseQuery('@installed media player, fish'),
+      new Map()
+    )
+    expect(andRows.map((r) => r.name).sort()).toEqual(['fish', 'mpv'])
+  })
+})

@@ -116,13 +116,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
     const { selectedIndex, checked } = c.state
     const selecting = checked.length > 0
     return html`
-      <nuxy-section-header label=${c.summary}>
-        ${c.updatesView
-          ? html`<nuxy-button slot="action" @click=${() => void c.updateAll()}
-              >${c.t.t('actions.updateAll')}</nuxy-button
-            >`
-          : nothing}
-      </nuxy-section-header>
+      <nuxy-section-header label=${c.summary}></nuxy-section-header>
       <nuxy-list active-index=${selectedIndex}>
         ${rows.map((row, idx) => this.renderRow(row, idx === selectedIndex, idx, selecting))}
       </nuxy-list>

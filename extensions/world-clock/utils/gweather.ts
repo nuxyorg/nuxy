@@ -67,7 +67,8 @@ sys.stdout.write(json.dumps(out, ensure_ascii=False))
 export const GWEATHER_UNAVAILABLE_EXIT = 3
 
 /** Packages that provide GWeather for the helper (Arch names), for the install hint. */
-export const GWEATHER_PACKAGES = 'libgweather-4 python-gobject'
+/** Package Manager query: a comma-separated list shows every package. */
+export const GWEATHER_PACKAGES = 'libgweather-4, python-gobject'
 
 interface RawCity {
   name?: unknown

@@ -6,12 +6,14 @@ import type {
   PackageRow,
   UpdateInfo,
 } from '../types.ts'
-import type { ParsedQuery, SetFilter } from './query.ts'
+import { splitQueryGroups, type ParsedQuery, type SetFilter } from './query.ts'
 
+/** Any comma group matches when all of its words do (see `splitQueryGroups`). */
 function matchesText(haystack: string, text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
+  const groups = splitQueryGroups(text.toLowerCase())
+  if (groups.length === 0) return true
   const h = haystack.toLowerCase()
-  return words.every((w) => h.includes(w))
+  return groups.some((words) => words.every((w) => h.includes(w)))
 }
 
 function inSet(p: InstalledPackage, set: SetFilter, updates: Map<string, UpdateInfo>): boolean {

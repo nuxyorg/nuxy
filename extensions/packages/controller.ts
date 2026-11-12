@@ -499,7 +499,7 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     }
   }
 
-  /** "Update all" in the `@updates` header and Ctrl+K. */
+  /** "Update all": Ctrl+U in `@updates`, the warning's default choice and Ctrl+K. */
   updateAll(): Promise<void> {
     return this.runUpdate('system')
   }
@@ -722,10 +722,19 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     return menus.filter((m): m is ShellAction => m !== null)
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
-    const { picker, checked, listFocused, updateWarning } = this.state
+    const { picker, checked, updateWarning } = this.state
+    const listFocused = this.listKeysActive
     const warning = updateWarning !== null
     // The source picker and the update warning both take over ↑↓ / Enter / Esc.
     const picking = picker !== null || warning
@@ -773,6 +782,8 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         section: 'actions',
         showInMenu: count > 0,
         activeOn: () => (listFocused || checked.length > 0) && !picking && count > 0,
+        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        menuActiveOn: () => !picking && count > 0,
         handler: () => this.toggleAll(),
       },
       {
@@ -788,11 +799,21 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         showInMenu: removeCount > 0,
         activeOn: () =>
           (listFocused || checked.length > 0) && !picking && this.removeTargets.length > 0,
+        menuActiveOn: () => !picking && this.removeTargets.length > 0,
         // Open the terminal only after Delete is released: a still-held key keeps
         // auto-repeating into the new window, i.e. into sudo's password prompt.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.removeSelected())
         },
+      },
+      {
+        id: 'packages-update-all',
+        key: 'u',
+        modifiers: ['ctrl'],
+        label: t('actions.updateAll'),
+        hint: ['⌃', 'U'],
+        activeOn: () => this.updatesView && !picking,
+        handler: () => void this.updateAll(),
       },
       {
         id: 'packages-escape',

@@ -27,6 +27,7 @@ import {
   buildUpdateScript,
 } from './utils/terminal.ts'
 import { matchUpdateKinds } from './utils/update-match.ts'
+import { splitQueryGroups } from './utils/query.ts'
 import type {
   InfoPayload,
   InfoResult,
@@ -243,26 +244,45 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle('search', async (payload: unknown): Promise<SearchResult> => {
     const query = ((payload as SearchPayload | null)?.query ?? '').trim()
-    const terms = query.split(/\s+/).filter(Boolean)
-    if (terms.length === 0) return { helper: null, packages: [] }
+    // "mpv, ffmpeg" lists both; spaces inside a group stay AND terms for -Ss.
+    const groups = splitQueryGroups(query)
+    if (groups.length === 0) return { helper: null, packages: [] }
+
+    const runSearch = (helper: string, terms: string[]) =>
+      core.shell.exec(helper, ['-Ss', '--', ...terms], { maxBuffer: MAX_BUFFER })
 
     for (const helper of await helperCandidates()) {
-      let res: ExecResult
+      let first: ExecResult
       try {
-        res = await core.shell.exec(helper, ['-Ss', '--', ...terms], { maxBuffer: MAX_BUFFER })
+        first = await runSearch(helper, groups[0])
       } catch (err) {
         if (isEnoent(err)) continue
         throw err
       }
       detectedHelper = helper
-      // pacman/yay exit 1 when nothing matches — that is an empty result, not an error.
-      if (res.code !== 0 && !res.stdout.trim()) {
-        if (res.code !== 1)
-          core.logger.warn('package search failed', { helper, stderr: res.stderr })
-        return { helper, packages: [] }
-      }
-      const ranked = rankPackages(parseSearchOutput(res.stdout), query)
-      const packages = await resolveInstalledSources(groupPackages(ranked).slice(0, MAX_RESULTS))
+      const results = [first]
+      for (const terms of groups.slice(1)) results.push(await runSearch(helper, terms))
+
+      // Each group keeps its own ranking (exact name first); later groups never
+      // repeat a package, and every group gets a fair share of the result cap.
+      const perGroup = Math.ceil(MAX_RESULTS / groups.length)
+      const seen = new Set<string>()
+      const merged: PackageGroup[] = []
+      results.forEach((res, i) => {
+        // pacman/yay exit 1 when nothing matches — that is an empty result, not an error.
+        if (res.code !== 0 && !res.stdout.trim()) {
+          if (res.code !== 1)
+            core.logger.warn('package search failed', { helper, stderr: res.stderr })
+          return
+        }
+        const ranked = rankPackages(parseSearchOutput(res.stdout), groups[i].join(' '))
+        for (const pkg of groupPackages(ranked).slice(0, perGroup)) {
+          if (seen.has(pkg.name)) continue
+          seen.add(pkg.name)
+          merged.push(pkg)
+        }
+      })
+      const packages = await resolveInstalledSources(merged.slice(0, MAX_RESULTS))
       return { helper, packages }
     }
     throw new Error(t('error.noHelper'))

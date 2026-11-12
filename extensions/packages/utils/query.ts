@@ -3,7 +3,8 @@
  *   @installed @explicit @deps @aur @orphans @updates   — package sets (local)
  *   @repo:extra  @group:gnome  @category:"Audio Video"   — facets
  *   @sort:installed|size|name                            — ordering
- * Everything else is free text.
+ * Everything else is free text: spaces AND the words ("web browser"), commas list
+ * several packages at once ("mpv, ffmpeg", see `splitQueryGroups`).
  *
  * Thin wrapper over the generic token parser in `@nuxyorg/core`.
  */
@@ -72,4 +73,16 @@ export function applyToken(query: string, token: string): string {
 /** Removes every filter token (`'all'`), keeping the free text. */
 export function removeToken(query: string, which: 'all'): string {
   return coreRemoveToken(query, which, SPEC)
+}
+
+/**
+ * Free text → search groups: commas separate packages ("mpv, ffmpeg" lists
+ * both), spaces inside a group are AND terms ("web browser"). Empty groups
+ * (stray commas) are dropped.
+ */
+export function splitQueryGroups(text: string): string[][] {
+  return text
+    .split(',')
+    .map((group) => group.trim().split(/\s+/).filter(Boolean))
+    .filter((terms) => terms.length > 0)
 }

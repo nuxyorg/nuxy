@@ -134,7 +134,7 @@ describe('image-actions backend', () => {
   it('ocr:install opens the Package Manager with the packages', async () => {
     expect(
       await handlers['ocr:install']({ packages: ['tesseract-data-tur', 'tesseract-data-eng'] })
-    ).toEqual({ toolId: 'com.nuxy.packages', query: 'tesseract-data-tur tesseract-data-eng' })
+    ).toEqual({ toolId: 'com.nuxy.packages', query: 'tesseract-data-tur, tesseract-data-eng' })
     await expect(handlers['ocr:install']({ packages: ['linux; rm'] })).rejects.toThrow()
   })
 

@@ -307,7 +307,7 @@ describe('calendar backend', () => {
     it('installDeps opens the Package Manager', async () => {
       expect(await handlers.installDeps({})).toEqual({
         toolId: 'com.nuxy.packages',
-        query: 'evolution-data-server python-gobject',
+        query: 'evolution-data-server, python-gobject',
       })
     })
 

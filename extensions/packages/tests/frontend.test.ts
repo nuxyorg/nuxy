@@ -17,7 +17,11 @@ const hoisted = vi.hoisted(async () => {
 
 vi.mock('@nuxyorg/core', async () => {
   const actual = await vi.importActual<typeof import('@nuxyorg/core')>('@nuxyorg/core')
-  return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
+  const mock = (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
+  // Keep interpolated values too, so nested templates can be inspected.
+  mock.html = (strings: TemplateStringsArray, ...values: unknown[]) =>
+    Object.assign([...strings], { interpolated: values })
+  return mock
 })
 
 import { resolveToolElementTag } from '@nuxyorg/core'
@@ -49,6 +53,26 @@ describe('packages frontend', () => {
     const markup = strings.join('')
     expect(markup).toContain('<nuxy-alert variant="warning">')
     expect(markup).toContain('<nuxy-properties-panel')
+  })
+})
+
+describe('packages frontend list header', () => {
+  it('@updates header has no mouse-only "Update all" button (Ctrl+U in the status bar)', () => {
+    const el = new NuxyToolPackagesElement()
+    ;(el as any).controller = {
+      t: { t: (key: string) => key },
+      state: { selectedIndex: 0, checked: [] },
+      summary: '2 updates',
+      updatesView: true,
+    }
+    const flatten = (v: unknown): string => {
+      if (!Array.isArray(v)) return ''
+      const values = (v as unknown as { interpolated?: unknown[] }).interpolated ?? []
+      return v.map((s, i) => `${s}${i < values.length ? flatten(values[i]) : ''}`).join('')
+    }
+    const markup = flatten((el as any).renderList([]))
+    expect(markup).toContain('<nuxy-section-header')
+    expect(markup).not.toContain('<nuxy-button')
   })
 })
 

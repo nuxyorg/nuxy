@@ -1,3 +1,4 @@
+// cspell:ignore libc
 import { describe, it, expect } from 'vitest'
 import { deeplinkQuery } from '../utils/deeplink.ts'
 
@@ -7,12 +8,21 @@ describe('deeplinkQuery', () => {
     expect(deeplinkQuery('search?q=a%20b')).toBe('a b')
   })
 
-  it('reads a plain (percent-encoded) path as the query', () => {
+  it('reads a plain or install/ path as a package list (comma-separated query)', () => {
     expect(deeplinkQuery('evolution-data-server%20python-gobject')).toBe(
-      'evolution-data-server python-gobject'
+      'evolution-data-server, python-gobject'
+    )
+    expect(deeplinkQuery('install/tesseract%20tesseract-data-tur')).toBe(
+      'tesseract, tesseract-data-tur'
     )
     expect(deeplinkQuery('install/ffmpeg')).toBe('ffmpeg')
+    // "+" is literal in a URL path and valid in package names.
+    expect(deeplinkQuery('install/libc++')).toBe('libc++')
+  })
+
+  it('keeps search/ paths as free text', () => {
     expect(deeplinkQuery('search/ffmpeg')).toBe('ffmpeg')
+    expect(deeplinkQuery('search/web%20browser')).toBe('web browser')
   })
 
   it('accepts ?q= on any path and a bare ?q=', () => {

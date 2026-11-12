@@ -8,8 +8,11 @@ export type ExecFn = (
   opts?: { maxBuffer?: number }
 ) => Promise<{ stdout: string; stderr?: string; code: number }>
 
-/** Packages the user needs for EDS access (offered through the Package Manager). */
-export const EDS_PACKAGES = 'evolution-data-server python-gobject'
+/**
+ * Packages the user needs for EDS access, as a Package Manager query: the
+ * comma-separated list shows every package (spaces would AND-search them).
+ */
+export const EDS_PACKAGES = 'evolution-data-server, python-gobject'
 
 export class EdsFailure extends Error {
   constructor(

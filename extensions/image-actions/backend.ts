@@ -228,7 +228,8 @@ export function register(core: CoreContext): void {
       ) {
         throw new Error('Invalid OCR package list')
       }
-      return { toolId: PACKAGES_ID, query: packages.join(' ') }
+      // Comma-separated: the Package Manager lists every package, not an AND search.
+      return { toolId: PACKAGES_ID, query: packages.join(', ') }
     },
     { expose: 'public' }
   )

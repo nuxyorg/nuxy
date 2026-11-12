@@ -64,6 +64,67 @@ describe('packages backend', () => {
     })
   })
 
+  describe('comma-separated package lists', () => {
+    const OUT: Record<string, string> = {
+      tesseract: `extra/tesseract 5.5.0-1 (4.0 MiB)
+    An OCR program
+extra/tesseract-data-tur 2:4.1.0-5 (tesseract-data)
+    Tesseract OCR data (tur)
+`,
+      'tesseract-data-tur': `extra/tesseract-data-tur 2:4.1.0-5 (tesseract-data)
+    Tesseract OCR data (tur)
+`,
+      'evolution-data-server': `extra/evolution-data-server 3.54.0-1
+    Unified backend for programs that work with contacts, tasks, and calendar information
+`,
+      'python-gobject': `extra/python-gobject 3.50.0-1
+    Python bindings for GLib/GObject/GIO/GTK
+`,
+    }
+
+    beforeEach(() => {
+      core.shell.exec.mockImplementation(async (_cmd: string, args: string[]) => {
+        if (args[0] !== '-Ss') return { stdout: '', stderr: '', code: 1 }
+        const key = args.slice(2).join(' ')
+        const stdout = OUT[key] ?? ''
+        return { stdout, stderr: '', code: stdout ? 0 : 1 }
+      })
+    })
+
+    it('searches each comma group separately and lists every package', async () => {
+      const res = await handlers.search({ query: 'evolution-data-server, python-gobject' })
+      const searches = core.shell.exec.mock.calls.filter((c: any[]) => c[1][0] === '-Ss')
+      expect(searches.map((c: any[]) => c[1])).toEqual([
+        ['-Ss', '--', 'evolution-data-server'],
+        ['-Ss', '--', 'python-gobject'],
+      ])
+      expect(res.packages.map((p: any) => p.name)).toEqual([
+        'evolution-data-server',
+        'python-gobject',
+      ])
+    })
+
+    it("keeps each group's exact match and does not repeat a package", async () => {
+      const res = await handlers.search({ query: 'tesseract, tesseract-data-tur' })
+      expect(res.packages.map((p: any) => p.name)).toEqual(['tesseract', 'tesseract-data-tur'])
+    })
+
+    it('keeps space-separated words inside a group as an AND search', async () => {
+      await handlers.search({ query: 'web browser, mpv' })
+      const searches = core.shell.exec.mock.calls.filter((c: any[]) => c[1][0] === '-Ss')
+      expect(searches.map((c: any[]) => c[1])).toEqual([
+        ['-Ss', '--', 'web', 'browser'],
+        ['-Ss', '--', 'mpv'],
+      ])
+    })
+
+    it('ignores empty groups (trailing or doubled commas)', async () => {
+      await handlers.search({ query: ' , python-gobject,, ' })
+      const searches = core.shell.exec.mock.calls.filter((c: any[]) => c[1][0] === '-Ss')
+      expect(searches.map((c: any[]) => c[1])).toEqual([['-Ss', '--', 'python-gobject']])
+    })
+  })
+
   it('falls back to paru, then pacman, when helpers are missing', async () => {
     core.shell.exec
       .mockRejectedValueOnce(enoent())
