@@ -21,11 +21,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js'
 
 import { edgeOf, islandPosition } from './placement.js'
+import { createPressDetector, isOutsideAll } from './outside-click.js'
 
 /** Must match ISLAND_WINDOW_TITLE in src/electron/island/window.ts. */
 const ISLAND_WINDOW_TITLE = 'Nuxy Island'
 const HEARTBEAT_SECONDS = 30
 const POLL_SECONDS = 3
+/** Pointer-button poll while the island is up (catches clicks mutter gives straight to a client). */
+const BUTTON_POLL_MS = 50
+const BUTTON_MASK =
+  Clutter.ModifierType.BUTTON1_MASK |
+  Clutter.ModifierType.BUTTON2_MASK |
+  Clutter.ModifierType.BUTTON3_MASK
+/** One press can arrive from several watchers; ignore repeats within this window. */
+const DEDUPE_US = 150_000
 
 const IslandDot = GObject.registerClass(
   class IslandDot extends PanelMenu.Button {
@@ -246,6 +255,9 @@ export default class NuxyIslandExtension extends Extension {
   // Clicks on shell UI (panel, desktop background) arrive as stage captured
   // events; a click on another window moves focus; the event filter also sees
   // clicks inside the already-focused window when the compositor lets it.
+  // On Wayland mutter may hand a click inside the focused window straight to
+  // the client, so none of those fire: a pointer-button poll (only while the
+  // island is up) catches that case.
 
   _watchOutsideClicks() {
     if (this._outsideIds) return
@@ -272,6 +284,17 @@ export default class NuxyIslandExtension extends Extension {
     } catch (e) {
       console.debug(`nuxy-island: no global event filter: ${e.message}`)
     }
+    this._pollButtons()
+  }
+
+  _pollButtons() {
+    const [, , startMods] = global.get_pointer()
+    const pressed = createPressDetector(BUTTON_MASK, startMods)
+    this._outsideIds.poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BUTTON_POLL_MS, () => {
+      const [x, y, mods] = global.get_pointer()
+      if (pressed(mods)) this._onOutsidePress(x, y)
+      return GLib.SOURCE_CONTINUE
+    })
   }
 
   _unwatchOutsideClicks() {
@@ -280,6 +303,7 @@ export default class NuxyIslandExtension extends Extension {
     global.stage.disconnect(ids.captured)
     global.display.disconnect(ids.focus)
     if (ids.filter !== undefined) Clutter.Event.remove_filter(ids.filter)
+    if (ids.poll !== undefined) GLib.source_remove(ids.poll)
     this._outsideIds = null
     this._focusAtOpen = null
   }
@@ -287,19 +311,23 @@ export default class NuxyIslandExtension extends Extension {
   _onPointerEvent(event) {
     const type = event.type()
     if (type !== Clutter.EventType.BUTTON_PRESS && type !== Clutter.EventType.TOUCH_BEGIN) return
-    const now = GLib.get_monotonic_time()
-    if (now - (this._lastOutsideAt ?? 0) < 150000) return // filter + captured see the same press
     const [x, y] = event.get_coords()
-    for (const win of this._islandWindows.keys()) {
-      const r = win.get_frame_rect()
-      if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return
-    }
+    this._onOutsidePress(x, y)
+  }
+
+  /** A press at x/y: dismisses unless it is on the island or the dot (which toggles itself). */
+  _onOutsidePress(x, y) {
+    const now = GLib.get_monotonic_time()
+    // The filter, captured events and the poll can all see the same press.
+    if (now - (this._lastOutsideAt ?? 0) < DEDUPE_US) return
+    const rects = [...this._islandWindows.keys()].map((win) => win.get_frame_rect())
     const button = this._indicator
     if (button) {
       const [bx, by] = button.get_transformed_position()
       const [bw, bh] = button.get_transformed_size()
-      if (x >= bx && x < bx + bw && y >= by && y < by + bh) return // the dot toggles itself
+      rects.push({ x: bx, y: by, width: bw, height: bh })
     }
+    if (!isOutsideAll(x, y, rects)) return
     this._lastOutsideAt = now
     this._send('island:dismiss')
   }
