@@ -68,6 +68,10 @@
       "label": "Özette gösterilenler",
       "description": "Durum çubuğundaki özetin her kaynağını ayrı ayrı aç veya kapat. Sırayı Shift+↑↓ ile değiştir."
     },
+    "homeAutoWidth": {
+      "label": "Ana ekran genişliğini içeriğe uydur",
+      "description": "Ana ekranı içeriği kadar daralt (pencere genişliğini hiç aşmaz). Kapatınca her zaman pencere genişliği kullanılır."
+    },
     "showHiddenTools": {
       "label": "Gizli araçları göster",
       "description": "Ana sayfada gizlediğin araçları (Ctrl+K → Ana sayfada gizle) soluk olarak listele."

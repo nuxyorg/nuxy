@@ -68,6 +68,10 @@
       "label": "Glance shows",
       "description": "Turn each source of the status-bar glance on or off. Shift+↑↓ changes the order."
     },
+    "homeAutoWidth": {
+      "label": "Fit main screen width",
+      "description": "Narrow the main screen to its content (never wider than the window width). Turn off to always use the window width."
+    },
     "showHiddenTools": {
       "label": "Show hidden tools",
       "description": "List tools you hid from the home page (Ctrl+K → Hide from home), dimmed."

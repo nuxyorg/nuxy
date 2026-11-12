@@ -660,7 +660,9 @@ describe('ShellController auto-sized tools', () => {
     const measureSpy = vi
       .spyOn(ctrl, 'measureToolNaturalSize')
       .mockReturnValue({ width: 440, height: 280 })
-    return { ctrl, container, heightSpy, posSpy, measureSpy }
+    // Main screen not measurable by default (falls back to windowWidth).
+    const homeMeasureSpy = vi.spyOn(ctrl, 'measureHomeNaturalSize').mockReturnValue(null)
+    return { ctrl, container, heightSpy, posSpy, measureSpy, homeMeasureSpy }
   }
 
   it('does not grow to windowMaxHeight when opening an auto-sized tool', () => {
@@ -705,6 +707,48 @@ describe('ShellController auto-sized tools', () => {
     expect(widthSpy).toHaveBeenLastCalledWith(800, 440)
     // Height completion (finishReturn) must not restart the width spring from 440.
     expect(widthSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('springs straight to the main screen auto width when returning (no windowWidth detour)', () => {
+    const { ctrl, container, posSpy, homeMeasureSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ;(container as any).offsetWidth = 440
+    homeMeasureSpy.mockReturnValue({ width: 520, height: 300 })
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    ctrl.returnToShell()
+    expect(widthSpy).toHaveBeenCalledTimes(1)
+    expect(widthSpy).toHaveBeenLastCalledWith(520, 440)
+    expect(widthSpy.mock.calls.map((c) => c[0])).not.toContain(800)
+    expect(ctrl.win.toolSize).toEqual({ width: 520, height: null })
+    expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 520))
+    // The main screen's own re-fit then finds nothing to change.
+    ctrl.syncHomeAutoSize()
+    expect(widthSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the minimum auto width when returning to a narrow main screen', () => {
+    const { ctrl, container, homeMeasureSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ;(container as any).offsetWidth = 440
+    homeMeasureSpy.mockReturnValue({ width: 289, height: 300 })
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    ctrl.returnToShell()
+    expect(widthSpy).toHaveBeenLastCalledWith(360, 440)
+  })
+
+  it('returns to windowWidth once the user has dragged the window', () => {
+    const { ctrl, container, homeMeasureSpy } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    ;(container as any).offsetWidth = 440
+    ctrl.refs.hasDragged = true
+    homeMeasureSpy.mockReturnValue({ width: 520, height: 300 })
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    ctrl.returnToShell()
+    expect(widthSpy).toHaveBeenLastCalledWith(800, 440)
+    expect(ctrl.win.toolSize).toBeNull()
   })
 
   it('does nothing when the measured size has not changed', () => {
@@ -838,6 +882,43 @@ describe('ShellController home auto width', () => {
     expect(style.maxWidth).toBe('none')
     // Height stays automatic on the main screen.
     expect(style.height).toBeUndefined()
+  })
+
+  it('does not fit the width when the "Fit main screen width" setting is off', () => {
+    const { ctrl, widthSpy, measureSpy } = setup()
+    ctrl.setHomeSettings({ homeAutoWidth: false })
+    ctrl.syncHomeAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+    expect(widthSpy).not.toHaveBeenCalled()
+    expect(ctrl.win.toolSize).toBeNull()
+  })
+
+  it('turning the setting off springs a fitted main screen back to windowWidth', () => {
+    const { ctrl, container, widthSpy, posSpy } = setup()
+    ctrl.syncHomeAutoSize()
+    ;(container as any).offsetWidth = 520
+    ctrl.setHomeSettings({ homeAutoWidth: false })
+    expect(ctrl.win.toolSize).toBeNull()
+    expect(widthSpy).toHaveBeenLastCalledWith(800, 520)
+    expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 800))
+  })
+
+  it('turning the setting back on fits the main screen again', () => {
+    const { ctrl, widthSpy } = setup()
+    ctrl.setHomeSettings({ homeAutoWidth: false })
+    ctrl.setHomeSettings({ homeAutoWidth: true })
+    expect(ctrl.win.toolSize).toEqual({ width: 520, height: null })
+    expect(widthSpy).toHaveBeenLastCalledWith(520, 800)
+  })
+
+  it('reads homeAutoWidth from the Settings update event', () => {
+    const { ctrl } = setup()
+    ;(ctrl as any)._bindHomeSettings()
+    const on = vi.mocked(window.core!.events!.on)
+    const listener = on.mock.calls.filter((c) => c[0] === 'extension-settings-updated').at(-1)?.[1]
+    listener?.({ extId: 'com.nuxy.shell', values: { homeAutoWidth: false } })
+    ctrl.syncHomeAutoSize()
+    expect(ctrl.win.toolSize).toBeNull()
   })
 
   it('never exceeds windowWidth', () => {

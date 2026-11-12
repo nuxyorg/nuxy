@@ -26,6 +26,7 @@ describe('shell backend home prefs', () => {
       hidden: [],
       showHidden: false,
       homeGlance: true,
+      homeAutoWidth: true,
       glanceHidden: [],
       glanceOrder: [],
     })
@@ -37,6 +38,7 @@ describe('shell backend home prefs', () => {
       {
         showHiddenTools: true,
         homeGlance: false,
+        homeAutoWidth: false,
         glanceHidden: ['com.nuxy.weather', 7, ''],
         glanceOrder: ['com.nuxy.world-clock', 'com.nuxy.weather'],
       }
@@ -47,6 +49,7 @@ describe('shell backend home prefs', () => {
       hidden: ['c'],
       showHidden: true,
       homeGlance: false,
+      homeAutoWidth: false,
       // Glance sources turned off in Settings (non-string entries dropped).
       glanceHidden: ['com.nuxy.weather'],
       glanceOrder: ['com.nuxy.world-clock', 'com.nuxy.weather'],

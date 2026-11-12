@@ -9,6 +9,8 @@ export interface HomePrefs {
 export interface HomeSettings {
   showHidden: boolean
   homeGlance: boolean
+  /** Main screen width follows its content (MIN_AUTO_WIDTH…windowWidth). */
+  homeAutoWidth: boolean
   /** Glance sources (extension ids) turned off in Settings → "Glance shows". */
   glanceHidden: string[]
   /** Glance source order (extension ids); unlisted sources follow in their own order. */
@@ -18,6 +20,7 @@ export interface HomeSettings {
 export const DEFAULT_HOME_SETTINGS: HomeSettings = {
   showHidden: false,
   homeGlance: true,
+  homeAutoWidth: true,
   glanceHidden: [],
   glanceOrder: [],
 }

@@ -534,6 +534,9 @@ export class ShellController {
         this.setHomeSettings({
           ...(typeof r.data.showHidden === 'boolean' ? { showHidden: r.data.showHidden } : {}),
           ...(typeof r.data.homeGlance === 'boolean' ? { homeGlance: r.data.homeGlance } : {}),
+          ...(typeof r.data.homeAutoWidth === 'boolean'
+            ? { homeAutoWidth: r.data.homeAutoWidth }
+            : {}),
           ...(Array.isArray(r.data.glanceHidden)
             ? { glanceHidden: idList(r.data.glanceHidden) }
             : {}),
@@ -571,6 +574,22 @@ export class ShellController {
     if (this._homeSettings.homeGlance && (!prev.homeGlance || sourcesChanged)) {
       this._refreshGlance()
     }
+    if (prev.homeAutoWidth !== this._homeSettings.homeAutoWidth) this._applyHomeAutoWidthSetting()
+  }
+
+  /** "Fit main screen width" toggled: fit now, or spring a fitted main screen back. */
+  private _applyHomeAutoWidthSetting(): void {
+    if (this.tools.activeTool) return
+    if (this._homeSettings.homeAutoWidth) {
+      this.syncHomeAutoSize()
+      return
+    }
+    if (this.win.toolSize?.width == null) return
+    const fromW = this.refs.container?.offsetWidth ?? 0
+    const toW = this.store.getState().settings.windowWidth ?? 800
+    this.win.setToolSize(null)
+    if (fromW > 0) this.win.animateToWidth(toW, fromW)
+    this._sync.updatePosition(true, undefined, toW)
   }
 
   /** Re-renders the home page (window hide / shell reset). */
@@ -790,7 +809,7 @@ export class ShellController {
       .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'glance'))
   }
 
-  /** Home settings (`showHiddenTools`, `homeGlance`) changed in the Settings tool. */
+  /** Home settings (`showHiddenTools`, `homeGlance`, …) changed in the Settings tool. */
   private _bindHomeSettings(): void {
     const off = window.core?.events?.on('extension-settings-updated', (detail) => {
       const d = detail as { extId?: string; values?: Record<string, unknown> } | undefined
@@ -798,6 +817,7 @@ export class ShellController {
       const next: Partial<HomeSettings> = {}
       if (typeof d.values.showHiddenTools === 'boolean') next.showHidden = d.values.showHiddenTools
       if (typeof d.values.homeGlance === 'boolean') next.homeGlance = d.values.homeGlance
+      if (typeof d.values.homeAutoWidth === 'boolean') next.homeAutoWidth = d.values.homeAutoWidth
       if (Array.isArray(d.values.glanceHidden)) next.glanceHidden = idList(d.values.glanceHidden)
       if (Array.isArray(d.values.glanceOrder)) next.glanceOrder = idList(d.values.glanceOrder)
       this.setHomeSettings(next)
@@ -1110,11 +1130,17 @@ export class ShellController {
     let animateWidth = this.win.toolSize?.width != null && fromW > 0
     if (animateWidth) this.win.holdWidth(fromW)
     this.win.setToolSize(null)
-    const startWidthSpring = (): void => {
-      if (!animateWidth) return
+    /** Starts the width spring once; returns its target width (undefined if none). */
+    const startWidthSpring = (): number | undefined => {
+      if (!animateWidth) return undefined
       animateWidth = false // once — finishReturn runs again after the height spring
-      const toW = this.store.getState().settings.windowWidth ?? 800
+      // Go straight to the main screen's auto width (measured now that it has
+      // rendered), not to windowWidth and then a second spring back to the fit.
+      const homeW = this._homeAutoWidth()
+      const toW = homeW ?? this.store.getState().settings.windowWidth ?? 800
+      if (homeW !== null) this.win.setToolSize({ width: homeW, height: null })
       this.win.animateToWidth(toW, fromW)
+      return toW
     }
 
     this.tools.setActiveTool(null)
@@ -1130,9 +1156,9 @@ export class ShellController {
     this.navigation.setSelectedIndex(selectedIndex)
 
     const finishReturn = (): void => {
-      startWidthSpring()
+      const toW = startWidthSpring()
       requestAnimationFrame(() => {
-        this._sync.updatePosition(true)
+        this._sync.updatePosition(true, undefined, toW)
         this.ensureShellFocus()
       })
     }
@@ -1145,8 +1171,8 @@ export class ShellController {
           return
         }
         this.win.recordRestingHeight(toH)
-        startWidthSpring()
-        this._sync.updatePosition(true, toH)
+        const toW = startWidthSpring()
+        this._sync.updatePosition(true, toH, toW)
         if (Math.abs(fromH - toH) >= 1) {
           this.win.animateToHeight(null, fromH, finishReturn)
         } else {
@@ -1228,6 +1254,18 @@ export class ShellController {
     this._sync.updatePosition(true, toH, toW)
   }
 
+  /**
+   * Main screen auto width (MIN_AUTO_WIDTH…windowWidth) for its current content,
+   * or null when it does not apply (window dragged) or cannot be measured yet.
+   */
+  private _homeAutoWidth(): number | null {
+    if (!this._homeSettings.homeAutoWidth || this.refs.hasDragged) return null
+    const natural = this.measureHomeNaturalSize()
+    if (!natural) return null
+    const target = resolveToolWindowSize(HOME_WINDOW_SIZE, natural, this.store.getState().settings)
+    return target?.width ?? null
+  }
+
   /** Natural width of the main screen (no tool open). Separate for testability. */
   measureHomeNaturalSize(): NaturalSize | null {
     const container = this.refs.container
@@ -1236,7 +1274,7 @@ export class ShellController {
   }
 
   /**
-   * Main screen auto width (trial): fits the shell's width to its content —
+   * Main screen auto width ("Fit main screen width" setting, on by default): fits the shell's width to its content —
    * between MIN_AUTO_WIDTH and windowWidth — with the same width/position springs
    * as auto-sized tools. Height keeps the default behavior. Skipped while a tool
    * is open or after the user dragged/resized the window.
@@ -1244,6 +1282,7 @@ export class ShellController {
   syncHomeAutoSize(): void {
     const container = this.refs.container
     if (!container || this.tools.activeTool || this.refs.hasDragged) return
+    if (!this._homeSettings.homeAutoWidth) return
     const natural = this.measureHomeNaturalSize()
     if (!natural) {
       // A width transition is running; measure again once it has settled.

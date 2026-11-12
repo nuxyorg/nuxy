@@ -61,6 +61,7 @@ export function register(core: CoreContext): void {
       ...homePrefs,
       showHidden: await readBoolSetting('showHiddenTools', DEFAULT_HOME_SETTINGS.showHidden),
       homeGlance: await readBoolSetting('homeGlance', DEFAULT_HOME_SETTINGS.homeGlance),
+      homeAutoWidth: await readBoolSetting('homeAutoWidth', DEFAULT_HOME_SETTINGS.homeAutoWidth),
       glanceHidden: await readIdListSetting('glanceHidden'),
       glanceOrder: await readIdListSetting('glanceOrder'),
     }
