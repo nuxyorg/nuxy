@@ -150,31 +150,13 @@ export class NuxyToolOllamaElement extends LitElement implements NuxyToolElement
                   content=${msg.content}
                   model=${msg.model ?? ''}
                   ?loading=${isStreaming}
-                >
-                  ${msg.role === 'assistant' && msg.content && !isStreaming
-                    ? html`<div slot="actions" style="display:flex; gap:var(--space-1);">
-                        <nuxy-icon-button
-                          size="sm"
-                          variant="ghost"
-                          title=${t('actions.copyLastMessage')}
-                          aria-label=${t('actions.copyLastMessage')}
-                          @click=${() => this.controller?.handleCopyMessage(idx)}
-                        >
-                          <nuxy-icon name="copy"></nuxy-icon>
-                        </nuxy-icon-button>
-                        <nuxy-icon-button
-                          size="sm"
-                          variant="ghost"
-                          ?disabled=${loading}
-                          title=${t('actions.retry')}
-                          aria-label=${t('actions.retry')}
-                          @click=${() => this.controller?.handleRetryMessage(idx)}
-                        >
-                          <nuxy-icon name="refresh"></nuxy-icon>
-                        </nuxy-icon-button>
-                      </div>`
-                    : nothing}
-                </nuxy-chat-message>`
+                  >${msg.role === 'assistant' &&
+                  msg.content &&
+                  !isStreaming &&
+                  idx === messages.length - 1
+                    ? this.renderShortcutChips()
+                    : nothing}</nuxy-chat-message
+                >`
             })}
         ${loading && messages.at(-1)?.role !== 'assistant'
           ? html`<div style="align-self:flex-start; opacity:0.5; font-size:var(--font-sm);">…</div>`
@@ -185,6 +167,34 @@ export class NuxyToolOllamaElement extends LitElement implements NuxyToolElement
   }
 
   /** Thumbnail of the image that goes out with the next message (above the omnibar). */
+  /**
+   * Shortcut chips on the last assistant reply, the message Ctrl+C / Ctrl+R act on.
+   * Same look as the status bar; clicking runs the same handler as the key.
+   */
+  private renderShortcutChips(): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    return html`<nuxy-shortcut-hint slot="actions">
+      <span
+        class="nuxy-shortcut-action"
+        title=${t('actions.copyLastMessage')}
+        @click=${() => c.handleCopyLastMessage()}
+        ><nuxy-icon name="copy" size="12"></nuxy-icon><nuxy-kbd keys="⌃"></nuxy-kbd
+        ><nuxy-kbd keys="C"></nuxy-kbd
+      ></span>
+      ${c.canRetry
+        ? html`<nuxy-shortcut-sep></nuxy-shortcut-sep>
+            <span
+              class="nuxy-shortcut-action"
+              title=${t('actions.retry')}
+              @click=${() => void c.handleRetry()}
+              ><nuxy-icon name="refresh" size="12"></nuxy-icon><nuxy-kbd keys="⌃"></nuxy-kbd
+              ><nuxy-kbd keys="R"></nuxy-kbd
+            ></span>`
+        : nothing}
+    </nuxy-shortcut-hint>`
+  }
+
   private renderPendingImages(): TemplateResult | typeof nothing {
     const c = this.controller!
     const pending = c.state.pendingImages

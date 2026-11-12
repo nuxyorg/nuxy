@@ -33,8 +33,20 @@ const hoisted = vi.hoisted(async () => {
 
 vi.mock('@nuxyorg/core', async () => {
   const actual = await vi.importActual<typeof import('@nuxyorg/core')>('@nuxyorg/core')
-  return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
+  const mock = (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
+  // Keep interpolated values too, so nested templates can be inspected.
+  mock.html = (strings: TemplateStringsArray, ...values: unknown[]) =>
+    Object.assign([...strings], { interpolated: values })
+  return mock
 })
+
+/** Joins a mocked template (and nested templates / template arrays) into markup. */
+function flatten(v: unknown): string {
+  if (!Array.isArray(v)) return ''
+  const values = (v as unknown as { interpolated?: unknown[] }).interpolated
+  if (!values) return v.map(flatten).join('')
+  return v.map((s, i) => `${s}${i < values.length ? flatten(values[i]) : ''}`).join('')
+}
 
 import { resolveToolElementTag } from '@nuxyorg/core'
 import ollamaManifest from '../manifest.json'
@@ -114,5 +126,91 @@ describe('nuxy-tool-ollama element', () => {
       value: 'OCR text',
     })
     el.disconnectedCallback()
+  })
+})
+
+describe('nuxy-tool-ollama messages', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    customElements.registry.clear()
+    await import('../frontend.ts')
+  })
+
+  afterEach(() => {
+    customElements.registry.clear()
+  })
+
+  const mountWith = (messages: Array<{ role: string; content: string }>, loading = false) => {
+    const Ctor = customElements.get('nuxy-tool-ollama')!
+    const el = new Ctor() as any
+    el.controller = {
+      t: { t: (key: string) => key },
+      state: { messages, loading, error: null, queuedMessage: null, pendingImages: [] },
+      canRetry: !loading,
+      handleCopyLastMessage: vi.fn(),
+      handleRetry: vi.fn(),
+    }
+    el.renderVisionAlert = () => null
+    el.renderPendingImages = () => null
+    return el
+  }
+  const count = (haystack: string, needle: string) => haystack.split(needle).length - 1
+
+  it('shows the Ctrl+C / Ctrl+R shortcut chips only on the last assistant message', () => {
+    const el = mountWith([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'first' },
+      { role: 'user', content: 'again' },
+      { role: 'assistant', content: 'second' },
+    ])
+    const markup = flatten(el.render())
+    expect(count(markup, 'slot="actions"')).toBe(1)
+    expect(count(markup, '<nuxy-kbd')).toBe(4) // ⌃ C, ⌃ R
+    expect(markup).toContain('<nuxy-shortcut-hint')
+    expect(markup).not.toContain('nuxy-icon-button')
+    // The chips sit after the last message, not the first one.
+    expect(markup.lastIndexOf('slot="actions"')).toBeGreaterThan(
+      markup.lastIndexOf('<nuxy-chat-message')
+    )
+  })
+
+  it('hides the retry chip when Ctrl+R cannot run', () => {
+    const el = mountWith([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'hello' },
+    ])
+    el.controller.canRetry = false
+    const markup = flatten(el.render())
+    expect(count(markup, '<nuxy-kbd')).toBe(2) // ⌃ C only
+  })
+
+  it('shows no chips while the last reply is still streaming', () => {
+    const el = mountWith(
+      [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'partial' },
+      ],
+      true
+    )
+    expect(flatten(el.render())).not.toContain('slot="actions"')
+  })
+
+  it('clicking a chip runs the same handler as its shortcut', () => {
+    const el = mountWith([
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'hello' },
+    ])
+    const handlers: Array<() => void> = []
+    const collect = (v: unknown): void => {
+      if (typeof v === 'function') handlers.push(v as () => void)
+      else if (Array.isArray(v)) {
+        v.forEach(collect)
+        ;((v as unknown as { interpolated?: unknown[] }).interpolated ?? []).forEach(collect)
+      }
+    }
+    collect(el.renderShortcutChips())
+    handlers.forEach((h) => h())
+    expect(el.controller.handleCopyLastMessage).toHaveBeenCalledTimes(1)
+    expect(el.controller.handleRetry).toHaveBeenCalledTimes(1)
   })
 })

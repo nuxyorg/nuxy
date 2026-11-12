@@ -297,6 +297,14 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
     await this.handleRetryMessage(index)
   }
 
+  /** Whether Ctrl+R (retry) can run: not loading and a user turn to re-send. */
+  get canRetry(): boolean {
+    if (this.state.loading) return false
+    const messages = this.state.messages
+    const base = messages.at(-1)?.role === 'assistant' ? messages.slice(0, -1) : messages
+    return base.length > 0 && base[base.length - 1]?.role === 'user'
+  }
+
   /**
    * Copies the most recent message's text to the system clipboard via the
    * renderer's own clipboard access (extensions use `core.clipboard` only
@@ -541,6 +549,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         key: 'c',
         modifiers: ['ctrl'],
         label: t('actions.copyLastMessage'),
+        hint: ['⌃', 'C'],
         section: 'actions',
         showInMenu: true,
         activeOn: () => this.state.messages.length > 0,
@@ -551,15 +560,10 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         key: 'r',
         modifiers: ['ctrl'],
         label: t('actions.retry'),
+        hint: ['⌃', 'R'],
         section: 'actions',
         showInMenu: true,
-        activeOn: () => {
-          if (this.state.loading) return false
-          const last = this.state.messages.at(-1)
-          const base =
-            last?.role === 'assistant' ? this.state.messages.slice(0, -1) : this.state.messages
-          return base.length > 0 && base[base.length - 1]?.role === 'user'
-        },
+        activeOn: () => this.canRetry,
         handler: () => void this.handleRetry(),
       },
     ]

@@ -324,6 +324,31 @@ describe('OllamaController Ctrl+K actions', () => {
     expect(retry?.showInMenu).toBe(true)
     expect(retry?.activeOn?.()).toBe(true)
 
+    // Keyboard-only: both show as status-bar chips.
+    expect(copy?.hint).toEqual(['⌃', 'C'])
+    expect(retry?.hint).toEqual(['⌃', 'R'])
+
+    controller.disconnect()
+  })
+
+  it('canRetry mirrors the Ctrl+R activeOn', () => {
+    const controller = new OllamaController(() => {})
+    controller.connect()
+    expect(controller.canRetry).toBe(false)
+    controller.store.setState({
+      messages: [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'hello' },
+      ],
+    })
+    expect(controller.canRetry).toBe(true)
+    expect(
+      getter!()
+        .find((a) => a.id === 'ollama-retry')
+        ?.activeOn?.()
+    ).toBe(true)
+    controller.store.setState({ loading: true })
+    expect(controller.canRetry).toBe(false)
     controller.disconnect()
   })
 
