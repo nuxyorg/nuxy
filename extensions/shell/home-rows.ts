@@ -8,25 +8,14 @@ export interface ListRowOptions {
   onClick: (item: ListItem) => void
 }
 
-/**
- * One results row: a tool/provider item, a home category header (icon, name,
- * "A, B, C +N", count tag, chevron) or a tool indented under an open category.
- */
+/** One results row: a tool or provider item (hidden-from-home tools get a tag). */
 export function renderListRow(item: ListItem, opts: ListRowOptions) {
-  const isCategory = item.kind === 'category'
-  const rowClass = [
-    item.indent ? 'nuxy-shell-row--indent' : '',
-    item.hiddenFromHome ? 'nuxy-shell-row--hidden' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
   return html`
     <nuxy-list-item
-      class=${rowClass}
+      class=${item.hiddenFromHome ? 'nuxy-shell-row--hidden' : ''}
       .active=${opts.active}
       role="option"
       aria-selected=${opts.active ? 'true' : 'false'}
-      aria-expanded=${isCategory ? (item.expanded ? 'true' : 'false') : nothing}
       data-kind=${item.kind ?? 'item'}
       @click=${() => opts.onClick(item)}
     >
@@ -39,56 +28,13 @@ export function renderListRow(item: ListItem, opts: ListRowOptions) {
           ? html`<nuxy-list-item-meta>${item.subtitle}</nuxy-list-item-meta>`
           : nothing}
       </nuxy-list-item-body>
-      ${isCategory
+      ${item.hiddenFromHome
         ? html`
             <nuxy-list-item-actions>
-              <nuxy-tag>${item.count ?? 0}</nuxy-tag>
-              <nuxy-icon
-                name=${item.expanded ? 'chevron-up' : 'chevron-down'}
-                size="14"
-              ></nuxy-icon>
+              <nuxy-tag>${opts.hiddenLabel}</nuxy-tag>
             </nuxy-list-item-actions>
           `
-        : item.hiddenFromHome
-          ? html`
-              <nuxy-list-item-actions>
-                <nuxy-tag>${opts.hiddenLabel}</nuxy-tag>
-              </nuxy-list-item-actions>
-            `
-          : nothing}
+        : nothing}
     </nuxy-list-item>
-  `
-}
-
-export interface GlanceRowOptions {
-  active: boolean
-  /** Segment Enter would run (moved with ←/→ while the row is selected). */
-  currentSegment: number
-  onSegment: (segment: ListItem) => void
-}
-
-/** Compact home glance row: segments joined by "·"; click runs that segment. */
-export function renderGlanceRow(item: ListItem, opts: GlanceRowOptions) {
-  const segments = item.segments ?? []
-  return html`
-    <div
-      class="nuxy-shell-glance"
-      role="option"
-      aria-selected=${opts.active ? 'true' : 'false'}
-      ?data-active=${opts.active}
-    >
-      ${segments.map(
-        (seg, i) => html`
-          ${i > 0 ? html`<span class="nuxy-shell-glance__sep">·</span>` : nothing}
-          <span
-            class="nuxy-shell-glance__segment"
-            ?data-current=${i === opts.currentSegment}
-            title=${seg.subtitle ?? seg.title}
-            @click=${() => opts.onSegment(seg)}
-            >${seg.title}</span
-          >
-        `
-      )}
-    </div>
   `
 }

@@ -61,7 +61,7 @@ export class ProviderController implements ReactiveController {
   hostConnected(): void {}
 
   /**
-   * Supplies the home-page state (pinned/hidden/expanded/glance). When set, an
+   * Supplies the home-page state (pinned/hidden tools). When set, an
    * empty query renders the grouped home sections instead of the flat tool list.
    */
   setHomeOptionsGetter(getter: (() => HomeOptions | undefined) | null): void {
@@ -192,7 +192,8 @@ export class ProviderController implements ReactiveController {
       const name = provider.manifest?.name || provider.id
       const existing = this._providerStates[provider.id]
       nextStates[provider.id] = {
-        loading: true,
+        // See sync(): no immediate loading state without stale items to keep.
+        loading: Boolean(existing?.items?.length),
         items: existing?.items ?? [],
         type,
         name,
@@ -266,7 +267,10 @@ export class ProviderController implements ReactiveController {
         const name = provider.manifest?.name || provider.id
         const existing = this._providerStates[provider.id]
         nextStates[provider.id] = {
-          loading: true,
+          // Only mark loading now when stale items stay on screen; an empty provider
+          // gets its skeleton from the 150 ms timer in _invokeProviderEval, so a fast
+          // answer never flashes a loading section (the height bounce while typing).
+          loading: Boolean(existing?.items?.length),
           items: existing?.items ?? [],
           type,
           name,
@@ -306,7 +310,7 @@ export class ProviderController implements ReactiveController {
     const type = (provider.manifest?.providerType as ProviderState['type']) || 'list'
     const name = provider.manifest?.name || provider.id
 
-    // Delay skeleton — only show if provider takes longer than 150ms and has no stale items
+    // Delayed skeleton: only when the provider takes longer than 150 ms and has no stale items
     const loadingTimer = setTimeout(() => {
       if (generation !== currentGeneration()) return
       const existing = this._providerStates[provider.id]

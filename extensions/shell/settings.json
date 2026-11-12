@@ -3,10 +3,23 @@
   "fields": [
     {
       "key": "homeGlance",
-      "label": "Glance row",
+      "label": "Glance in status bar",
       "type": "toggle",
       "default": true,
-      "description": "Show a compact line (time, weather, next event…) at the top of the home page from providers that support it."
+      "description": "Show a compact summary (updates, weather, clocks…) on the right of the status bar on the home page while nothing is selected."
+    },
+    {
+      "key": "glanceHidden",
+      "label": "Glance shows",
+      "type": "extension-toggles",
+      "manifestFlag": "providerGlance",
+      "orderKey": "glanceOrder",
+      "default": [],
+      "description": "Turn each source of the status-bar glance on or off. Shift+↑↓ changes the order.",
+      "showIf": {
+        "key": "homeGlance",
+        "equals": true
+      }
     },
     {
       "key": "showHiddenTools",

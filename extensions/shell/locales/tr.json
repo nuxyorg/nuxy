@@ -15,7 +15,7 @@
     "actions": "Araç işlemleri",
     "pinned": "★ Sabitlenenler",
     "recent": "Son kullanılanlar",
-    "categories": "Kategoriler",
+    "allTools": "Tüm araçlar",
     "attachment": "Ek",
     "image": "Görsel"
   },
@@ -48,17 +48,7 @@
     "navigate": "Gezin",
     "select": "Seç"
   },
-  "categories": {
-    "system": "Sistem",
-    "productivity": "Verimlilik",
-    "media": "Medya",
-    "ai": "Yapay zekâ",
-    "developer": "Geliştirici",
-    "search": "Arama",
-    "utilities": "Araçlar"
-  },
   "home": {
-    "more": "+{count}",
     "hiddenTag": "gizli",
     "actions": {
       "pin": "Ana sayfaya sabitle",
@@ -71,8 +61,12 @@
   },
   "settings": {
     "homeGlance": {
-      "label": "Özet satırı",
-      "description": "Destekleyen sağlayıcılardan gelen kısa bir satırı (saat, hava durumu, sıradaki etkinlik…) ana sayfanın üstünde göster."
+      "label": "Durum çubuğunda özet",
+      "description": "Ana sayfada hiçbir şey seçili değilken, destekleyen sağlayıcılardan gelen kısa özeti (güncellemeler, hava durumu, saatler…) durum çubuğunun sağında göster."
+    },
+    "glanceHidden": {
+      "label": "Özette gösterilenler",
+      "description": "Durum çubuğundaki özetin her kaynağını ayrı ayrı aç veya kapat. Sırayı Shift+↑↓ ile değiştir."
     },
     "showHiddenTools": {
       "label": "Gizli araçları göster",

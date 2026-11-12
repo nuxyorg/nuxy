@@ -39,10 +39,11 @@ import type {
 } from './types.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { resolveOmniBarPlaceholder as computeOmniBarPlaceholder } from './utils/omni-bar-placeholder.ts'
-import type { ExtensionCategory } from '@nuxyorg/core'
-import { toolCategory, type HomeOptions } from './utils/home-sections.ts'
+import type { HomeOptions } from './utils/home-sections.ts'
+import { overflowPaletteActions } from './utils/footer-overflow.ts'
 import {
   DEFAULT_HOME_SETTINGS,
+  idList,
   sanitizeHomePrefs,
   type HomePrefs,
   type HomeSettings,
@@ -80,6 +81,8 @@ const EMPTY_SNAPSHOT: ShellBridgeSnapshot = {
 
 /** Retry delay for auto-size measurement while a width transition is running. */
 const AUTO_SIZE_RETRY_MS = 120
+/** Main screen sizing: width follows the content, height keeps the default. */
+const HOME_WINDOW_SIZE: ToolWindowSize = { width: 'auto' }
 
 const DEFAULT_SETTINGS: ShellConfig = {
   windowWidth: 800,
@@ -184,12 +187,10 @@ export class ShellController {
   // Home page state (see utils/home-sections.ts)
   private _homePrefs: HomePrefs = { pinned: [], hidden: [] }
   private _homeSettings: HomeSettings = { ...DEFAULT_HOME_SETTINGS }
-  /** Open category accordions; in-memory only, cleared on shell reset/Esc. */
-  private _expandedCategories = new Set<string>()
+  /** See `setFooterVisibleCount`. */
+  private _footerVisibleCount: number | null = null
   private _glanceSegments: ListItem[] = []
   private _glanceGeneration = 0
-  /** Active segment of the glance row (←/→ while it is selected). */
-  private _glanceIndex = 0
 
   constructor(private onUpdate: () => void) {
     this._host = {
@@ -210,15 +211,26 @@ export class ShellController {
         // Any path that leaves an auto-sized tool (returnToShell, shell-reset, tool switch)
         // must drop its size so layout and centering fall back to windowWidth/MaxHeight.
         if (!manifest?.behavior?.windowSize && this.win.toolSize) {
+          const fromW = this.refs.container?.offsetWidth ?? 0
+          const hadWidth = this.win.toolSize.width != null && fromW > 0
           this.win.setToolSize(null)
           // A leftover height spring would pin layout/centering to the tool's height.
           if (toolId === null) {
             this.win.cancelHeightAnimation()
             this.win.cancelWidthAnimation()
+          } else if (hadWidth) {
+            // Leaving the main-screen auto width for a regular tool: spring the width
+            // with the position (same frame, same spring) so the window stays anchored.
+            // A CSS width transition (300 ms) against the position spring (~600 ms)
+            // made the window overshoot to one side and then slide back.
+            const toW = this.store.getState().settings.windowWidth ?? 800
+            this.win.animateToWidth(toW, fromW)
+            this._sync?.updatePosition(true, undefined, toW)
+          } else {
+            // Paths like shell-reset do not recenter by themselves; do it once the
+            // default layout has rendered.
+            requestAnimationFrame(() => this._sync?.updatePosition(true))
           }
-          // Paths like shell-reset do not recenter by themselves; do it once the
-          // default layout has rendered.
-          requestAnimationFrame(() => this._sync?.updatePosition(true))
         }
         syncBlurSuppression(toolId, manifest)
         window.core?.shell?.resetToolState({ clearSearchPlaceholder: toolId === null })
@@ -338,8 +350,6 @@ export class ShellController {
       setBridge: (snapshot) => this.store.setState({ bridge: snapshot }),
       getEmptyBridge: () => EMPTY_SNAPSHOT,
       resetTool: () => {
-        this._expandedCategories.clear()
-        this._glanceIndex = 0
         this.tools.setActiveTool(null)
         this.query.reset()
         this.navigation.reset()
@@ -470,10 +480,24 @@ export class ShellController {
       this.tools.activeTool,
       this.t.t
     )
-    return mergeCommandPaletteActions(this.store.getState().bridge.toolActions, [
+    const { toolActions, keyActionHints } = this.store.getState().bridge
+    const merged = mergeCommandPaletteActions(toolActions, [
       ...callerActions,
       ...autoSettingsAction,
     ])
+    if (this._footerVisibleCount === null) return merged
+    return [...merged, ...overflowPaletteActions(keyActionHints, this._footerVisibleCount, merged)]
+  }
+
+  /** Status-bar chips that fit in one line (null = all); the rest move to Ctrl+K. */
+  get footerVisibleCount(): number | null {
+    return this._footerVisibleCount
+  }
+
+  setFooterVisibleCount(count: number | null): void {
+    if (count === this._footerVisibleCount) return
+    this._footerVisibleCount = count
+    this.onUpdate()
   }
 
   // ── Home page ────────────────────────────────────────────────────────────
@@ -486,8 +510,14 @@ export class ShellController {
     return this._homeSettings
   }
 
-  get glanceIndex(): number {
-    return this._glanceIndex
+  /**
+   * Glance texts for the right side of the status bar: only on the empty home
+   * page while nothing is selected (it is info, never a selectable row).
+   */
+  get footerGlance(): string[] {
+    if (!this._homeSettings.homeGlance || !this._isHome()) return []
+    if (this.store.getState().selectedIndex >= 0) return []
+    return this._glanceSegments.map((s) => s.title)
   }
 
   /** Loads pinned/hidden tools and the home settings from the shell backend. */
@@ -504,6 +534,10 @@ export class ShellController {
         this.setHomeSettings({
           ...(typeof r.data.showHidden === 'boolean' ? { showHidden: r.data.showHidden } : {}),
           ...(typeof r.data.homeGlance === 'boolean' ? { homeGlance: r.data.homeGlance } : {}),
+          ...(Array.isArray(r.data.glanceHidden)
+            ? { glanceHidden: idList(r.data.glanceHidden) }
+            : {}),
+          ...(Array.isArray(r.data.glanceOrder) ? { glanceOrder: idList(r.data.glanceOrder) } : {}),
         })
       })
       .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'getHomePrefs'))
@@ -531,31 +565,17 @@ export class ShellController {
       this._glanceSegments = []
     }
     this._recompute()
-    if (this._homeSettings.homeGlance && !prev.homeGlance) this._refreshGlance()
-  }
-
-  /** Opens/closes a category accordion on the home page. */
-  toggleCategory(category: ExtensionCategory | string): void {
-    if (this._expandedCategories.has(category)) this._expandedCategories.delete(category)
-    else this._expandedCategories.add(category)
-    this._recompute()
-  }
-
-  /** Collapses every category (window hide / shell reset). */
-  resetHomeState(): void {
-    this._expandedCategories.clear()
-    this._glanceIndex = 0
-    this._recompute()
-  }
-
-  /** Runs one glance segment: its `execute` on the provider, else opens the provider's tool. */
-  async runGlanceSegment(segment: ListItem): Promise<void> {
-    const providerId = segment.providerId ?? segment.id
-    if (segment.execute) {
-      await this.handleItemClick({ ...segment, id: providerId, kind: undefined })
-      return
+    const changed = (key: 'glanceHidden' | 'glanceOrder') =>
+      next[key] !== undefined && next[key]!.join('\n') !== prev[key].join('\n')
+    const sourcesChanged = changed('glanceHidden') || changed('glanceOrder')
+    if (this._homeSettings.homeGlance && (!prev.homeGlance || sourcesChanged)) {
+      this._refreshGlance()
     }
-    if (this.tools.tools.some((t) => t.id === providerId)) this.openTool(providerId)
+  }
+
+  /** Re-renders the home page (window hide / shell reset). */
+  resetHomeState(): void {
+    this._recompute()
   }
 
   private _isHome(): boolean {
@@ -672,7 +692,6 @@ export class ShellController {
       }
       return
     }
-    this._expandedCategories.clear()
     this.query.reset()
     this.navigation.reset()
     this.providers.clearProviderStates()
@@ -700,9 +719,6 @@ export class ShellController {
       pinned: this._homePrefs.pinned,
       hidden: this._homePrefs.hidden,
       showHidden: this._homeSettings.showHidden,
-      expanded: this._expandedCategories,
-      glance: this._homeSettings.homeGlance ? this._glanceSegments : [],
-      t: this.t.t,
     }
   }
 
@@ -751,13 +767,24 @@ export class ShellController {
     const invoke = window.core?.ipc?.invoke
     if (!invoke) return
     const generation = ++this._glanceGeneration
-    void collectGlance(this.providers.providers, (id, ch, payload) =>
+    const { glanceHidden, glanceOrder } = this._homeSettings
+    const hidden = new Set(glanceHidden)
+    // Saved order first; sources missing from it keep their provider order after.
+    const rank = (id: string) => {
+      const i = glanceOrder.indexOf(id)
+      return i < 0 ? glanceOrder.length : i
+    }
+    const sources = this.providers.providers
+      .filter((p) => !hidden.has(p.id))
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => rank(a.p.id) - rank(b.p.id) || a.i - b.i)
+      .map(({ p }) => p)
+    void collectGlance(sources, (id, ch, payload) =>
       Promise.resolve(window.core.ipc.invoke(id, ch, payload))
     )
       .then((segments) => {
         if (generation !== this._glanceGeneration) return
         this._glanceSegments = segments
-        if (this._glanceIndex >= segments.length) this._glanceIndex = 0
         this._recompute()
       })
       .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'glance'))
@@ -771,60 +798,11 @@ export class ShellController {
       const next: Partial<HomeSettings> = {}
       if (typeof d.values.showHiddenTools === 'boolean') next.showHidden = d.values.showHiddenTools
       if (typeof d.values.homeGlance === 'boolean') next.homeGlance = d.values.homeGlance
+      if (Array.isArray(d.values.glanceHidden)) next.glanceHidden = idList(d.values.glanceHidden)
+      if (Array.isArray(d.values.glanceOrder)) next.glanceOrder = idList(d.values.glanceOrder)
       this.setHomeSettings(next)
     })
     if (off) this.cleanups.push(off)
-  }
-
-  /**
-   * Home-only keys: →/Enter open a category, ←/Enter close it (← on a child
-   * row closes its parent), ←/→ pick a glance segment, Enter runs it.
-   * Returns true when the key was handled.
-   */
-  private _handleHomeKey(e: KeyboardEvent, item: ListItem | undefined, index: number): boolean {
-    if (!item || index < 0) return false
-    if (item.kind === 'category' && item.category) {
-      const open = Boolean(item.expanded)
-      if ((e.key === 'ArrowRight' && !open) || (e.key === 'ArrowLeft' && open)) {
-        e.preventDefault()
-        this.toggleCategory(item.category)
-        return true
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        this.toggleCategory(item.category)
-        return true
-      }
-      return e.key === 'ArrowRight' || e.key === 'ArrowLeft'
-    }
-    if (item.indent && item.category && e.key === 'ArrowLeft') {
-      e.preventDefault()
-      this._expandedCategories.delete(item.category)
-      this._recompute()
-      const header = this.providers.navigableResults.findIndex(
-        (r) => r.kind === 'category' && r.category === item.category
-      )
-      this.refs.selectionSource = 'nav'
-      this.navigation.setSelectedIndex(header)
-      return true
-    }
-    if (item.kind === 'glance') {
-      const count = item.segments?.length ?? 0
-      if (count === 0) return false
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault()
-        const delta = e.key === 'ArrowRight' ? 1 : -1
-        this._glanceIndex = (this._glanceIndex + delta + count) % count
-        this.onUpdate()
-        return true
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        void this.runGlanceSegment(item.segments![Math.min(this._glanceIndex, count - 1)])
-        return true
-      }
-    }
-    return false
   }
 
   /** Settings deeplink for the active tool, or null when it declares no settings. */
@@ -885,13 +863,23 @@ export class ShellController {
       if (!this.win.isAnimatingHeight && !this.tools.activeTool) {
         this.win.recordRestingHeight(fromH)
       }
-      // Auto-sized tools hold the current height until their content is measured
-      // (syncToolAutoSize), instead of jumping to windowMaxHeight first.
-      this.win.setToolSize(autoSized ? { width: null, height: fromH } : null)
+      // Leaving the main-screen auto width (no tool open yet).
+      const fromW = container.offsetWidth
+      const fromHomeWidth = !this.tools.activeTool && this.win.toolSize?.width != null && fromW > 0
+      // Auto-sized tools hold the current size until their content is measured
+      // (syncToolAutoSize), instead of jumping to windowWidth/windowMaxHeight first.
+      this.win.setToolSize(
+        autoSized ? { width: fromHomeWidth ? fromW : null, height: fromH } : null
+      )
       if (!autoSized) {
-        const targetH = this.store.getState().settings.windowMaxHeight ?? 600
+        const settings = this.store.getState().settings
+        const targetH = settings.windowMaxHeight ?? 600
+        const targetW = settings.windowWidth ?? 800
+        // Width, height and position springs start together so the window stays
+        // anchored (a CSS width transition finished long before the position spring).
+        if (fromHomeWidth) this.win.animateToWidth(targetW, fromW)
         this.win.animateToHeight(targetH, fromH)
-        this._sync.updatePosition(true, targetH)
+        this._sync.updatePosition(true, targetH, fromHomeWidth ? targetW : undefined)
       }
     }
     this.store.setState({ deeplinkPath: null })
@@ -936,7 +924,7 @@ export class ShellController {
 
   /** Tool a provider item can be opened in with Shift+Enter, or null. */
   itemToolId(item: ListItem | undefined): string | null {
-    if (!item?.providerId || item.kind === 'glance') return null
+    if (!item?.providerId) return null
     const toolId = item.openTool ?? item.providerId
     return this.tools.tools.some((t) => t.id === toolId) ? toolId : null
   }
@@ -944,15 +932,6 @@ export class ShellController {
   async handleItemClick(item: ListItem): Promise<void> {
     if (item.kind === 'attach') {
       if (item.value) await this.attach({ path: String(item.value) }, { clearText: true })
-      return
-    }
-    if (item.kind === 'category' && item.category) {
-      this.toggleCategory(item.category)
-      return
-    }
-    if (item.kind === 'glance') {
-      const segment = item.segments?.[this._glanceIndex] ?? item.segments?.[0]
-      if (segment) await this.runGlanceSegment(segment)
       return
     }
     if (item.execute) {
@@ -1063,8 +1042,6 @@ export class ShellController {
       return
     }
 
-    if (this._handleHomeKey(e, navigableResults[selectedIndex], selectedIndex)) return
-
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       this.refs.selectionSource = 'nav'
@@ -1116,6 +1093,9 @@ export class ShellController {
       this.closeCommandPalette()
       return
     }
+    // Re-read the tool's actions so the palette reflects its current state, even if
+    // the tool changed state without calling refreshShellActions.
+    window.core?.shell?.refreshShellActions?.()
     this.commandPalette.open()
   }
 
@@ -1184,18 +1164,7 @@ export class ShellController {
   ): number {
     if (explicitIndex !== undefined) return explicitIndex
     if (!exitingToolId) return -1
-    const find = () => this.providers.navigableResults.findIndex((r) => r.id === exitingToolId)
-    let idx = find()
-    if (idx < 0 && this._isHome()) {
-      // Not pinned/recent: open its category so the cursor lands on it.
-      const tool = this.tools.tools.find((t) => t.id === exitingToolId)
-      if (tool) {
-        this._expandedCategories.add(toolCategory(tool))
-        this._recompute()
-        idx = find()
-      }
-    }
-    return idx >= 0 ? idx : -1
+    return this.providers.navigableResults.findIndex((r) => r.id === exitingToolId)
   }
 
   private _toolWindowSizeSpec(toolId: string | null): ToolWindowSize | null {
@@ -1257,6 +1226,46 @@ export class ShellController {
     this.win.animateToWidth(toW, fromW)
     this.win.animateToHeight(toH, fromH)
     this._sync.updatePosition(true, toH, toW)
+  }
+
+  /** Natural width of the main screen (no tool open). Separate for testability. */
+  measureHomeNaturalSize(): NaturalSize | null {
+    const container = this.refs.container
+    if (!container) return null
+    return measureNaturalSize(container, HOME_WINDOW_SIZE, this.store.getState().settings)
+  }
+
+  /**
+   * Main screen auto width (trial): fits the shell's width to its content —
+   * between MIN_AUTO_WIDTH and windowWidth — with the same width/position springs
+   * as auto-sized tools. Height keeps the default behavior. Skipped while a tool
+   * is open or after the user dragged/resized the window.
+   */
+  syncHomeAutoSize(): void {
+    const container = this.refs.container
+    if (!container || this.tools.activeTool || this.refs.hasDragged) return
+    const natural = this.measureHomeNaturalSize()
+    if (!natural) {
+      // A width transition is running; measure again once it has settled.
+      if (!this._autoSizeRetryPending) {
+        this._autoSizeRetryPending = true
+        setTimeout(() => {
+          this._autoSizeRetryPending = false
+          this.syncHomeAutoSize()
+        }, AUTO_SIZE_RETRY_MS)
+      }
+      return
+    }
+    const target = resolveToolWindowSize(HOME_WINDOW_SIZE, natural, this.store.getState().settings)
+    if (!target?.width) return
+    const current = this.win.toolSize
+    if (current && current.height === null && Math.abs((current.width ?? 0) - target.width) < 1) {
+      return
+    }
+    const fromW = container.offsetWidth
+    this.win.setToolSize({ width: target.width, height: null })
+    this.win.animateToWidth(target.width, fromW)
+    this._sync.updatePosition(true, undefined, target.width)
   }
 
   containerStyle(): Record<string, string | undefined> {
@@ -1392,9 +1401,7 @@ export class ShellController {
         if (this.query.query !== savedQuery) this.query.setQuery(savedQuery)
       } else if (navigableResults[selectedIndex]) {
         const item = navigableResults[selectedIndex]
-        // Category/glance rows are not search text; keep the box showing the query.
-        const title = item.kind === 'category' || item.kind === 'glance' ? savedQuery : item.title
-        if (this.query.query !== title) this.query.setQuery(title)
+        if (this.query.query !== item.title) this.query.setQuery(item.title)
       }
     })
   }

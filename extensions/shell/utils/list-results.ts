@@ -17,7 +17,7 @@ export interface OmnibarSection {
   labelKey?: string
   items: ListItem[]
   loading?: boolean
-  /** Home-page section (glance, pinned, recent, categories): rendered in the tools zone. */
+  /** Home-page section (pinned, recent, all tools): rendered in the tools zone. */
   home?: boolean
 }
 

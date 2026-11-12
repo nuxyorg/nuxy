@@ -1,7 +1,12 @@
 /* cspell:ignore prefs unhides */
 import type { CoreContext } from '@nuxyorg/extension-sdk'
 import type { UsageStats } from './types.ts'
-import { DEFAULT_HOME_SETTINGS, sanitizeHomePrefs, type HomePrefs } from './utils/home-prefs.ts'
+import {
+  DEFAULT_HOME_SETTINGS,
+  idList,
+  sanitizeHomePrefs,
+  type HomePrefs,
+} from './utils/home-prefs.ts'
 
 const HOME_PREFS_FILE = 'home-prefs.json'
 
@@ -41,6 +46,14 @@ export function register(core: CoreContext): void {
     }
   }
 
+  async function readIdListSetting(key: string): Promise<string[]> {
+    try {
+      return idList(await core.settings.read<unknown>(key))
+    } catch {
+      return []
+    }
+  }
+
   /** Pinned/hidden tools plus the home-related shell settings. */
   core.ipc.handle('getHomePrefs', async () => {
     await ready
@@ -48,6 +61,8 @@ export function register(core: CoreContext): void {
       ...homePrefs,
       showHidden: await readBoolSetting('showHiddenTools', DEFAULT_HOME_SETTINGS.showHidden),
       homeGlance: await readBoolSetting('homeGlance', DEFAULT_HOME_SETTINGS.homeGlance),
+      glanceHidden: await readIdListSetting('glanceHidden'),
+      glanceOrder: await readIdListSetting('glanceOrder'),
     }
   })
 

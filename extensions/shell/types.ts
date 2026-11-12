@@ -1,4 +1,3 @@
-import type { ExtensionCategory } from '@nuxyorg/core'
 import type { ExtensionManifest } from '@nuxyorg/extension-sdk'
 import type { HoldMsPreset } from './hold-ms.ts'
 
@@ -62,21 +61,11 @@ export interface ListItem {
    * Row kind. Plain tool rows and provider items leave it unset or `'tool'`;
    * `'attach'` is the "Use as attachment" row offered for a typed image path.
    */
-  kind?: 'tool' | 'category' | 'glance' | 'attach'
+  kind?: 'tool' | 'attach'
   /** Home section a tool row belongs to (pinned rows can be reordered). */
-  homeSection?: 'pinned' | 'recent' | 'category'
-  /** Category of a category header or of a tool row inside an expanded category. */
-  category?: ExtensionCategory
-  /** Category header: whether the accordion is open. */
-  expanded?: boolean
-  /** Category header: number of tools in the category. */
-  count?: number
-  /** Tool row rendered indented under an expanded category header. */
-  indent?: boolean
+  homeSection?: 'pinned' | 'recent' | 'all'
   /** Tool is hidden from home (only listed when "Show hidden tools" is on). */
   hiddenFromHome?: boolean
-  /** Glance row: one segment per glance provider. */
-  segments?: ListItem[]
   /**
    * Id of the provider that produced this item. Stamped by the shell on every
    * provider eval item; `execute` is routed to it (falls back to `id`).

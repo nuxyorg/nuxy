@@ -10,7 +10,7 @@ const toolItem = (over: Partial<ListItem> = {}): ListItem => ({
   title: 'Notes',
   isTool: true,
   kind: 'tool',
-  homeSection: 'category',
+  homeSection: 'all',
   ...over,
 })
 
@@ -29,9 +29,7 @@ const ids = (c: HomePaletteContext) => buildHomePaletteActions(c).map((a) => a.i
 describe('buildHomePaletteActions', () => {
   it('returns nothing without a selected tool row', () => {
     expect(ids(ctx({ item: null }))).toEqual([])
-    expect(ids(ctx({ item: { id: 'category:media', title: 'Media', kind: 'category' } }))).toEqual(
-      []
-    )
+    expect(ids(ctx({ item: { id: 'attach', title: '/a.png', kind: 'attach' } }))).toEqual([])
   })
 
   it('offers pin and hide for an unpinned tool', () => {

@@ -227,6 +227,38 @@ describe('ShellController tryOrchestratorRoute', () => {
 })
 
 describe('ShellController commandPaletteActions', () => {
+  it('adds status-bar hints that do not fit to Ctrl+K', () => {
+    const ctrl = new ShellController(() => {})
+    const run = vi.fn()
+    ctrl.store.setState({
+      bridge: {
+        ...ctrl.store.getState().bridge,
+        toolActions: [
+          { id: 'tool:menu', label: 'Menu action', showInMenu: true, handler: () => {} },
+        ],
+        keyActionHints: [
+          { id: 'a', label: 'Visible', hint: 'A', handler: () => {} },
+          { id: 'b', label: 'Overflowed', hint: ['⌃', 'U'], handler: run },
+        ],
+      },
+    })
+    ctrl.tools.setTools([
+      { id: 'tool', manifest: { id: 'tool', name: 'Tool', version: '1', type: 'tool' } },
+    ] as never[])
+    ctrl.tools.setActiveTool('tool')
+
+    expect(ctrl.commandPaletteActions().map((a) => a.id)).toEqual(['tool:menu'])
+
+    ctrl.setFooterVisibleCount(1)
+    const ids = ctrl.commandPaletteActions().map((a) => a.id)
+    expect(ids).toEqual(['tool:menu', 'b'])
+    ctrl.commandPaletteActions()[1].handler!()
+    expect(run).toHaveBeenCalledTimes(1)
+
+    ctrl.setFooterVisibleCount(null)
+    expect(ctrl.commandPaletteActions().map((a) => a.id)).toEqual(['tool:menu'])
+  })
+
   it('includes caller.commands only when that tool is active', () => {
     const ctrl = new ShellController(() => {})
     ctrl.tools.setTools([
@@ -453,7 +485,7 @@ describe('ShellController returnToShell selection', () => {
 
     ctrl.returnToShell()
 
-    // Home groups tools by category: the exiting tool's category is opened and it is selected.
+    // Home lists every tool flat: the exiting tool's row is selected.
     expect(ctrl.store.getState().selectedIndex).toBeGreaterThan(0)
     expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe(
       'com.nuxy.stremio'
@@ -742,6 +774,117 @@ describe('ShellController auto-sized tools', () => {
     ctrl.refs.hasDragged = true
     ctrl.syncToolAutoSize()
     expect(measureSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('ShellController home auto width', () => {
+  const cfg = {
+    windowWidth: 800,
+    windowMaxHeight: 600,
+    windowPosition: '1/2, 1/2',
+    opacity: 1,
+    theme: 'dark',
+    zoom: '100%',
+    font: 'system',
+    holdMs: 'long' as const,
+  }
+
+  beforeEach(() => {
+    window.innerWidth = 1920
+    window.innerHeight = 1080
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0)
+      return 0
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function setup(natural = { width: 520, height: 300 }) {
+    const container = { offsetHeight: 300, offsetWidth: 800 } as HTMLElement
+    const ctrl = new ShellController(() => {})
+    ctrl.refs.container = container
+    ctrl.refs.cfg = cfg
+    ctrl.store.setState({ settings: cfg })
+    ctrl.tools.setTools([
+      {
+        id: 'com.nuxy.notes',
+        manifest: { id: 'com.nuxy.notes', name: 'Notes', version: '1.0.0', type: 'tool' },
+      },
+    ] as never[])
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    const widthSpy = vi.spyOn(ctrl.win, 'animateToWidth')
+    const posSpy = vi.spyOn(ctrl.win, 'animatePosition')
+    const measureSpy = vi.spyOn(ctrl, 'measureHomeNaturalSize').mockReturnValue(natural)
+    return { ctrl, container, widthSpy, posSpy, measureSpy }
+  }
+
+  it('fits the main screen width to its content and recenters on it', () => {
+    const { ctrl, widthSpy, posSpy } = setup()
+    ctrl.syncHomeAutoSize()
+    expect(ctrl.win.toolSize).toEqual({ width: 520, height: null })
+    expect(widthSpy).toHaveBeenLastCalledWith(520, 800)
+    expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 520))
+  })
+
+  it('keeps the fitted width after the width spring ends (not windowWidth)', () => {
+    const { ctrl } = setup()
+    ctrl.syncHomeAutoSize()
+    ctrl.win.cancelWidthAnimation() // spring finished
+    const style = ctrl.containerStyle()
+    expect(style.width).toBe('520px')
+    expect(style.maxWidth).toBe('none')
+    // Height stays automatic on the main screen.
+    expect(style.height).toBeUndefined()
+  })
+
+  it('never exceeds windowWidth', () => {
+    const { ctrl } = setup({ width: 1400, height: 300 })
+    ctrl.syncHomeAutoSize()
+    expect(ctrl.win.toolSize).toEqual({ width: 800, height: null })
+  })
+
+  it('does nothing when the width has not changed', () => {
+    const { ctrl, widthSpy } = setup()
+    ctrl.syncHomeAutoSize()
+    const calls = widthSpy.mock.calls.length
+    ctrl.syncHomeAutoSize()
+    expect(widthSpy.mock.calls.length).toBe(calls)
+  })
+
+  it('leaves the size alone while a tool is open', () => {
+    const { ctrl, measureSpy } = setup()
+    ctrl.openTool('com.nuxy.notes')
+    ctrl.syncHomeAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not auto-size once the user has dragged or resized the window', () => {
+    const { ctrl, measureSpy } = setup()
+    ctrl.refs.hasDragged = true
+    ctrl.syncHomeAutoSize()
+    expect(measureSpy).not.toHaveBeenCalled()
+  })
+
+  it('opening a regular tool springs width and position together (stays centered)', () => {
+    const { ctrl, container, widthSpy, posSpy } = setup()
+    ctrl.syncHomeAutoSize()
+    ;(container as any).offsetWidth = 520
+    widthSpy.mockClear()
+    posSpy.mockClear()
+    ctrl.openTool('com.nuxy.notes')
+    // Same spring for width as for position — not a CSS width transition.
+    expect(widthSpy).toHaveBeenCalledWith(800, 520)
+    expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 800))
+  })
+
+  it('drops the home width when a regular tool opens', () => {
+    const { ctrl } = setup()
+    ctrl.syncHomeAutoSize()
+    ctrl.openTool('com.nuxy.notes')
+    expect(ctrl.win.toolSize).toBeNull()
   })
 })
 

@@ -292,7 +292,11 @@ export class WindowController implements ReactiveController {
     isInitialLoad: boolean
   ): Record<string, string | undefined> {
     const { _position: position, _isDraggingState: isDraggingState } = this
-    const size = activeTool ? this.effectiveSize : this._size
+    // Main screen: a manual size, else the auto width (`syncHomeAutoSize`); its height
+    // stays automatic. With a tool open, the tool's requested size applies too.
+    const size = activeTool
+      ? this.effectiveSize
+      : { width: this.effectiveSize.width, height: this._size.height }
     const springWidth = this._springWidth
     const transition =
       isDraggingState || isInitialLoad

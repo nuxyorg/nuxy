@@ -15,7 +15,7 @@
     "actions": "Tool actions",
     "pinned": "★ Pinned",
     "recent": "Recent",
-    "categories": "Categories",
+    "allTools": "All tools",
     "attachment": "Attachment",
     "image": "Image"
   },
@@ -48,17 +48,7 @@
     "navigate": "Navigate",
     "select": "Select"
   },
-  "categories": {
-    "system": "System",
-    "productivity": "Productivity",
-    "media": "Media",
-    "ai": "AI",
-    "developer": "Developer",
-    "search": "Search",
-    "utilities": "Utilities"
-  },
   "home": {
-    "more": "+{count}",
     "hiddenTag": "hidden",
     "actions": {
       "pin": "Pin to home",
@@ -71,8 +61,12 @@
   },
   "settings": {
     "homeGlance": {
-      "label": "Glance row",
-      "description": "Show a compact line (time, weather, next event…) at the top of the home page from providers that support it."
+      "label": "Glance in status bar",
+      "description": "Show a compact summary (updates, weather, clocks…) on the right of the status bar on the home page while nothing is selected."
+    },
+    "glanceHidden": {
+      "label": "Glance shows",
+      "description": "Turn each source of the status-bar glance on or off. Shift+↑↓ changes the order."
     },
     "showHiddenTools": {
       "label": "Show hidden tools",

@@ -15,7 +15,7 @@
     "actions": "ツールアクション",
     "pinned": "★ ピン留め",
     "recent": "最近",
-    "categories": "カテゴリ",
+    "allTools": "すべてのツール",
     "attachment": "添付",
     "image": "画像"
   },
@@ -44,17 +44,7 @@
     "navigate": "移動",
     "select": "選択"
   },
-  "categories": {
-    "system": "システム",
-    "productivity": "生産性",
-    "media": "メディア",
-    "ai": "AI",
-    "developer": "開発",
-    "search": "検索",
-    "utilities": "ユーティリティ"
-  },
   "home": {
-    "more": "+{count}",
     "hiddenTag": "非表示",
     "actions": {
       "pin": "ホームにピン留め",
@@ -67,8 +57,12 @@
   },
   "settings": {
     "homeGlance": {
-      "label": "概要行",
-      "description": "対応するプロバイダーの短い情報（時刻、天気、次の予定…）をホームの上部に表示します。"
+      "label": "ステータスバーの概要",
+      "description": "ホームで何も選択していないとき、対応するプロバイダーの短い情報（更新、天気、時計…）をステータスバーの右側に表示します。"
+    },
+    "glanceHidden": {
+      "label": "概要に表示する項目",
+      "description": "ステータスバーの概要に表示する各ソースのオン/オフを切り替えます。Shift+↑↓ で順番を変更します。"
     },
     "showHiddenTools": {
       "label": "非表示のツールを表示",

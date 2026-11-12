@@ -198,6 +198,66 @@ describe('ProviderController', () => {
     expect(ctrl.isAnyListProviderLoading).toBe(true)
   })
 
+  it('does not flash a loading state for a provider that answers within 150 ms', async () => {
+    const host = makeHost()
+    const ctrl = new ProviderController(host)
+    ctrl.setProviders([makeProvider('p1')])
+    coreInvokeMock.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ success: true, data: { items: [] } }), 100)
+        )
+    )
+
+    ctrl.sync('hello', null, [], [])
+    vi.advanceTimersByTime(50) // debounce fires, eval starts
+    expect(ctrl.providerStates['p1']?.loading).toBe(false)
+    expect(ctrl.isAnyListProviderLoading).toBe(false)
+    expect(ctrl.omnibarSections.some((s) => s.loading)).toBe(false)
+
+    vi.advanceTimersByTime(100) // answer arrives before the 150 ms grace
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(ctrl.providerStates['p1']?.loading).toBe(false)
+    expect(ctrl.omnibarSections.some((s) => s.loading)).toBe(false)
+  })
+
+  it('shows the loading state once a provider is slower than 150 ms', () => {
+    const host = makeHost()
+    const ctrl = new ProviderController(host)
+    ctrl.setProviders([makeProvider('p1')])
+    coreInvokeMock.mockReturnValue(new Promise(() => {}))
+
+    ctrl.sync('hello', null, [], [])
+    vi.advanceTimersByTime(50)
+    expect(ctrl.providerStates['p1']?.loading).toBe(false)
+    vi.advanceTimersByTime(150)
+    expect(ctrl.providerStates['p1']?.loading).toBe(true)
+  })
+
+  it('action providers also wait 150 ms before showing a loading state', () => {
+    const host = makeHost()
+    const ctrl = new ProviderController(host)
+    ctrl.setProviders([
+      {
+        id: 'com.nuxy.notes',
+        manifest: {
+          id: 'com.nuxy.notes',
+          name: 'Notes',
+          version: '1',
+          type: 'provider',
+          providerGroup: 'actions',
+        },
+      } as Provider,
+    ])
+    coreInvokeMock.mockReturnValue(new Promise(() => {}))
+
+    ctrl.syncActions('hello', null, [], [])
+    expect(ctrl.providerStates['com.nuxy.notes']?.loading).toBe(false)
+    vi.advanceTimersByTime(150)
+    expect(ctrl.providerStates['com.nuxy.notes']?.loading).toBe(true)
+  })
+
   it('sync updates providerStates with results after IPC resolves', async () => {
     const host = makeHost()
     const ctrl = new ProviderController(host)

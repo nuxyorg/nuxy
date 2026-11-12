@@ -62,57 +62,27 @@ beforeEach(() => {
   vi.mocked(window.core!.ipc.invoke).mockResolvedValue({ success: true, data: null })
 })
 
-describe('home grouping in the controller', () => {
-  it('shows collapsed category rows on the empty home page', () => {
+describe('home tool list in the controller', () => {
+  it('shows a flat alphabetical tool list on the empty home page', () => {
     const ctrl = makeCtrl()
-    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
+    expect(ctrl.state.omnibarSections.map((s) => s.id)).toEqual(['all'])
   })
 
-  it('ArrowRight expands the selected category, Enter on the header collapses it', () => {
+  it('ArrowRight/ArrowLeft do not expand or collapse anything', () => {
     const ctrl = makeCtrl()
     ctrl.setSelectedIndex(0)
-    const right = key('ArrowRight')
-    ctrl.handleOmniKeyDown(right)
-    expect(right.preventDefault).toHaveBeenCalled()
-    expect(navIds(ctrl)).toEqual(['category:system', 'packages', 'power', 'category:productivity'])
-    expect(ctrl.store.getState().selectedIndex).toBe(0)
-
-    ctrl.handleOmniKeyDown(key('Enter'))
-    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+    ctrl.handleOmniKeyDown(key('ArrowRight'))
+    ctrl.handleOmniKeyDown(key('ArrowLeft'))
+    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
   })
 
-  it('Enter on a collapsed category expands it', () => {
+  it('Enter on a home row opens the tool', () => {
     const ctrl = makeCtrl()
-    ctrl.setSelectedIndex(1)
-    ctrl.handleOmniKeyDown(key('Enter'))
-    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity', 'notes'])
-  })
-
-  it('ArrowLeft on a child row collapses the category and selects its header', () => {
-    const ctrl = makeCtrl()
-    ctrl.toggleCategory('system')
-    ctrl.setSelectedIndex(2)
-    const left = key('ArrowLeft')
-    ctrl.handleOmniKeyDown(left)
-    expect(left.preventDefault).toHaveBeenCalled()
-    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
-    expect(ctrl.store.getState().selectedIndex).toBe(0)
-  })
-
-  it('Enter on an expanded child row opens the tool', () => {
-    const ctrl = makeCtrl()
-    ctrl.toggleCategory('system')
     ctrl.setSelectedIndex(1)
     const clickSpy = vi.spyOn(ctrl, 'handleItemClick').mockResolvedValue(undefined)
     ctrl.handleOmniKeyDown(key('Enter'))
     expect(clickSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'packages', isTool: true }))
-  })
-
-  it('resetHomeState collapses every category', () => {
-    const ctrl = makeCtrl()
-    ctrl.toggleCategory('system')
-    ctrl.resetHomeState()
-    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
   })
 
   it('typing shows the flat tool list', () => {
@@ -122,17 +92,27 @@ describe('home grouping in the controller', () => {
   })
 })
 
-describe('home Ctrl+K actions', () => {
-  it('has no actions when nothing or a category row is selected', () => {
+describe('Ctrl+K palette freshness', () => {
+  it('re-reads the tool actions when the palette opens (no stale snapshot)', () => {
     const ctrl = makeCtrl()
-    expect(ctrl.commandPaletteActions()).toEqual([])
-    ctrl.setSelectedIndex(0)
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    const refresh = vi.mocked(window.core!.shell!.refreshShellActions)
+    refresh.mockClear()
+    ctrl.toggleCommandPalette()
+    expect(refresh).toHaveBeenCalledTimes(1)
+    ctrl.toggleCommandPalette() // closing does not need a refresh
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('home Ctrl+K actions', () => {
+  it('has no actions when nothing is selected', () => {
+    const ctrl = makeCtrl()
     expect(ctrl.commandPaletteActions()).toEqual([])
   })
 
   it('pins the selected tool, persists it and keeps the selection on it', () => {
     const ctrl = makeCtrl()
-    ctrl.toggleCategory('system')
     ctrl.setSelectedIndex(2) // power
     const actions = ctrl.commandPaletteActions()
     expect(actions.map((a) => a.id)).toEqual(['home:pin', 'home:settings', 'home:hide'])
@@ -159,7 +139,6 @@ describe('home Ctrl+K actions', () => {
     ctrl.commandPaletteActions().find((a) => a.id === 'home:hide')!.handler!()
     expect(ctrl.homePrefs).toEqual({ pinned: ['power'], hidden: ['notes'] })
     expect(navIds(ctrl)).not.toContain('notes')
-    expect(navIds(ctrl)).not.toContain('category:productivity')
   })
 
   it('open settings dispatches the settings deeplink', () => {
@@ -188,7 +167,7 @@ describe('home Ctrl+K actions', () => {
   })
 })
 
-describe('home glance row', () => {
+describe('home glance (status bar)', () => {
   const glanceProvider = {
     id: 'clock',
     manifest: { id: 'clock', name: 'Clock', providerGlance: true },
@@ -210,7 +189,7 @@ describe('home glance row', () => {
     })
   }
 
-  it('fetches glance segments on the empty home page and shows one row first', async () => {
+  it('fetches glance on the empty home page for the status bar, not as a list row', async () => {
     mockGlance()
     const ctrl = makeCtrl()
     ctrl.providers.setProviders([glanceProvider] as never[])
@@ -220,24 +199,86 @@ describe('home glance row', () => {
       text: '',
       glance: true,
     })
-    expect(ctrl.providers.navigableResults[0]).toMatchObject({ kind: 'glance', title: '14:32' })
+    expect(ctrl.footerGlance).toEqual(['14:32'])
+    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
   })
 
-  it('Enter on the glance row runs the segment execute on its provider', async () => {
+  it('shows the glance only while nothing is selected', async () => {
     mockGlance()
     const ctrl = makeCtrl()
     ctrl.providers.setProviders([glanceProvider] as never[])
     ctrl.setSavedQuery('')
     await flush()
     ctrl.setSelectedIndex(0)
-    ctrl.handleOmniKeyDown(key('Enter'))
+    expect(ctrl.footerGlance).toEqual([])
+    ctrl.setSelectedIndex(-1)
+    expect(ctrl.footerGlance).toEqual(['14:32'])
+  })
+
+  it('hides the glance while typing', async () => {
+    mockGlance()
+    const ctrl = makeCtrl()
+    ctrl.providers.setProviders([glanceProvider] as never[])
+    ctrl.setSavedQuery('')
     await flush()
-    expect(window.core!.ipc.invoke).toHaveBeenCalledWith(
-      'clock',
-      'open',
-      { a: 1 },
-      { callerExtId: 'com.nuxy.shell' }
-    )
+    ctrl.setSavedQuery('no')
+    expect(ctrl.footerGlance).toEqual([])
+  })
+
+  it('skips glance sources turned off in Settings', async () => {
+    mockGlance()
+    const ctrl = makeCtrl()
+    ctrl.setHomeSettings({ glanceHidden: ['clock'] })
+    ctrl.providers.setProviders([glanceProvider] as never[])
+    ctrl.setSavedQuery('')
+    await flush()
+    expect(window.core!.ipc.invoke).not.toHaveBeenCalledWith('clock', 'eval', expect.anything())
+    expect(ctrl.footerGlance).toEqual([])
+  })
+
+  it('re-collects the glance when a source is turned back on', async () => {
+    mockGlance()
+    const ctrl = makeCtrl()
+    ctrl.setHomeSettings({ glanceHidden: ['clock'] })
+    ctrl.providers.setProviders([glanceProvider] as never[])
+    ctrl.setSavedQuery('')
+    await flush()
+    ctrl.setHomeSettings({ glanceHidden: [] })
+    await flush()
+    expect(ctrl.footerGlance).toEqual(['14:32'])
+  })
+
+  it('reads glanceHidden from the Settings update event', async () => {
+    mockGlance()
+    const ctrl = makeCtrl()
+    ctrl.providers.setProviders([glanceProvider] as never[])
+    ctrl.setSavedQuery('')
+    await flush()
+    expect(ctrl.footerGlance).toEqual(['14:32'])
+    ;(ctrl as any)._bindHomeSettings() // what connect() does
+    const on = vi.mocked(window.core!.events!.on)
+    const listener = on.mock.calls.filter((c) => c[0] === 'extension-settings-updated').at(-1)?.[1]
+    listener?.({ extId: 'com.nuxy.shell', values: { glanceHidden: ['clock'] } })
+    await flush()
+    expect(ctrl.footerGlance).toEqual([])
+  })
+
+  it('orders the glance by the saved source order; unordered sources keep theirs, after', async () => {
+    vi.mocked(window.core!.ipc.invoke).mockImplementation(async (ext: string, ch: string) => {
+      if (ch === 'eval') return { success: true, data: { items: [{ id: ext, title: ext }] } }
+      return { success: true, data: null }
+    })
+    const src = (id: string) => ({ id, manifest: { id, name: id, providerGlance: true } })
+    const ctrl = makeCtrl()
+    ctrl.setHomeSettings({ glanceOrder: ['weather', 'clock'] })
+    ctrl.providers.setProviders([src('clock'), src('updates'), src('weather')] as never[])
+    ctrl.setSavedQuery('')
+    await flush()
+    expect(ctrl.footerGlance).toEqual(['weather', 'clock', 'updates'])
+
+    ctrl.setHomeSettings({ glanceOrder: ['updates'] })
+    await flush()
+    expect(ctrl.footerGlance).toEqual(['updates', 'clock', 'weather'])
   })
 
   it('does not fetch glance when homeGlance is off', async () => {
@@ -248,6 +289,6 @@ describe('home glance row', () => {
     ctrl.setSavedQuery('')
     await flush()
     expect(window.core!.ipc.invoke).not.toHaveBeenCalledWith('clock', 'eval', expect.anything())
-    expect(navIds(ctrl)[0]).toBe('category:system')
+    expect(ctrl.footerGlance).toEqual([])
   })
 })

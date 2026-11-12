@@ -18,10 +18,11 @@ import './nuxy-command-palette.ts'
 import type { ShellAction } from '@nuxyorg/core'
 import { isShellActionClickable } from '@nuxyorg/core'
 import type { HoldProgress, Provider, ProviderState } from './types.ts'
-import { renderGlanceRow, renderListRow } from './home-rows.ts'
+import { renderListRow } from './home-rows.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { buildProviderCardGroups } from './utils/list-results.ts'
 import { syncToolAttachments } from './utils/attachments.ts'
+import { fitCount } from './utils/footer-overflow.ts'
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
   if (!holdProgress || action.trigger !== 'hold') return false
@@ -214,48 +215,56 @@ export class NuxyShellViewElement extends LitElement {
     .nuxy-shell-footer {
       position: relative;
       flex-shrink: 0;
+      /* The status bar fits the window; it never widens it. Without this its hints
+         (which change with the selection) fed the main-screen auto width, so moving
+         the selection resized and re-centered the window. */
+      contain: inline-size;
+      overflow: hidden;
+    }
+
+    /* Summary and glance texts give way with an ellipsis when the bar is narrow. */
+    .nuxy-shell-footer__summary {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nuxy-shell-footer nuxy-shortcut-hint:has(.nuxy-shell-footer__glance) {
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .nuxy-shell-footer nuxy-shortcut-bar {
       justify-content: space-between;
     }
 
-    .nuxy-shell-glance {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1);
-      margin: var(--space-2) var(--space-2) 0;
-      padding: var(--space-2) var(--space-3);
-      border-radius: var(--radius-md);
-      border: 1px solid transparent;
-      font-size: var(--font-sm);
-      color: var(--syntax-variable);
-      cursor: pointer;
+    /* One line only: chips that do not fit are hidden and offered in Ctrl+K. */
+    .nuxy-shell-footer nuxy-shortcut-hint {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .nuxy-shell-glance[data-active] {
-      background-color: var(--highlight-bg, var(--syntax-comment));
-      border-color: var(--highlight-border, transparent);
+    .nuxy-shell-footer .nuxy-shell-footer__hints {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
     }
 
-    .nuxy-shell-glance__sep {
-      opacity: 0.5;
+    .nuxy-shell-footer .nuxy-shortcut-action {
+      flex-shrink: 0;
     }
 
-    .nuxy-shell-glance__segment {
-      padding: 0 var(--space-1);
-      border-radius: var(--radius-sm);
+    /* Theme token: vertical nudge for status-bar text (kbd boxes stay put), e.g.
+       -2px in the cursor theme. transform leaves layout and overflow measuring alone. */
+    .nuxy-shell-footer nuxy-shortcut-hint span:not(.nuxy-shortcut-action) {
+      display: inline-block;
+      transform: translateY(var(--footer-text-offset, 0px));
     }
 
-    .nuxy-shell-glance__segment:hover,
-    .nuxy-shell-glance[data-active] .nuxy-shell-glance__segment[data-current] {
-      background-color: var(--syntax-comment);
-      color: var(--syntax-keyword, inherit);
-    }
-
-    .nuxy-shell-row--indent {
-      padding-left: calc(var(--space-5) + var(--space-6));
+    .nuxy-shell-footer [data-overflow] {
+      visibility: hidden;
     }
 
     .nuxy-shell-row--hidden {
@@ -283,6 +292,11 @@ export class NuxyShellViewElement extends LitElement {
   private _inputEl: HTMLInputElement | null = null
   private _didInitialPosition = false
   private readonly _shellRef = createRef<HTMLElement>()
+  /** Left status-bar group; its chips are measured to move overflow into Ctrl+K. */
+  private readonly _footerHintsRef = createRef<HTMLElement>()
+  private _footerResizeObserver: ResizeObserver | null = null
+  /** Pending frame for the main-screen auto width (one measure per frame). */
+  private _homeAutoSizeRaf: number | null = null
 
   @queryDecorator('nuxy-shell-omni-bar')
   declare private omniBarEl: HTMLElement & { nativeInput?: HTMLInputElement }
@@ -300,6 +314,10 @@ export class NuxyShellViewElement extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback()
     this._unobserveToolContent()
+    this._footerResizeObserver?.disconnect()
+    this._footerResizeObserver = null
+    if (this._homeAutoSizeRaf !== null) cancelAnimationFrame(this._homeAutoSizeRaf)
+    this._homeAutoSizeRaf = null
     this.controller?.disconnect()
     this.controller = null
     this._inputEl = null
@@ -342,10 +360,49 @@ export class NuxyShellViewElement extends LitElement {
     }
   }
 
+  /**
+   * Keeps the status bar on one line: counts the tool chips that fit and hands
+   * the rest to Ctrl+K (see `ShellController.setFooterVisibleCount`). Hidden
+   * chips keep their box (`visibility: hidden`), so measuring is stable.
+   */
+  private _measureFooter(): void {
+    const ctrl = this.controller
+    const box = this._footerHintsRef.value
+    if (!ctrl) return
+    if (!box) {
+      ctrl.setFooterVisibleCount(null)
+      return
+    }
+    if (!this._footerResizeObserver && typeof ResizeObserver !== 'undefined') {
+      this._footerResizeObserver = new ResizeObserver(() => this._measureFooter())
+      this._footerResizeObserver.observe(box)
+    }
+    const chips = Array.from(box.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.hintIndex !== undefined
+    )
+    if (chips.length === 0) {
+      ctrl.setFooterVisibleCount(null)
+      return
+    }
+    const left = box.getBoundingClientRect().left
+    const rights = chips.map((el) => el.getBoundingClientRect().right - left)
+    const fit = fitCount(rights, box.clientWidth)
+    ctrl.setFooterVisibleCount(fit >= chips.length ? null : fit)
+  }
+
   protected updated(): void {
     const ctrl = this.controller
     if (!ctrl) return
     const s = ctrl.state
+
+    this._measureFooter()
+    // Main screen auto width: re-fit after each render (results, glance, hints changed).
+    if (!s.activeTool && this._homeAutoSizeRaf === null) {
+      this._homeAutoSizeRaf = requestAnimationFrame(() => {
+        this._homeAutoSizeRaf = null
+        this.controller?.syncHomeAutoSize()
+      })
+    }
 
     ctrl.refs.container = this._shellRef.value ?? null
     if (ctrl.refs.container && !this._didInitialPosition) {
@@ -532,15 +589,6 @@ export class NuxyShellViewElement extends LitElement {
     const renderedSections = sections.map((section) => {
       if (section.items.length === 0 && !section.loading) return nothing
 
-      if (section.id === 'glance') {
-        const glanceIndex = flatIndex++
-        return renderGlanceRow(section.items[0], {
-          active: glanceIndex === selectedIndex,
-          currentSegment: this.controller?.glanceIndex ?? 0,
-          onSegment: (seg) => void this.controller?.runGlanceSegment(seg),
-        })
-      }
-
       const sectionStart = flatIndex
 
       const listItems = section.items.map((item) => {
@@ -674,10 +722,13 @@ export class NuxyShellViewElement extends LitElement {
 
     const hasFooterContent =
       footerPortal != null || (activeTool != null && keyActionHints.length > 0)
+    const visibleCount = ctrl.footerVisibleCount ?? Infinity
+    // Home info (updates, weather, clocks): right side, only while nothing is selected.
+    const glance = activeTool ? [] : ctrl.footerGlance
 
     return html`
       <nuxy-shortcut-bar>
-        <nuxy-shortcut-hint>
+        <nuxy-shortcut-hint class="nuxy-shell-footer__hints" ${ref(this._footerHintsRef)}>
           ${hasFooterContent
             ? html`
                 ${footerPortal
@@ -691,12 +742,16 @@ export class NuxyShellViewElement extends LitElement {
                       const clickable = isShellActionClickable(a)
                       return html`
                         ${i > 0 || footerPortal
-                          ? html`<nuxy-shortcut-sep></nuxy-shortcut-sep>`
+                          ? html`<nuxy-shortcut-sep
+                              ?data-overflow=${i >= visibleCount}
+                            ></nuxy-shortcut-sep>`
                           : nothing}
                         <span
                           class="nuxy-shortcut-action${clickable
                             ? ''
                             : ' nuxy-shortcut-action--display'}"
+                          data-hint-index=${i}
+                          ?data-overflow=${i >= visibleCount}
                           @click=${clickable ? () => a.handler?.() : undefined}
                         >
                           ${(Array.isArray(a.hint) ? a.hint : [a.hint]).map(
@@ -717,7 +772,7 @@ export class NuxyShellViewElement extends LitElement {
               `
             : extensionSummary
               ? html`
-                  <span>
+                  <span class="nuxy-shell-footer__summary">
                     ${[
                       extensionSummary.tools > 0
                         ? t(
@@ -752,7 +807,9 @@ export class NuxyShellViewElement extends LitElement {
                       .join(' · ')}
                   </span>
                 `
-              : html` <span>${t('footer.extensionsLoaded', { count: tools.length + 1 })}</span> `}
+              : html`<span class="nuxy-shell-footer__summary"
+                  >${t('footer.extensionsLoaded', { count: tools.length + 1 })}</span
+                >`}
         </nuxy-shortcut-hint>
 
         <nuxy-shortcut-hint>
@@ -784,7 +841,11 @@ export class NuxyShellViewElement extends LitElement {
                   <nuxy-kbd keys="K"></nuxy-kbd>
                   <span>${t('footer.toActions')}</span>
                 `
-              : nothing}
+              : glance.length > 0
+                ? html`<span class="nuxy-shell-footer__summary nuxy-shell-footer__glance"
+                    >${glance.join(' · ')}</span
+                  >`
+                : nothing}
         </nuxy-shortcut-hint>
       </nuxy-shortcut-bar>
     `

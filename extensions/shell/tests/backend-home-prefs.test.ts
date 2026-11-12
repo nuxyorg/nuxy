@@ -26,13 +26,20 @@ describe('shell backend home prefs', () => {
       hidden: [],
       showHidden: false,
       homeGlance: true,
+      glanceHidden: [],
+      glanceOrder: [],
     })
   })
 
   it('loads stored pinned/hidden and the shell settings', async () => {
     const { core, handlers } = createCore(
       { 'home-prefs.json': { pinned: ['a', 'b'], hidden: ['c'] } },
-      { showHiddenTools: true, homeGlance: false }
+      {
+        showHiddenTools: true,
+        homeGlance: false,
+        glanceHidden: ['com.nuxy.weather', 7, ''],
+        glanceOrder: ['com.nuxy.world-clock', 'com.nuxy.weather'],
+      }
     )
     register(core)
     expect(await handlers.getHomePrefs(undefined)).toEqual({
@@ -40,6 +47,9 @@ describe('shell backend home prefs', () => {
       hidden: ['c'],
       showHidden: true,
       homeGlance: false,
+      // Glance sources turned off in Settings (non-string entries dropped).
+      glanceHidden: ['com.nuxy.weather'],
+      glanceOrder: ['com.nuxy.world-clock', 'com.nuxy.weather'],
     })
   })
 

@@ -23,6 +23,7 @@ const EXPECTED: Record<string, string[]> = {
   ],
   'shell/frontend.ts': [
     'border-radius: max(0px, calc(var(--radius-xl) - var(--shell-frame-width, 1px)))',
+    'transform: translateY(var(--footer-text-offset, 0px))',
   ],
   'shell/nuxy-shell-omni-bar.ts': [
     'color: var(--omnibar-icon, var(--syntax-comment))',
@@ -117,6 +118,7 @@ const THEME_TOKENS = [
   'empty-state-hint-opacity',
   'shortcut-hint-text',
   'shortcut-hint-size',
+  'footer-text-offset',
 ]
 
 const themeKeys = (dir: string): string[] => {
@@ -135,6 +137,14 @@ describe('cursor design tweaks are theme-scoped', () => {
 
   it('theme-cursor uses a 2px shell frame', () => {
     expect(JSON.parse(read('theme-cursor/theme.json')).tokens['shell-frame-width']).toBe('2px')
+  })
+
+  it('theme-cursor lifts status-bar text by 1px', () => {
+    expect(JSON.parse(read('theme-cursor/theme.json')).tokens['footer-text-offset']).toBe('-1px')
+  })
+
+  it('the status-bar text offset is not hard-coded in the shell', () => {
+    expect(read('shell/frontend.ts')).not.toContain('translateY(-2px)')
   })
 
   it('theme-cursor defines every scoped token', () => {

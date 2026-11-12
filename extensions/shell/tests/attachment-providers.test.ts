@@ -187,7 +187,7 @@ describe('buildOmnibarSections with attachments', () => {
       [],
       providers,
       {},
-      { pinned: [], hidden: [], showHidden: false, expanded: new Set(), glance: [] } as never,
+      { pinned: [], hidden: [], showHidden: false } as never,
       { attachments: [IMAGE] }
     )
     expect(sections.map((s) => s.id)).toEqual(['com.test.vision', 'actions'])

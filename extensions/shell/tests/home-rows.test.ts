@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { render } from '@nuxyorg/core'
-import { renderGlanceRow, renderListRow } from '../home-rows.ts'
+import { renderListRow } from '../home-rows.ts'
 import type { ListItem } from '../types.ts'
 
 function mount(template: unknown): HTMLDivElement {
@@ -13,62 +13,36 @@ function mount(template: unknown): HTMLDivElement {
 }
 
 describe('home rows', () => {
-  it('renders a category header with subtitle, count tag and expand state', () => {
+  it('renders a tool row with subtitle; clicking calls onClick', () => {
     const onClick = vi.fn()
     const item: ListItem = {
-      id: 'category:media',
-      kind: 'category',
-      category: 'media',
-      title: 'Media',
-      subtitle: 'Nyaa, Stremio, qBittorrent +3',
-      icon: 'video',
-      count: 6,
-      expanded: false,
+      id: 'notes',
+      title: 'Notes',
+      subtitle: 'com.nuxy.notes',
+      icon: 'note',
+      isTool: true,
+      kind: 'tool',
     }
     const host = mount(renderListRow(item, { active: true, hiddenLabel: 'hidden', onClick }))
     const row = host.querySelector('nuxy-list-item')!
-    expect(row.getAttribute('aria-expanded')).toBe('false')
     expect(row.getAttribute('aria-selected')).toBe('true')
-    expect(row.textContent).toContain('Media')
-    expect(row.textContent).toContain('Nyaa, Stremio, qBittorrent +3')
-    expect(host.querySelector('nuxy-tag')!.textContent).toBe('6')
-    expect(host.querySelector('nuxy-icon[name="chevron-down"]')).not.toBeNull()
+    expect(row.hasAttribute('aria-expanded')).toBe(false)
+    expect(row.textContent).toContain('Notes')
+    expect(row.textContent).toContain('com.nuxy.notes')
+    expect(host.querySelector('nuxy-icon[name^="chevron"]')).toBeNull()
     ;(row as HTMLElement).click()
     expect(onClick).toHaveBeenCalledWith(item)
   })
 
-  it('indents tool rows of an open category and tags hidden tools', () => {
+  it('tags tools hidden from home', () => {
     const host = mount(
       renderListRow(
-        { id: 'power', title: 'Power', isTool: true, indent: true, hiddenFromHome: true },
+        { id: 'power', title: 'Power', isTool: true, hiddenFromHome: true },
         { active: false, hiddenLabel: 'hidden', onClick: vi.fn() }
       )
     )
     const row = host.querySelector('nuxy-list-item')!
-    expect(row.className).toContain('nuxy-shell-row--indent')
     expect(row.className).toContain('nuxy-shell-row--hidden')
-    expect(row.hasAttribute('aria-expanded')).toBe(false)
     expect(host.querySelector('nuxy-tag')!.textContent).toBe('hidden')
-  })
-
-  it('renders glance segments joined by a separator; clicking runs that segment', () => {
-    const onSegment = vi.fn()
-    const segments: ListItem[] = [
-      { id: 'a', title: '14:32', providerId: 'clock' },
-      { id: 'b', title: '18°', providerId: 'weather' },
-    ]
-    const host = mount(
-      renderGlanceRow(
-        { id: 'home:glance', kind: 'glance', title: '14:32 · 18°', segments },
-        { active: true, currentSegment: 1, onSegment }
-      )
-    )
-    const spans = host.querySelectorAll('.nuxy-shell-glance__segment')
-    expect([...spans].map((s) => s.textContent)).toEqual(['14:32', '18°'])
-    expect(host.querySelectorAll('.nuxy-shell-glance__sep')).toHaveLength(1)
-    expect(spans[1].hasAttribute('data-current')).toBe(true)
-    expect(host.querySelector('.nuxy-shell-glance')!.hasAttribute('data-active')).toBe(true)
-    ;(spans[1] as HTMLElement).click()
-    expect(onSegment).toHaveBeenCalledWith(segments[1])
   })
 })

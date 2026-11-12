@@ -1,6 +1,6 @@
 /* cspell:ignore recents prefs opower stremio İstanbul */
 import { describe, it, expect } from 'vitest'
-import { buildHomeSections, toolCategory, type HomeOptions } from '../utils/home-sections.ts'
+import { buildHomeSections, type HomeOptions } from '../utils/home-sections.ts'
 import { buildOmnibarSections } from '../utils/list-results.ts'
 import type { Tool, ListItem } from '../types.ts'
 
@@ -25,25 +25,15 @@ const opts = (over: Partial<HomeOptions> = {}): HomeOptions => ({
   pinned: [],
   hidden: [],
   showHidden: false,
-  expanded: new Set(),
-  glance: [],
   ...over,
 })
 
 const ids = (items: ListItem[]) => items.map((i) => i.id)
 
-describe('toolCategory', () => {
-  it('returns the manifest category or utilities for missing/unknown ones', () => {
-    expect(toolCategory(TOOLS[0])).toBe('system')
-    expect(toolCategory(tool('x', 'X'))).toBe('utilities')
-    expect(toolCategory(tool('y', 'Y', 'bogus'))).toBe('utilities')
-  })
-})
-
 describe('buildHomeSections', () => {
-  it('orders sections: pinned, recent, categories', () => {
+  it('orders sections: pinned, recent, all tools', () => {
     const sections = buildHomeSections(TOOLS, ['notes'], opts({ pinned: ['vd'] }))
-    expect(sections.map((s) => s.id)).toEqual(['pinned', 'recent', 'categories'])
+    expect(sections.map((s) => s.id)).toEqual(['pinned', 'recent', 'all'])
     expect(sections.every((s) => s.home)).toBe(true)
   })
 
@@ -64,61 +54,41 @@ describe('buildHomeSections', () => {
 
   it('omits empty pinned and recent sections', () => {
     const sections = buildHomeSections(TOOLS, [], opts())
-    expect(sections.map((s) => s.id)).toEqual(['categories'])
+    expect(sections.map((s) => s.id)).toEqual(['all'])
   })
 
-  it('emits one collapsed row per non-empty category in EXTENSION_CATEGORIES order', () => {
-    const [cats] = buildHomeSections(TOOLS, [], opts())
-    expect(ids(cats.items)).toEqual([
-      'category:system',
-      'category:productivity',
-      'category:media',
-      'category:utilities',
-    ])
-    const media = cats.items[2]
-    expect(media.kind).toBe('category')
-    expect(media.category).toBe('media')
-    expect(media.count).toBe(5)
-    expect(media.expanded).toBe(false)
-    expect(media.icon).toBeTruthy()
-  })
-
-  it('builds the category subtitle from the first 3 tool names plus +N', () => {
-    const [cats] = buildHomeSections(TOOLS, [], opts())
-    const media = cats.items.find((i) => i.category === 'media')!
-    // alphabetical: Download Manager, Nyaa, qBittorrent, Stremio, Video Downloader
-    expect(media.subtitle).toBe('Download Manager, Nyaa, qBittorrent +2')
-    const system = cats.items.find((i) => i.category === 'system')!
-    expect(system.subtitle).toBe('Packages, Power')
-  })
-
-  it('uses the translator for category titles and the +N suffix', () => {
-    const t = (key: string, vars?: Record<string, string | number>) =>
-      key === 'home.more' ? `+${vars?.count} more` : `T(${key})`
-    const [cats] = buildHomeSections(TOOLS, [], opts({ t }))
-    const media = cats.items.find((i) => i.category === 'media')!
-    expect(media.title).toBe('T(categories.media)')
-    expect(media.subtitle).toBe('Download Manager, Nyaa, qBittorrent +2 more')
-  })
-
-  it('expands a category as an accordion with indented tool rows', () => {
-    const [cats] = buildHomeSections(TOOLS, [], opts({ expanded: new Set(['system']) }))
-    expect(ids(cats.items)).toEqual([
-      'category:system',
+  it('lists every tool as a flat alphabetical list, with no category grouping', () => {
+    const [all] = buildHomeSections(TOOLS, [], opts())
+    expect(ids(all.items)).toEqual([
+      'clip',
+      'dm',
+      'misc',
+      'notes',
+      'nyaa',
       'packages',
       'power',
-      'category:productivity',
-      'category:media',
-      'category:utilities',
+      'qb',
+      'stremio',
+      'vd',
+      'weird',
     ])
-    expect(cats.items[0].expanded).toBe(true)
-    expect(cats.items[1]).toMatchObject({
-      kind: 'tool',
-      isTool: true,
-      indent: true,
-      category: 'system',
-      homeSection: 'category',
-    })
+    expect(all.labelKey).toBe('sections.allTools')
+    expect(all.items.every((i) => i.kind === 'tool' && i.isTool)).toBe(true)
+    expect(all.items.every((i) => i.homeSection === 'all')).toBe(true)
+    expect(all.items.some((i) => 'indent' in i || 'expanded' in i)).toBe(false)
+  })
+
+  it('does not repeat pinned or recent tools in the all-tools list', () => {
+    const sections = buildHomeSections(TOOLS, ['notes'], opts({ pinned: ['vd'] }))
+    const all = sections.find((s) => s.id === 'all')!
+    expect(ids(all.items)).not.toContain('vd')
+    expect(ids(all.items)).not.toContain('notes')
+    expect(all.items).toHaveLength(TOOLS.length - 2)
+  })
+
+  it('omits the all-tools section when every tool is pinned or recent', () => {
+    const sections = buildHomeSections(TOOLS.slice(0, 2), ['packages'], opts({ pinned: ['power'] }))
+    expect(sections.map((s) => s.id)).toEqual(['pinned', 'recent'])
   })
 
   it('filters hidden tools from every home section', () => {
@@ -127,40 +97,23 @@ describe('buildHomeSections', () => {
       ['notes', 'power'],
       opts({ pinned: ['power'], hidden: ['power', 'packages'] })
     )
-    expect(sections.map((s) => s.id)).toEqual(['recent', 'categories'])
-    const cats = sections[1]
-    expect(cats.items.some((i) => i.category === 'system')).toBe(false)
+    expect(sections.map((s) => s.id)).toEqual(['recent', 'all'])
+    const all = sections[1]
+    expect(ids(all.items)).not.toContain('power')
+    expect(ids(all.items)).not.toContain('packages')
   })
 
   it('shows hidden tools marked when showHidden is on', () => {
-    const [, cats] = buildHomeSections(
+    const [, all] = buildHomeSections(
       TOOLS,
       [],
-      opts({
-        pinned: ['power'],
-        hidden: ['power'],
-        showHidden: true,
-        expanded: new Set(['system']),
-      })
+      opts({ pinned: ['vd'], hidden: ['power'], showHidden: true })
     )
-    const power = cats.items.find((i) => i.id === 'power')!
+    const power = all.items.find((i) => i.id === 'power')!
     expect(power.hiddenFromHome).toBe(true)
-    expect(cats.items.find((i) => i.id === 'category:system')!.count).toBe(2)
   })
 
-  it('puts a single glance row first when glance segments exist', () => {
-    const glance: ListItem[] = [
-      { id: 'clock', title: '14:32', providerId: 'clock' },
-      { id: 'weather', title: 'İstanbul 18°', providerId: 'weather' },
-    ]
-    const sections = buildHomeSections(TOOLS, [], opts({ glance }))
-    expect(sections[0].id).toBe('glance')
-    expect(sections[0].items).toHaveLength(1)
-    expect(sections[0].items[0]).toMatchObject({ kind: 'glance', title: '14:32 · İstanbul 18°' })
-    expect(sections[0].items[0].segments).toHaveLength(2)
-  })
-
-  it('returns no sections when there are no tools and no glance', () => {
+  it('returns no sections when there are no tools', () => {
     expect(buildHomeSections([], [], opts())).toEqual([])
   })
 })
@@ -168,11 +121,11 @@ describe('buildHomeSections', () => {
 describe('buildOmnibarSections with home options', () => {
   it('uses home sections for an empty query', () => {
     const { sections, flatItems } = buildOmnibarSections(TOOLS, '', {}, ['notes'], [], {}, opts())
-    expect(sections.map((s) => s.id)).toEqual(['recent', 'categories'])
+    expect(sections.map((s) => s.id)).toEqual(['recent', 'all'])
     expect(flatItems[0].id).toBe('notes')
   })
 
-  it('keeps a flat tools list while typing, ignoring categories and hidden', () => {
+  it('keeps a flat tools list while typing, ignoring hidden', () => {
     const { sections } = buildOmnibarSections(
       TOOLS,
       'o',
@@ -184,7 +137,6 @@ describe('buildOmnibarSections with home options', () => {
     )
     expect(sections[0].id).toBe('tools')
     expect(sections[0].items.some((i) => i.id === 'power')).toBe(true)
-    expect(sections[0].items.every((i) => i.kind !== 'category')).toBe(true)
   })
 
   it('boosts pinned, then recent tools while typing', () => {

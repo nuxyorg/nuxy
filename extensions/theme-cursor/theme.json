@@ -74,6 +74,7 @@
     "shell-frame-width": "2px",
     "empty-state-hint-opacity": "1",
     "shortcut-hint-size": "12px",
+    "footer-text-offset": "-1px",
     "space-px": "1px",
     "space-0": "2px",
     "space-1": "4px",

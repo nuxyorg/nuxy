@@ -9,11 +9,21 @@ export interface HomePrefs {
 export interface HomeSettings {
   showHidden: boolean
   homeGlance: boolean
+  /** Glance sources (extension ids) turned off in Settings → "Glance shows". */
+  glanceHidden: string[]
+  /** Glance source order (extension ids); unlisted sources follow in their own order. */
+  glanceOrder: string[]
 }
 
-export const DEFAULT_HOME_SETTINGS: HomeSettings = { showHidden: false, homeGlance: true }
+export const DEFAULT_HOME_SETTINGS: HomeSettings = {
+  showHidden: false,
+  homeGlance: true,
+  glanceHidden: [],
+  glanceOrder: [],
+}
 
-function idList(value: unknown): string[] {
+/** Unique non-empty strings from untrusted input (anything else → []). */
+export function idList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return [...new Set(value.filter((v): v is string => typeof v === 'string' && v.length > 0))]
 }
