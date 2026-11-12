@@ -62,7 +62,7 @@ Power and the Package Manager are done. The user is now asking for the following
 
 ## Later candidates (not in this wave)
 
-These are just noted down: unit converter (`converter/units.ts`, which would feed the calculator inline), color (`utils/colorParse.ts`), docker (JSON-lines), ssh (`parseSshConfig`), bitwarden (`rbw`/`bw` detection plus the `screenState` machine), emoji (the Wayland paste problem is unsolved).
+These are just noted down: ~~unit converter (`converter/units.ts`, which would feed the calculator inline)~~ (done 2026-11-13: `extensions/calculator/units.ts`), color (`utils/colorParse.ts`), docker (JSON-lines), ssh (`parseSshConfig`), bitwarden (`rbw`/`bw` detection plus the `screenState` machine), emoji (the Wayland paste problem is unsolved).
 
 ## Order of work
 

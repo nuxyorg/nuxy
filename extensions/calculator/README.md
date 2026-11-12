@@ -39,6 +39,23 @@ Type `42 * 7` → `= 294` appears below the query.
 **Example 2 — Division with parentheses:**
 Type `(100 + 50) / 3` → `= 50` appears instantly.
 
+### Unit conversion
+
+Type a value, a unit, `to` / `in` / `into` / `->` / `→` and a target unit: `100 km to mi` → `= 62.13711922 mi` (subtitle `100 km → mi`). The target unit is required, so queries like `5m tea` or `100 km` are left to other providers.
+
+| Category    | Units                                              |
+| ----------- | -------------------------------------------------- |
+| Length      | `m`, `km`, `cm`, `mm`, `mi`, `ft`, `in`, `yd`      |
+| Weight      | `g`, `kg`, `mg`, `lb`, `oz`                        |
+| Temperature | `c`, `f`, `k` (negative values work: `-40 c to f`) |
+| Area        | `m2`, `km2`, `cm2`, `ft2`, `mi2`, `acre`           |
+| Volume      | `l`, `ml`, `cl`, `gal`, `fl oz`, `pt`              |
+| Speed       | `m/s`, `km/h`, `mph`, `kn`                         |
+| Time        | `ms`, `s`, `min`, `h`, `day`, `wk`                 |
+| Data        | `B`, `kB`, `MB`, `GB`, `TB`, `KiB`, `MiB`, `GiB`   |
+
+Full names and plurals also work (`miles per hour`, `square feet`, `fluid ounces`), case-insensitively. A decimal comma is accepted (`1,5 kg to lb`); a comma before exactly three digits is a thousands separator (`1,000 m to km` = 1 km).
+
 **Example 3 — Used via AI Orchestrator:**
 Type `what is 2 to the power of 8` in natural language — the AI Orchestrator routes the math to the Calculator's `eval` channel and returns `= 256`.
 
