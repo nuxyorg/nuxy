@@ -150,11 +150,39 @@ describe('ImageActionsController', () => {
     expect((window as any).UI.toast).toHaveBeenCalled()
   })
 
+  it('Space toggles the visibly selected paragraph while the omnibar is empty', async () => {
+    controller.setAttachments([IMAGE])
+    await flush()
+    expect(controller.state.listFocused).toBe(false)
+    expect(active(find(controller, 'image-actions-toggle'))).toBe(true)
+    controller.store.setState({ query: 'x' })
+    expect(active(find(controller, 'image-actions-toggle'))).toBe(false)
+  })
+
+  it('Ctrl+C copies like Enter (all, or the selected paragraphs)', async () => {
+    const ctrlC = () =>
+      flattenShellActions(controller.getKeyActions()).find(
+        (a) => a.key === 'c' && (a.modifiers ?? []).join() === 'ctrl'
+      )
+    expect(active(ctrlC())).toBe(false) // no text yet
+    controller.setAttachments([IMAGE])
+    await flush()
+    expect(active(ctrlC())).toBe(true)
+    await ctrlC()!.handler!()
+    await flush()
+    expect(calls).toContainEqual({
+      channel: 'copyText',
+      payload: { text: 'First para\n\nSecond para\n\nThird one' },
+    })
+  })
+
   it('Space toggles paragraphs and Enter copies the selected ones in order', async () => {
     controller.setAttachments([IMAGE])
     await flush()
     const toggle = () => find(controller, 'image-actions-toggle')!
+    controller.store.setState({ query: 'x' }) // typed text: Space types, it does not toggle
     expect(active(toggle())).toBe(false)
+    controller.store.setState({ query: '' })
     const down = flattenShellActions(controller.getKeyActions()).find((a) => a.key === 'ArrowDown')!
     down.handler!()
     expect(controller.state.listFocused).toBe(true)

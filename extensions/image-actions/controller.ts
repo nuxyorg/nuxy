@@ -242,10 +242,19 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
     }
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.visible.length
-    const { checked, listFocused, status } = this.state
+    const { checked, status } = this.state
+    const listFocused = this.listKeysActive
     const hasText = status === 'ok' && count > 0
     const hasImage = this.state.attachment !== null
     const selectedCount = checked.length
@@ -266,6 +275,18 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
           ? t('actions.copySelected', { count: selectedCount }, selectedCount)
           : t('actions.copyAll'),
         hint: '↵',
+        activeOn: () => hasText,
+        handler: () => void this.copy(),
+      },
+      {
+        // Same copy as Enter, for muscle memory. Selected omnibar text still copies
+        // natively (the shell lets Ctrl+C through while a text field has a selection).
+        id: 'image-actions-copy-ctrl-c',
+        key: 'c',
+        modifiers: ['ctrl'],
+        label: selectedCount
+          ? t('actions.copySelected', { count: selectedCount }, selectedCount)
+          : t('actions.copyAll'),
         activeOn: () => hasText,
         handler: () => void this.copy(),
       },
