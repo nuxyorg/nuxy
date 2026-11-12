@@ -90,10 +90,6 @@ export class NuxyToolStoreElement extends LitElement implements NuxyToolElement 
       background: var(--color-danger-bg, rgba(220, 50, 50, 0.08));
       border: 1px solid var(--color-danger-border, rgba(220, 50, 50, 0.3));
     }
-
-    .nuxy-store-install-action {
-      margin-top: auto;
-    }
   `
 
   @property({ type: String })
@@ -287,16 +283,6 @@ export class NuxyToolStoreElement extends LitElement implements NuxyToolElement 
                 <nuxy-icon name="Warning"></nuxy-icon>
                 <nuxy-text size="xs">${t('detail.riskyWarning')}</nuxy-text>
               </div>
-            `
-          : nothing}
-        ${!ext.installed || ext.canUpdate
-          ? html`
-              <nuxy-button
-                class="nuxy-store-install-action"
-                @click=${() => this.controller?.handleInstall(ext)}
-              >
-                ${ext.canUpdate ? t('actions.update') : t('actions.install')}
-              </nuxy-button>
             `
           : nothing}
       </div>

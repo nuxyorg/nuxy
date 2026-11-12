@@ -36,8 +36,6 @@
     "riskyWarning": "Bu eklenti sistem komutu veya dosya yazma yetkisi istiyor. Yayıncı bütünlüğünü doğrulayın."
   },
   "actions": {
-    "install": "Yükle",
-    "update": "Güncelle",
     "uninstall": "Kaldır",
     "refresh": "Mağazayı yenile",
     "navigate": "Listede gezin",

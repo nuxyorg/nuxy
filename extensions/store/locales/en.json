@@ -36,8 +36,6 @@
     "riskyWarning": "This extension requests system command or file write privileges. Verify publisher integrity."
   },
   "actions": {
-    "install": "Install",
-    "update": "Update",
     "uninstall": "Uninstall",
     "refresh": "Refresh store",
     "navigate": "Navigate list",
