@@ -108,6 +108,7 @@ function nonEmptyString(value: unknown, what: string): string {
 }
 
 export function register(core: CoreContext): void {
+  let lastSnapshot: QuickSettingsSnapshot | null = null
   core.registry.registerTool({ name: 'quick-settings' })
   core.registry.registerProvider({ name: 'quick-settings' })
 
@@ -576,11 +577,23 @@ export function register(core: CoreContext): void {
     { expose: 'public' }
   )
 
-  core.ipc.handle(
-    'state',
-    async (payload: unknown): Promise<QuickSettingsSnapshot> =>
-      snapshot(Boolean((payload as StatePayload | null)?.rescan))
-  )
+  core.ipc.handle('state', async (payload: unknown): Promise<QuickSettingsSnapshot> => {
+    const snap = await snapshot(Boolean((payload as StatePayload | null)?.rescan))
+    lastSnapshot = snap
+    return snap
+  })
+
+  // The last snapshot, answered at once so the tool opens with its rows instead of a
+  // loading screen that is swapped for the list ~200 ms later (a full layout shift).
+  // The tool still asks `state` right after and replaces it with fresh values.
+  core.ipc.handle('cached', async (): Promise<QuickSettingsSnapshot | null> => lastSnapshot)
+
+  // Warm the cache now (the worker starts with the app), so even the first open is instant.
+  void snapshot(false)
+    .then((snap) => {
+      lastSnapshot ??= snap
+    })
+    .catch((err: unknown) => core.logger.warn('quick-settings: warm-up failed', err))
 
   core.ipc.handle('toggle', async (payload: unknown): Promise<void> => setToggle(payload))
 

@@ -63,7 +63,7 @@ describe('quick-settings backend', () => {
   const ran = (cmd: string, ...args: string[]): boolean =>
     calls.some((c) => c.cmd === cmd && c.args.join(' ') === args.join(' '))
 
-  beforeEach(() => {
+  beforeEach(async () => {
     ;({ core, handlers, publicChannels } = createMockCore())
     core.i18n.t = (key: string, vars?: Record<string, string | number>) =>
       vars ? `${key} ${JSON.stringify(vars)}` : key
@@ -84,6 +84,9 @@ describe('quick-settings backend', () => {
     core.fs.writeFile = vi.fn().mockResolvedValue(undefined)
     core.fs.rm = vi.fn().mockResolvedValue(undefined)
     register(core)
+    // Let the start-up cache warm-up finish, then count only the test's own commands.
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    calls = []
   })
 
   it('registers as a tool and exposes exactly the manifest public channels', () => {
@@ -91,6 +94,20 @@ describe('quick-settings backend', () => {
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'quick-settings' })
     expect(publicChannels).toEqual(new Set(manifest.ipc.public))
     for (const ch of manifest.ipc.public) expect(manifest.ipc.samples).toHaveProperty(ch)
+  })
+
+  describe('cached snapshot (instant reopen)', () => {
+    it('is warmed at startup, before the tool is ever opened', async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+      const cached = await handlers.cached({})
+      expect(cached).not.toBeNull()
+      expect(cached.toggles.length).toBeGreaterThan(0)
+    })
+
+    it('returns the latest snapshot that state produced', async () => {
+      const snap = await handlers.state({})
+      expect(await handlers.cached({})).toEqual(snap)
+    })
   })
 
   describe('state', () => {

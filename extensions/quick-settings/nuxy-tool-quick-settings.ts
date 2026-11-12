@@ -123,12 +123,17 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
           ><nuxy-icon name=${this.iconFor(row)}></nuxy-icon
         ></nuxy-item-leading>
         <nuxy-list-item-body>
-          <nuxy-list-item-text>${this.titleFor(row)} ${this.tagsFor(row)}</nuxy-list-item-text>
-          ${busy
-            ? html`<nuxy-list-item-meta
-                ><nuxy-shimmer-text size="xs" text=${this.titleFor(row)}></nuxy-shimmer-text
-              ></nuxy-list-item-meta>`
-            : this.metaFor(row)}
+          <nuxy-list-item-text
+            >${busy
+              ? // While switching, the title itself shimmers — no extra line, no height change.
+                html`<nuxy-shimmer-text
+                  size="inherit"
+                  text=${this.titleFor(row)}
+                ></nuxy-shimmer-text>`
+              : this.titleFor(row)}
+            ${this.tagsFor(row)}</nuxy-list-item-text
+          >
+          ${this.metaFor(row)}
         </nuxy-list-item-body>
       </nuxy-list-item>
     `

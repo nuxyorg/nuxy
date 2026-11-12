@@ -23,7 +23,7 @@ vi.mock('@nuxyorg/core', async () => {
   return { ...mocked, waitForKeyRelease: vi.fn(async () => true) }
 })
 
-import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
 import { QuickSettingsController, TICK_MS, VOLUME_DEBOUNCE_MS } from '../controller.ts'
 import type { QuickSettingsSnapshot } from '../types.ts'
@@ -148,8 +148,46 @@ describe('QuickSettingsController', () => {
     vi.useRealTimers()
   })
 
+  it('opens with the cached snapshot right away while the fresh one loads (no loading flash)', async () => {
+    c.disconnect()
+    const invoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    const original = invoke.getMockImplementation()!
+    invoke.mockImplementation(async (ext: string, channel: string, payload?: unknown) => {
+      if (channel === 'cached') return { success: true, data: structuredClone(snapshot) }
+      if (channel === 'state') return new Promise(() => {}) // still reading the system
+      return original(ext, channel, payload)
+    })
+    c = new QuickSettingsController(() => {})
+    c.connect()
+    await flush()
+    expect(c.state.loading).toBe(false)
+    expect(c.rows.length).toBeGreaterThan(5)
+    invoke.mockImplementation(original)
+  })
+
+  it('a fresh snapshot is never replaced by a late cached one', async () => {
+    c.disconnect()
+    const invoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    const original = invoke.getMockImplementation()!
+    let releaseCached: (v: unknown) => void = () => {}
+    const stale = { ...structuredClone(snapshot), toggles: [] }
+    invoke.mockImplementation(async (ext: string, channel: string, payload?: unknown) => {
+      if (channel === 'cached') {
+        return new Promise((r) => (releaseCached = () => r({ success: true, data: stale })))
+      }
+      return original(ext, channel, payload)
+    })
+    c = new QuickSettingsController(() => {})
+    c.connect()
+    await flush() // fresh state arrives first
+    releaseCached(undefined)
+    await flush()
+    expect(c.state.snapshot?.toggles.length).toBeGreaterThan(0)
+    invoke.mockImplementation(original)
+  })
+
   it('loads with a Wi-Fi rescan, then refreshes every tick without one', async () => {
-    expect(calls[0]).toEqual({ channel: 'state', payload: { rescan: true } })
+    expect(calls).toContainEqual({ channel: 'state', payload: { rescan: true } })
     expect(c.rows.length).toBeGreaterThan(5)
     calls = []
     await vi.advanceTimersByTimeAsync(TICK_MS)
@@ -183,8 +221,10 @@ describe('QuickSettingsController', () => {
     expect(calls.filter((x) => x.channel === 'state').length).toBeGreaterThan(1)
   })
 
-  it('Space acts like Enter once the list has focus', async () => {
+  it('Space acts like Enter on the selected row (not while text is typed)', async () => {
+    c.store.setState({ query: 'x' })
     expect(active(c, ' ')).toEqual([])
+    c.store.setState({ query: '' })
     c.setSelectedIndex(2) // balanced
     const [space] = active(c, ' ')
     await space.handler!()
@@ -273,6 +313,25 @@ describe('QuickSettingsController', () => {
     expect(calls).toContainEqual({ channel: 'bt:remove', payload: { mac: '34:0E:22:0C:56:27' } })
   })
 
+  it('Ctrl+K offers Forget/Remove for the visibly selected row before the list is focused', () => {
+    c.store.setState({
+      selectedIndex: c.rows.findIndex((r) => r.key === 'wifi:Nexus'),
+      listFocused: false,
+    })
+    expect(computeMenuActions(c.getKeyActions()).map((a) => a.id)).toContain('qs-delete')
+    c.store.setState({ query: 'nex' }) // typed text: the key needs list focus
+    expect(active(c, 'Delete')).toEqual([])
+  })
+
+  it('Delete acts on the visibly selected row while the omnibar is empty', () => {
+    c.store.setState({
+      selectedIndex: c.rows.findIndex((r) => r.key === 'wifi:Nexus'),
+      listFocused: false,
+      query: '',
+    })
+    expect(active(c, 'Delete')).toHaveLength(1)
+  })
+
   it('Delete is inactive for unsaved networks', () => {
     c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:EvAğı'))
     expect(active(c, 'Delete')).toEqual([])
@@ -321,7 +380,7 @@ describe('QuickSettingsController', () => {
     install!.handler!()
     expect(window.core!.shell!.openTool).toHaveBeenCalledWith(
       'com.nuxy.packages',
-      'networkmanager wireplumber'
+      'networkmanager, wireplumber'
     )
   })
 })

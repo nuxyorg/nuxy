@@ -75,4 +75,33 @@ describe('quick-settings frontend', () => {
     )
     expect(el.querySelector('nuxy-progress-bar')?.getAttribute('value')).toBe('42')
   })
+
+  it('a busy row shimmers its own title (no extra subtext line, no height change)', async () => {
+    const invoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    invoke.mockImplementation(async (_ext: string, channel: string) =>
+      channel === 'state' || channel === 'cached'
+        ? { success: true, data: snapshot }
+        : {
+            success: true,
+            data: { locale: 'en', dir: 'ltr', translations: flattenTranslations(enLocale) },
+          }
+    )
+    const el = document.createElement('nuxy-tool-quick-settings') as NuxyToolQuickSettingsElement
+    document.body.append(el)
+    await flush()
+    await el.updateComplete
+    const c = (el as any).controller
+    const key = c.rows.find((r: any) => r.kind === 'toggle').key
+    const rowEl = () =>
+      el.querySelectorAll('nuxy-list-item')[c.rows.findIndex((r: any) => r.key === key)]
+    const metaBefore = rowEl().querySelectorAll('nuxy-list-item-meta').length
+
+    c.store.setState({ busy: key })
+    await el.updateComplete
+    const title = rowEl().querySelector('nuxy-list-item-text')!
+    const shimmer = title.querySelector('nuxy-shimmer-text')
+    expect(shimmer).not.toBeNull()
+    expect(shimmer!.getAttribute('size')).toBe('inherit')
+    expect(rowEl().querySelectorAll('nuxy-list-item-meta').length).toBe(metaBefore)
+  })
 })

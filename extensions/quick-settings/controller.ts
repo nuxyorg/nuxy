@@ -100,6 +100,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    void this.loadCached()
     void this.reload(true)
     this.tick = setInterval(() => void this.reload(false), TICK_MS)
   }
@@ -141,6 +142,21 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   // ── Loading ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Shows the backend's last snapshot at once (no loading screen → list swap on
+   * open). Ignored when a fresh snapshot already arrived.
+   */
+  private async loadCached(): Promise<void> {
+    try {
+      const cached = await invoke<QuickSettingsSnapshot | null>('cached')
+      if (!cached || this.state.snapshot) return
+      this.store.setState({ snapshot: cached, loading: false })
+      this.afterRowsChanged()
+    } catch {
+      // No cache: the regular load shows its loading state.
+    }
+  }
 
   /** Fetches a fresh snapshot; responses older than the latest request are dropped. */
   async reload(rescan: boolean): Promise<void> {
@@ -419,7 +435,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   private installMissing(): void {
-    window.core?.shell?.openTool?.('com.nuxy.packages', this.missingPackages.join(' '))
+    window.core?.shell?.openTool?.('com.nuxy.packages', this.missingPackages.join(', '))
   }
 
   // ── Keys & Ctrl+K ───────────────────────────────────────────────────────────
@@ -488,10 +504,19 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     ]
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const row = this.selectedRow
-    const { listFocused, form } = this.state
+    const { form } = this.state
+    const listFocused = this.listKeysActive
     const isAudio = row?.kind === 'audio'
     const deleteTarget = this.deleteTarget
     const idle = (): boolean => this.state.busy === null && this.state.form === null
@@ -517,7 +542,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         id: 'qs-primary-space',
         key: ' ',
         label: '',
-        activeOn: () => this.state.listFocused && this.selectedRow !== null && idle(),
+        activeOn: () => this.listKeysActive && this.selectedRow !== null && idle(),
         handler: () => this.primaryAction(),
       },
       pairedKeyAction({
@@ -559,6 +584,8 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         section: 'actions',
         showInMenu: deleteTarget !== null,
         activeOn: () => listFocused && this.deleteTarget !== null && idle(),
+        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        menuActiveOn: () => this.deleteTarget !== null && idle(),
         // Act on keyup so the still-held key cannot repeat into whatever comes next.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.deleteSelected())
