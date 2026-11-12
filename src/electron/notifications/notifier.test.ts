@@ -35,6 +35,16 @@ vi.mock('electron', async () => {
   }
   return { Notification }
 })
+vi.mock('../sound/play.js', () => ({
+  playThemeSound: vi.fn(),
+  isSoundName: (n: unknown) => typeof n === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(n),
+  resolveSoundFile: (n: string, extId?: string) =>
+    n === 'glass-bell'
+      ? '/usr/share/sounds/gnome/default/alarms/glass-bell.oga'
+      : n === 'kalimba' && extId
+        ? `/ext/${extId}/sounds/kalimba.oga`
+        : null,
+}))
 
 vi.mock('../spawn/active-workers.js', () => ({ activeWorkers: new Map() }))
 vi.mock('../deeplink/dispatch.js', () => ({ handleDeeplinkUrl: vi.fn(() => ({ ok: true })) }))
@@ -55,6 +65,7 @@ import {
 } from './notifier.js'
 import { activeWorkers } from '../spawn/active-workers.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
+import { playThemeSound } from '../sound/play.js'
 
 const EXT = 'com.nuxy.reminders'
 const worker = { postMessage: vi.fn() }
@@ -105,6 +116,15 @@ describe('validateNotificationOptions', () => {
   })
 })
 
+describe('validateNotificationOptions sound', () => {
+  it('accepts a freedesktop sound name and rejects anything else', () => {
+    expect(validateNotificationOptions({ title: 'Tea', sound: 'bell' })).toMatchObject({
+      sound: 'bell',
+    })
+    expect(validateNotificationOptions({ title: 'Tea', sound: '-x' })).toMatch(/sound/)
+  })
+})
+
 describe('openToolUrl', () => {
   it('maps openTool to a nuxy:// deeplink', () => {
     expect(openToolUrl(EXT, true)).toBe(`nuxy://${EXT}`)
@@ -139,6 +159,30 @@ describe('notify-send backend', () => {
       ],
       expect.objectContaining({ stdio: ['ignore', 'pipe', 'ignore'] })
     )
+  })
+
+  it('passes a sound as the sound-name hint so the notification server plays it', () => {
+    showNotification(EXT, { title: 'Tea', sound: 'alarm-clock-elapsed', openTool: true })
+    const args = vi.mocked(spawn).mock.calls[0][1] as string[]
+    expect(args).toContain('--hint=string:sound-name:alarm-clock-elapsed')
+    expect(args.indexOf('--hint=string:sound-name:alarm-clock-elapsed')).toBeLessThan(
+      args.indexOf('--')
+    )
+  })
+
+  it('passes a GNOME alarm sound as the sound-file hint', () => {
+    showNotification(EXT, { title: 'Tea', sound: 'glass-bell', openTool: true })
+    const args = vi.mocked(spawn).mock.calls[0][1] as string[]
+    expect(args).toContain(
+      '--hint=string:sound-file:/usr/share/sounds/gnome/default/alarms/glass-bell.oga'
+    )
+    expect(args.some((a) => a.includes('sound-name'))).toBe(false)
+  })
+
+  it("resolves the sound against the calling extension's own sounds", () => {
+    showNotification(EXT, { title: 'Tea', sound: 'kalimba', openTool: true })
+    const args = vi.mocked(spawn).mock.calls[0][1] as string[]
+    expect(args).toContain(`--hint=string:sound-file:/ext/${EXT}/sounds/kalimba.oga`)
   })
 
   it('body click opens the tool via deeplink and notifies the worker', () => {
@@ -211,6 +255,12 @@ describe('notify-send backend', () => {
 
 describe('Electron backend', () => {
   beforeEach(() => __resetNotificationsForTests(false))
+
+  it('plays the sound itself on the Electron fallback', () => {
+    __resetNotificationsForTests(false)
+    showNotification(EXT, { title: 'Tea', sound: 'bell', openTool: true })
+    expect(playThemeSound).toHaveBeenCalledWith('bell', EXT)
+  })
 
   it('maps click and action events', () => {
     const { id } = showNotification(EXT, {

@@ -11,6 +11,7 @@ import {
 } from '@nuxyorg/core'
 import { activeWorkers } from '../spawn/active-workers.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
+import { isSoundName, playThemeSound, resolveSoundFile } from '../sound/play.js'
 
 const log = kernelLogger.child('Notifications')
 
@@ -83,6 +84,9 @@ export function validateNotificationOptions(payload: unknown): NotificationOptio
   ) {
     return 'NOTIFICATION_SHOW: openTool must be a boolean or a deeplink path string'
   }
+  if (p.sound !== undefined && !isSoundName(p.sound)) {
+    return 'NOTIFICATION_SHOW: sound must be a freedesktop sound name (e.g. alarm-clock-elapsed)'
+  }
   const actions: { id: string; label: string }[] = []
   if (p.actions !== undefined) {
     if (!Array.isArray(p.actions)) return 'NOTIFICATION_SHOW: actions must be an array'
@@ -111,6 +115,7 @@ export function validateNotificationOptions(payload: unknown): NotificationOptio
     tag: p.tag as string | undefined,
     actions,
     openTool: (p.openTool as boolean | string | undefined) ?? true,
+    ...(p.sound !== undefined ? { sound: p.sound as string } : {}),
   }
 }
 
@@ -162,10 +167,19 @@ export function handleActivation(id: string, actionKey: string): void {
   forget(n)
 }
 
-function buildNotifySendArgs(opts: NotificationOptions, replaceId?: number): string[] {
+function buildNotifySendArgs(
+  opts: NotificationOptions,
+  extId: string,
+  replaceId?: number
+): string[] {
   const args = [`--app-name=${APP_NAME}`, '--print-id', `--urgency=${opts.urgency ?? 'normal'}`]
   if (opts.icon) args.push(`--icon=${opts.icon}`)
   if (replaceId !== undefined) args.push(`--replace-id=${replaceId}`)
+  // The notification server plays the sound (GNOME keeps it silent in Do Not Disturb).
+  if (opts.sound) {
+    const file = resolveSoundFile(opts.sound, extId)
+    args.push(file ? `--hint=string:sound-file:${file}` : `--hint=string:sound-name:${opts.sound}`)
+  }
   // A "default" action makes GNOME report body clicks; it is not rendered as a button.
   args.push(`--action=${DEFAULT_ACTION}=Open`)
   for (const a of opts.actions ?? []) args.push(`--action=${a.id}=${a.label}`)
@@ -179,7 +193,7 @@ function showWithNotifySend(
   opts: NotificationOptions,
   prev?: ActiveNotification
 ): void {
-  const child = spawn('notify-send', buildNotifySendArgs(opts, prev?.nativeId), {
+  const child = spawn('notify-send', buildNotifySendArgs(opts, n.extId, prev?.nativeId), {
     stdio: ['ignore', 'pipe', 'ignore'],
   })
   n.child = child
@@ -237,6 +251,7 @@ function showWithElectron(n: ActiveNotification, opts: NotificationOptions): voi
   })
   notification.on('close', () => forget(n))
   notification.show()
+  if (opts.sound) void playThemeSound(opts.sound, n.extId)
 }
 
 function dismissNative(n: ActiveNotification): void {
