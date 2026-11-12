@@ -3,24 +3,31 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { filterDoctorFiles, listRepoFiles } from './lib/doctor-files.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const EXTENSIONS_DIR = path.resolve(ROOT, 'extensions')
 
-// Named non-extension targets
+// Named non-extension targets (folder prefixes)
 const NAMED_TARGETS = {
-  ui: 'packages/ui/**/*.{ts,tsx}',
-  'ui-default': 'extensions/ui-default/**/*.{ts,tsx}',
-  'nuxy-desktop': 'src/**/*.{ts,tsx}',
-  src: 'src/**/*.{ts,tsx}',
+  ui: 'packages/ui',
+  'ui-default': 'extensions/ui-default',
+  'nuxy-desktop': 'src',
+  src: 'src',
 }
 
 const name = process.argv[2]
 
-function runDoctor(targets, extra = []) {
-  const targetList = Array.isArray(targets) ? targets : [targets]
-  const args = ['exec', 'lit-analyzer', ...extra, ...targetList]
+// Explicit file lists (from git, so .gitignored build output such as
+// src/release/ is never scanned), filtered like the pre-commit hook.
+function runDoctor(prefix) {
+  const files = filterDoctorFiles(listRepoFiles(ROOT), prefix)
+  if (files.length === 0) {
+    console.log('  No files to check.')
+    process.exit(0)
+  }
+  const args = ['exec', 'lit-analyzer', ...files]
   const proc = spawn('pnpm', args, { cwd: ROOT, stdio: 'inherit' })
   proc.on('exit', (code) => process.exit(code ?? 0))
 }
@@ -33,7 +40,7 @@ function listExtensions() {
 
 if (!name) {
   console.log('\n  Nuxy Doctor — Full Workspace Scan\n')
-  runDoctor(['src/**/*.{ts,tsx}', 'extensions/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'])
+  runDoctor()
 } else if (NAMED_TARGETS[name]) {
   console.log(`\n  Nuxy Doctor — ${name}\n`)
   runDoctor(NAMED_TARGETS[name])
@@ -51,5 +58,5 @@ if (!name) {
 
   const manifest = JSON.parse(fs.readFileSync(path.join(extPath, 'manifest.json'), 'utf8'))
   console.log(`\n  Nuxy Doctor — ${manifest.name} (${manifest.id})\n`)
-  runDoctor(extPath)
+  runDoctor(path.relative(ROOT, extPath))
 }
