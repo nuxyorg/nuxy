@@ -12,8 +12,25 @@ send_command() {
     " 2>/dev/null
 }
 
+# A socket file left behind by a killed Nuxy (e.g. on logout) has no listener.
+# Treat it as "not running" and remove it so a fresh start can bind again.
+running() {
+    [ -S "$SOCKET" ] || return 1
+    if send_command "ping"; then
+        return 0
+    fi
+    rm -f "$SOCKET"
+    return 1
+}
+
+start() {
+    DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    cd "$DIR"
+    pnpm dev &
+}
+
 if [ "$1" == "toggle" ]; then
-    if [ -S "$SOCKET" ]; then
+    if running; then
         send_command "toggle"
     else
         echo "Nuxy is not running."
@@ -23,18 +40,16 @@ elif [ "$1" == "--open" ]; then
         echo "Usage: nuxy.sh --open nuxy://<extension-id>/<path>?<query>"
         exit 1
     fi
-    if [ -S "$SOCKET" ]; then
+    if running; then
         send_command "open:$2"
     else
         echo "Nuxy is not running."
         exit 1
     fi
 else
-    if [ -S "$SOCKET" ]; then
+    if running; then
         send_command "show"
     else
-        DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-        cd "$DIR"
-        pnpm dev &
+        start
     fi
 fi
