@@ -39,6 +39,11 @@ export class NuxyShimmerTextElement extends LitElement {
       font-size: var(--font-md);
     }
 
+    /* Shimmer a label in place, at the size of the text around it. */
+    .nuxy-shimmer-text--inherit {
+      font-size: inherit;
+    }
+
     @keyframes nuxy-shimmer-text {
       0% {
         background-position: 100% 0;

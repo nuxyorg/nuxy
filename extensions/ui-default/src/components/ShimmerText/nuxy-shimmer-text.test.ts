@@ -34,4 +34,16 @@ describe('nuxy-shimmer-text', () => {
     expect(el.textContent?.trim()).toBe('Pausing…')
     expect(label?.classList.contains('nuxy-shimmer-text--sm')).toBe(true)
   })
+
+  it('size="inherit" keeps the surrounding font size (shimmer a label in place)', async () => {
+    render(html`<nuxy-shimmer-text size="inherit" text="Wi-Fi"></nuxy-shimmer-text>`, parent)
+    const el = parent.querySelector('nuxy-shimmer-text') as NuxyShimmerTextElement
+    await el.updateComplete
+    const label = el.shadowRoot?.querySelector('.nuxy-shimmer-text')
+    expect(label?.classList.contains('nuxy-shimmer-text--inherit')).toBe(true)
+    const styles = (
+      el.constructor as typeof NuxyShimmerTextElement & { styles: { cssText: string } }
+    ).styles.cssText
+    expect(styles).toMatch(/\.nuxy-shimmer-text--inherit\s*\{\s*font-size:\s*inherit/)
+  })
 })

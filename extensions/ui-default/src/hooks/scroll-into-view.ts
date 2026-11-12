@@ -119,6 +119,8 @@ export interface SmoothScrollIntoViewOptions {
   scrollLookaheadPadding?: number
   /** Fraction of remaining distance applied per frame (0–1). Default 0.2. */
   scrollSpeed?: number
+  /** Jump straight to the target instead of animating (e.g. a freshly rendered list). */
+  instant?: boolean
 }
 
 export interface ScrollListActiveItemOptions {
@@ -126,6 +128,11 @@ export interface ScrollListActiveItemOptions {
   scrollLookahead?: boolean
   scrollLookaheadPadding?: number
   scrollSpeed?: number
+  /**
+   * Jump straight to the active item. Used for the first active index of a freshly
+   * rendered list, so it opens already scrolled instead of gliding there.
+   */
+  instant?: boolean
   /** Defaults to `nuxy-list-item`. Grids pass `nuxy-grid-item`. */
   itemSelector?: string
   /** Map the matched item to the element whose rect drives scrolling. */
@@ -256,6 +263,12 @@ export function smoothScrollIntoViewIfNeeded(
     targetScrollTop = clamp(raw, 0, max)
   } else {
     targetScrollTop = computeScrollTargetForRect(elRect, parent, parentRect, startScrollTop)
+  }
+
+  if (options.instant) {
+    if (currentContainer === parent) stopScrollAnimation()
+    parent.scrollTop = targetScrollTop
+    return
   }
 
   const scrollNeeded = targetScrollTop !== parent.scrollTop
@@ -428,6 +441,7 @@ export function scrollListActiveItem(
         scrollLookahead: options.scrollLookahead,
         scrollLookaheadPadding: options.scrollLookaheadPadding,
         scrollSpeed: options.scrollSpeed,
+        instant: options.instant,
       })
     })
   }

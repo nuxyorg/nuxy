@@ -121,6 +121,9 @@ export class NuxyListElement extends LitElement {
       scrollListActiveItem(this, this.activeIndex, previousActiveIndex, {
         scrollLookaheadPadding,
         scrollSpeed,
+        // First active index of a freshly rendered list (e.g. back on the home page
+        // with the closed tool selected): open already scrolled, don't glide there.
+        instant: previousActiveIndex === undefined,
       })
       requestAnimationFrame(() => this._updateIndicator())
     }

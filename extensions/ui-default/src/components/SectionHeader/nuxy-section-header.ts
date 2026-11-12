@@ -11,10 +11,14 @@ export class NuxySectionHeaderElement extends LitElement {
       gap: 8px;
     }
 
+    /* Zero-height so an action (e.g. a loading spinner) never changes the header
+       height — otherwise result lists bounce while providers load. */
     .nuxy-section-header__action {
       margin-left: auto;
       display: flex;
       align-items: center;
+      height: 0;
+      overflow: visible;
     }
 
     ::slotted([slot='action']) {

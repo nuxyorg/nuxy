@@ -351,6 +351,42 @@ describe('scroll-into-view', () => {
     expect(container.scrollTop).toBe(0)
   })
 
+  it('instant: lands on the active item in the first frame (no smooth scroll on first render)', () => {
+    // Frames run one at a time, so a smooth scroll would still be at 0 after one frame.
+    let queue: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      queue.push(cb)
+      return queue.length
+    })
+    const frame = () => {
+      const q = queue
+      queue = []
+      q.forEach((cb) => cb(performance.now()))
+    }
+    const setup = () => {
+      document.body.replaceChildren()
+      const { container, item } = setupScrollContainer()
+      const list = document.createElement('div')
+      const row = document.createElement('nuxy-list-item')
+      list.appendChild(row)
+      container.replaceChildren(list)
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(item.getBoundingClientRect())
+      return { container, list }
+    }
+
+    const smooth = setup()
+    scrollListActiveItem(smooth.list, 0, undefined)
+    frame()
+    expect(smooth.container.scrollTop).toBe(0)
+    resetSmoothScrollStateForTest()
+    queue = []
+
+    const instant = setup()
+    scrollListActiveItem(instant.list, 0, undefined, { instant: true })
+    frame()
+    expect(instant.container.scrollTop).toBeGreaterThan(0)
+  })
+
   it('resolves scrollSpeed override with clamping', () => {
     expect(resolveScrollSpeedForTest()).toBe(DEFAULT_SCROLL_SPEED)
     expect(resolveScrollSpeedForTest(0.25)).toBe(0.25)
