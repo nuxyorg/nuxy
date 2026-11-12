@@ -7,11 +7,7 @@ import type {
   ShellAction,
   ShellBridgeSnapshot,
 } from '@nuxyorg/core'
-import { computeKeyHints } from '@nuxyorg/core'
-
-function computeToolActions(actions: ShellAction[]): ShellAction[] {
-  return actions.filter((a) => a.showInMenu && (typeof a.activeOn !== 'function' || a.activeOn()))
-}
+import { computeKeyHints, computeMenuActions } from '@nuxyorg/core'
 
 export function createShellBridge(): CoreShell {
   let actionsGetter: (() => ShellAction[]) | null = null
@@ -38,7 +34,7 @@ export function createShellBridge(): CoreShell {
     getSnapshot(): ShellBridgeSnapshot {
       const actions = actionsGetter ? actionsGetter() : []
       return {
-        toolActions: computeToolActions(actions),
+        toolActions: computeMenuActions(actions),
         keyActionHints: computeKeyHints(actions),
         omniBarPortal,
         footerPortal,
