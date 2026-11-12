@@ -18,6 +18,7 @@
   "db": {
     "loading": "Loading...",
     "updating": "Updating DB...",
+    "updatingHint": "Updating the index in the background; results may be slightly out of date.",
     "ready": "DB Ready",
     "missing": "DB Missing"
   },

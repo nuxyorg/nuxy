@@ -18,6 +18,7 @@
   "db": {
     "loading": "Yükleniyor...",
     "updating": "Veritabanı güncelleniyor...",
+    "updatingHint": "Dizin arka planda güncelleniyor; sonuçlar biraz eski olabilir.",
     "ready": "Veritabanı Hazır",
     "missing": "Veritabanı Bulunamadı"
   },

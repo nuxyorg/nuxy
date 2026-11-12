@@ -14,9 +14,16 @@ describe('selectEmptyState', () => {
     expect(selectEmptyState(status, 'ab', false, t)).toEqual({ message: 'db.updating' })
   })
 
-  it('prioritizes the updating message over no-matches', () => {
+  it('does not block on a background update when an index already exists', () => {
     const status: DbStatus = { isUpdating: true, lastUpdate: null, exists: true }
-    expect(selectEmptyState(status, 'some query', false, t)).toEqual({ message: 'db.updating' })
+    expect(selectEmptyState(status, 'ab', false, t)).toEqual({
+      message: 'empty.typeToSearch',
+      hint: 'db.updatingHint',
+    })
+    expect(selectEmptyState(status, 'some query', false, t)).toEqual({
+      message: 'empty.noMatches',
+      hint: 'db.updatingHint',
+    })
   })
 
   it('shows db missing when the index does not exist and is not updating', () => {

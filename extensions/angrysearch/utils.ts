@@ -20,7 +20,8 @@ export function selectEmptyState(
 ): EmptyStateContent | null {
   if (hasItems) return null
 
-  if (status?.isUpdating) {
+  // No index yet: nothing to search until the first scan finishes.
+  if (status?.isUpdating && !status.exists) {
     return { message: t('db.updating') }
   }
 
@@ -28,11 +29,14 @@ export function selectEmptyState(
     return { message: t('db.missing') }
   }
 
+  // A re-index runs against a copy; the old index stays searchable meanwhile.
+  const updatingHint = status?.isUpdating ? t('db.updatingHint') : null
+
   if (query.trim().length < MIN_QUERY_LENGTH) {
-    return { message: t('empty.typeToSearch'), hint: t('empty.typeHint') }
+    return { message: t('empty.typeToSearch'), hint: updatingHint ?? t('empty.typeHint') }
   }
 
-  return { message: t('empty.noMatches'), hint: t('empty.noMatchesHint') }
+  return { message: t('empty.noMatches'), hint: updatingHint ?? t('empty.noMatchesHint') }
 }
 
 /**

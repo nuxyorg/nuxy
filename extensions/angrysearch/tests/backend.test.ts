@@ -110,6 +110,74 @@ describe('angrysearch backend', () => {
     })
   })
 
+  describe('startup indexing', () => {
+    const HOUR = 60 * 60 * 1000
+    const MAIN = '/data/angry_database.db'
+
+    function withExistingDb(ageMs: number | null) {
+      const created = createCore()
+      const { core } = created
+      ;(core.db as unknown as { path: unknown }).path = vi.fn((name: string) =>
+        name === 'angry_database' ? MAIN : `/data/${name}.db`
+      )
+      ;(core.fs.fileExists as ReturnType<typeof vi.fn>).mockImplementation(
+        async (p: string) => ageMs !== null && p === MAIN
+      )
+      ;(core.fs as unknown as { stat: unknown }).stat = vi.fn(async () => ({
+        isDir: false,
+        size: 1,
+        mtimeMs: Date.now() - (ageMs ?? 0),
+      }))
+      return created
+    }
+
+    it('skips the startup scan when the index is newer than updateIntervalHours', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = withExistingDb(1 * HOUR)
+      register(core)
+      await settle()
+      expect(core.fs.readDir).not.toHaveBeenCalled()
+      const status = (await handlers.getStatus()) as {
+        isUpdating: boolean
+        lastUpdate: string | null
+        exists: boolean
+      }
+      expect(status.isUpdating).toBe(false)
+      expect(status.exists).toBe(true)
+      // lastUpdate is the index file's mtime, so it survives restarts.
+      expect(Date.now() - new Date(status.lastUpdate!).getTime()).toBeGreaterThanOrEqual(
+        HOUR - 1000
+      )
+    })
+
+    it('re-indexes on startup when the index is older than updateIntervalHours', async () => {
+      const register = await freshBackend()
+      const { core } = withExistingDb(7 * HOUR)
+      register(core)
+      await settle()
+      expect(core.fs.readDir).toHaveBeenCalled()
+    })
+
+    it('honours a custom updateIntervalHours setting', async () => {
+      const register = await freshBackend()
+      const { core } = withExistingDb(3 * HOUR)
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (key: string) =>
+        key === 'updateIntervalHours' ? 2 : null
+      )
+      register(core)
+      await settle()
+      expect(core.fs.readDir).toHaveBeenCalled()
+    })
+
+    it('indexes on startup when there is no index yet', async () => {
+      const register = await freshBackend()
+      const { core } = withExistingDb(null)
+      register(core)
+      await settle()
+      expect(core.fs.readDir).toHaveBeenCalled()
+    })
+  })
+
   describe('updateDatabase handler', () => {
     it('returns true immediately (the update runs in the background)', async () => {
       const register = await freshBackend()

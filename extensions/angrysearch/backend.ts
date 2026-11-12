@@ -140,6 +140,12 @@ async function updateDatabase(core: CoreContext): Promise<void> {
   }
 }
 
+/** `updateIntervalHours` setting (default 6) in milliseconds. */
+async function updateIntervalMs(core: CoreContext): Promise<number> {
+  const hours = (await core.settings.read<number>('updateIntervalHours')) ?? 6
+  return hours * 60 * 60 * 1000
+}
+
 export function register(core: CoreContext): void {
   core.registry.registerTool({
     name: 'angrysearch',
@@ -156,16 +162,30 @@ export function register(core: CoreContext): void {
     return activeDb
   }
 
-  // Start initial background update if db not populated
-  void updateDatabase(core)
+  // Index on startup only when there is no index yet or it is older than
+  // updateIntervalHours. The index file's mtime is the persisted "last update",
+  // so restarting Nuxy (or the worker) no longer re-scans the whole disk.
+  void (async () => {
+    try {
+      const mainDbPath = core.db.path('angry_database')
+      if (await core.fs.fileExists(mainDbPath)) {
+        const { mtimeMs } = await core.fs.stat(mainDbPath)
+        lastUpdate = new Date(mtimeMs)
+        getDb()
+        if (Date.now() - mtimeMs < (await updateIntervalMs(core))) return
+      }
+    } catch (error) {
+      core.logger.warn('Could not read the existing index; re-indexing:', error)
+    }
+    await updateDatabase(core)
+  })()
 
   // Periodic check tick for automatic re-indexing
   setInterval(
     () => {
       void (async () => {
         try {
-          const updateIntervalHours = (await core.settings.read<number>('updateIntervalHours')) ?? 6
-          const intervalMs = updateIntervalHours * 60 * 60 * 1000
+          const intervalMs = await updateIntervalMs(core)
           if (lastUpdate && Date.now() - lastUpdate.getTime() >= intervalMs) {
             void updateDatabase(core)
           }
