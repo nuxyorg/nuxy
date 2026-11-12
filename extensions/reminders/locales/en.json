@@ -34,7 +34,7 @@
     "repeat": "repeats",
     "snoozed": "snoozed"
   },
-  "status": { "active": "Active", "done": "Done", "missed": "Missed" },
+  "status": { "active": "Active", "done": "Done", "missed": "Missed", "more": "+{count} more" },
   "detail": {
     "select": "Select a reminder",
     "properties": "Details",
@@ -98,5 +98,10 @@
     "deleted": { "one": "Deleted {count} reminder", "other": "Deleted {count} reminders" },
     "snoozed": { "one": "Snoozed {count} reminder", "other": "Snoozed {count} reminders" },
     "cleared": { "one": "Cleared {count} reminder", "other": "Cleared {count} reminders" }
+  },
+  "island": {
+    "caption": "Reminder",
+    "missed": "Missed · was due {time}",
+    "more": "+{count} more"
   }
 }

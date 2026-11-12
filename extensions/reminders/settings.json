@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "sound",
+      "label": "Reminder Sound",
+      "type": "select",
+      "default": "kalimba",
+      "options": [
+        {
+          "value": "kalimba",
+          "label": "Kalimba"
+        },
+        {
+          "value": "glass-bell",
+          "label": "Glass bell"
+        },
+        {
+          "value": "sparkling",
+          "label": "Sparkling"
+        },
+        {
+          "value": "tingling",
+          "label": "Tingling"
+        },
+        {
+          "value": "ping-ping",
+          "label": "Ping ping"
+        },
+        {
+          "value": "bird",
+          "label": "Bird"
+        },
+        {
+          "value": "chirping",
+          "label": "Chirping"
+        },
+        {
+          "value": "digitone",
+          "label": "Digitone"
+        },
+        {
+          "value": "sonar",
+          "label": "Sonar"
+        },
+        {
+          "value": "guitar",
+          "label": "Guitar"
+        },
+        {
+          "value": "daydreaming",
+          "label": "Daydreaming"
+        },
+        {
+          "value": "enchanting",
+          "label": "Enchanting"
+        },
+        {
+          "value": "school-bell",
+          "label": "School bell"
+        },
+        {
+          "value": "alarm-clock-elapsed",
+          "label": "System theme alarm"
+        },
+        {
+          "value": "none",
+          "label": "None"
+        }
+      ],
+      "description": "Played when a reminder fires. Silent in Do Not Disturb."
+    }
+  ]
+}

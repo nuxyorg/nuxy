@@ -3,7 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
 import type { NotificationEvent } from '@nuxyorg/core'
 import { MAX_TIMEOUT_MS, register } from '../backend.ts'
+import { existsSync } from 'fs'
+import { join } from 'path'
 import manifest from '../manifest.json'
+import settingsSchema from '../settings.json'
 import type { Reminder } from '../types.ts'
 
 // Tuesday 2026-11-10 14:42 local time.
@@ -17,7 +20,7 @@ let publicChannels: Set<string>
 let listeners: Array<(e: NotificationEvent) => void>
 let stored: Reminder[] | null
 
-function setup(initial: Reminder[] | null = null): void {
+function setup(initial: Reminder[] | null = null, island?: Record<string, unknown>): void {
   stored = initial
   listeners = []
   let n = 0
@@ -36,6 +39,7 @@ function setup(initial: Reminder[] | null = null): void {
         return () => {}
       }),
     },
+    ...(island ? { island } : {}),
   }))
   core.i18n.t = (key: string, vars?: Record<string, unknown>) =>
     vars ? `${key}${JSON.stringify(vars)}` : key
@@ -184,6 +188,7 @@ describe('reminders backend: scheduling', () => {
       title: 'notification.title',
       body: 'çay',
       urgency: 'normal',
+      sound: 'kalimba',
       actions: [{ id: 'snooze', label: expect.stringContaining('notification.snooze') }],
       tag: `reminder:${reminder.id}`,
       openTool: `reminder/${reminder.id}`,
@@ -260,5 +265,124 @@ describe('reminders backend: scheduling', () => {
     await vi.advanceTimersByTimeAsync(MIN)
     expect(core.logger.error).toHaveBeenCalled()
     expect((await list())[0].firedAt).toBe(NOW + MIN)
+  })
+})
+
+describe('reminders backend: island', () => {
+  let islandListeners: Array<(e: any) => void>
+
+  function setupIsland(initial: Reminder[] | null = null, available = true): void {
+    islandListeners = []
+    let n = 0
+    setup(initial, {
+      show: vi.fn(async () => ({ id: `i${++n}`, available })),
+      dismiss: vi.fn(async () => {}),
+      setStatus: vi.fn(async () => {}),
+      onAction: vi.fn((cb: (e: any) => void) => {
+        islandListeners.push(cb)
+        return () => {}
+      }),
+    })
+  }
+
+  it('declares the island permission', () => {
+    expect(manifest.permissions).toContain('island')
+  })
+
+  it('shows a due reminder on the island instead of a notification', async () => {
+    setupIsland()
+    const { reminder } = await handlers.create({ text: '10dk çay' })
+    await vi.advanceTimersByTimeAsync(10 * MIN)
+    expect(core.island.show).toHaveBeenCalledWith({
+      title: 'çay',
+      body: 'island.caption',
+      icon: 'alarm',
+      priority: 'high',
+      duration: 12_000,
+      sound: 'kalimba',
+      actions: [{ id: 'snooze', label: expect.stringContaining('notification.snooze') }],
+      tag: `reminder:${reminder.id}`,
+      openTool: `reminder/${reminder.id}`,
+    })
+    expect(core.notifications.show).not.toHaveBeenCalled()
+  })
+
+  it('plays the sound chosen in settings, or none when set to silent', async () => {
+    setupIsland()
+    core.settings.read.mockImplementation(async (k: string) => (k === 'sound' ? 'sparkling' : null))
+    await handlers.create({ text: '1dk çay' })
+    await vi.advanceTimersByTimeAsync(MIN)
+    expect(core.island.show.mock.calls[0][0].sound).toBe('sparkling')
+
+    core.settings.read.mockImplementation(async (k: string) => (k === 'sound' ? 'none' : null))
+    await handlers.create({ text: '1dk su' })
+    await vi.advanceTimersByTimeAsync(MIN)
+    expect(core.island.show.mock.calls[1][0]).not.toHaveProperty('sound')
+  })
+
+  it('declares a sound setting whose default matches the backend', () => {
+    const field = settingsSchema.fields.find((f: { key: string }) => f.key === 'sound')
+    expect(field).toMatchObject({ type: 'select', default: 'kalimba' })
+    const values = field!.options.map((o: { value: string }) => o.value)
+    expect(values).toContain('none')
+    expect(manifest.entry).toMatchObject({ settings: 'settings.json' })
+    expect(existsSync(join(__dirname, '..', 'sounds', 'kalimba.oga'))).toBe(true)
+  })
+
+  it('falls back to a notification when no island anchor is connected', async () => {
+    setupIsland(null, false)
+    await handlers.create({ text: '1dk çay' })
+    await vi.advanceTimersByTimeAsync(MIN)
+    expect(core.island.show).toHaveBeenCalledTimes(1)
+    expect(core.notifications.show).toHaveBeenCalledTimes(1)
+  })
+
+  it('a missed reminder says when it was due', async () => {
+    setupIsland([{ id: 'r1', text: 'old', dueAt: NOW - 30 * MIN, createdAt: NOW - 60 * MIN }])
+    await flush()
+    expect(core.island.show.mock.calls[0][0].body).toMatch(/^island\.missed/)
+  })
+
+  it('the island snooze action re-fires 10 minutes later', async () => {
+    setupIsland()
+    const { reminder } = await handlers.create({ text: '1dk çay' })
+    await vi.advanceTimersByTimeAsync(MIN)
+    islandListeners.forEach((l) =>
+      l({ id: 'i1', tag: `reminder:${reminder.id}`, action: 'snooze' })
+    )
+    await flush()
+    expect((await list())[0]).toMatchObject({ dueAt: NOW + 11 * MIN })
+    await vi.advanceTimersByTimeAsync(10 * MIN)
+    expect(core.island.show).toHaveBeenCalledTimes(2)
+  })
+
+  it('deleting a reminder dismisses its island activity', async () => {
+    setupIsland()
+    const { reminder } = await handlers.create({ text: '1dk çay' })
+    await vi.advanceTimersByTimeAsync(MIN)
+    await handlers.delete({ ids: [reminder.id] })
+    expect(core.island.dismiss).toHaveBeenCalledWith('i1')
+  })
+
+  it('keeps the next upcoming reminder as the island status', async () => {
+    setupIsland()
+    await flush()
+    expect(core.island.setStatus).toHaveBeenLastCalledWith(null)
+    const a = (await handlers.create({ text: '10dk çay' })).reminder
+    await handlers.create({ text: '30dk toplantı' })
+    expect(core.island.setStatus).toHaveBeenLastCalledWith({
+      title: 'çay',
+      body: expect.stringContaining('island.more'),
+      icon: 'alarm',
+      endsAt: a.dueAt,
+      openTool: `reminder/${a.id}`,
+    })
+    await vi.advanceTimersByTimeAsync(10 * MIN)
+    expect(core.island.setStatus).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'toplantı', body: undefined })
+    )
+    await handlers.clearDone()
+    await handlers.delete({ ids: (await list()).map((r) => r.id) })
+    expect(core.island.setStatus).toHaveBeenLastCalledWith(null)
   })
 })

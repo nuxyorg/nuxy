@@ -21,7 +21,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenShellActions, flattenTranslations } from '@nuxyorg/core'
+import { computeMenuActions, flattenShellActions, flattenTranslations } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
 import { KEY_RELEASE_TIMEOUT_MS, RemindersController, TICK_MS } from '../controller.ts'
 import type { Reminder } from '../types.ts'
@@ -197,6 +197,21 @@ describe('RemindersController', () => {
     expect(c.state.checked).toEqual(['tea', 'bill'])
     key(c, 'Escape')!.handler!()
     expect(c.state.checked).toEqual([])
+  })
+
+  it('Ctrl+K offers Delete for the visibly selected row before the list is focused', () => {
+    expect(c.state.listFocused).toBe(false)
+    const ids = computeMenuActions(c.getKeyActions()).map((a) => a.id)
+    expect(ids).toContain('reminders-delete')
+  })
+
+  it('Space / Delete act on the visibly selected row while the omnibar is empty', () => {
+    expect(c.state.listFocused).toBe(false)
+    expect(key(c, ' ')).toBeDefined()
+    expect(key(c, 'Delete')).toBeDefined()
+    c.store.setState({ query: 'x' })
+    expect(key(c, ' ')).toBeUndefined()
+    expect(key(c, 'Delete')).toBeUndefined()
   })
 
   it('hold-Delete deletes the targets only after the key is released', async () => {

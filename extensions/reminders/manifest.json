@@ -4,9 +4,11 @@
   "version": "1.0.0",
   "type": "tool",
   "category": "productivity",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Tool actions",
   "icon": "alarm",
   "providerGlance": true,
-  "permissions": ["storage", "notifications"],
+  "permissions": ["storage", "notifications", "island"],
   "capabilities": {
     "callable": true,
     "caller": false
@@ -24,7 +26,8 @@
   "entry": {
     "backend": "backend.ts",
     "frontend": "frontend.ts",
-    "element": "nuxy-tool-reminders"
+    "element": "nuxy-tool-reminders",
+    "settings": "settings.json"
   },
   "locales": {
     "default": "en",

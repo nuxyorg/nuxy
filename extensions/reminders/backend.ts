@@ -1,5 +1,5 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
-import type { NotificationEvent } from '@nuxyorg/core'
+import type { IslandEvent, NotificationEvent } from '@nuxyorg/core'
 import { formatRemaining } from '@nuxyorg/core'
 import type {
   CreatePayload,
@@ -26,6 +26,10 @@ export const NOTIFICATION_SNOOZE_MIN = 10
 const SNOOZE_ACTION = 'snooze'
 const TAG_PREFIX = 'reminder:'
 const MIN = 60_000
+/** How long a due reminder stays open on the island. */
+const ISLAND_DURATION_MS = 12_000
+/** Default for the `sound` setting (`sounds/kalimba.oga`, made with earshot forge); `'none'` = silent. */
+const DEFAULT_SOUND = 'kalimba'
 
 function isReminder(r: unknown): r is Reminder {
   const x = r as Reminder
@@ -48,14 +52,37 @@ export function register(core: CoreContext): void {
 
   let reminders: Reminder[] = []
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
-  /** reminder id → shown notification id */
-  const shown = new Map<string, string>()
+  /** reminder id → shown notification or island activity */
+  const shown = new Map<string, { kind: 'notification' | 'island'; id: string }>()
 
   const find = (id: string): Reminder | undefined => reminders.find((r) => r.id === id)
   const label = (r: Reminder): string => r.text || t('reminder.untitled')
 
   async function save(): Promise<void> {
     await core.storage.write<Reminder[]>(STORAGE_FILE, reminders)
+    syncStatus()
+  }
+
+  /** Keeps the next upcoming reminder in the island's dot-click overview. */
+  function syncStatus(): void {
+    const upcoming = reminders.filter((r) => !isDone(r)).sort((a, b) => a.dueAt - b.dueAt)
+    const next = upcoming[0]
+    const status = next
+      ? {
+          title: label(next),
+          body: upcoming.length > 1 ? t('island.more', { count: upcoming.length - 1 }) : undefined,
+          icon: 'alarm',
+          endsAt: next.dueAt,
+          openTool: `reminder/${next.id}`,
+        }
+      : null
+    try {
+      core.island
+        .setStatus(status)
+        .catch((err) => core.logger.warn('reminders: island status failed', err))
+    } catch (err) {
+      core.logger.warn('reminders: island status unavailable', err)
+    }
   }
 
   function disarm(id: string): void {
@@ -85,25 +112,41 @@ export function register(core: CoreContext): void {
   }
 
   async function closeNotification(id: string): Promise<void> {
-    const nid = shown.get(id)
-    if (!nid) return
+    const entry = shown.get(id)
+    if (!entry) return
     shown.delete(id)
     try {
-      await core.notifications.close(nid)
+      if (entry.kind === 'island') await core.island.dismiss(entry.id)
+      else await core.notifications.close(entry.id)
     } catch (err) {
       core.logger.warn('reminders: closing notification failed', err)
     }
   }
 
-  async function notify(r: Reminder, missed: boolean, now: number): Promise<void> {
-    const body = missed
-      ? t('notification.missedBody', { text: label(r), time: formatDue(r.dueAt, now, locale()) })
-      : label(r)
+  /** Shows the reminder on the island; false when no island anchor is connected. */
+  /** `{ sound }` for show options, or `{}` when the user chose no sound. */
+  async function soundOption(): Promise<{ sound?: string }> {
+    const v = await core.settings.read<string>('sound').catch(() => null)
+    const sound = v || DEFAULT_SOUND
+    return sound === 'none' ? {} : { sound }
+  }
+
+  async function showOnIsland(
+    r: Reminder,
+    missed: boolean,
+    now: number,
+    sound: { sound?: string }
+  ): Promise<boolean> {
     try {
-      const { id } = await core.notifications.show({
-        title: t('notification.title'),
-        body,
-        urgency: 'normal',
+      const { id, available } = await core.island.show({
+        title: label(r),
+        body: missed
+          ? t('island.missed', { time: formatDue(r.dueAt, now, locale()) })
+          : t('island.caption'),
+        icon: 'alarm',
+        priority: 'high',
+        duration: ISLAND_DURATION_MS,
+        ...sound,
         actions: [
           {
             id: SNOOZE_ACTION,
@@ -113,7 +156,37 @@ export function register(core: CoreContext): void {
         tag: `${TAG_PREFIX}${r.id}`,
         openTool: `reminder/${r.id}`,
       })
-      shown.set(r.id, id)
+      if (!available) return false
+      shown.set(r.id, { kind: 'island', id })
+      return true
+    } catch (err) {
+      core.logger.warn('reminders: island failed, falling back to a notification', err)
+      return false
+    }
+  }
+
+  async function notify(r: Reminder, missed: boolean, now: number): Promise<void> {
+    const sound = await soundOption()
+    if (await showOnIsland(r, missed, now, sound)) return
+    const body = missed
+      ? t('notification.missedBody', { text: label(r), time: formatDue(r.dueAt, now, locale()) })
+      : label(r)
+    try {
+      const { id } = await core.notifications.show({
+        title: t('notification.title'),
+        body,
+        urgency: 'normal',
+        ...sound,
+        actions: [
+          {
+            id: SNOOZE_ACTION,
+            label: t('notification.snooze', { count: NOTIFICATION_SNOOZE_MIN }),
+          },
+        ],
+        tag: `${TAG_PREFIX}${r.id}`,
+        openTool: `reminder/${r.id}`,
+      })
+      shown.set(r.id, { kind: 'notification', id })
     } catch (err) {
       core.logger.error('reminders: notification failed', err)
     }
@@ -177,11 +250,12 @@ export function register(core: CoreContext): void {
       if (r.dueAt <= now) void fire(r.id, true)
       else arm(r)
     }
+    syncStatus()
   }
 
   const ready = load()
 
-  core.notifications.onAction((e: NotificationEvent) => {
+  function onAction(e: NotificationEvent | IslandEvent): void {
     if (!e.tag?.startsWith(TAG_PREFIX)) return
     const id = e.tag.slice(TAG_PREFIX.length)
     if (e.action === SNOOZE_ACTION) {
@@ -192,7 +266,10 @@ export function register(core: CoreContext): void {
     } else if (e.clicked) {
       shown.delete(id)
     }
-  })
+  }
+
+  core.notifications.onAction(onAction)
+  core.island.onAction(onAction)
 
   function evalItem(text: string): ProviderItem[] {
     const now = Date.now()

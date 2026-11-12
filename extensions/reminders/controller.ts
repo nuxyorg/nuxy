@@ -517,14 +517,22 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     ]
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
-    const { edit, checked, listFocused } = this.state
+    const { edit, checked } = this.state
     const editing = edit !== null
     const count = this.rows.length
     const deleteCount = this.targets.length
     const listMode = () => !this.state.edit
-    const onRows = () => listMode() && (this.state.listFocused || this.state.checked.length > 0)
+    const onRows = () => listMode() && (this.listKeysActive || this.state.checked.length > 0)
 
     return [
       pairedKeyAction({
@@ -550,7 +558,7 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         key: ' ',
         label: t('actions.toggle'),
         hint: 'Space',
-        activeOn: () => listMode() && this.state.listFocused && this.selected !== null,
+        activeOn: () => listMode() && this.listKeysActive && this.selected !== null,
         handler: () => this.toggleCurrent(),
       },
       {
@@ -573,8 +581,10 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         trigger: 'hold',
         holdCancelToast: t('actions.deleteCancelled'),
         section: 'actions',
-        showInMenu: !editing && deleteCount > 0 && (listFocused || checked.length > 0),
+        showInMenu: !editing && deleteCount > 0,
         activeOn: () => onRows() && this.targets.length > 0,
+        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        menuActiveOn: () => listMode() && this.targets.length > 0,
         // Act on keyup, so a still-held Delete does not repeat into the next view.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.deleteTargets())

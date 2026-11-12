@@ -93,3 +93,4 @@ youtu
 ytdlp
 zfox
 znver
+digitone

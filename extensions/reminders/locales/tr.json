@@ -37,7 +37,12 @@
     "repeat": "tekrarlı",
     "snoozed": "ertelendi"
   },
-  "status": { "active": "Etkin", "done": "Bitti", "missed": "Kaçırıldı" },
+  "status": {
+    "active": "Etkin",
+    "done": "Bitti",
+    "missed": "Kaçırıldı",
+    "more": "+{count} tane daha"
+  },
   "detail": {
     "select": "Bir hatırlatıcı seçin",
     "properties": "Ayrıntılar",
@@ -104,5 +109,10 @@
       "one": "{count} hatırlatıcı temizlendi",
       "other": "{count} hatırlatıcı temizlendi"
     }
+  },
+  "island": {
+    "caption": "Hatırlatma",
+    "missed": "Kaçırıldı · zamanı: {time}",
+    "more": "+{count} tane daha"
   }
 }

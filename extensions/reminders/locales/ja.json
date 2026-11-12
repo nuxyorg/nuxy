@@ -34,7 +34,7 @@
     "repeat": "繰り返し",
     "snoozed": "スヌーズ"
   },
-  "status": { "active": "有効", "done": "完了", "missed": "見逃し" },
+  "status": { "active": "有効", "done": "完了", "missed": "見逃し", "more": "他 {count} 件" },
   "detail": {
     "select": "リマインダーを選択",
     "properties": "詳細",
@@ -98,5 +98,10 @@
     "deleted": { "other": "{count}件削除しました" },
     "snoozed": { "other": "{count}件スヌーズしました" },
     "cleared": { "other": "{count}件削除しました" }
+  },
+  "island": {
+    "caption": "リマインダー",
+    "missed": "見逃し · 予定 {time}",
+    "more": "他 {count} 件"
   }
 }
