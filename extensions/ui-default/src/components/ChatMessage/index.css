@@ -31,17 +31,17 @@
 }
 
 .nuxy-chat-message--user .nuxy-chat-message__bubble {
-  background: var(--surface-accent-subtle, rgba(120, 80, 255, 0.18));
-  color: var(--text-primary, rgba(255, 255, 255, 0.92));
+  background: var(--surface-accent-subtle);
+  color: var(--text-primary);
 }
 
 .nuxy-chat-message--assistant .nuxy-chat-message__bubble {
-  background: var(--surface-overlay, rgba(20, 20, 20, 0.65));
-  color: var(--text-primary, rgba(255, 255, 255, 0.92));
+  background: var(--surface-overlay);
+  color: var(--text-primary);
 }
 
 .nuxy-chat-message__role {
   font-size: var(--font-xs);
-  color: var(--text-muted, rgba(255, 255, 255, 0.4));
+  color: var(--text-muted);
   padding: 0 var(--space-1);
 }

@@ -16,7 +16,7 @@ export class NuxyConversionCardElement extends LitElement {
       font-weight: 600;
       letter-spacing: 0.07em;
       text-transform: uppercase;
-      color: var(--text-muted, rgba(255, 255, 255, 0.4));
+      color: var(--text-muted);
     }
 
     .nuxy-conversion-card__body {
@@ -24,7 +24,7 @@ export class NuxyConversionCardElement extends LitElement {
       align-items: center;
       border-radius: var(--radius-xl);
       overflow: hidden;
-      background: var(--surface-overlay, rgba(20, 20, 20, 0.65));
+      background: var(--surface-overlay);
       border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
       position: relative;
       min-height: calc(var(--space-6) * 2);
@@ -48,7 +48,7 @@ export class NuxyConversionCardElement extends LitElement {
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      color: var(--text-muted, rgba(255, 255, 255, 0.3));
+      color: var(--text-muted);
       font-size: var(--font-lg);
       pointer-events: none;
       z-index: 1;

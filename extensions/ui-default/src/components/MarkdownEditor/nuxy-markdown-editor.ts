@@ -38,7 +38,7 @@ export class NuxyMarkdownEditorElement extends LitElement {
       border: none;
       border-radius: var(--radius-sm);
       background: transparent;
-      color: var(--text-secondary, rgba(255, 255, 255, 0.55));
+      color: var(--text-secondary);
       font-size: var(--font-xs);
       font-family: inherit;
       font-weight: 600;
@@ -85,7 +85,7 @@ export class NuxyMarkdownEditorElement extends LitElement {
     }
 
     .nuxy-md-editor__textarea::placeholder {
-      color: var(--text-tertiary, rgba(255, 255, 255, 0.3));
+      color: var(--text-dim);
     }
   `
 

@@ -62,7 +62,7 @@ export class NuxyMediaPreviewElement extends LitElement {
       border-radius: var(--radius-sm);
       overflow: hidden;
       flex-shrink: 0;
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.04));
+      background: var(--surface-overlay);
     }
 
     :host([size='sm']) .nuxy-media-preview__thumbnail-container {
@@ -98,7 +98,7 @@ export class NuxyMediaPreviewElement extends LitElement {
       position: absolute;
       bottom: var(--space-1);
       right: var(--space-1);
-      background: var(--surface-overlay, rgba(0, 0, 0, 0.8));
+      background: var(--surface-overlay);
       color: var(--text-on-accent);
       padding: 0 var(--space-1);
       border-radius: var(--radius-xs);
@@ -117,8 +117,8 @@ export class NuxyMediaPreviewElement extends LitElement {
     }
 
     .nuxy-media-preview__title {
-      color: var(--text-normal);
-      font-weight: var(--font-semibold, bold);
+      color: var(--text-primary);
+      font-weight: var(--font-semibold);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

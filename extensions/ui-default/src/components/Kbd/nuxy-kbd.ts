@@ -43,7 +43,7 @@ export class NuxyKbdElement extends LitElement {
       height: calc(100% + 2px);
       pointer-events: none;
       overflow: visible;
-      color: var(--color-accent, var(--syntax-operator));
+      color: var(--color-accent);
     }
 
     .nuxy-kbd__hold-progress-track {

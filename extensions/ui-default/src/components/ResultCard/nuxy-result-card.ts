@@ -40,7 +40,7 @@ export class NuxyResultCardElement extends LitElement {
     .nuxy-result-card__main {
       display: flex;
       align-items: center;
-      gap: var(--space-3, 12px);
+      gap: var(--space-3);
       min-width: 0;
     }
 

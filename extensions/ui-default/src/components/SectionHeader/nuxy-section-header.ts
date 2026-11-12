@@ -30,12 +30,12 @@ export class NuxySectionHeaderElement extends LitElement {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--text-muted, rgba(255, 255, 255, 0.4));
+      color: var(--text-muted);
     }
 
     .nuxy-section-header__desc {
       font-size: 0.75rem;
-      color: var(--text-muted, rgba(255, 255, 255, 0.3));
+      color: var(--text-muted);
     }
   `
 

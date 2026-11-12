@@ -27,7 +27,7 @@ export class NuxyWizardSectionElement extends LitElement {
       margin: 0;
       font-size: var(--font-lg);
       font-weight: var(--font-semibold);
-      color: var(--text-primary, rgba(255, 255, 255, 0.92));
+      color: var(--text-primary);
       line-height: 1.2;
     }
   `

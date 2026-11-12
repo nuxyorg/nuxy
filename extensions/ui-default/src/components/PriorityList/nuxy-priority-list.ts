@@ -63,7 +63,7 @@ export class NuxyPriorityListElement extends LitElement {
       right: 0;
       top: 0;
       background-color: var(--syntax-comment);
-      border-radius: var(--radius-sm, 4px);
+      border-radius: var(--radius-sm);
       pointer-events: none;
       opacity: 0;
       will-change: transform, height;
@@ -82,8 +82,8 @@ export class NuxyPriorityListElement extends LitElement {
       align-items: center;
       gap: var(--space-2);
       padding: var(--space-1) var(--space-2);
-      border-radius: var(--radius-sm, 4px);
-      font-size: var(--font-sm, 0.875em);
+      border-radius: var(--radius-sm);
+      font-size: var(--font-sm);
       color: var(--syntax-variable);
       position: relative;
       z-index: 1;

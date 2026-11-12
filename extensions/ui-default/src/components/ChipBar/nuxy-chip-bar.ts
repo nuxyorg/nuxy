@@ -17,7 +17,7 @@ export class NuxyChipBarElement extends LitElement {
     }
 
     :host([chrome-active]) {
-      outline: 1px solid var(--border-default, rgba(255, 255, 255, 0.16));
+      outline: 1px solid var(--border-default);
       outline-offset: -1px;
       border-radius: var(--radius-sm);
     }
@@ -54,13 +54,13 @@ export class NuxyChipBarElement extends LitElement {
 
     .nuxy-chip-bar__chip:hover {
       color: var(--text-primary);
-      border-color: var(--border-default, rgba(255, 255, 255, 0.16));
+      border-color: var(--border-default);
     }
 
     .nuxy-chip-bar__chip--selected {
       color: var(--text-primary);
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.06));
-      border-color: var(--border-default, rgba(255, 255, 255, 0.16));
+      background: var(--surface-overlay);
+      border-color: var(--border-default);
     }
 
     .nuxy-chip-bar__chip--focused {

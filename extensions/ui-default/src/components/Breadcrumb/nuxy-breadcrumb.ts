@@ -22,7 +22,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     :host([chrome-active]) {
-      outline: 1px solid var(--border-default, rgba(255, 255, 255, 0.16));
+      outline: 1px solid var(--border-default);
       outline-offset: -1px;
       border-radius: var(--radius-sm);
     }

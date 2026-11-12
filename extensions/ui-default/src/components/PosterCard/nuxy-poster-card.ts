@@ -31,7 +31,7 @@ export class NuxyPosterCardElement extends LitElement {
       aspect-ratio: 2 / 3;
       border-radius: var(--radius-md);
       overflow: hidden;
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.04));
+      background: var(--surface-overlay);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -64,13 +64,13 @@ export class NuxyPosterCardElement extends LitElement {
       justify-content: center;
       padding: 2px;
       border-radius: var(--radius-sm);
-      background: var(--surface-overlay, rgba(0, 0, 0, 0.6));
-      color: var(--color-warning, var(--syntax-orange));
+      background: var(--surface-overlay);
+      color: var(--color-warning);
     }
 
     .title {
       font-size: var(--font-sm);
-      color: var(--text-normal);
+      color: var(--text-primary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

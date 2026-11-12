@@ -40,6 +40,9 @@
   --font-lg: 16px;
   --font-xl: 18px;
 
+  /* Icon box size (e.g. the wizard section header icon) */
+  --icon-md: 20px;
+
   /* Border radius */
   --radius-sm: 4px;
   --radius-md: 6px;

@@ -76,7 +76,7 @@ Layout/style-only custom element'ler lifecycle overhead taşıyor, custom elemen
 
 ### CSS
 
-- [ ] `nuxy-select-box.css`, `nuxy-button.css` gibi CSS'lerde hâlâ `var(--token, rgba(...))` fallback'leri var (primary token'lar `base.css`'te tanımlı olsa da fallback'ler temizlenmedi)
+- [x] `nuxy-select-box.css`, `nuxy-button.css` gibi CSS'lerde hâlâ `var(--token, rgba(...))` fallback'leri var (primary token'lar `base.css`'te tanımlı olsa da fallback'ler temizlenmedi) — 2026-11-13: `base.css` `:root`'ta her zaman tanımlı token'lar için 26 dosyada 71 ölü fallback kaldırıldı (hiç devreye girmiyorlardı, görsel değişiklik yok). `src/styles/token-fallbacks.test.ts` bunun geri gelmesini ve fallback'siz tanımsız token kullanımını engelliyor.
 - [x] `unsafeHTML` SVG → `<nuxy-icon>` / inline template'e taşındı, `unsafeHTML` kullanımı kalmadı
 
 ---
@@ -118,6 +118,8 @@ src/electron/extensions/
 ## CSS Token Sistemi
 
 53 adet tanımsız CSS token var — `var(--token, fallback)` şeklinde kullanılıyor ama token tanımlı değil. Tema değişince fallback devreye giriyor.
+
+> **2026-11-13 yeniden ölçüm:** `extensions/` altında `var()` ile kullanılan 102 token'dan 11'i hiçbir yerde (base.css, theme.json, bileşen içi bildirim) tanımlı değil ve hepsi fallback'li, kasıtlı kancalar: `--gradient-1…4` (tema gradient renkleri), `--nuxy-command-palette-list-max-height`, `--nuxy-list-item-uniform-height`, `--nuxy-shimmer-base` / `--nuxy-shimmer-highlight`. Fallback'siz tanımsız token kalmadı: `--text-normal` → `--text-primary`, `--text-tertiary` → `--text-dim`, `--icon-md` (20px) base.css'e eklendi.
 
 **Öncelikli tokenlar:**
 

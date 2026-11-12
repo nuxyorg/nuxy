@@ -21,7 +21,7 @@ export class NuxyPropertiesPanelElement extends LitElement {
   static styles = css`
     :host {
       display: block;
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.05));
+      background: var(--surface-overlay);
       border-radius: var(--radius-lg);
       padding: var(--space-3) var(--space-4);
       font-size: var(--font-sm);
@@ -48,7 +48,7 @@ export class NuxyPropertiesPanelElement extends LitElement {
     }
 
     .nuxy-properties-panel__value {
-      color: var(--text-primary, rgba(255, 255, 255, 0.85));
+      color: var(--text-primary);
       min-width: 0;
       overflow-wrap: anywhere;
       display: -webkit-box;

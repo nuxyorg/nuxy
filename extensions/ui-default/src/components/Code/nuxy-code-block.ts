@@ -50,20 +50,20 @@ export class NuxyCodeBlockElement extends LitElement {
 
     /* Syntax highlight token colors */
     .nuxy-hl-keyword {
-      color: var(--syntax-keyword, #c792ea);
+      color: var(--syntax-keyword);
     }
     .nuxy-hl-string {
-      color: var(--syntax-string, #c3e88d);
+      color: var(--syntax-string);
     }
     .nuxy-hl-comment {
-      color: var(--syntax-comment, #546e7a);
+      color: var(--syntax-comment);
       font-style: italic;
     }
     .nuxy-hl-number {
-      color: var(--syntax-number, #f78c6c);
+      color: var(--syntax-number);
     }
     .nuxy-hl-operator {
-      color: var(--syntax-operator, #89ddff);
+      color: var(--syntax-operator);
     }
   `
 

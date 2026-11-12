@@ -115,7 +115,7 @@ export class NuxyMarkdownTextElement extends LitElement {
       border-left: 3px solid rgba(255, 255, 255, 0.15);
       border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
       background: rgba(255, 255, 255, 0.03);
-      color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+      color: var(--text-secondary);
       font-style: italic;
     }
 
@@ -126,7 +126,7 @@ export class NuxyMarkdownTextElement extends LitElement {
       border-radius: var(--radius-sm);
       background: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      color: var(--syntax-function, #a78bfa);
+      color: var(--syntax-function);
       word-break: break-word;
     }
 
@@ -137,7 +137,7 @@ export class NuxyMarkdownTextElement extends LitElement {
 
     em {
       font-style: italic;
-      color: var(--text-secondary, rgba(255, 255, 255, 0.75));
+      color: var(--text-secondary);
     }
 
     .nuxy-md-link {
