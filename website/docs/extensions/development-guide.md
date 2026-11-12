@@ -79,7 +79,7 @@ Nyaa does **not** use a separate `nuxy-tool-nyaa.ts` — the element lives in `f
 - Extensions live strictly inside their own folder. No file may reference paths outside it.
 - Relative imports within the extension folder are allowed. The protocol server transpiles each `.ts` file on demand via `nuxy-ext://`.
 - Permitted subfolders: `utils/`, `tests/`, `dist/`, `types/`, `locales/`. No `styles/`, `components/`, or `hooks/` directories — styling uses theme tokens; UI uses `window.UI`.
-- `*-dom.ts` and `h()` rendering are **removed** — use Lit `html\`\``templates in the element (or`frontend.ts`).
+- `*-dom.ts` and `h()` rendering are **removed** — use Lit ``html`…` ``templates in the element (or`frontend.ts`).
 - `tests/` holds all test files for the extension: backend unit tests, frontend element tests, and the e2e spec. Do not scatter test files at the extension root.
 - `dist/` holds build artifacts (e.g. compiled `frontend.js` for extensions with their own build step). Add `dist/` to `.gitignore` for bundled extensions.
 - `types/` replaces the single `types.ts` when an extension has many type modules. It must export everything through `types/index.ts` so consumers always import from `./types/index.ts` (or `./types.ts` for simple extensions — both are valid).
@@ -617,7 +617,7 @@ export class NuxyToolMyExtensionElement extends LitElement implements NuxyToolEl
 }
 ```
 
-No JSX, no `window.React`. `LitElement` with `html\`\``template literals is the standard approach for UI construction. The legacy`h()`helper from`extensions/ce-utils.ts` is deprecated and scheduled for removal.
+No JSX, no `window.React`. `LitElement` with ``html`…` ``template literals is the standard approach for UI construction. The legacy`h()`helper from`extensions/ce-utils.ts` is deprecated and scheduled for removal.
 
 Relative imports from `utils/` work via `nuxy-ext://` resolution — the protocol server transpiles each `.ts` file on demand.
 
@@ -662,7 +662,7 @@ All actions must be accessible via keyboard. Clickable elements are only permitt
 - **NEVER** use `onClick` for primary list navigation — use `useListNavigation` from `window.UI`.
 - **NEVER** add `onClick` that has no corresponding keyboard shortcut.
 
-The examples below are shown conceptually — use `h()` or LitElement `html\`\`` in practice:
+The examples below are shown conceptually — use `h()` or LitElement ``html`…` `` in practice:
 
 ```
 // WRONG — only mouse-clickable
@@ -922,16 +922,16 @@ if (el && smoothScrollIntoViewIfNeeded) {
 
 ### 5.13 No imperative DOM manipulation
 
-Extension UI must be **declarative**. All visible structure belongs in Lit `html\`\``templates (or real`<slot>` projection). Do not build or patch the DOM imperatively in tool elements, ui-default components, or controllers that own UI.
+Extension UI must be **declarative**. All visible structure belongs in Lit ``html`…` ``templates (or real`<slot>` projection). Do not build or patch the DOM imperatively in tool elements, ui-default components, or controllers that own UI.
 
 **Banned in extension source** (enforced by ESLint `no-restricted-syntax` on `extensions/**/*.ts`):
 
-| Pattern                                                                                 | Why                                                             |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `.innerHTML =`, `.outerHTML =`, `insertAdjacentHTML()`                                  | Bypasses Lit diffing; XSS risk; breaks focus and a11y           |
-| `document.createElement`, `document.body.appendChild`                                   | Imperative trees; use `html\`\``and`<nuxy-portal>` for overlays |
-| `replaceChildren`, `this.appendChild`, `removeChild`, `insertBefore` on component hosts | Fights Lit's renderer; use `requestUpdate()` + `render()`       |
-| `querySelector` / `querySelectorAll` on `this`, `document`, or shadow roots for refs    | Fragile; use `@query`, `ref()`, or template bindings            |
+| Pattern                                                                                 | Why                                                               |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `.innerHTML =`, `.outerHTML =`, `insertAdjacentHTML()`                                  | Bypasses Lit diffing; XSS risk; breaks focus and a11y             |
+| `document.createElement`, `document.body.appendChild`                                   | Imperative trees; use ``html`…` ``and`<nuxy-portal>` for overlays |
+| `replaceChildren`, `this.appendChild`, `removeChild`, `insertBefore` on component hosts | Fights Lit's renderer; use `requestUpdate()` + `render()`         |
+| `querySelector` / `querySelectorAll` on `this`, `document`, or shadow roots for refs    | Fragile; use `@query`, `ref()`, or template bindings              |
 
 ```typescript
 // WRONG — imperative icon injection
@@ -956,7 +956,7 @@ const input = this.querySelector('input') as HTMLInputElement
 
 **Use instead:**
 
-- Lit `html\`\``, `repeat()`, `map()`, and named/default `<slot>` elements
+- Lit ``html`…` ``, `repeat()`, `map()`, and named/default `<slot>` elements
 - `@query` / `ref()` for element references after render
 - `<nuxy-portal>` for modals, dropdowns, and other body-mounted layers
 - Shared ui-default utilities: `focus-trap.ts`, `mirror-attrs.ts`, `parse-options.ts`
@@ -1246,7 +1246,7 @@ export class MyController {
 
 Extensions are covered by `extensions/tsconfig.json`. The config:
 
-- Uses `"jsx": "preserve"` (`.tsx` files are valid but JSX is not used — all DOM is built with `h()` or Lit `html\`\``)
+- Uses `"jsx": "preserve"` (`.tsx` files are valid but JSX is not used — all DOM is built with `h()` or Lit ``html`…` ``)
 - Enables `"experimentalDecorators": true` for Lit `@customElement`, `@state()`, etc.
 - Resolves `@nuxy/extension-sdk`, `@nuxy/core`, `@nuxy/ui` from the workspace packages
 - Does **not** emit files — transpilation is done at runtime by the protocol server

@@ -7,7 +7,7 @@ title: DOM Manipulation Rules
 Nuxy extension UI is built with **LitElement** and light DOM. Structure, updates, and refs must stay inside Lit's declarative pipeline — not imperative browser DOM APIs.
 
 ::: tip Summary
-If you are rendering it, put it in `html\`\``. If you need a ref, use `@query`or`ref()`. If it mounts on `document.body`, use `<nuxy-portal>`.
+If you are rendering it, put it in ``html`…` ``. If you need a ref, use `@query` or `ref()`. If it mounts on `document.body`, use `<nuxy-portal>`.
 :::
 
 ## Why this matters
@@ -25,13 +25,13 @@ The vanilla `HTMLElement` + `replaceChildren()` pattern is **legacy**. New and m
 
 These are **not allowed** in extension component source (`nuxy-tool-*.ts`, `nuxy-*.ts`, controllers that build UI):
 
-| API / pattern                                          | Use instead                                 |
-| ------------------------------------------------------ | ------------------------------------------- |
-| `.innerHTML =`, `.outerHTML =`, `insertAdjacentHTML()` | `html\`\``templates,`<nuxy-icon>`, `<slot>` |
-| `document.createElement()`                             | `html\`\`` templates                        |
-| `document.body.appendChild()`                          | `<nuxy-portal>` for overlays                |
-| `replaceChildren()`, `this.appendChild()` on hosts     | `render()` + `requestUpdate()`              |
-| `querySelector` / `querySelectorAll` for refs          | `@query`, `ref()`, or template bindings     |
+| API / pattern                                          | Use instead                                     |
+| ------------------------------------------------------ | ----------------------------------------------- |
+| `.innerHTML =`, `.outerHTML =`, `insertAdjacentHTML()` | ``html`…` `` templates, `<nuxy-icon>`, `<slot>` |
+| `document.createElement()`                             | ``html`…` `` templates                          |
+| `document.body.appendChild()`                          | `<nuxy-portal>` for overlays                    |
+| `replaceChildren()`, `this.appendChild()` on hosts     | `render()` + `requestUpdate()`                  |
+| `querySelector` / `querySelectorAll` for refs          | `@query`, `ref()`, or template bindings         |
 
 ```typescript
 // ❌ Imperative
@@ -138,6 +138,6 @@ Playwright specs and unit tests **may** use `querySelector`, `appendChild`, and 
 ## Related docs
 
 - [Development Guide §5.13](/extensions/development-guide#513-no-imperative-dom-manipulation) — normative ruleset
-- [Lit Migration Guide](../../../rules/LIT_MIGRATION_GUIDE.md) — migrating off `replaceChildren()`
+- [Lit Migration Guide](https://github.com/nuxyorg/nuxy/blob/main/rules/LIT_MIGRATION_GUIDE.md) — migrating off `replaceChildren()`
 - [Extension Linter](/extensions/linting) — planned score penalties + ESLint today
 - [Lit Renderer](/design/lit-renderer) — tool host and composition boundaries

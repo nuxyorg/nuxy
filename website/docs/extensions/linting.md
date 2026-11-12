@@ -19,12 +19,12 @@ For `extensions/**/*.ts` (excluding tests and allowlisted files), ESLint emits *
 
 | Rule                                 | Message                             |
 | ------------------------------------ | ----------------------------------- |
-| `.innerHTML =`                       | Use Lit `html\`\``and`<slot>`       |
+| `.innerHTML =`                       | Use Lit ``html`…` ``and`<slot>`     |
 | `.outerHTML =`                       | Use Lit templates                   |
 | `document.createElement`             | Use Lit templates                   |
 | `document.body.appendChild`          | Use `<nuxy-portal>`                 |
 | `insertAdjacentHTML`                 | Use Lit templates                   |
-| `replaceChildren`                    | Return `html\`\``from`render()`     |
+| `replaceChildren`                    | Return ``html`…` ``from`render()`   |
 | `querySelector` / `querySelectorAll` | Use `@query`, `ref()`, or templates |
 | `this.appendChild`                   | Use Lit templates                   |
 
