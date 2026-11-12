@@ -146,7 +146,7 @@ export class NuxyToolOllamaElement extends LitElement implements NuxyToolElement
                       ${thumbs.map((src) => html`<img src=${src} alt="" style=${THUMB_STYLE} />`)}
                     </div>`
                   : nothing}<nuxy-chat-message
-                  role=${msg.role}
+                  sender=${msg.role}
                   content=${msg.content}
                   model=${msg.model ?? ''}
                   ?loading=${isStreaming}

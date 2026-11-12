@@ -18,12 +18,12 @@ export class NuxyChatMessageElement extends LitElement {
       max-width: 80%;
     }
 
-    :host([role='user']) {
+    :host([sender='user']) {
       align-self: flex-end;
       align-items: flex-end;
     }
 
-    :host([role='assistant']) {
+    :host([sender='assistant']) {
       align-self: flex-start;
       align-items: flex-start;
     }
@@ -36,12 +36,12 @@ export class NuxyChatMessageElement extends LitElement {
       word-break: break-word;
     }
 
-    :host([role='user']) .nuxy-chat-message__bubble {
+    :host([sender='user']) .nuxy-chat-message__bubble {
       background: var(--surface-accent-subtle, rgba(120, 80, 255, 0.18));
       color: var(--text-primary, rgba(255, 255, 255, 0.92));
     }
 
-    :host([role='assistant']) .nuxy-chat-message__bubble {
+    :host([sender='assistant']) .nuxy-chat-message__bubble {
       background: var(--surface-overlay, rgba(20, 20, 20, 0.65));
       color: var(--text-primary, rgba(255, 255, 255, 0.92));
     }
@@ -60,7 +60,8 @@ export class NuxyChatMessageElement extends LitElement {
   `
 
   @property({ type: String, reflect: true })
-  declare role: string
+  /** Who wrote the message: 'user' | 'assistant'. Not an ARIA role. */
+  declare sender: string
   @property({ type: String })
   declare content: string
   @property({ type: Boolean })
@@ -69,18 +70,18 @@ export class NuxyChatMessageElement extends LitElement {
   declare model: string
 
   render(): TemplateResult {
-    const isThinking = this.role === 'assistant' && this.loading && !this.content
+    const isThinking = this.sender === 'assistant' && this.loading && !this.content
     return html`
       <div class="nuxy-chat-message__bubble">
         ${isThinking
           ? html`<nuxy-spinner size="sm"></nuxy-spinner>`
-          : this.role === 'assistant'
+          : this.sender === 'assistant'
             ? html`<nuxy-markdown-text content=${this.content}></nuxy-markdown-text>`
             : this.content}
       </div>
       <div class="nuxy-chat-message__footer">
         <div class="nuxy-chat-message__role">
-          ${ROLE_LABELS[this.role] ?? this.role}${this.model ? ` · ${this.model}` : ''}
+          ${ROLE_LABELS[this.sender] ?? this.sender}${this.model ? ` · ${this.model}` : ''}
         </div>
         <slot name="actions"></slot>
       </div>

@@ -168,6 +168,9 @@ describe('nuxy-tool-ollama messages', () => {
     expect(count(markup, '<nuxy-kbd')).toBe(4) // ⌃ C, ⌃ R
     expect(markup).toContain('<nuxy-shortcut-hint')
     expect(markup).not.toContain('nuxy-icon-button')
+    // The message sender is not an ARIA role.
+    expect(markup).toContain('sender=')
+    expect(markup).not.toMatch(/<nuxy-chat-message[^>]*\srole=/)
     // The chips sit after the last message, not the first one.
     expect(markup.lastIndexOf('slot="actions"')).toBeGreaterThan(
       markup.lastIndexOf('<nuxy-chat-message')
