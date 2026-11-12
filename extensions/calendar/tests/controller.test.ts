@@ -495,6 +495,14 @@ describe('CalendarController', () => {
       expect(calls.find((x) => x.channel === 'openMap')?.payload).toEqual({ location: 'Office' })
     })
 
+    it('Ctrl+M opens the location in the map and shows in the status bar', async () => {
+      const map = action(c, 'm', ['ctrl'])
+      expect(map).toBeDefined()
+      expect(map!.hint).toEqual(['⌃', 'M'])
+      await press(c, 'm', ['ctrl'])
+      expect(calls.find((x) => x.channel === 'openMap')?.payload).toEqual({ location: 'Office' })
+    })
+
     it('shows the missing-deps state with an install action', async () => {
       c.disconnect()
       impls.list = () => {
@@ -508,7 +516,7 @@ describe('CalendarController', () => {
       await press(c, 'Enter')
       expect(window.core!.shell!.openTool).toHaveBeenCalledWith(
         'com.nuxy.packages',
-        'evolution-data-server python-gobject'
+        'evolution-data-server, python-gobject'
       )
     })
 

@@ -80,6 +80,11 @@ export function canSelectAll(s: KeyState): boolean {
   return inList(s) && s.view === 'agenda' && s.rowCount > 0 && (s.listFocused || s.checkedCount > 0)
 }
 
+/** Ctrl+K "Select all": like Ctrl+A, but the palette does not need list focus. */
+export function canSelectAllFromMenu(s: KeyState): boolean {
+  return inList(s) && s.view === 'agenda' && s.rowCount > 0
+}
+
 export function canClearSelection(s: KeyState): boolean {
   return inList(s) && s.checkedCount > 0
 }
@@ -88,6 +93,11 @@ export function canDelete(s: KeyState): boolean {
   if (!inList(s) || s.deletableCount === 0) return false
   if (s.view === 'agenda') return s.listFocused || s.checkedCount > 0
   return s.dayFocus
+}
+
+/** Ctrl+K "Delete": acts on the visibly selected event(s); no list/day focus needed. */
+export function canDeleteFromMenu(s: KeyState): boolean {
+  return inList(s) && s.deletableCount > 0
 }
 
 export function formFieldKind(s: KeyState): ReturnType<typeof fieldKind> | null {

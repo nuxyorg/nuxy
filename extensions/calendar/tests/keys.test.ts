@@ -5,12 +5,14 @@ import {
   canClearSelection,
   canCycleOption,
   canDelete,
+  canDeleteFromMenu,
   canEditCurrent,
   canEnterDay,
   canLeaveDay,
   canNavigateGrid,
   canNavigateRows,
   canSelectAll,
+  canSelectAllFromMenu,
   canToggleField,
   canToggleRow,
   type KeyState,
@@ -51,6 +53,17 @@ describe('agenda keys', () => {
     expect(canDelete(s({ listFocused: true }))).toBe(true)
     expect(canDelete(s({ checkedCount: 2 }))).toBe(true)
     expect(canDelete(s({ listFocused: true, deletableCount: 0 }))).toBe(false)
+  })
+
+  it('Ctrl+K acts on the visible selection without list focus (keys still need it)', () => {
+    expect(canDelete(s())).toBe(false)
+    expect(canDeleteFromMenu(s())).toBe(true)
+    expect(canDeleteFromMenu(s({ deletableCount: 0 }))).toBe(false)
+    expect(canDeleteFromMenu(s({ mode: 'form' }))).toBe(false)
+    expect(canSelectAll(s())).toBe(false)
+    expect(canSelectAllFromMenu(s())).toBe(true)
+    expect(canSelectAllFromMenu(s({ rowCount: 0 }))).toBe(false)
+    expect(canSelectAllFromMenu(s({ view: 'month' }))).toBe(false)
   })
 
   it('Ctrl+A works when focused or already selecting; Esc clears a selection', () => {

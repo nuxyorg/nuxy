@@ -57,12 +57,14 @@ import {
   canClearSelection,
   canCycleOption,
   canDelete,
+  canDeleteFromMenu,
   canEditCurrent,
   canEnterDay,
   canLeaveDay,
   canNavigateGrid,
   canNavigateRows,
   canSelectAll,
+  canSelectAllFromMenu,
   canToggleField,
   canToggleRow,
   type CalendarMode,
@@ -926,9 +928,13 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     if (this.current?.location) {
       menus.push({
         id: 'calendar-map',
+        key: 'm',
+        modifiers: ['ctrl'],
         label: t('actions.openMap'),
+        hint: ['⌃', 'M'],
         section: 'actions',
         showInMenu: true,
+        activeOn: () => this.mode === 'list' && !this.state.form && !this.state.confirm,
         handler: () => this.openMap(),
       })
     }
@@ -1129,6 +1135,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         section: 'actions',
         showInMenu: this.view === 'agenda' && this.rows.length > 0 && this.mode === 'list',
         activeOn: () => canSelectAll(ks()),
+        // Ctrl+K acts on the visible selection; only the key needs list focus.
+        menuActiveOn: () => canSelectAllFromMenu(ks()),
         handler: () => this.toggleAll(),
       },
       {
@@ -1143,6 +1151,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         section: 'actions',
         showInMenu: deleteCount > 0 && this.mode === 'list',
         activeOn: () => canDelete(ks()),
+        // Ctrl+K acts on the visible selection; only the key needs list focus.
+        menuActiveOn: () => canDeleteFromMenu(ks()),
         // Act on keyup: a still-held Delete would auto-repeat into what comes next.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.requestDelete())
