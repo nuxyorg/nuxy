@@ -83,3 +83,5 @@ bun.lock
 LOCAL_APPDATA_FONTCONFIG_CACHE/
 
 *.nuxyext
+# GNOME extension compiled schemas (packaging/gnome/install.sh)
+packaging/gnome/**/gschemas.compiled

@@ -21,6 +21,7 @@ import { platformId, getNowPlaying } from '../media/index.js'
 import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { cleanupAttachments } from '../attachments/store.js'
+import { handleIslandSocketCommand } from '../island/service.js'
 
 // Linux: disable Vulkan (breaks on Wayland). Do not force X11 or disable GPU by default —
 // both break transparent windows on Wayland desktops.
@@ -191,6 +192,8 @@ if (!gotTheLock) {
     const server = net.createServer((socket) => {
       socket.on('data', (data) => {
         const cmd = data.toString().trim()
+        // Island anchor traffic (GNOME extension) is frequent and needs no main window.
+        if (handleIslandSocketCommand(cmd)) return
         log.info(`Received socket command: ${cmd}`)
 
         const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]

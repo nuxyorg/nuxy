@@ -42,6 +42,9 @@ vi.mock('@nuxyorg/core', () => ({
     REGISTRY_GET_CALLABLE_TOOLS: 'registry:getCallableTools',
     NOTIFICATION_SHOW: 'notifications:show',
     NOTIFICATION_CLOSE: 'notifications:close',
+    ISLAND_SHOW: 'island:show',
+    ISLAND_DISMISS: 'island:dismiss',
+    ISLAND_SET_STATUS: 'island:setStatus',
   },
   kernelLogger: {
     child: vi.fn(() => ({
@@ -94,7 +97,14 @@ vi.mock('../notifications/notifier.js', () => ({
   ),
 }))
 
+vi.mock('../island/service.js', () => ({
+  showIsland: vi.fn(() => ({ id: 'i-1', available: true })),
+  dismissIsland: vi.fn(),
+  setIslandStatus: vi.fn(),
+}))
+
 import { handleHostCall } from './host-handlers.js'
+import { showIsland, dismissIsland, setIslandStatus } from '../island/service.js'
 import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
 import { assertHostPermission } from '../config/permissions.js'
@@ -592,5 +602,53 @@ describe('handleHostCall', () => {
   it('NOTIFICATION_CLOSE: rejects a payload without id', async () => {
     const result = await handleHostCall('com.nuxy.test', 'notifications:close', {})
     expect(result.error).toMatch(/NOTIFICATION_CLOSE/)
+  })
+
+  // ---------------------------------------------------------------------------
+  // ISLAND
+  // ---------------------------------------------------------------------------
+
+  it('ISLAND_SHOW: validates and shows for the calling extension', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'island:show', {
+      title: 'Tea',
+      priority: 'high',
+    })
+    expect(result).toEqual({ result: { id: 'i-1', available: true } })
+    expect(showIsland).toHaveBeenCalledWith(
+      'com.nuxy.test',
+      expect.objectContaining({ title: 'Tea', priority: 'high', duration: 6000 })
+    )
+  })
+
+  it('ISLAND_SHOW: returns the validation error for a bad payload', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'island:show', { body: 'x' })
+    expect(result.error).toMatch(/ISLAND_SHOW/)
+    expect(showIsland).not.toHaveBeenCalled()
+  })
+
+  it('ISLAND_DISMISS: dismisses by id scoped to the caller', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'island:dismiss', { id: 'i-1' })
+    expect(result).toEqual({ result: true })
+    expect(dismissIsland).toHaveBeenCalledWith('com.nuxy.test', 'i-1')
+  })
+
+  it('ISLAND_SET_STATUS: sets or clears the caller status', async () => {
+    expect(
+      await handleHostCall('com.nuxy.test', 'island:setStatus', { title: 'Next', endsAt: 5 })
+    ).toEqual({ result: true })
+    expect(setIslandStatus).toHaveBeenCalledWith(
+      'com.nuxy.test',
+      expect.objectContaining({ title: 'Next', endsAt: 5 })
+    )
+    await handleHostCall('com.nuxy.test', 'island:setStatus', null)
+    expect(setIslandStatus).toHaveBeenLastCalledWith('com.nuxy.test', null)
+    expect((await handleHostCall('com.nuxy.test', 'island:setStatus', {})).error).toMatch(
+      /ISLAND_SET_STATUS/
+    )
+  })
+
+  it('ISLAND_DISMISS: rejects a payload without id', async () => {
+    const result = await handleHostCall('com.nuxy.test', 'island:dismiss', {})
+    expect(result.error).toMatch(/ISLAND_DISMISS/)
   })
 })

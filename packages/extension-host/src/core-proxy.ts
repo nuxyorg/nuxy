@@ -14,6 +14,8 @@ import type {
   ExtensionManifest,
   NotificationEvent,
   NotificationShowResult,
+  IslandEvent,
+  IslandShowResult,
 } from '@nuxyorg/core'
 import {
   HostChannel,
@@ -42,6 +44,7 @@ export function createCoreProxy(
   initI18n: () => Promise<void>
   getSyncPayload: () => ExtensionRuntimeMeta
   dispatchNotificationEvent: (event: NotificationEvent) => void
+  dispatchIslandEvent: (event: IslandEvent) => void
 } {
   const privateIpcChannels: string[] = []
   const publicIpcChannels: string[] = []
@@ -131,6 +134,18 @@ export function createCoreProxy(
     }
   }
 
+  const islandListeners = new Set<(event: IslandEvent) => void>()
+
+  function dispatchIslandEvent(event: IslandEvent): void {
+    for (const listener of [...islandListeners]) {
+      try {
+        listener(event)
+      } catch (err) {
+        logger.error('island: onAction listener threw', err)
+      }
+    }
+  }
+
   function dbPath(name: string): string {
     return path.join(dataDir, `${name}.db`)
   }
@@ -205,6 +220,27 @@ export function createCoreProxy(
         notificationListeners.add(listener)
         return () => {
           notificationListeners.delete(listener)
+        }
+      },
+    },
+    island: {
+      show: (options) => {
+        checkPermission('island', 'core.island.show')
+        return callHost(HostChannel.ISLAND_SHOW, options) as Promise<IslandShowResult>
+      },
+      dismiss: (id: string) => {
+        checkPermission('island', 'core.island.dismiss')
+        return callHost(HostChannel.ISLAND_DISMISS, { id }) as Promise<void>
+      },
+      setStatus: (status) => {
+        checkPermission('island', 'core.island.setStatus')
+        return callHost(HostChannel.ISLAND_SET_STATUS, status) as Promise<void>
+      },
+      onAction: (listener) => {
+        checkPermission('island', 'core.island.onAction')
+        islandListeners.add(listener)
+        return () => {
+          islandListeners.delete(listener)
         }
       },
     },
@@ -311,6 +347,7 @@ export function createCoreProxy(
     core,
     initI18n,
     dispatchNotificationEvent,
+    dispatchIslandEvent,
     getSyncPayload: (): ExtensionRuntimeMeta => ({
       ipcChannels: [...privateIpcChannels, ...publicIpcChannels],
       privateIpcChannels: [...privateIpcChannels],

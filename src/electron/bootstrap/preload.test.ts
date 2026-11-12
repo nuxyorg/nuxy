@@ -85,6 +85,20 @@ describe('contextBridge.exposeInMainWorld', () => {
 // Note: we do NOT call mockClear() inside these tests so that the bootstrap
 // invoke call (getPreloads) remains in mock.calls for section C assertions.
 
+describe('nuxyIsland bridge', () => {
+  it('exposes the island page bridge as "nuxyIsland"', () => {
+    const call = mockExposeInMainWorld.mock.calls.find((c: any[]) => c[0] === 'nuxyIsland')
+    expect(call).toBeDefined()
+    expect(Object.keys(call![1]).sort()).toEqual([
+      'closed',
+      'dismiss',
+      'interact',
+      'onState',
+      'ready',
+    ])
+  })
+})
+
 describe('core.ipc.invoke', () => {
   it('calls ipcRenderer.invoke("ext:invoke", extId, channel, payload)', () => {
     const { ipc } = getExposedCore()

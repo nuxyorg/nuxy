@@ -1,0 +1,10 @@
+.nuxy-island-dot {
+  width: 8px;
+  height: 8px;
+  background-color: #f9672b;
+}
+
+.nuxy-island-button:hover .nuxy-island-dot {
+  background-color: #ff8b5a;
+  box-shadow: 0 0 0 2px rgba(249, 103, 43, 0.35);
+}

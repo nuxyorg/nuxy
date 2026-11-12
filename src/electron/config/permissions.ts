@@ -14,6 +14,10 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
 
   [HostChannel.NOTIFICATION_SHOW]: 'notifications',
   [HostChannel.NOTIFICATION_CLOSE]: 'notifications',
+
+  [HostChannel.ISLAND_SHOW]: 'island',
+  [HostChannel.ISLAND_DISMISS]: 'island',
+  [HostChannel.ISLAND_SET_STATUS]: 'island',
 }
 
 /** Default when manifest omits permissions (backward compatible). */

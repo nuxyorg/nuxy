@@ -152,6 +152,12 @@ export function createMockCore(overrides?: any): {
     db: { open: vi.fn(), path: vi.fn((name: string) => `/home/user/.nxy/data/test/${name}.db`) },
     shell: { open: vi.fn(), exec: vi.fn(), spawn: vi.fn() },
     media: { getNowPlaying: vi.fn() },
+    island: {
+      show: vi.fn().mockResolvedValue({ id: 'island-1', available: false }),
+      dismiss: vi.fn().mockResolvedValue(undefined),
+      setStatus: vi.fn().mockResolvedValue(undefined),
+      onAction: vi.fn(() => () => {}),
+    },
     extensions: { invoke: vi.fn() },
     logger: {
       silly: vi.fn(),

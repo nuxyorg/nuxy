@@ -10,6 +10,7 @@ export default defineConfig({
       '../extensions/**/*.test.js',
       '../extensions/**/*.test.ts',
       '../packages/**/*.test.ts',
+      '../packaging/**/*.test.js',
     ],
     exclude: ['**/node_modules/**', '**/dist/**', '../**/node_modules/**'],
   },

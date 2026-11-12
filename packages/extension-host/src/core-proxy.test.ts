@@ -274,4 +274,39 @@ describe('createCoreProxy', () => {
       expect(logger.error).toHaveBeenCalled()
     })
   })
+
+  describe('island', () => {
+    it('throws without the "island" permission', () => {
+      const { core } = build([])
+      expect(() => core.island.show({ title: 'x' })).toThrow(/Permission Denied/)
+      expect(() => core.island.dismiss('i1')).toThrow(/Permission Denied/)
+      expect(() => core.island.setStatus(null)).toThrow(/Permission Denied/)
+      expect(() => core.island.onAction(() => {})).toThrow(/Permission Denied/)
+    })
+
+    it('show / dismiss delegate to the island host channels', async () => {
+      callHost.mockResolvedValueOnce({ id: 'i1', available: true })
+      const { core } = build(['island'])
+      const opts = { title: 'Tea', priority: 'high' as const }
+      await expect(core.island.show(opts)).resolves.toEqual({ id: 'i1', available: true })
+      expect(callHost).toHaveBeenCalledWith('island:show', opts)
+      await core.island.dismiss('i1')
+      expect(callHost).toHaveBeenCalledWith('island:dismiss', { id: 'i1' })
+      await core.island.setStatus({ title: 'Next' })
+      expect(callHost).toHaveBeenCalledWith('island:setStatus', { title: 'Next' })
+      await core.island.setStatus(null)
+      expect(callHost).toHaveBeenLastCalledWith('island:setStatus', null)
+    })
+
+    it('dispatchIslandEvent fans out to onAction listeners until unsubscribed', () => {
+      const proxy = build(['island'])
+      const a = vi.fn()
+      const off = proxy.core.island.onAction(a)
+      proxy.dispatchIslandEvent({ id: 'i1', action: 'snooze' })
+      expect(a).toHaveBeenCalledWith({ id: 'i1', action: 'snooze' })
+      off()
+      proxy.dispatchIslandEvent({ id: 'i1', clicked: true })
+      expect(a).toHaveBeenCalledTimes(1)
+    })
+  })
 })

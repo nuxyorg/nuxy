@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.nuxy-island" path="/org/gnome/shell/extensions/nuxy-island/">
+    <key name="panel-box" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'right'</default>
+      <summary>Panel section the dot lives in</summary>
+    </key>
+    <key name="panel-position" type="i">
+      <range min="-1" max="50"/>
+      <default>0</default>
+      <summary>Position inside the panel section (0 = first, -1 = last)</summary>
+    </key>
+    <key name="dot-radius" type="i">
+      <range min="0" max="4"/>
+      <default>1</default>
+      <summary>Corner radius of the dot in px (0 = square, 4 = round)</summary>
+    </key>
+    <key name="socket-path" type="s">
+      <default>''</default>
+      <summary>Nuxy control socket (empty = $TMPDIR/nuxy.sock)</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -4,6 +4,7 @@ import { DEEPLINK_OPEN_CHANNEL, DEEPLINK_DISPATCH_CHANNEL } from '@nuxyorg/core'
 import { createCompositionBridge } from './composition-bridge.js'
 import { createShellBridge } from './shell-bridge.js'
 import { createEventsBridge } from './events-bridge.js'
+import { createIslandBridge } from './island-bridge.js'
 
 contextBridge.exposeInMainWorld('core', {
   ipc: {
@@ -98,3 +99,7 @@ ipcRenderer
   .finally(() => {
     ipcRenderer.send('window:preloads-loaded')
   })
+
+// Island window page bridge (`src/electron/island/page.ts`). The main process
+// only accepts these messages from the island window's webContents.
+contextBridge.exposeInMainWorld('nuxyIsland', createIslandBridge(ipcRenderer))

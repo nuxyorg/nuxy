@@ -1,0 +1,9 @@
+{
+  "uuid": "nuxy-island@nuxyorg",
+  "name": "Nuxy Island",
+  "description": "A tiny orange dot on the panel that Nuxy's dynamic island grows out of. Put it anywhere on the panel; reminders, countdowns and other Nuxy activities open right there. Respects fullscreen.",
+  "version": 1,
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.nuxy-island",
+  "url": "https://github.com/nuxyorg/nuxy"
+}

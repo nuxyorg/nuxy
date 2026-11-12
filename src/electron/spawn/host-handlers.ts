@@ -16,6 +16,8 @@ import {
   closeNotification,
   validateNotificationOptions,
 } from '../notifications/notifier.js'
+import { showIsland, dismissIsland, setIslandStatus } from '../island/service.js'
+import { validateIslandOptions, validateIslandStatus } from '../island/validate.js'
 
 const log = kernelLogger.child('HostHandlers')
 
@@ -207,6 +209,28 @@ export async function handleHostCall(
           return { error: 'NOTIFICATION_CLOSE: payload must be { id: string }' }
         }
         closeNotification(extId, id)
+        return { result: true }
+      }
+
+      case HostChannel.ISLAND_SHOW: {
+        const opts = validateIslandOptions(payload)
+        if (typeof opts === 'string') return { error: opts }
+        return { result: showIsland(extId, opts) }
+      }
+
+      case HostChannel.ISLAND_DISMISS: {
+        const id = (payload as { id?: unknown } | null)?.id
+        if (typeof id !== 'string') {
+          return { error: 'ISLAND_DISMISS: payload must be { id: string }' }
+        }
+        dismissIsland(extId, id)
+        return { result: true }
+      }
+
+      case HostChannel.ISLAND_SET_STATUS: {
+        const status = validateIslandStatus(payload)
+        if (typeof status === 'string') return { error: status }
+        setIslandStatus(extId, status)
         return { result: true }
       }
 

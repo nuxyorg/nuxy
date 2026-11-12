@@ -32,6 +32,7 @@ export const ALLOWED_PERMISSIONS = new Set([
   'clipboard',
   'network',
   'notifications',
+  'island',
   'media',
   'shell',
   'db',

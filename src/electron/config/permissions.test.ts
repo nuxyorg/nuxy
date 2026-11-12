@@ -55,4 +55,16 @@ describe('assertHostPermission', () => {
     expect(assertHostPermission(ok, HostChannel.NOTIFICATION_SHOW)).toBeNull()
     expect(assertHostPermission(ok, HostChannel.NOTIFICATION_CLOSE)).toBeNull()
   })
+
+  it('gates island channels on the "island" permission', () => {
+    expect(assertHostPermission(base, HostChannel.ISLAND_SHOW)?.code).toBe('PERMISSION_DENIED')
+    expect(assertHostPermission(base, HostChannel.ISLAND_DISMISS)?.code).toBe('PERMISSION_DENIED')
+    const ok = { ...base, permissions: ['island' as const] }
+    expect(assertHostPermission(ok, HostChannel.ISLAND_SHOW)).toBeNull()
+    expect(assertHostPermission(ok, HostChannel.ISLAND_DISMISS)).toBeNull()
+    expect(assertHostPermission(base, HostChannel.ISLAND_SET_STATUS)?.code).toBe(
+      'PERMISSION_DENIED'
+    )
+    expect(assertHostPermission(ok, HostChannel.ISLAND_SET_STATUS)).toBeNull()
+  })
 })
