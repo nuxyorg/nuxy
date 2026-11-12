@@ -3,7 +3,7 @@
 User-facing documentation lives in **`website/docs/`**.
 
 ```bash
-pnpm docs:dev    # http://localhost:5173/
+pnpm docs:dev    # http://localhost:6893/
 pnpm docs:build  # production build
 ```
 

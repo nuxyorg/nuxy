@@ -25,6 +25,8 @@ const extensionsReady = process.env.NUXY_EXTENSIONS_READY === '1'
 export default defineConfig({
   logLevel: 'warn',
   clearScreen: false,
+  // N-U-X-Y on a phone keypad (T9); keeps clear of Vite's default 5173.
+  server: { port: 6899 },
   resolve: {
     alias: workspaceAliases,
   },
