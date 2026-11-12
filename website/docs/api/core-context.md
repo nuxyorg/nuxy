@@ -67,6 +67,16 @@ core.shell.spawn(cmd, args) // spawn a long-running process, returning a handle
 
 Requires `shell` permission.
 
+## Notifications & island
+
+```ts
+await core.notifications.show({ title, body, actions, tag, openTool, sound })
+await core.island.show({ title, body, priority, duration, actions, tag, openTool, sound })
+await core.island.setStatus({ title, endsAt }) // dot-click overview row
+```
+
+Require the `notifications` and `island` permissions. See [Notifications](/api/notifications) and [Island](/api/island).
+
 ## Media
 
 ```ts

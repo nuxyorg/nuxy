@@ -112,6 +112,8 @@ export default withMermaid(
               { text: 'IPC', link: '/api/ipc' },
               { text: 'Storage', link: '/api/storage' },
               { text: 'Clipboard', link: '/api/clipboard' },
+              { text: 'Notifications', link: '/api/notifications' },
+              { text: 'Island', link: '/api/island' },
               { text: 'Window', link: '/api/window' },
             ],
           },

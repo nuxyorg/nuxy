@@ -46,18 +46,19 @@ A `helper` extension must **not** call `core.registry.registerTool`. Helpers are
 
 Declare every `core.*` API you use. Undeclared calls are rejected at runtime with `PERMISSION_DENIED`.
 
-| Value            | Gates access to                                                    |
-| ---------------- | ------------------------------------------------------------------ |
-| `storage`        | `core.storage.*` — sandboxed JSON files under `~/.nuxy/data/<id>/` |
-| `clipboard`      | `core.clipboard.*` — OS clipboard read/write/image                 |
-| `media`          | `core.media.*` — now-playing metadata                              |
-| `network`        | Outbound HTTP/fetch requests                                       |
-| `notifications`  | System desktop notifications                                       |
-| `fs`             | `core.fs.*` — general filesystem operations                        |
-| `db`             | `core.db.*` — SQLite database access                               |
-| `shell`          | `core.shell.*` — run external binaries or open URLs                |
-| `settings.read`  | Read another extension's `ext-settings.json`                       |
-| `settings.write` | Write another extension's `ext-settings.json`                      |
+| Value            | Gates access to                                                            |
+| ---------------- | -------------------------------------------------------------------------- |
+| `storage`        | `core.storage.*` — sandboxed JSON files under `~/.nuxy/data/<id>/`         |
+| `clipboard`      | `core.clipboard.*` — OS clipboard read/write/image                         |
+| `media`          | `core.media.*` — now-playing metadata                                      |
+| `network`        | Outbound HTTP/fetch requests                                               |
+| `notifications`  | `core.notifications.*` — desktop notifications ([API](/api/notifications)) |
+| `island`         | `core.island.*` — dynamic island on the GNOME panel ([API](/api/island))   |
+| `fs`             | `core.fs.*` — general filesystem operations                                |
+| `db`             | `core.db.*` — SQLite database access                                       |
+| `shell`          | `core.shell.*` — run external binaries or open URLs                        |
+| `settings.read`  | Read another extension's `ext-settings.json`                               |
+| `settings.write` | Write another extension's `ext-settings.json`                              |
 
 Example:
 
@@ -177,14 +178,16 @@ Each entry in `supported` must have a corresponding file at `locales/<code>.json
 
 When `entry.settings` is declared, the Settings extension reads the schema and renders a UI automatically. Available field types:
 
-| Type       | Description                                    |
-| ---------- | ---------------------------------------------- |
-| `text`     | Free-text string input                         |
-| `select`   | Dropdown from a static `options` list          |
-| `toggle`   | Boolean on/off switch                          |
-| `location` | Folder picker (resolves `~` to home directory) |
-| `color`    | Color picker                                   |
-| `list`     | Multi-value string list                        |
+| Type                | Description                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `text`              | Free-text string input                                                                   |
+| `select`            | Dropdown from a static `options` list                                                    |
+| `toggle`            | Boolean on/off switch                                                                    |
+| `location`          | Folder picker (resolves `~` to home directory)                                           |
+| `color`             | Color picker                                                                             |
+| `list`              | Multi-value string list                                                                  |
+| `password`          | Free-text string input, masked                                                           |
+| `extension-toggles` | One on/off switch per installed extension whose manifest sets `manifestFlag` (see below) |
 
 ```json
 {
@@ -215,6 +218,24 @@ When `entry.settings` is declared, the Settings extension reads the schema and r
       "default": true
     }
   ]
+}
+```
+
+### Per-extension switches (`extension-toggles`)
+
+An `extension-toggles` field lists every installed, enabled extension whose manifest sets `manifestFlag` to `true`, one switch each (labelled `<field label> › <extension name>`). The stored value is the **list of extension ids turned off**, so an extension installed later starts on. Add `orderKey` to make the list reorderable: Shift+↑↓ on a row moves it, and the order (extension ids) is saved under that key. Extensions missing from the saved order follow in their installed order. The field's `description` is shown under the first row.
+
+The shell's "Glance shows" setting lists every extension with `providerGlance: true`:
+
+```json
+{
+  "key": "glanceHidden",
+  "label": "Glance shows",
+  "type": "extension-toggles",
+  "manifestFlag": "providerGlance",
+  "orderKey": "glanceOrder",
+  "default": [],
+  "showIf": { "key": "homeGlance", "equals": true }
 }
 ```
 

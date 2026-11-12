@@ -13,13 +13,15 @@ Nuxy exposes two API surfaces for extension authors:
 
 ## Backend
 
-| API                                                          | Page                             |
-| ------------------------------------------------------------ | -------------------------------- |
-| CoreContext (clipboard, fs, storage, db, shell, media, i18n) | [CoreContext](/api/core-context) |
-| Tool / provider / orchestrator registration                  | [Registry](/api/registry)        |
-| Handler registration and cross-extension invoke              | [IPC](/api/ipc)                  |
-| Sandboxed JSON storage                                       | [Storage](/api/storage)          |
-| OS clipboard read/write                                      | [Clipboard](/api/clipboard)      |
+| API                                                          | Page                                |
+| ------------------------------------------------------------ | ----------------------------------- |
+| CoreContext (clipboard, fs, storage, db, shell, media, i18n) | [CoreContext](/api/core-context)    |
+| Tool / provider / orchestrator registration                  | [Registry](/api/registry)           |
+| Handler registration and cross-extension invoke              | [IPC](/api/ipc)                     |
+| Sandboxed JSON storage                                       | [Storage](/api/storage)             |
+| OS clipboard read/write                                      | [Clipboard](/api/clipboard)         |
+| Desktop notifications (buttons, tags, sounds)                | [Notifications](/api/notifications) |
+| Dynamic island on the GNOME panel                            | [Island](/api/island)               |
 
 ## Renderer
 

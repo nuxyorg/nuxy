@@ -34,15 +34,17 @@ These APIs are passed into `register(core)` inside an isolated worker thread. Ex
 
 ### Implemented
 
-| Access                     | API                                 | What it allows                                                 | Kernel channel / notes                                     |
-| -------------------------- | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Clipboard (read)**       | `core.clipboard.readText()`         | Read the OS clipboard as plain text                            | `clipboard:readText` → Electron `clipboard.readText()`     |
-| **Clipboard (write)**      | `core.clipboard.writeText(text)`    | Write plain text to the OS clipboard                           | `clipboard:writeText`                                      |
-| **Scoped storage (read)**  | `core.storage.read(file)`           | Read a JSON file under `~/.nuxy/data/<extension-id>/`          | `storage:read`; path traversal blocked (`storage-path.ts`) |
-| **Scoped storage (write)** | `core.storage.write(file, data)`    | Write JSON in the same chroot                                  | `storage:write`                                            |
-| **Custom IPC (backend)**   | `core.ipc.handle(channel, handler)` | Register channels the extension frontend (or shell) can invoke | Handled in worker; forwarded via `ext:invoke`              |
-| **Now playing (read)**     | `core.media.getNowPlaying()`        | Title, artist, album, playing state, source, artwork URL       | `media:getNowPlaying` → platform backend (Linux: MPRIS)    |
-| **Logging**                | `core.logger.silly/info/warn/error` | Scoped logs for the extension worker                           | Worker-local; respects `LOG_LEVEL`                         |
+| Access                     | API                                           | What it allows                                                 | Kernel channel / notes                                                   |
+| -------------------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Clipboard (read)**       | `core.clipboard.readText()`                   | Read the OS clipboard as plain text                            | `clipboard:readText` → Electron `clipboard.readText()`                   |
+| **Clipboard (write)**      | `core.clipboard.writeText(text)`              | Write plain text to the OS clipboard                           | `clipboard:writeText`                                                    |
+| **Scoped storage (read)**  | `core.storage.read(file)`                     | Read a JSON file under `~/.nuxy/data/<extension-id>/`          | `storage:read`; path traversal blocked (`storage-path.ts`)               |
+| **Scoped storage (write)** | `core.storage.write(file, data)`              | Write JSON in the same chroot                                  | `storage:write`                                                          |
+| **Custom IPC (backend)**   | `core.ipc.handle(channel, handler)`           | Register channels the extension frontend (or shell) can invoke | Handled in worker; forwarded via `ext:invoke`                            |
+| **Now playing (read)**     | `core.media.getNowPlaying()`                  | Title, artist, album, playing state, source, artwork URL       | `media:getNowPlaying` → platform backend (Linux: MPRIS)                  |
+| **Logging**                | `core.logger.silly/info/warn/error`           | Scoped logs for the extension worker                           | Worker-local; respects `LOG_LEVEL`                                       |
+| **Desktop notifications**  | `core.notifications.show/close/onAction`      | Notifications with buttons, replace tags, optional sound       | `notification:*`; `notifications` permission ([API](/api/notifications)) |
+| **Dynamic island**         | `core.island.show/dismiss/setStatus/onAction` | Panel-anchored activities and an overview status row           | `island:*`; `island` permission ([API](/api/island))                     |
 
 ### Implemented (registry sync)
 
@@ -57,19 +59,17 @@ These APIs are passed into `register(core)` inside an isolated worker thread. Ex
 
 | Access                    | API                                    | Intended use                                                                |
 | ------------------------- | -------------------------------------- | --------------------------------------------------------------------------- |
-| **OS notifications**      | `core.notify(title, body)`             | Desktop notifications                                                       |
 | **IPC push to UI**        | `core.ipc.broadcast(channel, payload)` | Push events to extension frontend without polling (stub logs warning today) |
 | **Callable tool listing** | `core.registry.getCallableTools()`     | List tools the extension may invoke when `caller: true`                     |
 
 ### Planned host privileges (not implemented)
 
-| Permission / access       | Intended API (proposal)                  | What it should allow                                                |
-| ------------------------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| **`network`**             | TBD (proxied fetch / allowlisted hosts)  | HTTP(S) from backend without raw sockets in worker                  |
-| **`media` (consent)**     | `core.media.getNowPlaying()`             | Manifest gate + user consent (API implemented; enforcement planned) |
-| **`notifications`**       | `core.notify` + manifest `notifications` | Same as notify API, gated by permission                             |
-| **`shell` / `commands`**  | TBD                                      | Run allowlisted shell commands (high risk; strict sandbox)          |
-| **`clipboard` (consent)** | Same `core.clipboard`                    | User prompt before read/write (see [Security](/design/security))    |
+| Permission / access       | Intended API (proposal)                 | What it should allow                                                |
+| ------------------------- | --------------------------------------- | ------------------------------------------------------------------- |
+| **`network`**             | TBD (proxied fetch / allowlisted hosts) | HTTP(S) from backend without raw sockets in worker                  |
+| **`media` (consent)**     | `core.media.getNowPlaying()`            | Manifest gate + user consent (API implemented; enforcement planned) |
+| **`shell` / `commands`**  | TBD                                     | Run allowlisted shell commands (high risk; strict sandbox)          |
+| **`clipboard` (consent)** | Same `core.clipboard`                   | User prompt before read/write (see [Security](/design/security))    |
 
 > **Note:** `core.clipboard` is part of `CoreContext` in `@nuxy/core`. The worker proxy in `@nuxy/extension-host` is built from that type so the API cannot drift.
 
@@ -150,6 +150,7 @@ Extensions should declare host privileges they need. The kernel will eventually 
 | `media`         | Medium     | Read now-playing metadata only (no arbitrary audio capture)      |
 | `network`       | Medium     | Proxied HTTP with host allowlist                                 |
 | `notifications` | Low        | OS notification surface                                          |
+| `island`        | Low        | Panel-anchored island activities and status row                  |
 
 ---
 

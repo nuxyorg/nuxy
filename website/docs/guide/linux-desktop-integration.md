@@ -176,6 +176,28 @@ runs a shell command on keypress:
 Equivalently, from the terminal with `gsettings`/`dconf`, but the GUI panel above is
 simpler for a single binding.
 
+### Dynamic island (panel dot)
+
+Extensions such as Reminders can show short activities on a small **island** that springs out of a dot on the GNOME top panel (see the [Island API](/api/island)). The dot comes from a GNOME Shell extension shipped in the repository, `nuxy-island@nuxyorg` (GNOME 46–51):
+
+```bash
+packaging/gnome/install.sh          # copy into ~/.local/share/gnome-shell/extensions
+packaging/gnome/install.sh --link   # symlink instead, for development
+```
+
+On Wayland, GNOME Shell only discovers new extensions at login: log out and back in once, then enable it with `gnome-extensions enable nuxy-island@nuxyorg` if the script could not. Without the extension, Nuxy falls back to normal desktop notifications.
+
+Settings (the first three are in `gnome-extensions prefs nuxy-island@nuxyorg`; `socket-path` only through `gsettings`/`dconf`):
+
+| Setting          | Default | Meaning                                                    |
+| ---------------- | ------- | ---------------------------------------------------------- |
+| `panel-box`      | `right` | Panel section the dot lives in (`left`, `center`, `right`) |
+| `panel-position` | `0`     | Position inside that section (0 = first, -1 = last)        |
+| `dot-radius`     | `1`     | Corner radius in px (0 = square, 4 = round)                |
+| `socket-path`    | (empty) | Nuxy control socket (empty = `$TMPDIR/nuxy.sock`)          |
+
+Clicking the dot while nothing is open shows an overview (upcoming reminders and other extension status rows, or a clock). Clicking anywhere else closes the island. Nothing is shown while the dot's monitor is fullscreen.
+
 ### Tray icon
 
 Nuxy does not create a system tray icon (no `Tray` usage in the Electron main
