@@ -496,10 +496,19 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
     return this.parsed.planner ? t('actions.copyPlanner') : t('actions.copy')
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
-    const { checked, listFocused } = this.state
+    const { checked } = this.state
+    const listFocused = this.listKeysActive
     const removeCount = this.removeTargets.length
     const savedCount = this.rows.filter((r) => r.kind === 'saved').length
     return [
@@ -544,6 +553,8 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         section: 'actions',
         showInMenu: savedCount > 0,
         activeOn: () => (listFocused || checked.length > 0) && savedCount > 0,
+        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        menuActiveOn: () => savedCount > 0,
         handler: () => this.toggleAll(),
       },
       {
@@ -558,6 +569,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         section: 'actions',
         showInMenu: removeCount > 0,
         activeOn: () => (listFocused || checked.length > 0) && this.removeTargets.length > 0,
+        menuActiveOn: () => this.removeTargets.length > 0,
         // Remove only once Delete is released, so the auto-repeat can't hit the next row.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.removeSelected())

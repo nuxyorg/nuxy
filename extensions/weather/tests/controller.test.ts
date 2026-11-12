@@ -23,7 +23,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
 import {
   WeatherController,
@@ -226,6 +226,36 @@ describe('WeatherController', () => {
     expect(menu(c, 'weather-move-down')).toBeUndefined()
     await press(c, 'ArrowUp', ['ctrl'])
     expect(names()).toEqual(['saved:Istanbul', 'saved:Tokyo'])
+  })
+
+  it('Ctrl+K acts on the visibly selected row before the list is focused', () => {
+    expect(c.state.listFocused).toBe(false)
+    expect(c.selected?.kind).toBe('saved') // first row shows as selected
+    const ids = computeMenuActions(c.getKeyActions()).map((a) => a.id)
+    expect(ids).toContain('weather-remove')
+    expect(ids).toContain('weather-select-all')
+    // With text in the omnibar, the Delete key still needs list focus (typing is safe).
+    c.store.setState({ query: 'ist' })
+    expect(action(c, 'Delete')).toBeUndefined()
+  })
+
+  it('refreshes the shell actions once the saved locations load', async () => {
+    const refresh = vi.mocked(window.core!.shell!.refreshShellActions)
+    refresh.mockClear()
+    await c.loadState()
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it('Space / Delete act on the visibly selected row while the omnibar is empty', () => {
+    expect(c.state.listFocused).toBe(false)
+    expect(c.state.query).toBe('')
+    expect(action(c, ' ')).toBeDefined()
+    expect(action(c, 'Delete')).toBeDefined()
+    expect(action(c, 'a', ['ctrl'])).toBeDefined()
+    // Typing hands the keys back to the omnibar.
+    c.store.setState({ query: 'x' })
+    expect(action(c, ' ')).toBeUndefined()
+    expect(action(c, 'Delete')).toBeUndefined()
   })
 
   it('hold Delete removes on keyup', async () => {

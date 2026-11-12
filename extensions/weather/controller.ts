@@ -467,10 +467,19 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
     return row && this.isDefault(row.loc) ? t('actions.isDefault') : t('actions.setDefault')
   }
 
+  /**
+   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
+   * focus, or while the omnibar is empty: there is no typed text to edit then.
+   */
+  private get listKeysActive(): boolean {
+    return this.state.listFocused || this.state.query.trim() === ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
-    const { checked, listFocused } = this.state
+    const { checked } = this.state
+    const listFocused = this.listKeysActive
     const removeCount = this.removeTargets.length
     const onSaved = () => this.selected?.kind === 'saved'
     return [
@@ -514,6 +523,8 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         section: 'actions',
         showInMenu: this.savedCount > 0,
         activeOn: () => (listFocused || checked.length > 0) && this.savedCount > 0,
+        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        menuActiveOn: () => this.savedCount > 0,
         handler: () => this.toggleAll(),
       },
       {
@@ -528,6 +539,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         section: 'actions',
         showInMenu: removeCount > 0,
         activeOn: () => (listFocused || checked.length > 0) && this.removeTargets.length > 0,
+        menuActiveOn: () => this.removeTargets.length > 0,
         // Act on keyup, so a still-held Delete does not repeat into the next view.
         handler: () => {
           void waitForKeyRelease('Delete', KEY_RELEASE_TIMEOUT_MS).then(() => this.removeSelected())

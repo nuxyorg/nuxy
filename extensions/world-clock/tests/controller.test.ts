@@ -22,7 +22,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
 import { WorldClockController, SEARCH_DEBOUNCE_MS, TICK_MS } from '../controller.ts'
 import type { ListResult, SavedCity, City } from '../types.ts'
@@ -233,6 +233,24 @@ describe('WorldClockController', () => {
     expect(c.state.checked).toEqual([])
   })
 
+  it('Ctrl+K acts on the visibly selected row before the list is focused', () => {
+    const ids = () => computeMenuActions(c.getKeyActions()).map((a) => a.id)
+    expect(ids()).toContain('world-clock-select-all')
+    c.store.setState({ selectedIndex: 1, listFocused: false }) // a saved city, not focused
+    expect(ids()).toContain('world-clock-remove')
+    c.store.setState({ query: 'tok' }) // typed text: the key needs list focus
+    expect(action(c, 'Delete')).toBeUndefined()
+  })
+
+  it('Space / Delete act on a visibly selected saved city while the omnibar is empty', () => {
+    c.store.setState({ selectedIndex: 1, listFocused: false })
+    expect(action(c, ' ')).toBeDefined()
+    expect(action(c, 'Delete')).toBeDefined()
+    c.store.setState({ query: 'x' })
+    expect(action(c, ' ')).toBeUndefined()
+    expect(action(c, 'Delete')).toBeUndefined()
+  })
+
   it('hold Delete removes on keyup only, never the local row', async () => {
     expect(action(c, 'Delete')).toBeUndefined() // local row selected, list not focused
     await press(c, 'ArrowDown')
@@ -282,5 +300,11 @@ describe('WorldClockController', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(c.state.error).toBeTruthy()
     expect(names()).toEqual(['Istanbul', 'Tokyo', 'New York'])
+  })
+})
+
+describe('GWEATHER_PACKAGES', () => {
+  it('is a comma-separated package list for the Package Manager', () => {
+    expect(GWEATHER_PACKAGES).toBe('libgweather-4, python-gobject')
   })
 })
