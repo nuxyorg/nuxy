@@ -22,8 +22,10 @@ function fmtDuration(sec: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-function formatDurationAttr(raw: string | null): string {
-  if (!raw) return ''
+function formatDurationAttr(value: string | number | null): string {
+  if (value === null || value === '') return ''
+  // The property may receive seconds as a number (e.g. yt-dlp metadata).
+  const raw = String(value)
   const n = Number(raw)
   if (Number.isFinite(n) && raw.trim() !== '' && !raw.includes(':')) return fmtDuration(n)
   return raw

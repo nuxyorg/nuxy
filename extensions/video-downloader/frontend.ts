@@ -142,7 +142,7 @@ export class NuxyToolVideoDownloaderElement extends LitElement implements NuxyTo
           .thumbnail=${metadata.thumbnail ?? ''}
           .title=${metadata.title}
           .uploader=${metadata.uploader ?? ''}
-          .duration=${metadata.duration ?? ''}
+          .duration=${metadata.duration != null ? String(metadata.duration) : ''}
           size="sm"
         ></nuxy-media-preview>
       </div>

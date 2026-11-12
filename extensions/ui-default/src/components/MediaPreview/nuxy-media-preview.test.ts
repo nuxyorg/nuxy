@@ -41,6 +41,28 @@ describe('nuxy-media-preview', () => {
     expect(el.shadowRoot?.querySelector('.nuxy-media-preview__title')?.textContent).toBe('Second')
   })
 
+  it('formats a numeric duration property (seconds) without throwing', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    render(
+      html`<nuxy-media-preview
+        thumbnail="https://example.com/t.jpg"
+        title="Video"
+        .duration=${125 as unknown as string}
+        size="sm"
+      ></nuxy-media-preview>`,
+      container
+    )
+    const el = container.querySelector('nuxy-media-preview') as NuxyMediaPreviewElement
+    mockResolve.mockResolvedValue('https://example.com/t.jpg')
+    await el.updateComplete
+    await vi.waitFor(() =>
+      expect(el.shadowRoot?.querySelector('.nuxy-media-preview__duration')?.textContent).toBe(
+        '2:05'
+      )
+    )
+  })
+
   it('renders img only after resolveImageUrl succeeds', async () => {
     mockResolve.mockResolvedValue('https://example.com/ok.jpg')
 
