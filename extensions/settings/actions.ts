@@ -127,6 +127,23 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     updateExtSetting(extId, fieldKey, [...current, value])
   }
 
+  /** Saves `memberIds` (current display order) with `memberId` moved by `delta`. */
+  const moveExtMember = (
+    extId: string,
+    orderKey: string,
+    memberIds: string[],
+    memberId: string,
+    delta: -1 | 1
+  ): boolean => {
+    const from = memberIds.indexOf(memberId)
+    const to = from + delta
+    if (from < 0 || to < 0 || to >= memberIds.length) return false
+    const order = [...memberIds]
+    ;[order[from], order[to]] = [order[to], order[from]]
+    updateExtSetting(extId, orderKey, order)
+    return true
+  }
+
   const removeListItem = (extId: string, fieldKey: string, itemValue: string): void => {
     const current = parseListFieldValue(ctx.getExtValues()[extId]?.[fieldKey])
     updateExtSetting(
@@ -168,7 +185,11 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     const isToggle = 'isExtToggle' in row && row.isExtToggle
     if (isLang) addLanguage(value as string)
     else if (isToggle) toggleExtension(row.extId, value as boolean)
-    else if (row.isExtension) updateExtSetting(row.extId, row.fieldKey, value)
+    else if ('isExtMemberToggle' in row && row.isExtMemberToggle) {
+      // The stored list holds the members turned off.
+      if (value) removeListItem(row.extId, row.fieldKey, row.memberId)
+      else addListItem(row.extId, row.fieldKey, row.memberId)
+    } else if (row.isExtension) updateExtSetting(row.extId, row.fieldKey, value)
     else updateSetting(row.key as keyof NuxySettings, value)
   }
 
@@ -190,6 +211,7 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     removeLanguage,
     updateExtSetting,
     addListItem,
+    moveExtMember,
     removeListItem,
     reorderPriorityList,
     toggleExtension,

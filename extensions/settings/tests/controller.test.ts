@@ -290,6 +290,139 @@ describe('SettingsController list fields', () => {
   })
 })
 
+describe('SettingsController extension-toggles rows', () => {
+  let ipcInvoke: ReturnType<typeof vi.fn>
+
+  beforeEach(async () => {
+    await hoisted
+    ;(document as any).documentElement = { style: { setProperty: vi.fn() } }
+    ;(document as any).body = { style: {} }
+    ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    ipcInvoke.mockReset()
+    ipcInvoke.mockImplementation(async (_extId: string, channel: string) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
+      }
+      if (channel === 'listSystemFonts') return { success: true, data: [] }
+      if (channel === 'listInstalledExtensions') {
+        return {
+          success: true,
+          data: [
+            {
+              id: 'com.nuxy.weather',
+              manifest: { name: 'Weather', type: 'provider', providerGlance: true },
+            },
+            {
+              id: 'com.nuxy.packages',
+              manifest: { name: 'Packages', type: 'tool', providerGlance: true },
+            },
+          ],
+        }
+      }
+      if (channel === 'getExtensionSettingsSchemas') {
+        return {
+          success: true,
+          data: [
+            {
+              extId: 'com.nuxy.shell',
+              name: 'Shell',
+              schema: {
+                fields: [
+                  {
+                    key: 'glanceHidden',
+                    label: 'Glance shows',
+                    type: 'extension-toggles',
+                    manifestFlag: 'providerGlance',
+                    orderKey: 'glanceOrder',
+                  },
+                ],
+              },
+            },
+          ],
+        }
+      }
+      return { success: true, data: undefined }
+    })
+    ;(window.core!.themes!.list as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [],
+    })
+    ;(window.core!.icons!.listPacks as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [],
+    })
+  })
+
+  it('turning a member off adds it to the hidden list; on removes it', async () => {
+    const controller = new SettingsController(() => {})
+    controller.connect()
+    for (let i = 0; i < 6; i++) await Promise.resolve()
+
+    const row = (controller as any).meta.allRows.find(
+      (r: any) => r.isExtMemberToggle && r.memberId === 'com.nuxy.weather'
+    )!
+    expect(row).toBeDefined()
+    expect(controller.getRowValue(row)).toBe(true)
+
+    controller.handleRowSelect(row, false)
+    await Promise.resolve()
+    expect(controller.state.extValues['com.nuxy.shell']?.glanceHidden).toEqual(['com.nuxy.weather'])
+    expect(ipcInvoke).toHaveBeenCalledWith(
+      'com.nuxy.settings',
+      'saveExtensionSettingValues',
+      { extId: 'com.nuxy.shell', values: { glanceHidden: ['com.nuxy.weather'] } },
+      { callerExtId: 'com.nuxy.settings' }
+    )
+    expect(controller.getRowValue(row)).toBe(false)
+
+    controller.handleRowSelect(row, true)
+    await Promise.resolve()
+    expect(controller.state.extValues['com.nuxy.shell']?.glanceHidden).toEqual([])
+
+    controller.disconnect()
+  })
+
+  it('Shift+↓ / Shift+↑ reorder the selected source and the selection follows it', async () => {
+    const controller = new SettingsController(() => {})
+    controller.connect()
+    for (let i = 0; i < 6; i++) await Promise.resolve()
+    const rows = () => (controller as any).meta.allRows as Array<{ memberId?: string }>
+    const weatherIdx = rows().findIndex((r) => r.memberId === 'com.nuxy.weather')
+    controller.store.setState({ focusedPanel: 'right', selectedRow: weatherIdx })
+
+    const shiftUp = () =>
+      findRegisteredAction((a) => a.key === 'ArrowUp' && (a.modifiers ?? []).join() === 'shift')
+    const shiftDown = () =>
+      findRegisteredAction((a) => a.key === 'ArrowDown' && (a.modifiers ?? []).join() === 'shift')
+    // Weather is first: moving up does nothing.
+    shiftUp()!.handler!()
+    await Promise.resolve()
+    expect(controller.state.extValues['com.nuxy.shell']?.glanceOrder).toBeUndefined()
+
+    shiftDown()!.handler!()
+    await Promise.resolve()
+    expect(controller.state.extValues['com.nuxy.shell']?.glanceOrder).toEqual([
+      'com.nuxy.packages',
+      'com.nuxy.weather',
+    ])
+    expect(ipcInvoke).toHaveBeenCalledWith(
+      'com.nuxy.settings',
+      'saveExtensionSettingValues',
+      {
+        extId: 'com.nuxy.shell',
+        values: { glanceOrder: ['com.nuxy.packages', 'com.nuxy.weather'] },
+      },
+      { callerExtId: 'com.nuxy.settings' }
+    )
+    expect(rows()[controller.state.selectedRow].memberId).toBe('com.nuxy.weather')
+    expect(
+      getKeyActionHints().some((a) => JSON.stringify(a.hint) === JSON.stringify(['⇧', '↑↓']))
+    ).toBe(true)
+
+    controller.disconnect()
+  })
+})
+
 describe('SettingsController priority-list rows', () => {
   let ipcInvoke: ReturnType<typeof vi.fn>
 

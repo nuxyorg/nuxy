@@ -293,7 +293,8 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
       <nuxy-list-item ?active=${isActive} @click=${() => this.controller?.onItemClick(globalIdx)}>
         <nuxy-list-item-body>
           <nuxy-list-item-text>${row.label}</nuxy-list-item-text>
-          ${row.isExtension && row.description
+          ${(row.isExtension || ('isExtMemberToggle' in row && row.isExtMemberToggle)) &&
+          row.description
             ? html`<span class="nuxy-settings-ext-description">${row.description}</span>`
             : nothing}
         </nuxy-list-item-body>

@@ -7,6 +7,7 @@ import type {
   ExtFieldDef,
   ExtSectionRow,
   ExtToggleRow,
+  ExtMemberToggleRow,
   ExtListAddRow,
   ExtListRemoveRow,
   LanguageRow,
@@ -117,12 +118,56 @@ export function computeSettingsMeta(params: ComputeSettingsMetaParams): Settings
     }),
   }))
 
-  const extSections = extSchemas.map((info: ExtSettingsInfo) => {
+  // The shell (bootstrap extension) is not like the others: list it first, then the
+  // rest in the kernel's order.
+  const isBootstrap = (extId: string) =>
+    installedExtensions.some((e) => e.id === extId && e.manifest.bootstrap === true)
+  const orderedSchemas = [
+    ...extSchemas.filter((info) => isBootstrap(info.extId)),
+    ...extSchemas.filter((info) => !isBootstrap(info.extId)),
+  ]
+
+  const extSections = orderedSchemas.map((info: ExtSettingsInfo) => {
     const resolvedRows: AnyRow[] = info.schema.fields.flatMap((field: ExtFieldDef): AnyRow[] => {
       if (field.showIf) {
         const controllingField = info.schema.fields.find((f) => f.key === field.showIf!.key)
         const currentValue = extValues[info.extId]?.[field.showIf.key] ?? controllingField?.default
         if (currentValue !== field.showIf.equals) return []
+      }
+
+      if (field.type === 'extension-toggles') {
+        const flag = field.manifestFlag
+        if (!flag) return []
+        const boolOptions = BOOL_OPTIONS.map((opt) => ({
+          ...opt,
+          label: t('bool.' + (opt.value ? 'yes' : 'no')),
+        }))
+        const members = installedExtensions.filter(
+          (ext) => !ext.disabled && ext.manifest[flag] === true
+        )
+        if (field.orderKey) {
+          // Saved order first; members missing from it keep their installed order after.
+          const order = parseListFieldValue(extValues[info.extId]?.[field.orderKey])
+          const rank = (id: string) => {
+            const i = order.indexOf(id)
+            return i < 0 ? order.length : i
+          }
+          members.sort((a, b) => rank(a.id) - rank(b.id))
+        }
+        return members.map(
+          (ext, i): ExtMemberToggleRow => ({
+            key: `${info.extId}:${field.key}:${ext.id}`,
+            label: `${field.label} › ${ext.manifest.name}`,
+            options: boolOptions,
+            isExtension: false as const,
+            isExtMemberToggle: true as const,
+            extId: info.extId,
+            fieldKey: field.key,
+            memberId: ext.id,
+            ...(field.orderKey ? { orderKey: field.orderKey } : {}),
+            ...(i === 0 && field.description ? { description: field.description } : {}),
+          })
+        )
       }
 
       if (field.type === 'list') {

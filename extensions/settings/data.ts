@@ -10,7 +10,7 @@ const OLLAMA_EXT_ID = 'com.nuxy.ollama'
 
 export interface InstalledExtension {
   id: string
-  manifest: { name: string; bootstrap?: boolean; type: string }
+  manifest: { name: string; bootstrap?: boolean; type: string; [key: string]: unknown }
   disabled?: boolean
 }
 

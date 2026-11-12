@@ -11,7 +11,13 @@ import {
   resolveDeeplinkSectionId,
   type SettingsMeta,
 } from './meta.ts'
-import type { AnyRow, NuxySettings, SelectOption, StateSnapshot } from './types.ts'
+import type {
+  AnyRow,
+  ExtMemberToggleRow,
+  NuxySettings,
+  SelectOption,
+  StateSnapshot,
+} from './types.ts'
 import { parseListFieldValue } from './utils/list-field.ts'
 import { getRowCurrentValue, getRowOptions, isBooleanRow } from './utils/settings-options.ts'
 
@@ -492,6 +498,20 @@ export class SettingsController extends BaseExtensionController<SettingsControll
       },
     ]
 
+    const memberRow = this.reorderableMemberRow()
+    if (memberRow && !inSubMode) {
+      list.push(
+        pairedKeyAction({
+          label: t('actions.reorderPriority'),
+          hint: ['⇧', '↑↓'],
+          modifiers: ['shift'],
+          allowRepeat: true,
+          negative: () => this.moveMember(-1),
+          positive: () => this.moveMember(1),
+        })
+      )
+    }
+
     if (this.state.activePriorityList !== null) {
       const row = this.getActivePriorityRow()
       list.push(
@@ -537,6 +557,33 @@ export class SettingsController extends BaseExtensionController<SettingsControll
     }
 
     return list
+  }
+
+  /** Selected `extension-toggles` member row of a reorderable field, or null. */
+  private reorderableMemberRow(): ExtMemberToggleRow | null {
+    const row = this.meta?.allRows[this.state.selectedRow]
+    if (!row || !('isExtMemberToggle' in row) || !row.isExtMemberToggle || !row.orderKey)
+      return null
+    return row
+  }
+
+  /** Shift+↑↓ on a member row: move it within its field, keeping it selected. */
+  private moveMember(delta: -1 | 1): void {
+    const row = this.reorderableMemberRow()
+    if (!row?.orderKey || !this.meta) return
+    const memberIds = this.meta.allRows
+      .filter(
+        (r): r is ExtMemberToggleRow =>
+          'isExtMemberToggle' in r &&
+          r.isExtMemberToggle &&
+          r.extId === row.extId &&
+          r.fieldKey === row.fieldKey
+      )
+      .map((r) => r.memberId)
+    const selected = this.state.selectedRow
+    if (this.actions?.moveExtMember(row.extId, row.orderKey, memberIds, row.memberId, delta)) {
+      this.store.setState({ selectedRow: selected + delta })
+    }
   }
 
   handleRowSelect(row: AnyRow, value: unknown): void {

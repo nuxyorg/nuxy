@@ -89,6 +89,16 @@ export interface ExtFieldDef {
   description?: string
   /** Only render this field when another field in the same schema currently equals this value. */
   showIf?: ExtFieldShowIf
+  /**
+   * `extension-toggles` only: list every installed extension whose manifest has this
+   * flag set to true, one on/off row each. The value is the list of ids turned off.
+   */
+  manifestFlag?: string
+  /**
+   * `extension-toggles` only: setting key that stores the members' order (ids).
+   * When set, Shift+↑↓ on a member row moves it.
+   */
+  orderKey?: string
 }
 
 export interface ExtSettingsInfo {
@@ -121,6 +131,24 @@ export interface ExtToggleRow {
   isExtension: false
   isExtToggle: true
   extId: string
+}
+
+/** One extension in an `extension-toggles` field: on unless `memberId` is in the list. */
+export interface ExtMemberToggleRow {
+  key: string
+  label: string
+  options: SelectOption[]
+  isExtension: false
+  isExtMemberToggle: true
+  /** Extension that owns the setting. */
+  extId: string
+  fieldKey: string
+  /** Extension this row turns on/off. */
+  memberId: string
+  /** Setting key holding the members' order; set when the field is reorderable. */
+  orderKey?: string
+  /** The field's description, carried by the first member row only. */
+  description?: string
 }
 
 export interface LanguageRemoveRow {
@@ -160,6 +188,7 @@ export type AnyRow =
   | LanguageRow
   | LanguageRemoveRow
   | ExtToggleRow
+  | ExtMemberToggleRow
   | ExtListAddRow
   | ExtListRemoveRow
 

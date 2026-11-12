@@ -10,6 +10,7 @@ import type {
   HoldMsPreset,
 } from '../types.ts'
 import { resolvePriorityListOrder } from './priority-list.ts'
+import { parseListFieldValue } from './list-field.ts'
 
 // ---------------------------------------------------------------------------
 // Static option arrays
@@ -228,6 +229,7 @@ export function buildFontOptions(systemFonts: string[]): SelectOption<string>[] 
  */
 export function isBooleanRow(row: AnyRow): boolean {
   if ('isExtToggle' in row && row.isExtToggle) return true
+  if ('isExtMemberToggle' in row && row.isExtMemberToggle) return true
   if (row.isExtension) return row.type === 'toggle'
   return row.options.length === 2 && row.options.every((o) => typeof o.value === 'boolean')
 }
@@ -263,6 +265,9 @@ export function getRowCurrentValue(
   if (isLanguageRow) return ''
   if (isExtToggleRow)
     return !(installedExtensions.find((e) => e.id === row.extId)?.disabled ?? false)
+  if ('isExtMemberToggle' in row && row.isExtMemberToggle) {
+    return !parseListFieldValue(extValues[row.extId]?.[row.fieldKey]).includes(row.memberId)
+  }
   if (row.isExtension && row.type === 'priority-list') {
     return resolvePriorityListOrder(extValues[row.extId]?.[row.fieldKey], row.default)
   }

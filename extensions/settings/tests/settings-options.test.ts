@@ -247,3 +247,32 @@ describe('ZOOM_OPTIONS', () => {
     expect(ZOOM_OPTIONS.some((o) => o.value === '100%')).toBe(true)
   })
 })
+
+describe('extension-toggles member rows', () => {
+  const row: AnyRow = {
+    key: 'com.nuxy.shell:glanceHidden:com.nuxy.weather',
+    label: 'Weather',
+    options: BOOL_OPTIONS,
+    isExtension: false,
+    isExtMemberToggle: true,
+    extId: 'com.nuxy.shell',
+    fieldKey: 'glanceHidden',
+    memberId: 'com.nuxy.weather',
+  }
+
+  it('is a boolean row', () => {
+    expect(isBooleanRow(row)).toBe(true)
+  })
+
+  it('is on unless the member is in the hidden list', () => {
+    expect(getRowCurrentValue(row, DEFAULT_SETTINGS, {}, [])).toBe(true)
+    expect(
+      getRowCurrentValue(
+        row,
+        DEFAULT_SETTINGS,
+        { 'com.nuxy.shell': { glanceHidden: ['com.nuxy.weather'] } },
+        []
+      )
+    ).toBe(false)
+  })
+})
