@@ -134,6 +134,59 @@ describe('KeyboardController', () => {
     omniInput.remove()
   })
 
+  describe('native clipboard keys in text fields', () => {
+    let input: HTMLInputElement
+    const press = (key: string) => {
+      const e = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      input.dispatchEvent(e)
+      return e
+    }
+
+    beforeEach(() => {
+      input = document.createElement('input')
+      input.className = 'nuxy-shell-omni-bar__input'
+      input.value = 'hello world'
+      document.body.appendChild(input)
+      input.focus()
+    })
+
+    afterEach(() => input.remove())
+
+    it.each(['c', 'x'])(
+      'lets Ctrl+%s copy/cut the selected text instead of a tool action',
+      (key) => {
+        const handler = vi.fn()
+        keyActions = [{ key, modifiers: ['ctrl'], label: 'tool', handler }]
+        input.setSelectionRange(0, 5)
+        const e = press(key)
+        expect(handler).not.toHaveBeenCalled()
+        expect(e.defaultPrevented).toBe(false)
+      }
+    )
+
+    it('runs the tool Ctrl+C action when nothing is selected', () => {
+      const handler = vi.fn()
+      keyActions = [{ key: 'c', modifiers: ['ctrl'], label: 'tool', handler }]
+      input.setSelectionRange(3, 3)
+      const e = press('c')
+      expect(handler).toHaveBeenCalledTimes(1)
+      expect(e.defaultPrevented).toBe(true)
+    })
+
+    it('still runs other Ctrl shortcuts with a selection', () => {
+      const handler = vi.fn()
+      keyActions = [{ key: 'r', modifiers: ['ctrl'], label: 'tool', handler }]
+      input.setSelectionRange(0, 5)
+      press('r')
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('shows holdCancelToast only when a hold is released before completion', () => {
     const toast = vi.fn()
     window.UI = { toast } as never

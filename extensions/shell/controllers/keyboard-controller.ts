@@ -1,7 +1,7 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { flattenShellActions } from '@nuxyorg/core'
 import type { HoldProgress } from '../types.ts'
-import { isWritingElement } from '../utils/keyboard.ts'
+import { hasTextSelection, isNativeClipboardKey, isWritingElement } from '../utils/keyboard.ts'
 
 export interface KeyboardControllerCallbacks {
   /** True when the command palette is currently open */
@@ -134,6 +134,8 @@ export class KeyboardController {
         const target = (e.composedPath?.()[0] || e.target) as HTMLElement
         const isInput = isWritingElement(target)
         const isOmniBar = target?.classList?.contains('nuxy-shell-omni-bar__input')
+        // Copy/cut of selected text stays native, even when a tool binds Ctrl+C / Ctrl+X.
+        if (isInput && isNativeClipboardKey(e) && hasTextSelection(target)) return
         const actions = flattenShellActions(window.core?.shell?.getShellActionsGetter()?.() ?? [])
         if (actions.length > 0) {
           const matched = actions.find((a) => {
