@@ -12,7 +12,13 @@
   },
   "error": {
     "loadFailed": "qBittorrentへの接続に失敗しました",
-    "loadFailedHint": "設定でWeb UIアドレス、ユーザー名、パスワードを確認してください。"
+    "loadFailedHint": "設定でWeb UIアドレス、ユーザー名、パスワードを確認してください。",
+    "misconfigured": "qBittorrentのWeb UIアドレスが設定されていません",
+    "misconfiguredHint": "設定でWeb UIアドレスを入力してください(Ctrl+.)。",
+    "authFailed": "qBittorrentがユーザー名またはパスワードを拒否しました",
+    "authFailedHint": "設定でユーザー名とパスワードを確認してください(Ctrl+.)。",
+    "unreachable": "qBittorrentに接続できません",
+    "unreachableHint": "qBittorrentが起動していてWeb UIが有効か確認し、設定でアドレスを確認してください(Ctrl+.)。"
   },
   "add": {
     "prompt": "トレントを追加",
@@ -37,7 +43,12 @@
     "missingFiles": "ファイルが見つかりません",
     "allocating": "割り当て中",
     "metaDL": "メタデータ取得中",
+    "forcedMetaDL": "メタデータ取得中(強制)",
     "moving": "移動中",
+    "checkingResumeData": "再開データを確認中",
+    "forcedDL": "強制ダウンロード中",
+    "forcedUP": "強制シード中",
+    "completed": "完了",
     "unknown": "不明"
   },
   "item": {

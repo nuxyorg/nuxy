@@ -16,7 +16,13 @@
   },
   "error": {
     "loadFailed": "Failed to connect to qBittorrent",
-    "loadFailedHint": "Check the Web UI address, username and password in Settings."
+    "loadFailedHint": "Check the Web UI address, username and password in Settings.",
+    "misconfigured": "qBittorrent Web UI address is not set",
+    "misconfiguredHint": "Set the Web UI address in Settings (Ctrl+.).",
+    "authFailed": "qBittorrent rejected the username or password",
+    "authFailedHint": "Check the username and password in Settings (Ctrl+.).",
+    "unreachable": "Can't reach qBittorrent",
+    "unreachableHint": "Make sure qBittorrent is running with the Web UI turned on, then check the address in Settings (Ctrl+.)."
   },
   "add": {
     "prompt": "Add torrent",
@@ -44,6 +50,7 @@
     "missingFiles": "Missing files",
     "allocating": "Allocating",
     "metaDL": "Fetching metadata",
+    "forcedMetaDL": "Fetching metadata (forced)",
     "moving": "Moving",
     "completed": "Completed",
     "unknown": "Unknown"

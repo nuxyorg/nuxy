@@ -12,6 +12,7 @@ import { QbittorrentController, isPausedState } from './controller.ts'
 import { formatBytes, formatEta, formatProgress, formatSpeed } from './utils/format.ts'
 import { isCompletedTorrent, resolveDisplayState } from './utils/state-label.ts'
 import { formatItemMeta } from './utils/format-meta.ts'
+import { connectionErrorView } from './utils/connection-error.ts'
 import type { TorrentItem, TorrentPendingAction } from './types.ts'
 
 const TAG = 'nuxy-tool-qbittorrent'
@@ -124,11 +125,12 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     }
 
     if (error) {
-      const showHint = connectionState && connectionState !== 'error'
+      const view = connectionErrorView(connectionState, error, t)
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
-        <nuxy-alert variant="error">${error}</nuxy-alert>
-        ${showHint
-          ? html`<nuxy-text size="xs" variant="muted">${t('error.loadFailedHint')}</nuxy-text>`
+        <nuxy-alert variant="error">${view.message}</nuxy-alert>
+        <nuxy-text size="xs" variant="muted">${view.hint}</nuxy-text>
+        ${view.detail
+          ? html`<nuxy-text size="xs" variant="muted">${view.detail}</nuxy-text>`
           : nothing}
       </div>`
     }

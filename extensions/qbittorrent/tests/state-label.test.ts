@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import {
+  KNOWN_STATES,
   normalizeTorrentState,
   isCompletedTorrent,
   resolveDisplayState,
@@ -15,6 +18,10 @@ describe('normalizeTorrentState', () => {
   it('normalizes forced download/upload states to their locale keys', () => {
     expect(normalizeTorrentState('forcedDL')).toBe('forcedDL')
     expect(normalizeTorrentState('forcedUP')).toBe('forcedUP')
+  })
+
+  it('recognizes forcedMetaDL (forced metadata download, qBittorrent 4.4+)', () => {
+    expect(normalizeTorrentState('forcedMetaDL')).toBe('forcedMetaDL')
   })
 
   it('normalizes checkingResumeData to its locale key', () => {
@@ -56,4 +63,15 @@ describe('resolveDisplayState', () => {
     expect(resolveDisplayState({ progress: 1, state: 'uploading' })).toBe('uploading')
     expect(resolveDisplayState({ progress: 0.5, state: 'pausedDL' })).toBe('pausedDL')
   })
+})
+
+describe('state locale keys', () => {
+  const localesDir = join(__dirname, '..', 'locales')
+  for (const locale of ['en', 'tr', 'ja']) {
+    it(`${locale}.json labels every known state and "completed"`, () => {
+      const json = JSON.parse(readFileSync(join(localesDir, `${locale}.json`), 'utf8'))
+      const missing = [...KNOWN_STATES, 'completed'].filter((k) => !json.state?.[k])
+      expect(missing).toEqual([])
+    })
+  }
 })

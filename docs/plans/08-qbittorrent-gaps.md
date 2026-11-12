@@ -346,13 +346,15 @@ Copy `extensions/download-manager/controller.ts` multi-select pattern:
 
 Ship when tracks **T1–T8** (except deferred items) are merged:
 
-- [ ] Copy magnet vs save path feedback is correct
-- [ ] Password masked in settings
-- [ ] Loading + structured connection error UI
-- [ ] Action failures visible
-- [ ] Open folder works for selected torrent
-- [ ] Category/tags visible when set
-- [ ] All qBittorrent list states have human-readable labels
-- [ ] Full qbittorrent test suite green
+- [x] Copy magnet vs save path feedback is correct
+- [x] Password masked in settings
+- [x] Loading + structured connection error UI
+- [x] Action failures visible
+- [x] Open folder works for selected torrent
+- [x] Category/tags visible when set
+- [x] All qBittorrent list states have human-readable labels
+- [x] Full qbittorrent test suite green
 
 P2 tracks can follow as separate PRs without blocking release.
+
+> **2026-11-13:** all P0 + P1 items verified against the code and checked off. Closed the last gaps: the `forcedMetaDL` state, missing tr/ja state labels (`checkingResumeData`, `forcedDL`, `forcedUP`, `forcedMetaDL`, `completed`) and per-state connection error headlines and hints (`utils/connection-error.ts`). See `docs/changelog/2026-11-13.md`.

@@ -1,5 +1,5 @@
 /** Canonical qBittorrent API states, matching the `state.*` keys in locales/en.json. */
-const KNOWN_STATES = [
+export const KNOWN_STATES = [
   'downloading',
   'uploading',
   'pausedDL',
@@ -19,6 +19,7 @@ const KNOWN_STATES = [
   'missingFiles',
   'allocating',
   'metaDL',
+  'forcedMetaDL',
   'moving',
   'unknown',
 ] as const

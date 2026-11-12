@@ -12,7 +12,13 @@
   },
   "error": {
     "loadFailed": "qBittorrent'e bağlanılamadı",
-    "loadFailedHint": "Ayarlar'dan Web UI adresini, kullanıcı adını ve şifreyi kontrol edin."
+    "loadFailedHint": "Ayarlar'dan Web UI adresini, kullanıcı adını ve şifreyi kontrol edin.",
+    "misconfigured": "qBittorrent Web UI adresi ayarlanmamış",
+    "misconfiguredHint": "Web UI adresini Ayarlar'dan girin (Ctrl+.).",
+    "authFailed": "qBittorrent kullanıcı adını veya şifreyi kabul etmedi",
+    "authFailedHint": "Kullanıcı adını ve şifreyi Ayarlar'dan kontrol edin (Ctrl+.).",
+    "unreachable": "qBittorrent'e ulaşılamıyor",
+    "unreachableHint": "qBittorrent'in açık ve Web UI'ın etkin olduğundan emin olun, sonra adresi Ayarlar'dan kontrol edin (Ctrl+.)."
   },
   "add": {
     "prompt": "Torrent ekle",
@@ -37,7 +43,12 @@
     "missingFiles": "Eksik dosyalar",
     "allocating": "Ayrılıyor",
     "metaDL": "Meta veri alınıyor",
+    "forcedMetaDL": "Meta veri alınıyor (zorla)",
     "moving": "Taşınıyor",
+    "checkingResumeData": "Devam verisi kontrol ediliyor",
+    "forcedDL": "Zorla indiriliyor",
+    "forcedUP": "Zorla yükleniyor",
+    "completed": "Tamamlandı",
     "unknown": "Bilinmiyor"
   },
   "item": {
