@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "name": "Beaver"
+  },
+  "search": {
+    "placeholder": "Medyayı filtrele…"
+  },
+  "loading": "Medya yükleniyor…",
+  "repair": {
+    "confirm": "Beaver yeniden eşlensin mi? Yeni eşleşme kodunu yapıştırana kadar tarayıcı eklentisi veri göndermez."
+  },
+  "empty": {
+    "unpairedTitle": "Beaver tarayıcı eklentisini eşleyin",
+    "unpairedMessage": "Eşleşme kodunu kopyalayın (Ctrl+K → Eşleşme kodunu kopyala), Beaver eklentisinde “Nuxy ile eşle” alanına yapıştırın ve orada “Nuxy'ye bağlan” düğmesine basın.",
+    "pairedTitle": "Henüz medya yok",
+    "pairedMessage": "Tarayıcıda video veya ses içeren bir sayfa açın. Beaver için tarayıcı eklentisi ve nuxy:// işleyicisi (pnpm deeplink-handler:install) gerekir.",
+    "keyId": "Eşleşme anahtarı {keyId}",
+    "noMatch": "Filtreye uyan medya yok.",
+    "selectTab": "Bir sekme seçin."
+  },
+  "tab": {
+    "untitled": "Adsız sekme",
+    "count": {
+      "one": "{count} öğe",
+      "other": "{count} öğe"
+    },
+    "justNow": "az önce",
+    "minutesAgo": {
+      "one": "{count} dk önce",
+      "other": "{count} dk önce"
+    },
+    "source": "{host} kaynağından ({browser})"
+  },
+  "row": {
+    "variants": {
+      "one": "{count} kalite",
+      "other": "{count} kalite"
+    },
+    "audio": "ses: {track}",
+    "live": "canlı",
+    "loading": "yükleniyor",
+    "started": "başladı"
+  },
+  "kind": {
+    "hls": "HLS",
+    "dash": "DASH",
+    "flv": "FLV",
+    "ts": "TS",
+    "video": "Video",
+    "audio": "Ses",
+    "image": "Görsel",
+    "subtitle": "Altyazı"
+  },
+  "formats": {
+    "title": "Bir format seçin",
+    "none": "Format bulunamadı."
+  },
+  "audio": {
+    "none": "yok",
+    "separate": "ayrı"
+  },
+  "toast": {
+    "started": "İndirme başladı — İndirme Yöneticisi'ne bakın",
+    "codeCopied": "Eşleşme kodu kopyalandı",
+    "urlCopied": "Medya adresi kopyalandı",
+    "repaired": "Yeni eşleşme kodu oluşturuldu"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "switchPanel": "Sekmeler / medya",
+    "openTab": "Sekmeyi aç",
+    "formats": "Formatlar",
+    "download": "İndir",
+    "downloadFormat": "İndir",
+    "back": "Geri",
+    "audioOnly": "Yalnızca sesi indir",
+    "audioTrack": "Ses kanalı",
+    "audioTrackValue": "Ses kanalı: {track}",
+    "copyUrl": "Medya adresini kopyala",
+    "remove": "Listeden kaldır",
+    "copyCode": "Eşleşme kodunu kopyala",
+    "repair": "Yeniden eşle",
+    "repairConfirm": "Yeniden eşle",
+    "repairCancel": "Vazgeç"
+  },
+  "errors": {
+    "gone": "Bu medya artık listede değil.",
+    "downloader": "Video Downloader yanıt vermedi."
+  }
+}

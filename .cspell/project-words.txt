@@ -14,11 +14,13 @@ cachy
 cachyos
 categorised
 checkupdates
+ciphertext
 conv
 dailymotion
 dotless
 elfhosted
 evals
+flowpick
 fwupd
 fwupdmgr
 geoclue
@@ -42,7 +44,9 @@ mgmt
 mimeapps
 mktemp
 modalias
+mpegurl
 mpvqt
+muxed
 networkmanager
 neue
 niri
@@ -74,6 +78,7 @@ retargets
 ryzen
 røde
 segoe
+shlex
 soname
 soundcloud
 startable

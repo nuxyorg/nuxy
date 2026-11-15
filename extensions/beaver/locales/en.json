@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "name": "Beaver"
+  },
+  "search": {
+    "placeholder": "Filter media…"
+  },
+  "loading": "Loading media…",
+  "repair": {
+    "confirm": "Re-pair Beaver? The browser extension stops sending until you paste the new pairing code into it."
+  },
+  "empty": {
+    "unpairedTitle": "Pair the Beaver browser extension",
+    "unpairedMessage": "Copy the pairing code (Ctrl+K → Copy pairing code) and paste it in the Beaver extension under “Pair with Nuxy”, then press “Connect to Nuxy” there.",
+    "pairedTitle": "No media yet",
+    "pairedMessage": "Open a page with video or audio in your browser. Beaver needs the browser extension and the nuxy:// handler (pnpm deeplink-handler:install).",
+    "keyId": "Pairing key {keyId}",
+    "noMatch": "No media matches the filter.",
+    "selectTab": "Select a tab."
+  },
+  "tab": {
+    "untitled": "Untitled tab",
+    "count": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "justNow": "just now",
+    "minutesAgo": {
+      "one": "{count} min ago",
+      "other": "{count} min ago"
+    },
+    "source": "From {host} ({browser})"
+  },
+  "row": {
+    "variants": {
+      "one": "{count} quality",
+      "other": "{count} qualities"
+    },
+    "audio": "audio: {track}",
+    "live": "live",
+    "loading": "loading",
+    "started": "started"
+  },
+  "kind": {
+    "hls": "HLS",
+    "dash": "DASH",
+    "flv": "FLV",
+    "ts": "TS",
+    "video": "Video",
+    "audio": "Audio",
+    "image": "Image",
+    "subtitle": "Subtitle"
+  },
+  "formats": {
+    "title": "Choose a format",
+    "none": "No formats found."
+  },
+  "audio": {
+    "none": "none",
+    "separate": "separate"
+  },
+  "toast": {
+    "started": "Download started — see Download Manager",
+    "codeCopied": "Pairing code copied",
+    "urlCopied": "Media URL copied",
+    "repaired": "New pairing code created"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "switchPanel": "Tabs / media",
+    "openTab": "Open tab",
+    "formats": "Formats",
+    "download": "Download",
+    "downloadFormat": "Download",
+    "back": "Back",
+    "audioOnly": "Download audio only",
+    "audioTrack": "Audio track",
+    "audioTrackValue": "Audio track: {track}",
+    "copyUrl": "Copy media URL",
+    "remove": "Remove from list",
+    "copyCode": "Copy pairing code",
+    "repair": "Re-pair",
+    "repairConfirm": "Re-pair",
+    "repairCancel": "Cancel"
+  },
+  "errors": {
+    "gone": "This media is no longer listed.",
+    "downloader": "Video Downloader did not answer."
+  }
+}

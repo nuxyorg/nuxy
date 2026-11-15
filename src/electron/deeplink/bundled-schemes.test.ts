@@ -33,7 +33,29 @@ const USED_DEEPLINKS: Array<[folder: string, url: string]> = [
   ['packages', 'nuxy://com.nuxy.packages/install/libgweather-4'],
   ['packages', 'nuxy://com.nuxy.packages/search?q=gweather'],
   ['packages', 'nuxy://com.nuxy.packages/search/gweather'],
+  ['beaver', 'nuxy://com.nuxy.beaver/media?bg=1&k=0a1b2c3d&d=AAAA'],
+  ['beaver', 'nuxy://com.nuxy.beaver/tab-closed?bg=1&k=0a1b2c3d&d=AAAA'],
 ]
+
+function backgroundOf(folder: string): string[] | undefined {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(extensionsDir, folder, 'manifest.json'), 'utf8')
+  ) as { deeplinks?: { background?: string[] } }
+  return manifest.deeplinks?.background
+}
+
+/** Machine-to-machine deeplinks that must stay background (never show the window). */
+const BACKGROUND_DEEPLINKS: Array<[folder: string, url: string]> = [
+  ['beaver', 'nuxy://com.nuxy.beaver/media?bg=1&k=0a1b2c3d&d=AAAA'],
+  ['beaver', 'nuxy://com.nuxy.beaver/tab-closed?bg=1&k=0a1b2c3d&d=AAAA'],
+]
+
+describe('bundled background deeplinks stay background', () => {
+  it.each(BACKGROUND_DEEPLINKS)('%s keeps %s in the background', (folder, url) => {
+    const parsed = parseDeeplinkUrl(url)
+    expect(matchDeeplinkScheme(backgroundOf(folder), parsed!.path)).toBe(true)
+  })
+})
 
 describe('bundled deeplinks are declared in their manifests', () => {
   it.each(USED_DEEPLINKS)('%s accepts %s', (folder, url) => {
