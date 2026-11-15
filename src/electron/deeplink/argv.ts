@@ -22,3 +22,27 @@ export function findDeeplinkUrlInArgv(argv: string[]): string | undefined {
   }
   return undefined
 }
+
+/**
+ * Whether `url` is marked as a background deeplink (`bg=1` in the query).
+ * Senders of background traffic (e.g. the Beaver browser extension) set it so
+ * the launcher and a cold start can tell it apart before any extension is
+ * loaded. Dispatch itself relies on the manifest's `deeplinks.background`.
+ */
+export function isBackgroundDeeplinkUrl(url: string | undefined): boolean {
+  if (!url?.startsWith('nuxy://')) return false
+  try {
+    return new URL(url).searchParams.get('bg') === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether this process was started only to deliver a background deeplink.
+ * Such a cold start must not bring Nuxy up: background traffic never starts
+ * the app, so the caller exits right away.
+ */
+export function isBackgroundOnlyLaunch(argv: string[]): boolean {
+  return isBackgroundDeeplinkUrl(findDeeplinkUrlInArgv(argv))
+}

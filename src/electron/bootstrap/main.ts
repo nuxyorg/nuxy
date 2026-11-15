@@ -17,7 +17,11 @@ import { scanExtensions } from '../extensions/scanner.js'
 import { reloadConfig, setSettingsReloadCallback } from '../config/nuxyconfig.js'
 import { kernelLogger } from '@nuxyorg/core'
 import { platformId, getNowPlaying } from '../media/index.js'
-import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
+import {
+  findDeeplinkUrlInArgv,
+  isBackgroundDeeplinkUrl,
+  isBackgroundOnlyLaunch,
+} from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { redactDeeplinkUrl, redactSocketCommand } from '../deeplink/redact.js'
 import { resolveSocketPath, restrictSocketPermissions } from './socket-path.js'
@@ -98,8 +102,28 @@ app.on('open-url', (event, url) => {
 if (!gotTheLock) {
   log.warn('Another instance is already running — quitting.')
   app.quit()
+} else if (isBackgroundOnlyLaunch(process.argv)) {
+  // Background traffic (bg=1) never starts Nuxy: no windows, no extensions.
+  log.info('Started only for a background deeplink while Nuxy was not running — exiting.')
+  pendingDeeplinkUrl = undefined
+  app.exit(0)
 } else {
   app.on('second-instance', (_event, argv) => {
+    // A background deeplink (bg=1) is delivered without touching the window,
+    // whatever the result.
+    const backgroundUrl = findDeeplinkUrlInArgv(argv)
+    if (isBackgroundDeeplinkUrl(backgroundUrl)) {
+      if (!isPreloadsLoaded()) return
+      const result = handleDeeplinkUrl(backgroundUrl!, 'external')
+      if (!result.ok) {
+        log.warn(
+          `Background deeplink dispatch failed (${result.error}):`,
+          redactDeeplinkUrl(backgroundUrl!)
+        )
+      }
+      return
+    }
+
     log.info('Second instance attempted — focusing existing window.')
 
     try {
