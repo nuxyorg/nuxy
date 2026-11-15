@@ -614,10 +614,13 @@ export class ShellController {
 
   /**
    * Stores an image via the kernel (`attachments:save`) and adds it as a chip.
-   * Only on the shell screen (not while a tool is active). Returns true on success.
+   * On the shell screen, or inside a tool whose manifest accepts images
+   * (`providerAccepts`), which then receives it via `toolAttachments`.
+   * Returns true on success.
    */
   async attach(source: AttachSource, options: { clearText?: boolean } = {}): Promise<boolean> {
-    if (this.tools.activeTool) return false
+    if (!this._canAttach()) return false
+    const toolAtStart = this.tools.activeTool
     let payload: Record<string, unknown>
     if ('file' in source) {
       if (source.file.size > ATTACHMENT_MAX_BYTES) {
@@ -650,7 +653,8 @@ export class ShellController {
       if (code !== 'NO_IMAGE') this._attachError(code)
       return false
     }
-    if (this.tools.activeTool) return false
+    // The screen changed while the kernel was saving: drop it rather than attach elsewhere.
+    if (this.tools.activeTool !== toolAtStart) return false
 
     this.query.addAttachment(res.data as QueryAttachment)
     if (options.clearText) this.query.handleChange('')
@@ -660,7 +664,7 @@ export class ShellController {
 
   /** Omnibar paste: an image (see `resolvePasteAttachment`) becomes a chip instead of text. */
   handlePaste(e: ClipboardEvent): void {
-    if (this.tools.activeTool || !e.clipboardData) return
+    if (!this._canAttach() || !e.clipboardData) return
     const source = resolvePasteAttachment(e.clipboardData)
     if (!source) return
     e.preventDefault()
@@ -668,7 +672,7 @@ export class ShellController {
   }
 
   handleDragOver(e: DragEvent): void {
-    if (this.tools.activeTool || !e.dataTransfer) return
+    if (!this._canAttach() || !e.dataTransfer) return
     const types = Array.from(e.dataTransfer.types ?? [])
     if (!types.includes('Files') && !types.includes('text/uri-list')) return
     e.preventDefault()
@@ -677,11 +681,16 @@ export class ShellController {
 
   /** Dropping an image file on the omnibar goes through the same path as paste. */
   handleDrop(e: DragEvent): void {
-    if (this.tools.activeTool || !e.dataTransfer) return
+    if (!this._canAttach() || !e.dataTransfer) return
     const source = resolveDropAttachment(e.dataTransfer)
     if (!source) return
     e.preventDefault()
     void this.attach(source)
+  }
+
+  /** Attachments are taken on the shell screen and by tools that accept images. */
+  private _canAttach(): boolean {
+    return !this.tools.activeTool || this.tools.activeToolAccepts('image')
   }
 
   /** Removes the last chip (second Backspace on empty text). */

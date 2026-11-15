@@ -58,6 +58,17 @@ const tool = {
   manifest: { id: 'com.test.tool', name: 'Tool', version: '1', type: 'tool' },
 }
 
+const visionTool = {
+  id: 'com.test.chat',
+  manifest: {
+    id: 'com.test.chat',
+    name: 'Chat',
+    version: '1',
+    type: 'tool',
+    providerAccepts: ['image'],
+  },
+}
+
 const invoke = () => vi.mocked(window.core!.ipc.invoke)
 
 function key(k: string): KeyboardEvent {
@@ -72,7 +83,7 @@ async function makeCtrlAsync() {
 
 function makeCtrl() {
   const ctrl = new ShellController(() => {})
-  ctrl.tools.setTools([tool] as never[])
+  ctrl.tools.setTools([tool, visionTool] as never[])
   ctrl.providers.setProviders([plain, vision] as never[])
   return ctrl
 }
@@ -162,6 +173,23 @@ describe('ShellController attachments', () => {
     ctrl.openTool('com.test.tool')
     expect(await ctrl.attach({ clipboard: true })).toBe(false)
     expect(invoke()).not.toHaveBeenCalledWith('kernel', 'attachments:save', expect.anything())
+  })
+
+  it('attaches while a tool that accepts images is active and hands it over', async () => {
+    const ctrl = makeCtrl()
+    ctrl.openTool('com.test.chat')
+    expect(await ctrl.attach({ clipboard: true })).toBe(true)
+    expect(ctrl.state.attachments).toEqual([IMAGE])
+    expect(ctrl.toolAttachments).toEqual([IMAGE])
+  })
+
+  it('drops the attachment when the tool changes while saving', async () => {
+    const ctrl = makeCtrl()
+    ctrl.openTool('com.test.chat')
+    const pending = ctrl.attach({ clipboard: true })
+    ctrl.returnToShell()
+    expect(await pending).toBe(false)
+    expect(ctrl.state.attachments).toEqual([])
   })
 
   it('"Use as attachment" row attaches the typed path and clears the text', async () => {
@@ -310,6 +338,16 @@ describe('ShellController attachments', () => {
       const e = { clipboardData: transfer({}), preventDefault: vi.fn() }
       ctrl.handlePaste(e as unknown as ClipboardEvent)
       expect(e.preventDefault).not.toHaveBeenCalled()
+    })
+
+    it('paste attaches while a tool that accepts images is active', async () => {
+      const ctrl = makeCtrl()
+      ctrl.openTool('com.test.chat')
+      const e = { clipboardData: transfer({}), preventDefault: vi.fn() }
+      ctrl.handlePaste(e as unknown as ClipboardEvent)
+      expect(e.preventDefault).toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ctrl.toolAttachments).toEqual([IMAGE])
     })
 
     it('dragover accepts files, drop attaches an image file', async () => {

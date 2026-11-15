@@ -1,4 +1,9 @@
-import type { ReactiveController, ReactiveControllerHost, ToolWindowSize } from '@nuxyorg/core'
+import type {
+  QueryAttachmentKind,
+  ReactiveController,
+  ReactiveControllerHost,
+  ToolWindowSize,
+} from '@nuxyorg/core'
 import type { Tool, Orchestrator, UsageStats } from '../types.ts'
 
 export interface ToolControllerOptions {
@@ -80,6 +85,14 @@ export class ToolController implements ReactiveController {
     if (!this._activeTool) return 'top'
     const tool = this._tools.find((t) => t.id === this._activeTool)
     return tool?.manifest.behavior?.omniBarPosition ?? 'top'
+  }
+
+  /** True when the active tool's manifest `providerAccepts` lists `kind` (e.g. Ollama: 'image'). */
+  activeToolAccepts(kind: QueryAttachmentKind): boolean {
+    if (!this._activeTool) return false
+    const tool = this._tools.find((t) => t.id === this._activeTool)
+    const accepts = tool?.manifest.providerAccepts
+    return Array.isArray(accepts) && accepts.includes(kind)
   }
 
   /** `behavior.windowSize` of the active tool, or null for the default layout. */

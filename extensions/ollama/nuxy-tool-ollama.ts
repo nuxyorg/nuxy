@@ -47,7 +47,8 @@ export class NuxyToolOllamaElement extends LitElement implements NuxyToolElement
     this.controller = new OllamaController(() => this.requestUpdate())
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
-    this.controller.setAttachments(this._attachments)
+    // The tool host sets attachments before mounting: these came with opening the tool.
+    this.controller.setAttachments(this._attachments, { handoff: true })
     if (this._committedQuery) this.controller.handleCommittedQuery(this._committedQuery)
   }
 

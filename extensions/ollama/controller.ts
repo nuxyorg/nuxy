@@ -144,10 +144,14 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
 
   /**
    * Omnibar attachments (`NuxyToolElement.attachments`). Images are sent with
-   * the next user message; when the omnibar already had text it is sent
-   * right away (once the model is known to support images).
+   * the next user message. On `handoff` (the tool was opened with them from
+   * the shell) omnibar text is sent right away, once the model is known to
+   * support images; an image pasted inside the chat waits for Enter.
    */
-  setAttachments(list: QueryAttachment[] | null | undefined): void {
+  setAttachments(
+    list: QueryAttachment[] | null | undefined,
+    options: { handoff?: boolean } = {}
+  ): void {
     const images = (list ?? []).filter((a) => a?.kind === 'image')
     const key = images.map((a) => a.path)
     if (
@@ -163,7 +167,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
       this.store.setState({ pendingImages: [], visionAlert: false })
       return
     }
-    this.autoSubmit = this.state.query.trim().length > 0
+    this.autoSubmit = Boolean(options.handoff) && this.state.query.trim().length > 0
     this.store.setState({ pendingImages: images })
     void this.checkVision()
   }

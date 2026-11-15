@@ -134,13 +134,25 @@ describe('OllamaController vision', () => {
     controller = new OllamaController(() => {})
     controller.connect()
     controller.setQuery('describe it')
-    controller.setAttachments([IMAGE])
+    controller.setAttachments([IMAGE], { handoff: true })
     await settle()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(sentBody(fetchMock).messages[0]).toMatchObject({
       content: 'describe it',
       images: ['QkFTRTY0'],
     })
+  })
+
+  it('an image pasted inside the chat waits for Enter even with text typed', async () => {
+    state.caps.llama3 = ['completion', 'vision']
+    controller = new OllamaController(() => {})
+    controller.connect()
+    controller.setAttachments([], { handoff: true })
+    controller.setQuery('describe it')
+    controller.setAttachments([IMAGE])
+    await settle()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(controller.state.pendingImages).toEqual([IMAGE])
   })
 
   it('does not auto-submit without text', async () => {
@@ -156,7 +168,7 @@ describe('OllamaController vision', () => {
     controller = new OllamaController(() => {})
     controller.connect()
     controller.setQuery('describe it')
-    controller.setAttachments([IMAGE])
+    controller.setAttachments([IMAGE], { handoff: true })
     await settle()
     expect(controller.state.visionAlert).toBe(true)
     expect(controller.state.visionModels).toEqual(['gemma4:e4b'])
