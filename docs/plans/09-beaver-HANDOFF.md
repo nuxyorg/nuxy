@@ -1,6 +1,9 @@
 # Beaver — browser extension ↔ Nuxy integration (HANDOFF)
 
-> **Status:** design agreed, nothing implemented yet. Feed this file to start the work.
+> **Status (2026-11-15):** Phases 0–4 implemented. Nuxy: branch `feat/beaver`; browser extension:
+> `/home/xava/Documents/flowpick` branch `beaver` (2.0.0). Automated: unit tests, Nuxy E2E (background deeplinks,
+> Beaver list/UI) and a full-stack download check pass. Open: the manual browser acceptance of Phase 4 (real page
+> in Chromium and Zen → Nuxy list → Enter downloads).
 > **Date:** 2026-11-15. **Owner:** the user (repo owner).
 > **Design doc (discussion history):** https://claude.ai/artifact/HzQAkfB7QQaAM92YgztsMN — this file supersedes it where they differ.
 > **Read first:** `CLAUDE.md`, `rules/AGENTS.md`, `rules/EXTENSION_GUIDE.md` (all mandatory).
