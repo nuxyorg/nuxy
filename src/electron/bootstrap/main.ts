@@ -21,6 +21,7 @@ import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { redactDeeplinkUrl, redactSocketCommand } from '../deeplink/redact.js'
 import { resolveSocketPath, restrictSocketPermissions } from './socket-path.js'
+import { attachCommandReader, MAX_SOCKET_COMMAND_BYTES } from './socket-commands.js'
 import { cleanupAttachments } from '../attachments/store.js'
 import { handleIslandSocketCommand } from '../island/service.js'
 
@@ -190,52 +191,55 @@ if (!gotTheLock) {
       }
     }
 
-    const server = net.createServer((socket) => {
-      socket.on('data', (data) => {
-        const cmd = data.toString().trim()
-        // Island anchor traffic (GNOME extension) is frequent and needs no main window.
-        if (handleIslandSocketCommand(cmd)) return
-        log.info(`Received socket command: ${redactSocketCommand(cmd)}`)
+    const handleSocketCommand = (cmd: string): void => {
+      // Island anchor traffic (GNOME extension) is frequent and needs no main window.
+      if (handleIslandSocketCommand(cmd)) return
+      log.info(`Received socket command: ${redactSocketCommand(cmd)}`)
 
-        const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
-        if (!win || win.isDestroyed()) return
+      const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
+      if (!win || win.isDestroyed()) return
 
-        if (!isPreloadsLoaded()) {
-          log.warn(
-            `Ignoring socket command "${redactSocketCommand(cmd)}" because preloads are not fully loaded yet.`
-          )
-          return
+      if (!isPreloadsLoaded()) {
+        log.warn(
+          `Ignoring socket command "${redactSocketCommand(cmd)}" because preloads are not fully loaded yet.`
+        )
+        return
+      }
+
+      if (cmd.startsWith('open:')) {
+        const url = cmd.slice('open:'.length)
+        const result = handleDeeplinkUrl(url, 'external')
+        if (!result.ok) {
+          log.warn(`Socket deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
         }
-
-        if (cmd.startsWith('open:')) {
-          const url = cmd.slice('open:'.length)
-          const result = handleDeeplinkUrl(url, 'external')
-          if (!result.ok) {
-            log.warn(`Socket deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
-          }
-        } else if (cmd === 'toggle') {
-          if (win.isVisible()) {
-            tryHideMainWindow('socket-toggle', () => win.hide())
-          } else {
-            applyConfigToWindow(win)
-            positionWindowOnDisplay(win)
-            win.show() // 'show' event in manager.ts sends window:show
-            if (win.isMinimized()) win.restore()
-            win.focus()
-          }
-        } else if (cmd === 'show') {
+      } else if (cmd === 'toggle') {
+        if (win.isVisible()) {
+          tryHideMainWindow('socket-toggle', () => win.hide())
+        } else {
           applyConfigToWindow(win)
-          const wasVisible = win.isVisible()
-          if (!wasVisible) {
-            positionWindowOnDisplay(win)
-            win.show() // 'show' event in manager.ts sends window:show
-          } else {
-            positionWindowOnDisplay(win)
-          }
+          positionWindowOnDisplay(win)
+          win.show() // 'show' event in manager.ts sends window:show
           if (win.isMinimized()) win.restore()
           win.focus()
-          if (wasVisible) win.webContents.send('window:show')
         }
+      } else if (cmd === 'show') {
+        applyConfigToWindow(win)
+        const wasVisible = win.isVisible()
+        if (!wasVisible) {
+          positionWindowOnDisplay(win)
+          win.show() // 'show' event in manager.ts sends window:show
+        } else {
+          positionWindowOnDisplay(win)
+        }
+        if (win.isMinimized()) win.restore()
+        win.focus()
+        if (wasVisible) win.webContents.send('window:show')
+      }
+    }
+
+    const server = net.createServer((socket) => {
+      attachCommandReader(socket, handleSocketCommand, () => {
+        log.warn(`Socket command over ${MAX_SOCKET_COMMAND_BYTES} bytes, connection dropped`)
       })
     })
 
