@@ -13,12 +13,30 @@
     "caller": true
   },
   "ipc": {
-    "public": ["eval", "pause", "resume", "cancel"],
+    "public": ["eval", "pause", "resume", "cancel", "getFormats", "downloadMedia"],
     "samples": {
-      "eval": { "text": "https://www.youtube.com/watch?v=abc123" },
-      "pause": { "jobId": "job-123" },
-      "resume": { "jobId": "job-123" },
-      "cancel": { "jobId": "job-123" }
+      "eval": {
+        "text": "https://www.youtube.com/watch?v=abc123"
+      },
+      "pause": {
+        "jobId": "job-123"
+      },
+      "resume": {
+        "jobId": "job-123"
+      },
+      "cancel": {
+        "jobId": "job-123"
+      },
+      "getFormats": {
+        "url": "https://example.com/media/master.m3u8",
+        "referer": "https://example.com/"
+      },
+      "downloadMedia": {
+        "url": "https://example.com/media/master.m3u8",
+        "fileName": "Example",
+        "referer": "https://example.com/",
+        "audioOnly": false
+      }
     }
   },
   "behavior": {

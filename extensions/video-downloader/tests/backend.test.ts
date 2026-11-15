@@ -83,8 +83,10 @@ describe('video-downloader backend', () => {
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'video-downloader' })
   })
 
-  it('exposes eval, pause, resume, and cancel publicly, matching manifest.ipc.public', () => {
-    expect(publicChannels).toEqual(new Set(['eval', 'pause', 'resume', 'cancel']))
+  it('exposes eval, pause, resume, cancel, getFormats and downloadMedia publicly', () => {
+    expect(publicChannels).toEqual(
+      new Set(['eval', 'pause', 'resume', 'cancel', 'getFormats', 'downloadMedia'])
+    )
   })
 
   describe('eval', () => {
@@ -174,7 +176,7 @@ describe('video-downloader backend', () => {
 
       expect(core.shell.exec).toHaveBeenCalledWith(
         '/usr/bin/yt-dlp',
-        ['-J', '--no-download', 'https://youtube.com/watch?v=test'],
+        ['-J', '--no-download', '--', 'https://youtube.com/watch?v=test'],
         { maxBuffer: 10 * 1024 * 1024 }
       )
     })
@@ -192,7 +194,7 @@ describe('video-downloader backend', () => {
 
       expect(core.shell.exec).toHaveBeenCalledWith(
         '/usr/bin/yt-dlp',
-        ['-J', '--no-download', '-4', '--no-playlist', 'https://youtube.com/watch?v=test'],
+        ['-J', '--no-download', '-4', '--no-playlist', '--', 'https://youtube.com/watch?v=test'],
         { maxBuffer: 10 * 1024 * 1024 }
       )
     })
@@ -352,6 +354,7 @@ describe('video-downloader backend', () => {
         '/home/test/Downloads/%(title)s.%(ext)s',
         '-4',
         '--no-playlist',
+        '--',
         'https://example.com/video',
       ])
     })
@@ -372,6 +375,7 @@ describe('video-downloader backend', () => {
         '137',
         '-o',
         '/home/test/Downloads/%(title)s.%(ext)s',
+        '--',
         'https://example.com/video',
       ])
     })

@@ -43,7 +43,9 @@
     "unavailable": "Bu video kullanılamıyor — kaldırılmış ya da gizli yapılmış olabilir.",
     "rateLimited": "Site istekleri sınırlıyor. Biraz bekleyip tekrar dene.",
     "drm": "Bu video DRM ile korunuyor, indirilemez.",
-    "network": "Siteye ulaşılamadı. Bağlantını veya proxy ayarlarını kontrol et."
+    "network": "Siteye ulaşılamadı. Bağlantını veya proxy ayarlarını kontrol et.",
+    "invalidRequest": "Bu istek geçerli değil.",
+    "ffmpegMissing": "Ayrı sesi birleştirmek için ffmpeg gerekli. ffmpeg'i kurup tekrar deneyin."
   },
   "install": {
     "notInstalled": "yt-dlp kurulu değil.",

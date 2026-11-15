@@ -6,7 +6,14 @@ import {
   outputBaseName,
   sanitizeBaseName,
   validateMediaPayload,
+  type MediaStep,
 } from '../utils/media-plan.ts'
+
+/** argv of a download step (fails the test for a merge step). */
+function argsOf(step: MediaStep): string[] {
+  if (step.kind !== 'download') throw new Error('not a download step')
+  return step.args
+}
 
 const SECRET_COOKIE = 'session=s3cr3t; token=t0k'
 const SECRET_AUTH = 'Bearer abc.def'
@@ -147,7 +154,7 @@ describe('buildMediaSteps', () => {
   it('single URL: best video+audio merged to mp4, -- before the URL', () => {
     const steps = buildMediaSteps({ url: 'https://a/v.m3u8' }, ctx)
     expect(steps).toHaveLength(1)
-    const { args } = steps[0]
+    const args = argsOf(steps[0])
     expect(args.slice(-2)).toEqual(['--', 'https://a/v.m3u8'])
     expect(args).toEqual(
       expect.arrayContaining([
@@ -174,7 +181,7 @@ describe('buildMediaSteps', () => {
 
   it('uses the chosen format id', () => {
     const [step] = buildMediaSteps({ url: 'https://a/v', formatId: '137+140' }, ctx)
-    expect(step.args[step.args.indexOf('-f') + 1]).toBe('137+140')
+    expect(argsOf(step)[argsOf(step).indexOf('-f') + 1]).toBe('137+140')
   })
 
   it('audio only: ba/b, no merge format, _audio name', () => {
@@ -185,24 +192,24 @@ describe('buildMediaSteps', () => {
         base: 'Clip_audio',
       }
     )
-    expect(step.args[step.args.indexOf('-f') + 1]).toBe('ba/b')
-    expect(step.args).not.toContain('--merge-output-format')
-    expect(step.args).toContain('/home/u/Downloads/Clip_audio.%(ext)s')
+    expect(argsOf(step)[argsOf(step).indexOf('-f') + 1]).toBe('ba/b')
+    expect(argsOf(step)).not.toContain('--merge-output-format')
+    expect(argsOf(step)).toContain('/home/u/Downloads/Clip_audio.%(ext)s')
   })
 
   it('separate audio: two downloads into part names, then an ffmpeg copy merge', () => {
     const steps = buildMediaSteps({ url: 'https://a/v.m3u8', audioUrl: 'https://a/a.m3u8' }, ctx)
     expect(steps.map((s) => s.kind)).toEqual(['download', 'download', 'merge'])
-    expect(steps[0].args).toContain('/home/u/Downloads/Clip.v.%(ext)s')
-    expect(steps[0].args.slice(-2)).toEqual(['--', 'https://a/v.m3u8'])
-    expect(steps[1].args).toContain('/home/u/Downloads/Clip.a.%(ext)s')
-    expect(steps[1].args.slice(-2)).toEqual(['--', 'https://a/a.m3u8'])
-    expect(steps[2].output).toBe('/home/u/Downloads/Clip.mp4')
+    expect(argsOf(steps[0])).toContain('/home/u/Downloads/Clip.v.%(ext)s')
+    expect(argsOf(steps[0]).slice(-2)).toEqual(['--', 'https://a/v.m3u8'])
+    expect(argsOf(steps[1])).toContain('/home/u/Downloads/Clip.a.%(ext)s')
+    expect(argsOf(steps[1]).slice(-2)).toEqual(['--', 'https://a/a.m3u8'])
+    expect((steps[2] as { output: string }).output).toBe('/home/u/Downloads/Clip.mp4')
   })
 
   it('omits --cookies without a cookie file', () => {
     const [step] = buildMediaSteps({ url: 'https://a/v' }, { ...ctx, cookiesPath: null })
-    expect(step.args).not.toContain('--cookies')
+    expect(argsOf(step)).not.toContain('--cookies')
   })
 
   it('never puts cookie or header values in argv', () => {
