@@ -23,8 +23,8 @@ const ALREADY_DOWNLOADED_RE = /\[download]\s+(.+?)\s+has already been downloaded
 const MERGED_RE = /\[(?:Merger|ffmpeg)] Merging formats into\s+"(.+?)"/
 
 function unitToBytes(value: number, unit: string): number {
-  const mult = unit === 'Gi' ? 1024 ** 3 : unit === 'Mi' ? 1024 ** 2 : 1024
-  return value * mult
+  const multiplier = unit === 'Gi' ? 1024 ** 3 : unit === 'Mi' ? 1024 ** 2 : 1024
+  return value * multiplier
 }
 
 /** Temp dir (0700) holding the secret files of one yt-dlp run; removed by `cleanup`. */

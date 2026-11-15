@@ -1,3 +1,4 @@
+// cspell:words xexec
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { type CoreContext } from '@nuxyorg/extension-sdk'
 import { createMockCore, type MockIpcHandler } from '@nuxyorg/extension-sdk/testing'

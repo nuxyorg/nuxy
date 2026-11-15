@@ -1,3 +1,4 @@
+// cspell:words xexec
 import { describe, it, expect } from 'vitest'
 import {
   buildConfigFile,
@@ -19,7 +20,7 @@ const SECRET_COOKIE = 'session=s3cr3t; token=t0k'
 const SECRET_AUTH = 'Bearer abc.def'
 
 describe('validateMediaPayload', () => {
-  it('accepts a full payload and normalises it', () => {
+  it('accepts a full payload and normalizes it', () => {
     const r = validateMediaPayload({
       url: 'https://cdn.example.com/master.m3u8',
       audioUrl: 'https://cdn.example.com/a.m3u8',
