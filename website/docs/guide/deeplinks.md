@@ -49,11 +49,65 @@ the same dispatcher (`src/electron/deeplink/dispatch.ts`):
    browser's "open with" dialog, or another extension's backend running in
    its own process.
 
+   A command ends at a newline or when the client closes the connection, so
+   an `open:` command may be up to 64 KB long and arrive in several chunks.
+
+### Registering the `nuxy://` handler (Linux, source checkout)
+
+Packaged builds register `nuxy://` through `app.setAsDefaultProtocolClient`.
+In a source checkout run once:
+
+```bash
+pnpm deeplink-handler:install    # ~/.local/share/applications/nuxy-open.desktop + xdg-mime
+pnpm deeplink-handler:uninstall  # undo
+```
+
+The handler is `scripts/nuxy-open.mjs`: when Nuxy runs it writes
+`open:<url>` to the control socket; when it does not, a **background** URL
+(`bg=1`, below) is dropped and any other URL cold-starts Nuxy with
+`--open=<url>`. It never prints or logs the URL.
+
+Before uninstalling, turn off sending in any browser extension that opens
+background deeplinks (Beaver): without a handler, each background link makes
+the desktop show an "Open With" window.
+
+## Background deeplinks
+
+Some deeplinks are machine-to-machine traffic (e.g. the Beaver browser
+extension pushing detected media several times a minute) and must not bring
+the window up. An extension lists those paths in `deeplinks.background`:
+
+```json
+{
+  "deeplinks": {
+    "schemes": ["media", "tab-closed"],
+    "background": ["media", "tab-closed"]
+  }
+}
+```
+
+- Every `background` entry must also be in `schemes` (checked at load time).
+- A matching deeplink is delivered to the extension's **worker** only: the
+  window is not shown or focused, no `deeplink:open` reaches the renderer.
+  The backend subscribes with `core.deeplinks.onBackground(payload => …)`
+  (no permission needed). Worker not running → the deeplink is dropped.
+- At most **5 background deeplinks per second** per extension are delivered
+  (token bucket); the rest are dropped with at most one warning per second.
+- Senders add `bg=1` to the query. The launcher and a cold start use it before
+  any extension is loaded: a process started only for a `bg=1` link exits
+  without starting Nuxy, and a second instance carrying one never touches the
+  window. Dispatch itself only trusts the manifest.
+- The payload is untrusted (`source: 'external'`). A background handler only
+  updates state; anything with a side effect waits for the user in the tool.
+
+Every deeplink longer than **64 KB** is rejected before parsing (`too-large`).
+
 ## What happens on dispatch
 
 `handleDeeplinkUrl` (`src/electron/deeplink/dispatch.ts`):
 
-1. Parses the raw URL (`parse.ts`) into `{ extensionId, path, query }`.
+1. Rejects URLs longer than 64 KB (`too-large`), then parses the raw URL
+   (`parse.ts`) into `{ extensionId, path, query }`.
    Malformed URLs, non-`nuxy:` schemes, or a missing extension id are
    rejected (`invalid-url`).
 2. Resolves `extensionId` against the live extension registry. Unknown ids
@@ -64,8 +118,11 @@ the same dispatcher (`src/electron/deeplink/dispatch.ts`):
    (`scheme-not-allowed`) before the window is touched. An empty path
    (`nuxy://<id>`) only opens the tool and is always allowed; its query is
    dropped.
-4. Shows/focuses the main window if it's hidden or minimized.
-5. Sends a `deeplink:open` IPC event (`DEEPLINK_OPEN_CHANNEL` in
+4. A path listed in `deeplinks.background` goes to the extension worker
+   instead (see [Background deeplinks](#background-deeplinks)); the steps
+   below are skipped.
+5. Shows/focuses the main window if it's hidden or minimized.
+6. Sends a `deeplink:open` IPC event (`DEEPLINK_OPEN_CHANNEL` in
    `@nuxyorg/core`) to the renderer with the resolved `DeeplinkPayload`,
    including `source`: `external` for OS / `open-url` / control-socket
    deeplinks, `internal` for `window.core.deeplink.dispatch`, notification

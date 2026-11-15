@@ -39,6 +39,7 @@ logind
 lzjb
 metahub
 mgmt
+mimeapps
 mktemp
 modalias
 mpvqt
@@ -81,6 +82,7 @@ stremio
 tesseract
 trackpad
 tvdb
+unpair
 unparseable
 uppercases
 urlopen

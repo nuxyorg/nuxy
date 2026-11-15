@@ -1,3 +1,4 @@
+// cspell:words ggle
 import { describe, it, expect, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { attachCommandReader, MAX_SOCKET_COMMAND_BYTES } from './socket-commands.js'

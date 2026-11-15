@@ -98,7 +98,7 @@ Key modules:
 - `spawn/spawn.ts` — manages Worker threads; `extension-host` worker bundle runs in each thread
 - `protocol/register.ts` — serves extension assets (`frontend.js`, CSS, etc.) via `nuxy-ext://<ext-id>/...`
 
-A UNIX socket at `$XDG_RUNTIME_DIR/nuxy.sock` (override: `NUXY_SOCKET_PATH`; fallback: `$TMPDIR/nuxy.sock`; mode `0600`, see `bootstrap/socket-path.ts`) accepts `toggle`, `show` and `open:<nuxy://…>` commands from `nuxy.sh` or other processes.
+A UNIX socket at `$XDG_RUNTIME_DIR/nuxy.sock` (override: `NUXY_SOCKET_PATH`; fallback: `$TMPDIR/nuxy.sock`; mode `0600`, see `bootstrap/socket-path.ts`) accepts `toggle`, `show` and `open:<nuxy://…>` commands from `nuxy.sh` or other processes (one command per newline or per connection, max 70 KB). `pnpm deeplink-handler:install` registers `scripts/nuxy-open.mjs` as the OS `nuxy://` handler. Manifest `deeplinks.background` paths are delivered to the extension worker (`core.deeplinks.onBackground`) without showing the window; `bg=1` links never start Nuxy.
 
 ### Renderer (`src/renderer/`)
 
