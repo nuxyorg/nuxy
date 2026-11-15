@@ -23,6 +23,7 @@
     "missing": "Veritabanı Bulunamadı"
   },
   "actions": {
+    "navigate": "Gezin",
     "openFile": "Dosyayı aç",
     "openFolder": "Klasörü aç",
     "updateDatabase": "Veritabanını Güncelle",

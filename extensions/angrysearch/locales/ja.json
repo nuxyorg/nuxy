@@ -23,6 +23,7 @@
     "missing": "DBが見つかりません"
   },
   "actions": {
+    "navigate": "ナビゲート",
     "openFile": "ファイルを開く",
     "openFolder": "フォルダを開く",
     "updateDatabase": "データベースを更新",

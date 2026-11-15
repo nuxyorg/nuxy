@@ -23,6 +23,7 @@
     "missing": "DB Missing"
   },
   "actions": {
+    "navigate": "Navigate",
     "openFile": "Open file",
     "openFolder": "Open folder",
     "updateDatabase": "Update Database",
