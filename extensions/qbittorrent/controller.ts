@@ -32,6 +32,8 @@ export interface QbitState {
   connectionState: QbitConnectionState | null
   adding: boolean
   addError: string | null
+  /** Lines of the last add deeplink that were not torrent links (not sent to qBittorrent). */
+  skippedTargets: string[]
   actionError: string | null
   copiedHash: string | null
   copiedKind: CopiedKind | null
@@ -99,6 +101,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         connectionState: null,
         adding: false,
         addError: null,
+        skippedTargets: [],
         actionError: null,
         copiedHash: null,
         copiedKind: null,
@@ -260,9 +263,11 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
 
   /**
    * Handles the `nuxy://qbittorrent/add?url=...` deeplink. `path` is the
-   * deeplink path+query suffix forwarded verbatim as `committedQuery`.
-   * Idempotent for the same path so callers can retry on every `updated()`
-   * cycle without double-adding the same torrent.
+   * deeplink path+query suffix forwarded verbatim as `committedQuery`. `url`
+   * may hold one link per line: each valid line is added on its own, the
+   * others are listed in `skippedTargets` and never sent. Idempotent for the
+   * same path so callers can retry on every `updated()` cycle without
+   * double-adding the same torrent.
    */
   async applyDeeplinkPath(path: string): Promise<boolean> {
     const parsed = parseAddDeeplink(path)
@@ -270,7 +275,10 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     if (this.lastAppliedDeeplinkPath === path) return true
 
     this.lastAppliedDeeplinkPath = path
-    await this.addTorrent(parsed.url)
+    this.store.setState({ skippedTargets: parsed.invalid })
+    for (const target of parsed.targets) {
+      await this.addTorrent(target)
+    }
     return true
   }
 

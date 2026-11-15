@@ -24,7 +24,12 @@
     "prompt": "Torrent ekle",
     "hint": "Bu torrenti qBittorrent'e eklemek için Enter'a basın",
     "adding": "Torrent ekleniyor…",
-    "failed": "Torrent eklenemedi"
+    "failed": "Torrent eklenemedi",
+    "invalidLink": "Magnet bağlantısı ya da .torrent adresi değil",
+    "skipped": {
+      "one": "Magnet bağlantısı ya da .torrent adresi olmayan {count} satır atlandı",
+      "other": "Magnet bağlantısı ya da .torrent adresi olmayan {count} satır atlandı"
+    }
   },
   "state": {
     "downloading": "İndiriliyor",

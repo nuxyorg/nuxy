@@ -16,6 +16,12 @@ describe('normalizeTorrentTarget', () => {
     expect(normalizeTorrentTarget('/tmp/foo.torrent')).toBe('file:///tmp/foo.torrent')
   })
 
+  it('percent-encodes a .torrent path with spaces or other special characters', () => {
+    expect(normalizeTorrentTarget('/home/u/My Torrents/a b#1.torrent')).toBe(
+      'file:///home/u/My%20Torrents/a%20b%231.torrent'
+    )
+  })
+
   it('passes through file:// .torrent URLs', () => {
     expect(normalizeTorrentTarget('file:///tmp/foo.torrent')).toBe('file:///tmp/foo.torrent')
   })

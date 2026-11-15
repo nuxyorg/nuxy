@@ -1,3 +1,4 @@
+// cspell:words Fetc Fpasswd
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const hoisted = vi.hoisted(async () => {
@@ -406,6 +407,46 @@ describe('QbittorrentController', () => {
     expect(addedUrls).toEqual(['magnet:?xt=urn:btih:def456'])
 
     expect(await controller.applyDeeplinkPath('remove?hash=abc')).toBe(false)
+    controller.disconnect()
+  })
+
+  it('applyDeeplinkPath adds each valid line of a multi-line deeplink on its own', async () => {
+    const addedUrls: string[] = []
+    mockInvoke((channel, payload) => {
+      if (channel === 'add') {
+        addedUrls.push((payload as { url: string }).url)
+        return undefined
+      }
+      return channel === 'list' ? [] : null
+    })
+
+    const controller = new QbittorrentController(() => {})
+    controller.connect()
+    await vi.runOnlyPendingTimersAsync()
+
+    const url = encodeURIComponent(
+      'magnet:?xt=urn:btih:aaa\nnot a link\nhttps://a.test/b.torrent\nftp://x.test/c'
+    )
+    expect(await controller.applyDeeplinkPath(`add?url=${url}`)).toBe(true)
+    expect(addedUrls).toEqual(['magnet:?xt=urn:btih:aaa', 'https://a.test/b.torrent'])
+    expect(controller.state.skippedTargets).toEqual(['not a link', 'ftp://x.test/c'])
+    controller.disconnect()
+  })
+
+  it('applyDeeplinkPath adds nothing when no line is a torrent link', async () => {
+    const addedUrls: string[] = []
+    mockInvoke((channel, payload) => {
+      if (channel === 'add') addedUrls.push((payload as { url: string }).url)
+      return channel === 'list' ? [] : null
+    })
+
+    const controller = new QbittorrentController(() => {})
+    controller.connect()
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(await controller.applyDeeplinkPath('add?url=file%3A%2F%2F%2Fetc%2Fpasswd')).toBe(true)
+    expect(addedUrls).toEqual([])
+    expect(controller.state.skippedTargets).toEqual(['file:///etc/passwd'])
     controller.disconnect()
   })
 

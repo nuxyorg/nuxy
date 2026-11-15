@@ -8,6 +8,7 @@ import {
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { QbittorrentController, isPausedState } from './controller.ts'
 import { formatBytes, formatEta, formatProgress, formatSpeed } from './utils/format.ts'
 import { isCompletedTorrent, resolveDisplayState } from './utils/state-label.ts'
@@ -106,6 +107,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     if (!this.controller) return nothing
     const t = this.controller.t.t
     const { error, query, loading, connectionState, actionError, torrents } = this.controller.state
+    const notices = this.renderDeeplinkNotices(t)
 
     if (this.controller.isAddMode) {
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
@@ -116,6 +118,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     if (loading && torrents.length === 0) {
       return html`
         <div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
+          ${notices}
           <nuxy-empty-state
             message=${t('loading.message')}
             hint=${t('loading.hint')}
@@ -140,6 +143,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
       const hasAny = torrents.length > 0
       return html`
         <div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
+          ${notices}
           <nuxy-empty-state
             message=${query && hasAny ? t('empty.noMatching') : t('empty.message')}
             hint=${query && hasAny ? '' : t('empty.hint')}
@@ -152,6 +156,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
     return html`
       <div class="nuxy-qbit-panel">
+        ${notices}
         ${actionError ? html`<nuxy-alert variant="error">${actionError}</nuxy-alert>` : nothing}
         <nuxy-list active-index=${selectedIndex}>
           ${items.map((item, idx) =>
@@ -165,6 +170,19 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
           )}
         </nuxy-list>
       </div>
+    `
+  }
+
+  /** Outcome of an add deeplink, shown outside add mode: skipped lines and an add failure. */
+  private renderDeeplinkNotices(t: TranslateFn): TemplateResult | typeof nothing {
+    const { skippedTargets, addError } = this.controller!.state
+    const count = skippedTargets.length
+    if (count === 0 && !addError) return nothing
+    return html`
+      ${count > 0
+        ? html`<nuxy-alert variant="warning">${t('add.skipped', { count }, count)}</nuxy-alert>`
+        : nothing}
+      ${addError ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>` : nothing}
     `
   }
 

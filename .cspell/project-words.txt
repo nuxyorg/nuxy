@@ -9,6 +9,7 @@ bitwarden
 bluetoothctl
 bluez
 btih
+btmh
 cachy
 cachyos
 categorised

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isTorrentLink } from '../utils/torrent-link.ts'
+import { isTorrentLink, isTorrentTarget, splitTorrentTargets } from '../utils/torrent-link.ts'
 
 describe('isTorrentLink', () => {
   it('returns false for empty or whitespace-only input', () => {
@@ -54,5 +54,64 @@ describe('isTorrentLink', () => {
 
   it('returns false for a non-http(s) scheme', () => {
     expect(isTorrentLink('ftp://example.com/file.torrent')).toBe(false)
+  })
+})
+
+describe('isTorrentTarget', () => {
+  it('accepts a magnet link with a BitTorrent info hash', () => {
+    expect(isTorrentTarget('magnet:?xt=urn:btih:abc123&dn=Test')).toBe(true)
+    expect(isTorrentTarget('magnet:?dn=Test&xt=urn:btmh:1220abcd')).toBe(true)
+  })
+
+  it('rejects a magnet link without a BitTorrent exact topic', () => {
+    expect(isTorrentTarget('magnet:?dn=Test')).toBe(false)
+    expect(isTorrentTarget('magnet:?xt=urn:sha1:abc')).toBe(false)
+    expect(isTorrentTarget('magnet:?xt=urn:btih:')).toBe(false)
+  })
+
+  it('accepts an http(s) .torrent URL', () => {
+    expect(isTorrentTarget('https://nyaa.si/download/1.torrent')).toBe(true)
+  })
+
+  it('accepts a local file:// .torrent URL', () => {
+    expect(isTorrentTarget('file:///home/u/Downloads/a.torrent')).toBe(true)
+  })
+
+  it('rejects other file:// URLs', () => {
+    expect(isTorrentTarget('file:///home/u/.ssh/id_rsa')).toBe(false)
+  })
+
+  it('rejects other schemes', () => {
+    expect(isTorrentTarget('ftp://example.com/a.torrent')).toBe(false)
+    expect(isTorrentTarget('javascript:alert(1)//.torrent')).toBe(false)
+  })
+
+  it('rejects any whitespace or control character inside the value', () => {
+    expect(isTorrentTarget('magnet:?xt=urn:btih:abc\nmagnet:?xt=urn:btih:def')).toBe(false)
+    expect(isTorrentTarget('https://a.test/x.torrent\r')).toBe(false)
+    expect(isTorrentTarget('magnet:?xt=urn:btih:abc\u0000')).toBe(false)
+  })
+})
+
+describe('splitTorrentTargets', () => {
+  it('splits on line breaks and checks every line on its own', () => {
+    expect(
+      splitTorrentTargets(
+        'magnet:?xt=urn:btih:aaa\r\nftp://bad.test/x\n\n  https://a.test/b.torrent  \nnot a link'
+      )
+    ).toEqual({
+      valid: ['magnet:?xt=urn:btih:aaa', 'https://a.test/b.torrent'],
+      invalid: ['ftp://bad.test/x', 'not a link'],
+    })
+  })
+
+  it('drops duplicate lines', () => {
+    expect(splitTorrentTargets('magnet:?xt=urn:btih:aaa\nmagnet:?xt=urn:btih:aaa').valid).toEqual([
+      'magnet:?xt=urn:btih:aaa',
+    ])
+  })
+
+  it('returns nothing for blank input', () => {
+    expect(splitTorrentTargets(' \n ')).toEqual({ valid: [], invalid: [] })
   })
 })

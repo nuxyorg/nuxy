@@ -245,6 +245,20 @@ describe('qbittorrent backend', () => {
   })
 
   describe('add', () => {
+    it('rejects a value with a line break without calling qBittorrent', async () => {
+      const fetchMock = mockFetchRouter()
+      await expect(
+        handlers.add({ url: 'magnet:?xt=urn:btih:aaa\nmagnet:?xt=urn:btih:bbb' })
+      ).rejects.toThrow()
+      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/torrents/add'))).toBe(false)
+    })
+
+    it('rejects a value that is not a torrent link without calling qBittorrent', async () => {
+      const fetchMock = mockFetchRouter()
+      await expect(handlers.add({ url: 'file:///etc/passwd' })).rejects.toThrow()
+      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/torrents/add'))).toBe(false)
+    })
+
     it('posts the url as multipart form data', async () => {
       const fetchMock = mockFetchRouter()
       await handlers.add({ url: 'magnet:?xt=urn:btih:abc123' })
@@ -267,7 +281,7 @@ describe('qbittorrent backend', () => {
         throw new Error(`Unexpected fetch: ${String(url)}`)
       })
 
-      await expect(handlers.add({ url: 'not-a-real-torrent' })).rejects.toThrow(
+      await expect(handlers.add({ url: 'magnet:?xt=urn:btih:rejected' })).rejects.toThrow(
         'qBittorrent rejected the torrent'
       )
     })

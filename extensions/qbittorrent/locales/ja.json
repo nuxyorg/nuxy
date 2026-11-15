@@ -24,7 +24,12 @@
     "prompt": "トレントを追加",
     "hint": "Enterを押してこのトレントをqBittorrentに追加します",
     "adding": "トレントを追加中…",
-    "failed": "トレントの追加に失敗しました"
+    "failed": "トレントの追加に失敗しました",
+    "invalidLink": "マグネットリンクでも .torrent のURLでもありません",
+    "skipped": {
+      "one": "マグネットリンクでも .torrent のURLでもない {count} 行をスキップしました",
+      "other": "マグネットリンクでも .torrent のURLでもない {count} 行をスキップしました"
+    }
   },
   "state": {
     "downloading": "ダウンロード中",

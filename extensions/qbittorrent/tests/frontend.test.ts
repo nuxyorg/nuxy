@@ -133,6 +133,49 @@ describe('nuxy-tool-qbittorrent element', () => {
     el.disconnectedCallback()
   })
 
+  it('records deeplink lines that are not torrent links for the warning', async () => {
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    const addedUrls: string[] = []
+    ipcInvoke.mockImplementation(async (_ext: string, channel: string, payload?: unknown) => {
+      if (channel === 'getExtensionTranslations') {
+        return {
+          success: true,
+          data: {
+            locale: 'en',
+            dir: 'ltr',
+            translations: {
+              'add.skipped.one': 'Skipped {count} line',
+              'add.skipped.other': 'Skipped {count} lines',
+            },
+          },
+        }
+      }
+      if (channel === 'add') {
+        addedUrls.push((payload as { url: string }).url)
+        return { success: true, data: undefined }
+      }
+      if (channel === 'list') return { success: true, data: [] }
+      return { success: true, data: undefined }
+    })
+
+    const Ctor = customElements.get('nuxy-tool-qbittorrent')!
+    const el = new Ctor() as HTMLElement & {
+      connectedCallback: () => void
+      disconnectedCallback: () => void
+      committedQuery: string
+    }
+    const url = encodeURIComponent('magnet:?xt=urn:btih:aaa\nftp://x.test/a\nnope')
+    el.committedQuery = `add?url=${url}`
+    el.connectedCallback()
+    await vi.waitFor(() => expect(addedUrls).toEqual(['magnet:?xt=urn:btih:aaa']))
+    // The testing `html` mock drops template values, so check the state the
+    // warning alert renders from rather than the rendered text.
+    const state = (el as unknown as { controller: { state: { skippedTargets: string[] } } })
+      .controller.state
+    expect(state.skippedTargets).toEqual(['ftp://x.test/a', 'nope'])
+    el.disconnectedCallback()
+  })
+
   it('enters add mode when query is set to a .torrent URL before connect', async () => {
     const Ctor = customElements.get('nuxy-tool-qbittorrent')!
     const el = new Ctor() as HTMLElement & {

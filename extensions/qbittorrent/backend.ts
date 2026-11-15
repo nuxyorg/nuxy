@@ -1,6 +1,7 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
 import { createQbitClient } from './utils/qbit-client.ts'
 import { probeQbitStatus } from './utils/get-status.ts'
+import { isTorrentTarget } from './utils/torrent-link.ts'
 import type {
   AddTorrentPayload,
   CopyMagnetPayload,
@@ -65,6 +66,10 @@ export function register(core: CoreContext): void {
     'add',
     async (payload: unknown): Promise<void> => {
       const { url } = payload as AddTorrentPayload
+      // Public channel: one magnet / .torrent link per call, nothing else.
+      if (typeof url !== 'string' || !isTorrentTarget(url)) {
+        throw new Error(core.i18n.t('add.invalidLink'))
+      }
       await client.add(url)
       core.logger.info(`Added torrent: ${url}`)
     },

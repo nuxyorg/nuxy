@@ -28,7 +28,12 @@
     "prompt": "Add torrent",
     "hint": "Press Enter to add this torrent to qBittorrent",
     "adding": "Adding torrent…",
-    "failed": "Failed to add torrent"
+    "failed": "Failed to add torrent",
+    "invalidLink": "Not a magnet link or .torrent URL",
+    "skipped": {
+      "one": "Skipped {count} line that is not a magnet link or .torrent URL",
+      "other": "Skipped {count} lines that are not magnet links or .torrent URLs"
+    }
   },
   "state": {
     "downloading": "Downloading",

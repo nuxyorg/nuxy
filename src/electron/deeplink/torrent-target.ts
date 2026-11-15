@@ -1,3 +1,5 @@
+import { pathToFileURL } from 'url'
+
 /**
  * Normalize an OS-delivered magnet / torrent target into a URL string the
  * qbittorrent extension can pass to WebUI `urls=`.
@@ -14,7 +16,8 @@ export function normalizeTorrentTarget(raw: string): string | null {
   if (lower.startsWith('file://') && lower.includes('.torrent')) return trimmed
 
   if (trimmed.startsWith('/') && lower.endsWith('.torrent')) {
-    return `file://${trimmed}`
+    // Percent-encode spaces, '#', '?' etc. so the path survives as one URL.
+    return pathToFileURL(trimmed).href
   }
 
   return null
