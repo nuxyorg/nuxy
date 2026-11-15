@@ -369,21 +369,40 @@ describe('handleHostCall', () => {
   // storage:write
   // ---------------------------------------------------------------------------
 
-  it('storage:write calls mkdir and writeFile and returns true', async () => {
+  it('storage:write creates an owner-only dir and file and returns true', async () => {
     vi.spyOn(fsPromises, 'mkdir').mockResolvedValue(undefined as any)
     vi.spyOn(fsPromises, 'writeFile').mockResolvedValue(undefined as any)
+    vi.spyOn(fsPromises, 'chmod').mockResolvedValue(undefined as any)
 
     const result = await handleHostCall('com.nuxy.test', 'storage:write', {
       file: 'data.json',
       data: { foo: 'bar' },
     })
 
-    expect(fsPromises.mkdir).toHaveBeenCalledWith('/fake/data/com.nuxy.test', { recursive: true })
+    expect(fsPromises.mkdir).toHaveBeenCalledWith('/fake/data/com.nuxy.test', {
+      recursive: true,
+      mode: 0o700,
+    })
     expect(fsPromises.writeFile).toHaveBeenCalledWith(
       '/fake/data/data.json',
       JSON.stringify({ foo: 'bar' }, null, 2),
-      'utf8'
+      { encoding: 'utf8', mode: 0o600 }
     )
+    // Existing (older) dirs/files are tightened too: mode only applies on create.
+    expect(fsPromises.chmod).toHaveBeenCalledWith('/fake/data/com.nuxy.test', 0o700)
+    expect(fsPromises.chmod).toHaveBeenCalledWith('/fake/data/data.json', 0o600)
+    expect(result).toEqual({ result: true })
+  })
+
+  it('storage:write still succeeds when chmod is not supported', async () => {
+    vi.spyOn(fsPromises, 'mkdir').mockResolvedValue(undefined as any)
+    vi.spyOn(fsPromises, 'writeFile').mockResolvedValue(undefined as any)
+    vi.spyOn(fsPromises, 'chmod').mockRejectedValue(new Error('EPERM'))
+
+    const result = await handleHostCall('com.nuxy.test', 'storage:write', {
+      file: 'data.json',
+      data: 1,
+    })
     expect(result).toEqual({ result: true })
   })
 

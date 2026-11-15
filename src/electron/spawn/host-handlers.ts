@@ -9,6 +9,7 @@ import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
 import { getNowPlaying } from '../media/index.js'
 import { extensionDataDir } from './migrate-data.js'
+
 import { registerExtensionTheme } from '../themes/extension-themes.js'
 import { registerIconPack } from '../icons/registry.js'
 import {
@@ -20,6 +21,10 @@ import { showIsland, dismissIsland, setIslandStatus } from '../island/service.js
 import { validateIslandOptions, validateIslandStatus } from '../island/validate.js'
 
 const log = kernelLogger.child('HostHandlers')
+
+/** `core.storage` directories and files are readable by their owner only. */
+const STORAGE_DIR_MODE = 0o700
+const STORAGE_FILE_MODE = 0o600
 
 interface BrokerInvokePayload {
   targetId: string
@@ -141,9 +146,16 @@ export async function handleHostCall(
         }
         const { file, data } = payload as { file: string; data: unknown }
         const dataDir = extensionDataDir(extId)
-        await fsPromises.mkdir(dataDir, { recursive: true })
+        // Extension data may hold secrets (e.g. a pairing key): owner-only.
+        // `mode` only applies on creation, so tighten existing entries too.
+        await fsPromises.mkdir(dataDir, { recursive: true, mode: STORAGE_DIR_MODE })
+        await fsPromises.chmod(dataDir, STORAGE_DIR_MODE).catch(() => {})
         const filePath = resolveStoragePath(dataDir, file)
-        await fsPromises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8')
+        await fsPromises.writeFile(filePath, JSON.stringify(data, null, 2), {
+          encoding: 'utf8',
+          mode: STORAGE_FILE_MODE,
+        })
+        await fsPromises.chmod(filePath, STORAGE_FILE_MODE).catch(() => {})
         return { result: true }
       }
 
