@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "workMinutes",
+      "label": "Focus length",
+      "type": "select",
+      "default": "25",
+      "options": [
+        {
+          "value": "15",
+          "label": "15 min"
+        },
+        {
+          "value": "20",
+          "label": "20 min"
+        },
+        {
+          "value": "25",
+          "label": "25 min"
+        },
+        {
+          "value": "30",
+          "label": "30 min"
+        },
+        {
+          "value": "40",
+          "label": "40 min"
+        },
+        {
+          "value": "45",
+          "label": "45 min"
+        },
+        {
+          "value": "50",
+          "label": "50 min"
+        },
+        {
+          "value": "60",
+          "label": "60 min"
+        },
+        {
+          "value": "90",
+          "label": "90 min"
+        }
+      ],
+      "description": "Length of one focus session."
+    },
+    {
+      "key": "shortBreakMinutes",
+      "label": "Short break",
+      "type": "select",
+      "default": "5",
+      "options": [
+        {
+          "value": "3",
+          "label": "3 min"
+        },
+        {
+          "value": "5",
+          "label": "5 min"
+        },
+        {
+          "value": "10",
+          "label": "10 min"
+        },
+        {
+          "value": "15",
+          "label": "15 min"
+        }
+      ],
+      "description": "Break after each focus session."
+    },
+    {
+      "key": "longBreakMinutes",
+      "label": "Long break",
+      "type": "select",
+      "default": "15",
+      "options": [
+        {
+          "value": "10",
+          "label": "10 min"
+        },
+        {
+          "value": "15",
+          "label": "15 min"
+        },
+        {
+          "value": "20",
+          "label": "20 min"
+        },
+        {
+          "value": "25",
+          "label": "25 min"
+        },
+        {
+          "value": "30",
+          "label": "30 min"
+        }
+      ],
+      "description": "Break after a full round of focus sessions."
+    },
+    {
+      "key": "longBreakEvery",
+      "label": "Long break every",
+      "type": "select",
+      "default": "4",
+      "options": [
+        {
+          "value": "2",
+          "label": "2"
+        },
+        {
+          "value": "3",
+          "label": "3"
+        },
+        {
+          "value": "4",
+          "label": "4"
+        },
+        {
+          "value": "5",
+          "label": "5"
+        },
+        {
+          "value": "6",
+          "label": "6"
+        }
+      ],
+      "description": "Focus sessions before a long break."
+    },
+    {
+      "key": "autoStartBreaks",
+      "label": "Start breaks automatically",
+      "type": "toggle",
+      "default": true,
+      "description": "Begin the break as soon as a focus session ends."
+    },
+    {
+      "key": "autoStartWork",
+      "label": "Start focus automatically",
+      "type": "toggle",
+      "default": false,
+      "description": "Begin the next focus session as soon as a break ends."
+    },
+    {
+      "key": "sound",
+      "label": "Sound",
+      "type": "select",
+      "default": "kalimba",
+      "options": [
+        {
+          "value": "kalimba",
+          "label": "Kalimba"
+        },
+        {
+          "value": "glass-bell",
+          "label": "Glass bell"
+        },
+        {
+          "value": "sparkling",
+          "label": "Sparkling"
+        },
+        {
+          "value": "tingling",
+          "label": "Tingling"
+        },
+        {
+          "value": "ping-ping",
+          "label": "Ping ping"
+        },
+        {
+          "value": "bird",
+          "label": "Bird"
+        },
+        {
+          "value": "chirping",
+          "label": "Chirping"
+        },
+        {
+          "value": "digitone",
+          "label": "Digitone"
+        },
+        {
+          "value": "sonar",
+          "label": "Sonar"
+        },
+        {
+          "value": "guitar",
+          "label": "Guitar"
+        },
+        {
+          "value": "daydreaming",
+          "label": "Daydreaming"
+        },
+        {
+          "value": "enchanting",
+          "label": "Enchanting"
+        },
+        {
+          "value": "school-bell",
+          "label": "School bell"
+        },
+        {
+          "value": "alarm-clock-elapsed",
+          "label": "System theme alarm"
+        },
+        {
+          "value": "none",
+          "label": "None"
+        }
+      ],
+      "description": "Played when a session ends. Silent in Do Not Disturb."
+    }
+  ]
+}

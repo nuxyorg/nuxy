@@ -1,0 +1,51 @@
+{
+  "meta": { "name": "Pomodoro" },
+  "phase": { "work": "Focus", "shortBreak": "Short break", "longBreak": "Long break" },
+  "status": { "ready": "Ready", "running": "Running", "paused": "Paused" },
+  "done": { "work": "Focus session done", "break": "Break is over" },
+  "next": { "running": "{phase} started", "waiting": "{phase} is ready to start" },
+  "action": {
+    "startWork": "Start focus",
+    "startBreak": "Start break",
+    "skip": "Skip",
+    "skipBreak": "Skip break"
+  },
+  "provider": {
+    "start": "Start a {minutes} min focus session",
+    "pause": "Pause {phase} ({remaining} left)",
+    "resume": "Resume {phase} ({remaining} left)",
+    "subtitle": "Pomodoro"
+  },
+  "glance": {
+    "running": "{phase} · {remaining} left",
+    "paused": "{phase} paused · {remaining} left"
+  },
+  "error": { "invalidMinutes": "Session length must be between 1 and 240 minutes" },
+  "search": { "placeholder": "What are you working on? Enter starts focus…" },
+  "loading": "Loading timer…",
+  "detail": {
+    "title": "Session",
+    "task": "Task",
+    "noTask": "None",
+    "round": "Round",
+    "roundValue": "{round} of {total}",
+    "today": "Today",
+    "todayValue": {
+      "one": "{count} session · {time} focused",
+      "other": "{count} sessions · {time} focused"
+    },
+    "lengths": "Lengths",
+    "lengthsValue": "{work} / {short} / {long} min",
+    "hint": "Type a task in the search bar to label the next session. Lengths are in Settings."
+  },
+  "actions": {
+    "start": "Start focus",
+    "startBreak": "Start break",
+    "pause": "Pause",
+    "resume": "Resume",
+    "skip": "Skip session",
+    "skipBreak": "Skip break",
+    "reset": "Reset",
+    "resetCancelled": "Reset cancelled"
+  }
+}

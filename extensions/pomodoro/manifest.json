@@ -1,0 +1,34 @@
+{
+  "id": "com.nuxy.pomodoro",
+  "name": "Pomodoro",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "productivity",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Tool actions",
+  "icon": "clock",
+  "providerGlance": true,
+  "permissions": ["storage", "notifications", "island"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "start", "toggle"],
+    "samples": {
+      "eval": { "text": "pomodoro 50 write report" },
+      "start": { "task": "write report", "minutes": 25 },
+      "toggle": {}
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-pomodoro",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

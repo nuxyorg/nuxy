@@ -1,0 +1,51 @@
+{
+  "meta": { "name": "Pomodoro" },
+  "phase": { "work": "Odak", "shortBreak": "Kısa mola", "longBreak": "Uzun mola" },
+  "status": { "ready": "Hazır", "running": "Çalışıyor", "paused": "Duraklatıldı" },
+  "done": { "work": "Odak oturumu bitti", "break": "Mola bitti" },
+  "next": { "running": "{phase} başladı", "waiting": "{phase} başlamaya hazır" },
+  "action": {
+    "startWork": "Odaklanmaya başla",
+    "startBreak": "Molaya başla",
+    "skip": "Atla",
+    "skipBreak": "Molayı atla"
+  },
+  "provider": {
+    "start": "{minutes} dakikalık odak oturumu başlat",
+    "pause": "{phase} duraklat ({remaining} kaldı)",
+    "resume": "{phase} devam ettir ({remaining} kaldı)",
+    "subtitle": "Pomodoro"
+  },
+  "glance": {
+    "running": "{phase} · {remaining} kaldı",
+    "paused": "{phase} duraklatıldı · {remaining} kaldı"
+  },
+  "error": { "invalidMinutes": "Oturum süresi 1 ile 240 dakika arasında olmalı" },
+  "search": { "placeholder": "Ne üzerinde çalışıyorsun? Enter odaklanmayı başlatır…" },
+  "loading": "Zamanlayıcı yükleniyor…",
+  "detail": {
+    "title": "Oturum",
+    "task": "Görev",
+    "noTask": "Yok",
+    "round": "Tur",
+    "roundValue": "{round} / {total}",
+    "today": "Bugün",
+    "todayValue": {
+      "one": "{count} oturum · {time} odak",
+      "other": "{count} oturum · {time} odak"
+    },
+    "lengths": "Süreler",
+    "lengthsValue": "{work} / {short} / {long} dk",
+    "hint": "Sonraki oturumu etiketlemek için arama çubuğuna bir görev yaz. Süreler Ayarlar'da."
+  },
+  "actions": {
+    "start": "Odaklanmaya başla",
+    "startBreak": "Molaya başla",
+    "pause": "Duraklat",
+    "resume": "Devam et",
+    "skip": "Oturumu atla",
+    "skipBreak": "Molayı atla",
+    "reset": "Sıfırla",
+    "resetCancelled": "Sıfırlama iptal edildi"
+  }
+}

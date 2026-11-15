@@ -53,6 +53,8 @@ pacnew
 pairable
 phonebook
 pipewire
+pomo
+pomodoro
 powermode
 poweroff
 powerprofiles

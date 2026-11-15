@@ -1,0 +1,48 @@
+{
+  "meta": { "name": "ポモドーロ" },
+  "phase": { "work": "集中", "shortBreak": "短い休憩", "longBreak": "長い休憩" },
+  "status": { "ready": "準備完了", "running": "実行中", "paused": "一時停止中" },
+  "done": { "work": "集中セッションが終了しました", "break": "休憩が終わりました" },
+  "next": { "running": "{phase}を開始しました", "waiting": "{phase}を開始できます" },
+  "action": {
+    "startWork": "集中を開始",
+    "startBreak": "休憩を開始",
+    "skip": "スキップ",
+    "skipBreak": "休憩をスキップ"
+  },
+  "provider": {
+    "start": "{minutes}分の集中セッションを開始",
+    "pause": "{phase}を一時停止（残り{remaining}）",
+    "resume": "{phase}を再開（残り{remaining}）",
+    "subtitle": "ポモドーロ"
+  },
+  "glance": {
+    "running": "{phase} · 残り{remaining}",
+    "paused": "{phase}一時停止中 · 残り{remaining}"
+  },
+  "error": { "invalidMinutes": "セッションの長さは1〜240分にしてください" },
+  "search": { "placeholder": "何に取り組みますか？Enterで集中を開始…" },
+  "loading": "タイマーを読み込み中…",
+  "detail": {
+    "title": "セッション",
+    "task": "タスク",
+    "noTask": "なし",
+    "round": "ラウンド",
+    "roundValue": "{round} / {total}",
+    "today": "今日",
+    "todayValue": { "other": "{count}セッション · 集中{time}" },
+    "lengths": "長さ",
+    "lengthsValue": "{work} / {short} / {long} 分",
+    "hint": "検索バーにタスクを入力すると次のセッションに名前を付けられます。長さは設定で変更できます。"
+  },
+  "actions": {
+    "start": "集中を開始",
+    "startBreak": "休憩を開始",
+    "pause": "一時停止",
+    "resume": "再開",
+    "skip": "セッションをスキップ",
+    "skipBreak": "休憩をスキップ",
+    "reset": "リセット",
+    "resetCancelled": "リセットをキャンセルしました"
+  }
+}
