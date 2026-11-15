@@ -192,6 +192,16 @@ describe('ShellController attachments', () => {
       expect(ctrl.state.attachmentSelected).toBe(false)
     })
 
+    it('a held Backspace (key repeat) does not select or remove the chip', async () => {
+      const ctrl = await makeCtrlAsync()
+      await ctrl.attach({ clipboard: true })
+      const held = { key: 'Backspace', repeat: true, preventDefault: vi.fn() }
+      ctrl.handleOmniKeyDown(held as unknown as KeyboardEvent)
+      ctrl.handleOmniKeyDown(held as unknown as KeyboardEvent)
+      expect(ctrl.state.attachmentSelected).toBe(false)
+      expect(ctrl.state.attachments).toEqual([IMAGE])
+    })
+
     it('Backspace with text edits the text and leaves the chip alone', async () => {
       const ctrl = makeCtrl()
       await ctrl.attach({ clipboard: true })

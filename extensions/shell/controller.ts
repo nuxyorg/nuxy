@@ -1030,12 +1030,16 @@ export class ShellController {
     const { activeTool } = this.tools
     const navigableResults = this.providers.navigableResults
 
-    if (
-      activeTool &&
-      this.store.getState().query === '' &&
-      e.key === 'Backspace' &&
-      !this._toolHandlesBackspace()
-    ) {
+    // A held Backspace only deletes text: once the omnibar is empty its key
+    // repeats are ignored, so leaving the tool (or touching a chip) takes a
+    // fresh press after releasing the key.
+    const emptyBackspace = e.key === 'Backspace' && this.store.getState().query === ''
+    if (emptyBackspace && e.repeat) {
+      e.preventDefault()
+      return
+    }
+
+    if (activeTool && emptyBackspace && !this._toolHandlesBackspace()) {
       e.preventDefault()
       this.returnToShell()
       return
@@ -1044,7 +1048,7 @@ export class ShellController {
     if (activeTool) return
 
     if (this.query.attachments.length > 0) {
-      if (e.key === 'Backspace' && this.store.getState().query === '') {
+      if (emptyBackspace) {
         e.preventDefault()
         if (this.query.attachmentSelected) this.removeLastAttachment()
         else this.query.setAttachmentSelected(true)

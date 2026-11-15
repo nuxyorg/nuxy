@@ -999,9 +999,10 @@ describe('ShellController Backspace on empty query in a tool', () => {
     id: 'com.nuxy.reminders',
     manifest: { id: 'com.nuxy.reminders', name: 'Reminders', version: '1.0.0', type: 'tool' },
   }
-  const keyEvent = () =>
+  const keyEvent = (repeat = false) =>
     ({
       key: 'Backspace',
+      repeat,
       preventDefault: vi.fn(),
       ctrlKey: false,
       altKey: false,
@@ -1022,6 +1023,19 @@ describe('ShellController Backspace on empty query in a tool', () => {
       { key: 'Backspace', label: 'x', handler: vi.fn(), activeOn: () => false },
     ]
     ctrl.handleOmniKeyDown(keyEvent())
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a held Backspace (key repeat) that emptied the query does not leave the tool', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.tools.setActiveTool('com.nuxy.reminders')
+    const spy = vi.spyOn(ctrl, 'returnToShell').mockImplementation(() => {})
+    ctrl.handleOmniKeyDown(keyEvent(true))
+    ctrl.handleOmniKeyDown(keyEvent(true))
+    expect(spy).not.toHaveBeenCalled()
+    // Released and pressed again: now it leaves.
+    ctrl.handleOmniKeyDown(keyEvent(false))
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
