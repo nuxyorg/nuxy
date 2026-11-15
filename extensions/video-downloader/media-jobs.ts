@@ -141,15 +141,22 @@ export class MediaJobs {
     }
     this.jobs.set(job.id, job)
 
-    await this.core.extensions.invoke(DOWNLOAD_MANAGER_ID, 'registerExternal', {
-      extensionId: EXT_ID,
-      jobId: job.id,
-      url: req.url,
-      fileName: req.audioUrl ? `${base}.mp4` : base,
-      filePath: null,
-      totalBytes: null,
-      thumbnail: null,
-    })
+    try {
+      await this.core.extensions.invoke(DOWNLOAD_MANAGER_ID, 'registerExternal', {
+        extensionId: EXT_ID,
+        jobId: job.id,
+        url: req.url,
+        fileName: req.audioUrl ? `${base}.mp4` : base,
+        filePath: null,
+        totalBytes: null,
+        thumbnail: null,
+      })
+    } catch (err) {
+      // Nothing started yet: drop the job and its secret files.
+      this.jobs.delete(job.id)
+      await secrets.cleanup()
+      throw err
+    }
     this.core.logger.info(
       `Queued media download from ${new URL(req.url).host} (${steps.length} step(s))`
     )

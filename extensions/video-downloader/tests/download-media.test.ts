@@ -193,6 +193,14 @@ describe('downloadMedia / getFormats with request context', () => {
     )
   })
 
+  it('cleans up and starts nothing when download-manager rejects the job', async () => {
+    vi.mocked(core.extensions.invoke).mockRejectedValueOnce(new Error('dm down'))
+    await expect(handlers.downloadMedia(full)).rejects.toThrow('dm down')
+    expect(spawned).toHaveLength(0)
+    expect(removed()).toEqual(expect.arrayContaining([`${TMP}/cookies.txt`, `${TMP}/yt-dlp.conf`]))
+    expect(core.fs.rmdir).toHaveBeenCalledWith(TMP)
+  })
+
   it('deletes the temp files on cancel', async () => {
     const { jobId } = (await handlers.downloadMedia(full)) as { jobId: string }
     await handlers.cancel({ jobId })

@@ -187,10 +187,24 @@ export function register(core: CoreContext): void {
     return m
   }
 
+  /**
+   * The kernel broker resolves `core.extensions.invoke` with the target's
+   * return value and rejects on failure (despite the `IpcResult` type), so
+   * both shapes are accepted here.
+   */
   async function callDownloader<T>(channel: string, payload: unknown): Promise<T> {
-    const res = await core.extensions.invoke(VIDEO_DOWNLOADER_ID, channel, payload)
-    if (!res?.success) throw new Error(res?.error || core.i18n.t('errors.downloader'))
-    return res.data as T
+    const res = (await core.extensions.invoke(VIDEO_DOWNLOADER_ID, channel, payload)) as unknown
+    if (
+      res &&
+      typeof res === 'object' &&
+      typeof (res as { success?: unknown }).success === 'boolean'
+    ) {
+      const r = res as { success: boolean; data?: unknown; error?: string }
+      if (!r.success) throw new Error(r.error || core.i18n.t('errors.downloader'))
+      return r.data as T
+    }
+    if (res === undefined || res === null) throw new Error(core.i18n.t('errors.downloader'))
+    return res as T
   }
 
   core.ipc.handle('list', async (): Promise<ListResult> => listResult())

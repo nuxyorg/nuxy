@@ -102,25 +102,17 @@ describe('beaver backend', () => {
         }),
       },
       extensions: {
+        // Like the kernel broker: resolves with the target's return value.
         invoke: vi.fn(async (_id: string, channel: string) =>
           channel === 'getFormats'
             ? {
-                success: true,
-                data: {
-                  title: 'T',
-                  thumbnail: null,
-                  formats: [
-                    {
-                      formatId: '1',
-                      ext: 'mp4',
-                      resolution: '1920x1080',
-                      filesize: null,
-                      note: '',
-                    },
-                  ],
-                },
+                title: 'T',
+                thumbnail: null,
+                formats: [
+                  { formatId: '1', ext: 'mp4', resolution: '1920x1080', filesize: null, note: '' },
+                ],
               }
-            : { success: true, data: { jobId: 'job-1' } }
+            : { jobId: 'job-1' }
         ),
       },
     }))
@@ -355,9 +347,20 @@ describe('beaver backend', () => {
       expect(payload.audioUrl).toBeUndefined()
     })
 
-    it('reports a video-downloader error', async () => {
-      vi.mocked(core.extensions.invoke).mockResolvedValueOnce({ success: false, error: 'boom' })
+    it('reports a video-downloader error (broker rejects)', async () => {
+      vi.mocked(core.extensions.invoke).mockRejectedValueOnce(new Error('boom'))
       await expect(handlers.download({ tabId: 412, mediaId: '412:7' })).rejects.toThrow('boom')
+      expect((await list()).tabs[0].rows[0].started).toBe(false)
+    })
+
+    it('also accepts an IpcResult-shaped answer', async () => {
+      vi.mocked(core.extensions.invoke).mockResolvedValueOnce({ success: false, error: 'nope' })
+      await expect(handlers.download({ tabId: 412, mediaId: '412:7' })).rejects.toThrow('nope')
+      vi.mocked(core.extensions.invoke).mockResolvedValueOnce({
+        success: true,
+        data: { jobId: 'j2' },
+      })
+      expect(await handlers.download({ tabId: 412, mediaId: '412:7' })).toEqual({ jobId: 'j2' })
     })
 
     it('rejects unknown or malformed refs', async () => {
