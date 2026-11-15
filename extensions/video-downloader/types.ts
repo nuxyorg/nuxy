@@ -42,6 +42,30 @@ export interface DownloadPayload {
   metadata: VideoMetaPayload
 }
 
+/** Public `downloadMedia` payload (e.g. from Beaver): a media URL plus its request context. */
+export interface DownloadMediaPayload {
+  url: string
+  /** Separate audio stream: downloaded on its own, then merged with ffmpeg. */
+  audioUrl?: string
+  audioOnly?: boolean
+  formatId?: string
+  /** Base name (title); sanitized, never overwrites an existing file. */
+  fileName?: string
+  referer?: string
+  origin?: string
+  userAgent?: string
+  headers?: Record<string, string>
+  /** `Cookie` header value, only sent to `cookieDomain`. */
+  cookies?: string
+  cookieDomain?: string
+}
+
+/** Public `getFormats` payload: the URL plus optional request context (same rules as `downloadMedia`). */
+export type GetFormatsContextPayload = Omit<
+  DownloadMediaPayload,
+  'audioUrl' | 'audioOnly' | 'formatId' | 'fileName'
+>
+
 export interface JobIdPayload {
   jobId: string
 }
