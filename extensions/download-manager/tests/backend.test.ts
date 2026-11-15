@@ -136,8 +136,8 @@ describe('download-manager backend', () => {
 
   describe('openFile handler', () => {
     it('opens the saved file when it exists on disk', async () => {
-      vi.mocked(core.fs.fileExists).mockResolvedValue(true)
       const item = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      vi.mocked(core.fs.fileExists).mockResolvedValue(true)
       await handlers.openFile({ id: item.id })
       expect(core.shell.open).toHaveBeenCalledWith('/home/test/Downloads/file.iso')
     })
@@ -209,6 +209,70 @@ describe('download-manager backend', () => {
     })) as DownloadItem
     expect(item.fileName).toBe('custom-name.iso')
     expect(item.filePath).toBe('/home/test/Downloads/custom-name.iso')
+  })
+
+  describe('existing files', () => {
+    it('picks "name (2).ext" when the file already exists', async () => {
+      vi.mocked(core.fs.fileExists).mockImplementation(
+        async (p: string) => p === '/home/test/Downloads/file.iso'
+      )
+      const item = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      expect(item.fileName).toBe('file (2).iso')
+      expect(item.filePath).toBe('/home/test/Downloads/file (2).iso')
+      expect(core.shell.spawn).toHaveBeenCalledWith(
+        'curl',
+        expect.arrayContaining(['-o', '/home/test/Downloads/file (2).iso'])
+      )
+    })
+
+    it('counts up past every taken name', async () => {
+      const taken = new Set([
+        '/home/test/Downloads/file.iso',
+        '/home/test/Downloads/file (2).iso',
+        '/home/test/Downloads/file (3).iso',
+      ])
+      vi.mocked(core.fs.fileExists).mockImplementation(async (p: string) => taken.has(p))
+      const item = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      expect(item.fileName).toBe('file (4).iso')
+    })
+
+    it('does not give two running downloads the same file before curl creates it', async () => {
+      const first = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      const second = (await handlers.add({ url: 'https://mirror.test/file.iso' })) as DownloadItem
+      expect(first.fileName).toBe('file.iso')
+      expect(second.fileName).toBe('file (2).iso')
+    })
+
+    it('does not give concurrent adds the same file', async () => {
+      const [a, b] = (await Promise.all([
+        handlers.add({ url: 'https://example.com/file.iso' }),
+        handlers.add({ url: 'https://mirror.test/file.iso' }),
+      ])) as DownloadItem[]
+      expect(new Set([a.filePath, b.filePath]).size).toBe(2)
+    })
+
+    it('reuses the name of a cancelled download whose file is gone', async () => {
+      const first = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      await handlers.cancel({ id: first.id })
+      const second = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem
+      expect(second.fileName).toBe('file.iso')
+    })
+
+    it('gives up instead of looping forever when every name is taken', async () => {
+      vi.mocked(core.fs.fileExists).mockResolvedValue(true)
+      await expect(handlers.add({ url: 'https://example.com/file.iso' })).rejects.toThrow(
+        /no free file name/i
+      )
+      expect(core.shell.spawn).not.toHaveBeenCalled()
+    })
+
+    it('never resolves a "." or ".." name to a directory', async () => {
+      const dot = (await handlers.add({
+        url: 'https://example.com/a',
+        fileName: '..',
+      })) as DownloadItem
+      expect(dot.filePath).toBe('/home/test/Downloads/download')
+    })
   })
 
   it('rejects invalid urls', async () => {

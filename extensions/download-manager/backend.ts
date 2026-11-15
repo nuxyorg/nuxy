@@ -9,6 +9,7 @@ import type {
   RemoveExternalPayload,
   UpdateExternalPayload,
 } from './types.ts'
+import { candidateFileName } from './utils/unique-name.ts'
 
 const QUEUE_FILE = 'queue.json'
 const POLL_INTERVAL_MS = 1000
@@ -37,8 +38,16 @@ function fileNameFromUrl(url: URL): string {
 function sanitizeFileName(name: string): string {
   const base = name.split(/[/\\]/).pop() ?? 'download'
   const cleaned = base.replace(/[^\w.\-() ]+/g, '_').trim()
-  return cleaned || 'download'
+  // "." and ".." would point at the download folder or its parent.
+  if (!cleaned || /^\.+$/.test(cleaned)) return 'download'
+  return cleaned
 }
+
+/** "name (999).ext" is the last name tried before an add fails. */
+const MAX_NAME_ATTEMPTS = 999
+
+/** Statuses whose file curl may still create or write. */
+const LIVE_STATUSES = new Set<DownloadStatus>(['queued', 'downloading', 'paused'])
 
 function dirname(filePath: string): string {
   const idx = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
@@ -169,6 +178,36 @@ export function register(core: CoreContext): void {
     return Array.from(items.values())
   })
 
+  /** Paths picked by an add that has not created its item yet. */
+  const claimedPaths = new Set<string>()
+
+  function isPathInUse(filePath: string): boolean {
+    if (claimedPaths.has(filePath)) return true
+    for (const item of items.values()) {
+      if (item.filePath === filePath && LIVE_STATUSES.has(item.status)) return true
+    }
+    return false
+  }
+
+  /**
+   * First free name among "name.ext", "name (2).ext", … — never an existing
+   * file, nor one another live download will write. The pick is claimed
+   * synchronously after the last await, so concurrent adds cannot share it;
+   * the caller releases the claim once its item is in `items`.
+   */
+  async function claimFileName(dir: string, name: string): Promise<string> {
+    for (let attempt = 1; attempt <= MAX_NAME_ATTEMPTS; attempt++) {
+      const candidate = candidateFileName(name, attempt)
+      const filePath = `${dir}/${candidate}`
+      if (isPathInUse(filePath)) continue
+      if (await core.fs.fileExists(filePath)) continue
+      if (isPathInUse(filePath)) continue
+      claimedPaths.add(filePath)
+      return candidate
+    }
+    throw new Error(`No free file name for "${name}" in ${dir}`)
+  }
+
   async function queueDownload(payload: unknown): Promise<DownloadItem> {
     const { url: rawUrl, fileName } = payload as AddDownloadPayload
 
@@ -186,7 +225,10 @@ export function register(core: CoreContext): void {
     const downloadDir = resolveDownloadDir(core, downloadDirSetting)
     await core.fs.mkdir(downloadDir, { recursive: true })
 
-    const safeName = sanitizeFileName(fileName?.trim() || fileNameFromUrl(parsed))
+    const safeName = await claimFileName(
+      downloadDir,
+      sanitizeFileName(fileName?.trim() || fileNameFromUrl(parsed))
+    )
     const filePath = `${downloadDir}/${safeName}`
     const now = new Date().toISOString()
 
@@ -205,6 +247,7 @@ export function register(core: CoreContext): void {
       thumbnail: null,
     }
     items.set(item.id, item)
+    claimedPaths.delete(filePath)
     persist()
 
     await startDownload(item, false)
