@@ -145,6 +145,8 @@ export function createMockCore(overrides?: any): {
       mkdir: vi.fn(),
       rename: vi.fn(),
       rm: vi.fn(),
+      mkdtemp: vi.fn().mockResolvedValue('/tmp/nuxy-test-abc123'),
+      rmdir: vi.fn(),
       stat: vi.fn(),
       homedir: vi.fn().mockReturnValue('/home/user'),
       tmpdir: vi.fn().mockReturnValue('/tmp'),

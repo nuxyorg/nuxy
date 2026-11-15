@@ -548,8 +548,9 @@ const entries = await core.fs.readDir('/some/dir')
 // Read a file as text
 const text = await core.fs.readFile('/some/path', 'utf8')
 
-// Write a file
+// Write a file (optionally owner-only; mode also tightens an existing file)
 await core.fs.writeFile('/some/path', data)
+await core.fs.writeFile('/some/secret', data, { mode: 0o600 })
 
 // Create directories recursively
 await core.fs.mkdir('/some/dir', { recursive: true })
@@ -559,6 +560,10 @@ await core.fs.rename('/old', '/new')
 
 // Delete a file
 await core.fs.rm('/some/path')
+
+// Private temp directory (0700, unique) and removing an empty directory
+const tmp = await core.fs.mkdtemp('my-ext-')
+await core.fs.rmdir(tmp)
 
 // Stat (type, size, mtime)
 const stat = await core.fs.stat('/some/path')
