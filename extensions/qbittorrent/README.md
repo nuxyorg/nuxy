@@ -46,10 +46,12 @@ Select **qBittorrent** from the tool list. Configure Web UI host and credentials
 With the tool open, paste `magnet:?xt=urn:btih:…` into the omnibar → press Enter to add via Web UI.
 
 **Example 2 — Deeplink from another extension:**  
-Nyaa / Stremio call `nuxy://qbittorrent/add?url=<encoded-magnet>` when “Add via qBittorrent” is available.
+Nyaa / Stremio call `nuxy://qbittorrent/add?url=<encoded-magnet>` when “Add via qBittorrent” is available. These handoffs are `internal` deeplinks and are added right away (unless `confirmDeeplinks` is `always`).
 
 **Example 3 — OS magnet click:**  
-After installing the Linux MIME handler (below), a browser magnet link opens Nuxy, which forwards the URL to this extension.
+After installing the Linux MIME handler (below), a browser magnet link opens Nuxy, which forwards the URL to this extension. This is an `external` deeplink: with the default `confirmDeeplinks` setting the torrent waits at the top of the tool until you press **Enter** (add) or **Delete** (discard).
+
+**Several links at once:** `url` may hold one link per line. Each line must be a magnet link with a BitTorrent info hash (`xt=urn:btih:…` / `urn:btmh:…`), an http(s) `.torrent` URL or a local `file:///….torrent`; other lines are skipped and reported, never sent to qBittorrent.
 
 ---
 
@@ -57,13 +59,14 @@ After installing the Linux MIME handler (below), a browser magnet link opens Nux
 
 Settings are accessible from the Nuxy **Settings** tool.
 
-| Key          | Type     | Default                 | Description                                    |
-| ------------ | -------- | ----------------------- | ---------------------------------------------- |
-| `host`       | text     | `http://localhost:8080` | qBittorrent Web UI base URL                    |
-| `authMethod` | select   | `credentials`           | `credentials` (user/pass) or `apikey` (Bearer) |
-| `username`   | text     | _(empty)_               | Web UI username (credentials mode)             |
-| `password`   | password | _(empty)_               | Web UI password (credentials mode)             |
-| `apiKey`     | text     | _(empty)_               | Bearer token when behind a reverse proxy       |
+| Key                | Type     | Default                 | Description                                                                                              |
+| ------------------ | -------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `host`             | text     | `http://localhost:8080` | qBittorrent Web UI base URL                                                                              |
+| `authMethod`       | select   | `credentials`           | `credentials` (user/pass) or `apikey` (Bearer)                                                           |
+| `username`         | text     | _(empty)_               | Web UI username (credentials mode)                                                                       |
+| `password`         | password | _(empty)_               | Web UI password (credentials mode)                                                                       |
+| `apiKey`           | text     | _(empty)_               | Bearer token when behind a reverse proxy                                                                 |
+| `confirmDeeplinks` | select   | `external`              | Ask before adding torrents opened by a deeplink: `external` (links from outside Nuxy), `always`, `never` |
 
 ---
 

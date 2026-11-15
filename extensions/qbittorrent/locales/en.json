@@ -82,7 +82,12 @@
     "copySavePath": "Copy save path",
     "openFolder": "Open save folder",
     "removeKeepData": "Hold to remove (keep data)",
-    "removeWithData": "Hold to remove (delete data)"
+    "removeWithData": "Hold to remove (delete data)",
+    "confirmPending": {
+      "one": "Add torrent",
+      "other": "Add {count} torrents"
+    },
+    "discardPending": "Discard"
   },
   "settings": {
     "host": {
@@ -112,6 +117,22 @@
       "label": "API Key",
       "placeholder": "Token sent as an Authorization: Bearer header",
       "description": "API key for a reverse proxy that fronts your qBittorrent Web UI"
+    },
+    "confirmDeeplinks": {
+      "label": "Ask Before Adding",
+      "description": "Torrents opened from a nuxy:// link wait for Enter. Links from outside Nuxy (a browser, xdg-open) are untrusted.",
+      "options": {
+        "external": "Links from outside Nuxy",
+        "always": "Always",
+        "never": "Never"
+      }
     }
+  },
+  "deeplinkPending": {
+    "title": {
+      "one": "Add this torrent to qBittorrent?",
+      "other": "Add these {count} torrents to qBittorrent?"
+    },
+    "hint": "A link opened qBittorrent. Enter adds, Delete discards."
   }
 }

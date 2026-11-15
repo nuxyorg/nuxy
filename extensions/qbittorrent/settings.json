@@ -15,8 +15,14 @@
       "type": "select",
       "default": "credentials",
       "options": [
-        { "value": "credentials", "label": "Username & Password" },
-        { "value": "apikey", "label": "API Key" }
+        {
+          "value": "credentials",
+          "label": "Username & Password"
+        },
+        {
+          "value": "apikey",
+          "label": "API Key"
+        }
       ],
       "description": "How to authenticate with the Web UI"
     },
@@ -27,7 +33,10 @@
       "default": "",
       "placeholder": "admin",
       "description": "Your qBittorrent Web UI username",
-      "showIf": { "key": "authMethod", "equals": "credentials" }
+      "showIf": {
+        "key": "authMethod",
+        "equals": "credentials"
+      }
     },
     {
       "key": "password",
@@ -36,7 +45,10 @@
       "default": "",
       "placeholder": "adminadmin",
       "description": "Your qBittorrent Web UI password",
-      "showIf": { "key": "authMethod", "equals": "credentials" }
+      "showIf": {
+        "key": "authMethod",
+        "equals": "credentials"
+      }
     },
     {
       "key": "apiKey",
@@ -45,7 +57,31 @@
       "default": "",
       "placeholder": "Token sent as an Authorization: Bearer header",
       "description": "API key for a reverse proxy that fronts your qBittorrent Web UI",
-      "showIf": { "key": "authMethod", "equals": "apikey" }
+      "showIf": {
+        "key": "authMethod",
+        "equals": "apikey"
+      }
+    },
+    {
+      "key": "confirmDeeplinks",
+      "label": "Ask Before Adding",
+      "type": "select",
+      "default": "external",
+      "options": [
+        {
+          "value": "external",
+          "label": "Links from outside Nuxy"
+        },
+        {
+          "value": "always",
+          "label": "Always"
+        },
+        {
+          "value": "never",
+          "label": "Never"
+        }
+      ],
+      "description": "Torrents opened from a nuxy:// link wait for Enter. Links from outside Nuxy (a browser, xdg-open) are untrusted."
     }
   ]
 }

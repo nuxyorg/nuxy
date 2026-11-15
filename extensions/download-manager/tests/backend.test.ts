@@ -275,6 +275,30 @@ describe('download-manager backend', () => {
     })
   })
 
+  describe('getConfirmMode', () => {
+    it('defaults to external', async () => {
+      expect(await handlers.getConfirmMode()).toBe('external')
+    })
+
+    it('returns the saved setting', async () => {
+      vi.mocked(core.settings.read).mockImplementation(async (key: string) =>
+        key === 'confirmDeeplinks' ? 'never' : null
+      )
+      expect(await handlers.getConfirmMode()).toBe('never')
+    })
+
+    it('falls back to external for an unknown value', async () => {
+      vi.mocked(core.settings.read).mockImplementation(async (key: string) =>
+        key === 'confirmDeeplinks' ? 'bogus' : null
+      )
+      expect(await handlers.getConfirmMode()).toBe('external')
+    })
+
+    it('is not a public channel', () => {
+      expect(publicChannels.has('getConfirmMode')).toBe(false)
+    })
+  })
+
   it('rejects invalid urls', async () => {
     await expect(handlers.add({ url: 'not-a-url' })).rejects.toThrow(/invalid url/i)
   })

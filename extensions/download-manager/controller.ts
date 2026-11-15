@@ -1,10 +1,11 @@
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
-import type { ShellAction } from '@nuxyorg/core'
+import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { parseAddDeeplink } from './utils/parse-deeplink.ts'
-import type { DownloadItem } from './types.ts'
+import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
+import type { DownloadItem, PendingDownload } from './types.ts'
 
 const EXT_ID = 'com.nuxy.download-manager'
 const POLL_INTERVAL_MS = 1000
@@ -15,6 +16,8 @@ export interface DownloadManagerState {
   selectedIndex: number
   multiSelectMode: boolean
   checkedIds: Set<string>
+  /** Downloads opened by a deeplink, waiting for Enter (confirm) or Delete (discard). */
+  pending: PendingDownload[]
 }
 
 export class DownloadManagerController extends BaseExtensionController<DownloadManagerState> {
@@ -30,6 +33,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         selectedIndex: -1,
         multiSelectMode: false,
         checkedIds: new Set(),
+        pending: [],
       },
       onUpdate
     )
@@ -184,20 +188,52 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   /**
    * Handles the `nuxy://download-manager/add?url=...` deeplink. `path` is the
    * deeplink path+query suffix forwarded verbatim as `committedQuery`
-   * (e.g. "add?url=https%3A%2F%2F..."). Mirrors
-   * SettingsController.selectPanelFromDeeplinkPath: returns whether the path
-   * matched and was applied, is a no-op for any other path shape, and is
+   * (e.g. "add?url=https%3A%2F%2F..."), `source` its origin. Depending on the
+   * `confirmDeeplinks` setting the download starts right away or waits in
+   * `pending` for the user (an unknown source or unreadable setting waits).
+   * Returns whether the path matched; a no-op for any other path shape, and
    * idempotent for the same path so callers can safely retry on every
    * `updated()` cycle without double-queuing the same download.
    */
-  async applyDeeplinkPath(path: string): Promise<boolean> {
+  async applyDeeplinkPath(path: string, source?: DeeplinkSource | null): Promise<boolean> {
     const parsed = parseAddDeeplink(path)
     if (!parsed) return false
     if (this.lastAppliedDeeplinkPath === path) return true
 
     this.lastAppliedDeeplinkPath = path
+    const mode = await invoke<string>('getConfirmMode')
+      .then(parseConfirmMode)
+      .catch(() => 'always' as const)
+    if (needsConfirmation(mode, source)) {
+      const entry: PendingDownload = parsed.fileName
+        ? { url: parsed.url, fileName: parsed.fileName }
+        : { url: parsed.url }
+      this.store.setState({ pending: [...this.state.pending, entry] })
+      window.core?.shell?.refreshShellActions()
+      return true
+    }
     await this.addUrl(parsed.url, parsed.fileName)
     return true
+  }
+
+  /** Starts every held download (Enter while something is pending). */
+  async confirmPending(): Promise<void> {
+    const pending = this.state.pending
+    if (pending.length === 0) return
+    this.store.setState({ pending: [] })
+    window.core?.shell?.refreshShellActions()
+    for (const entry of pending) {
+      await this.addUrl(entry.url, entry.fileName).catch((err) =>
+        logCaughtError(EXT_ID, err, 'add')
+      )
+    }
+  }
+
+  /** Drops every held download without starting it (Delete while something is pending). */
+  discardPending(): void {
+    if (this.state.pending.length === 0) return
+    this.store.setState({ pending: [] })
+    window.core?.shell?.refreshShellActions()
   }
 
   async openFile(id: string): Promise<void> {
@@ -304,7 +340,31 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       selected.status !== 'downloading' &&
       selected.status !== 'paused'
 
+    const pendingCount = this.state.pending.length
+
     return [
+      // Held deeplink downloads come first so Enter / Delete act on them
+      // before any list action bound to the same key.
+      {
+        id: 'dm-confirm-pending',
+        key: 'Enter',
+        label: t('actions.confirmPending', { count: pendingCount }, pendingCount),
+        hint: '↵',
+        section: 'actions',
+        showInMenu: pendingCount > 0,
+        activeOn: () => this.state.pending.length > 0,
+        handler: () => void this.confirmPending(),
+      },
+      {
+        id: 'dm-discard-pending',
+        key: 'Delete',
+        label: t('actions.discardPending'),
+        hint: 'Del',
+        section: 'actions',
+        showInMenu: pendingCount > 0,
+        activeOn: () => this.state.pending.length > 0,
+        handler: () => this.discardPending(),
+      },
       {
         id: 'dm-select-all',
         key: 'a',

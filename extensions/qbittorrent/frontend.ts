@@ -7,7 +7,7 @@ import {
   property,
   type TemplateResult,
 } from '@nuxyorg/core'
-import type { NuxyToolElement } from '@nuxyorg/core'
+import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { QbittorrentController, isPausedState } from './controller.ts'
 import { formatBytes, formatEta, formatProgress, formatSpeed } from './utils/format.ts'
@@ -61,6 +61,9 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
   declare committedQuery: string
   @property({ type: String })
   declare extensionId: string
+  /** Origin of the deeplink behind `committedQuery` (set by the tool host). */
+  @property({ attribute: false })
+  declare deeplinkSource: DeeplinkSource | null
 
   private controller: QbittorrentController | null = null
   private _query = ''
@@ -98,7 +101,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
   }
 
   private applyDeeplink(path: string): void {
-    void this.controller?.applyDeeplinkPath(path).then((applied) => {
+    void this.controller?.applyDeeplinkPath(path, this.deeplinkSource).then((applied) => {
       if (applied) this._deeplinkApplied = true
     })
   }
@@ -111,7 +114,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
     if (this.controller.isAddMode) {
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
-        ${this.renderAddPanel(t)}
+        ${notices} ${this.renderAddPanel(t)}
       </div>`
     }
 
@@ -130,6 +133,7 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     if (error) {
       const view = connectionErrorView(connectionState, error, t)
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
+        ${notices}
         <nuxy-alert variant="error">${view.message}</nuxy-alert>
         <nuxy-text size="xs" variant="muted">${view.hint}</nuxy-text>
         ${view.detail
@@ -173,12 +177,26 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     `
   }
 
-  /** Outcome of an add deeplink, shown outside add mode: skipped lines and an add failure. */
+  /**
+   * Outcome of an add deeplink, shown outside add mode: links waiting for
+   * confirmation (Enter / Delete come from the footer actions), skipped
+   * lines and an add failure.
+   */
   private renderDeeplinkNotices(t: TranslateFn): TemplateResult | typeof nothing {
-    const { skippedTargets, addError } = this.controller!.state
+    const { skippedTargets, addError, pendingTargets } = this.controller!.state
     const count = skippedTargets.length
-    if (count === 0 && !addError) return nothing
+    const pendingCount = pendingTargets.length
+    if (count === 0 && !addError && pendingCount === 0) return nothing
     return html`
+      ${pendingCount > 0
+        ? html`<nuxy-alert variant="warning">
+            <nuxy-text size="sm" bold
+              >${t('deeplinkPending.title', { count: pendingCount }, pendingCount)}</nuxy-text
+            >
+            ${pendingTargets.map((target) => html`<nuxy-text size="xs" mono>${target}</nuxy-text>`)}
+            <nuxy-text size="xs" variant="muted">${t('deeplinkPending.hint')}</nuxy-text>
+          </nuxy-alert>`
+        : nothing}
       ${count > 0
         ? html`<nuxy-alert variant="warning">${t('add.skipped', { count }, count)}</nuxy-alert>`
         : nothing}

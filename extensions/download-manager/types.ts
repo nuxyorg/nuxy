@@ -81,3 +81,9 @@ export interface IpcChannels extends IpcChannelMap {
   updateExternal: { input: UpdateExternalPayload; output: void }
   removeExternal: { input: RemoveExternalPayload; output: void }
 }
+
+/** A download opened by a deeplink, waiting for the user to confirm it in the tool. */
+export interface PendingDownload {
+  url: string
+  fileName?: string
+}

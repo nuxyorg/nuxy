@@ -10,6 +10,7 @@ import type {
   UpdateExternalPayload,
 } from './types.ts'
 import { candidateFileName } from './utils/unique-name.ts'
+import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 
 const QUEUE_FILE = 'queue.json'
 const POLL_INTERVAL_MS = 1000
@@ -279,6 +280,11 @@ export function register(core: CoreContext): void {
       return { toolId: 'com.nuxy.download-manager', query: '' }
     }
   )
+
+  // Private: the tool asks before starting a download opened by a deeplink (see utils/confirm.ts).
+  core.ipc.handle('getConfirmMode', async (): Promise<ConfirmMode> => {
+    return parseConfirmMode(await core.settings.read<string>('confirmDeeplinks'))
+  })
 
   core.ipc.handle('add', async (payload: unknown): Promise<DownloadItem> => {
     return queueDownload(payload)

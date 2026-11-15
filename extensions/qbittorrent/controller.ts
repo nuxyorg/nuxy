@@ -1,9 +1,10 @@
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import type { ShellAction } from '@nuxyorg/core'
+import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { isTorrentLink } from './utils/torrent-link.ts'
 import { parseAddDeeplink } from './utils/parse-deeplink.ts'
+import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
 import { mapQbitError } from './utils/get-status.ts'
 import { isCompletedTorrent } from './utils/state-label.ts'
 import type { QbitConnectionState, TorrentItem, TorrentPendingAction } from './types.ts'
@@ -34,6 +35,8 @@ export interface QbitState {
   addError: string | null
   /** Lines of the last add deeplink that were not torrent links (not sent to qBittorrent). */
   skippedTargets: string[]
+  /** Valid links of an add deeplink waiting for Enter (confirm) or Delete (discard). */
+  pendingTargets: string[]
   actionError: string | null
   copiedHash: string | null
   copiedKind: CopiedKind | null
@@ -102,6 +105,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         adding: false,
         addError: null,
         skippedTargets: [],
+        pendingTargets: [],
         actionError: null,
         copiedHash: null,
         copiedKind: null,
@@ -263,23 +267,57 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
 
   /**
    * Handles the `nuxy://qbittorrent/add?url=...` deeplink. `path` is the
-   * deeplink path+query suffix forwarded verbatim as `committedQuery`. `url`
-   * may hold one link per line: each valid line is added on its own, the
-   * others are listed in `skippedTargets` and never sent. Idempotent for the
-   * same path so callers can retry on every `updated()` cycle without
-   * double-adding the same torrent.
+   * deeplink path+query suffix forwarded verbatim as `committedQuery`, `source`
+   * its origin. `url` may hold one link per line: lines that are not torrent
+   * links go to `skippedTargets` and are never sent. Depending on the
+   * `confirmDeeplinks` setting the valid ones are added right away (one call
+   * each) or wait in `pendingTargets` for the user (an unknown source or
+   * unreadable setting waits). Idempotent for the same path so callers can
+   * retry on every `updated()` cycle without double-adding the same torrent.
    */
-  async applyDeeplinkPath(path: string): Promise<boolean> {
+  async applyDeeplinkPath(path: string, source?: DeeplinkSource | null): Promise<boolean> {
     const parsed = parseAddDeeplink(path)
     if (!parsed) return false
     if (this.lastAppliedDeeplinkPath === path) return true
 
     this.lastAppliedDeeplinkPath = path
     this.store.setState({ skippedTargets: parsed.invalid })
+    if (parsed.targets.length === 0) return true
+
+    const mode = await invoke<string>('getConfirmMode')
+      .then(parseConfirmMode)
+      .catch(() => 'always' as const)
+    if (needsConfirmation(mode, source)) {
+      const pendingTargets = [...this.state.pendingTargets]
+      for (const target of parsed.targets) {
+        if (!pendingTargets.includes(target)) pendingTargets.push(target)
+      }
+      this.store.setState({ pendingTargets })
+      window.core?.shell?.refreshShellActions()
+      return true
+    }
     for (const target of parsed.targets) {
       await this.addTorrent(target)
     }
     return true
+  }
+
+  /** Adds every held link, one call each (Enter while links are pending). */
+  async confirmPending(): Promise<void> {
+    const targets = this.state.pendingTargets
+    if (targets.length === 0) return
+    this.store.setState({ pendingTargets: [], skippedTargets: [] })
+    window.core?.shell?.refreshShellActions()
+    for (const target of targets) {
+      await this.addTorrent(target)
+    }
+  }
+
+  /** Drops every held link without adding it (Delete while links are pending). */
+  discardPending(): void {
+    if (this.state.pendingTargets.length === 0) return
+    this.store.setState({ pendingTargets: [], skippedTargets: [] })
+    window.core?.shell?.refreshShellActions()
   }
 
   private async runTorrentAction(
@@ -364,11 +402,43 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     })
   }
 
+  /**
+   * Enter / Delete for held deeplink links. Listed before every other action
+   * so they win over list and add-mode bindings on the same keys.
+   */
+  private pendingActions(): ShellAction[] {
+    const t = this.t.t
+    const count = this.state.pendingTargets.length
+    return [
+      {
+        id: 'qbit-confirm-pending',
+        key: 'Enter',
+        label: t('actions.confirmPending', { count }, count),
+        hint: '↵',
+        section: 'actions',
+        showInMenu: count > 0,
+        activeOn: () => this.state.pendingTargets.length > 0,
+        handler: () => void this.confirmPending(),
+      },
+      {
+        id: 'qbit-discard-pending',
+        key: 'Delete',
+        label: t('actions.discardPending'),
+        hint: 'Del',
+        section: 'actions',
+        showInMenu: count > 0,
+        activeOn: () => this.state.pendingTargets.length > 0,
+        handler: () => this.discardPending(),
+      },
+    ]
+  }
+
   private buildActions(): ShellAction[] {
     const t = this.t.t
 
     if (this.isAddMode) {
       return [
+        ...this.pendingActions(),
         {
           id: 'qbit-add',
           key: 'Enter',
@@ -385,6 +455,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     const selected = selectedIndex >= 0 ? items[selectedIndex] : null
 
     return [
+      ...this.pendingActions(),
       pairedKeyAction({
         id: 'qbit-navigate',
         label: t('actions.navigate'),

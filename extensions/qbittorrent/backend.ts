@@ -2,6 +2,7 @@ import type { CoreContext } from '@nuxyorg/extension-sdk'
 import { createQbitClient } from './utils/qbit-client.ts'
 import { probeQbitStatus } from './utils/get-status.ts'
 import { isTorrentTarget } from './utils/torrent-link.ts'
+import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 import type {
   AddTorrentPayload,
   CopyMagnetPayload,
@@ -60,6 +61,11 @@ export function register(core: CoreContext): void {
       magnetUri:
         t.magnet_uri && t.magnet_uri.length > 0 ? t.magnet_uri : magnetUriFromHash(t.hash, t.name),
     }))
+  })
+
+  // Private: the tool asks before adding a torrent opened by a deeplink (see utils/confirm.ts).
+  core.ipc.handle('getConfirmMode', async (): Promise<ConfirmMode> => {
+    return parseConfirmMode(await core.settings.read<string>('confirmDeeplinks'))
   })
 
   core.ipc.handle(

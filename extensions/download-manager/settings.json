@@ -8,6 +8,27 @@
       "default": "~/Downloads",
       "placeholder": "~/Downloads",
       "description": "Folder where downloaded files are saved"
+    },
+    {
+      "key": "confirmDeeplinks",
+      "label": "Ask Before Downloading",
+      "type": "select",
+      "default": "external",
+      "options": [
+        {
+          "value": "external",
+          "label": "Links from outside Nuxy"
+        },
+        {
+          "value": "always",
+          "label": "Always"
+        },
+        {
+          "value": "never",
+          "label": "Never"
+        }
+      ],
+      "description": "Downloads opened from a nuxy:// link wait for Enter. Links from outside Nuxy (a browser, xdg-open) are untrusted."
     }
   ]
 }

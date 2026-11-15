@@ -52,13 +52,34 @@
     "selectAll": "Tümünü Seç",
     "exitSelectMultiple": "Seçimden Çık",
     "removeSelected": "Seçilenleri Sil",
-    "holdDeleteToRemove": "Silmek için basılı tut"
+    "holdDeleteToRemove": "Silmek için basılı tut",
+    "confirmPending": {
+      "one": "İndir",
+      "other": "{count} dosyayı indir"
+    },
+    "discardPending": "Vazgeç"
   },
   "settings": {
     "downloadDir": {
       "label": "İndirme Konumu",
       "placeholder": "~/Downloads",
       "description": "İndirilen dosyaların kaydedileceği klasör"
+    },
+    "confirmDeeplinks": {
+      "label": "İndirmeden Önce Sor",
+      "description": "nuxy:// bağlantısıyla açılan indirmeler Enter'a basılana kadar bekler. Nuxy dışından gelen bağlantılara (tarayıcı, xdg-open) güvenilmez.",
+      "options": {
+        "external": "Nuxy dışından gelen bağlantılar",
+        "always": "Her zaman",
+        "never": "Hiçbir zaman"
+      }
     }
+  },
+  "pending": {
+    "title": {
+      "one": "Bu dosya indirilsin mi?",
+      "other": "Bu {count} dosya indirilsin mi?"
+    },
+    "hint": "İndirme Yöneticisi bir bağlantıyla açıldı. Enter indirir, Delete vazgeçer."
   }
 }

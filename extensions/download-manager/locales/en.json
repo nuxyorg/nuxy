@@ -52,13 +52,34 @@
     "selectAll": "Select All",
     "exitSelectMultiple": "Exit Selection",
     "removeSelected": "Delete Selected",
-    "holdDeleteToRemove": "Hold to delete"
+    "holdDeleteToRemove": "Hold to delete",
+    "confirmPending": {
+      "one": "Download",
+      "other": "Download {count} files"
+    },
+    "discardPending": "Discard"
   },
   "settings": {
     "downloadDir": {
       "label": "Download Location",
       "placeholder": "~/Downloads",
       "description": "Folder where downloaded files are saved"
+    },
+    "confirmDeeplinks": {
+      "label": "Ask Before Downloading",
+      "description": "Downloads opened from a nuxy:// link wait for Enter. Links from outside Nuxy (a browser, xdg-open) are untrusted.",
+      "options": {
+        "external": "Links from outside Nuxy",
+        "always": "Always",
+        "never": "Never"
+      }
     }
+  },
+  "pending": {
+    "title": {
+      "one": "Download this file?",
+      "other": "Download these {count} files?"
+    },
+    "hint": "A link opened Download Manager. Enter downloads, Delete discards."
   }
 }

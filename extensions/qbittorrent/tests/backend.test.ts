@@ -244,6 +244,24 @@ describe('qbittorrent backend', () => {
     })
   })
 
+  describe('getConfirmMode', () => {
+    it('defaults to external and is private', async () => {
+      expect(await handlers.getConfirmMode()).toBe('external')
+      expect(publicChannels.has('getConfirmMode')).toBe(false)
+    })
+
+    it('returns the saved setting, or external for an unknown value', async () => {
+      vi.mocked(core.settings.read).mockImplementation(async (key: string) =>
+        key === 'confirmDeeplinks' ? 'always' : null
+      )
+      expect(await handlers.getConfirmMode()).toBe('always')
+      vi.mocked(core.settings.read).mockImplementation(async (key: string) =>
+        key === 'confirmDeeplinks' ? 42 : null
+      )
+      expect(await handlers.getConfirmMode()).toBe('external')
+    })
+  })
+
   describe('add', () => {
     it('rejects a value with a line break without calling qBittorrent', async () => {
       const fetchMock = mockFetchRouter()

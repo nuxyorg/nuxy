@@ -76,7 +76,7 @@ describe('nuxy-tool-download-manager element', () => {
     expect(window.core!.shell!.setFooterPortal).toHaveBeenCalledWith(null)
   })
 
-  it('applies an add deeplink via committedQuery', async () => {
+  it('applies an internal add deeplink via committedQuery', async () => {
     const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
     ipcInvoke.mockImplementation(async (_ext: string, channel: string) => {
       if (channel === 'getExtensionTranslations') {
@@ -109,8 +109,10 @@ describe('nuxy-tool-download-manager element', () => {
     const el = new Ctor() as HTMLElement & {
       connectedCallback: () => void
       committedQuery: string
+      deeplinkSource: string | null
     }
 
+    el.deeplinkSource = 'internal'
     el.committedQuery = 'add?url=https%3A%2F%2Fexample.com%2Ffile.iso'
     el.connectedCallback()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -122,5 +124,43 @@ describe('nuxy-tool-download-manager element', () => {
       expect.objectContaining({ url: 'https://example.com/file.iso' }),
       { callerExtId: 'com.nuxy.download-manager' }
     )
+  })
+
+  it('holds an external add deeplink until the user confirms', async () => {
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    ipcInvoke.mockReset()
+    ipcInvoke.mockImplementation(async (_ext: string, channel: string) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: {} } }
+      }
+      if (channel === 'getConfirmMode') return { success: true, data: 'external' }
+      if (channel === 'list') return { success: true, data: [] }
+      return { success: true, data: undefined }
+    })
+
+    const Ctor = customElements.get('nuxy-tool-download-manager')!
+    const el = new Ctor() as HTMLElement & {
+      connectedCallback: () => void
+      disconnectedCallback: () => void
+      committedQuery: string
+      deeplinkSource: string | null
+    }
+
+    el.deeplinkSource = 'external'
+    el.committedQuery = 'add?url=https%3A%2F%2Fexample.com%2Ffile.iso'
+    el.connectedCallback()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(ipcInvoke).not.toHaveBeenCalledWith(
+      'com.nuxy.download-manager',
+      'add',
+      expect.anything(),
+      expect.anything()
+    )
+    const state = (el as unknown as { controller: { state: { pending: unknown[] } } }).controller
+      .state
+    expect(state.pending).toEqual([{ url: 'https://example.com/file.iso' }])
+    el.disconnectedCallback()
   })
 })

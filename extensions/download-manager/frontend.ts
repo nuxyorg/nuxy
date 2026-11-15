@@ -8,7 +8,7 @@ import {
   ref,
   type TemplateResult,
 } from '@nuxyorg/core'
-import type { NuxyToolElement } from '@nuxyorg/core'
+import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { DownloadManagerController } from './controller.ts'
 import { formatBytes, formatSpeed } from './utils/format.ts'
@@ -50,6 +50,9 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
   declare committedQuery: string
   @property({ type: String })
   declare extensionId: string
+  /** Origin of the deeplink behind `committedQuery` (set by the tool host). */
+  @property({ attribute: false })
+  declare deeplinkSource: DeeplinkSource | null
 
   private controller: DownloadManagerController | null = null
   private _query = ''
@@ -130,7 +133,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
   }
 
   private applyDeeplink(path: string): void {
-    void this.controller?.applyDeeplinkPath(path).then((applied) => {
+    void this.controller?.applyDeeplinkPath(path, this.deeplinkSource).then((applied) => {
       if (applied) this._deeplinkApplied = true
     })
   }
@@ -161,9 +164,12 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     const { items, query, selectedIndex, multiSelectMode, checkedIds } = this.controller.state
     const filteredItems = this.controller.filteredItems
 
+    const pending = this.renderPending(t)
+
     if (filteredItems.length === 0) {
       return html`
         <div style=${this.panelStyle()}>
+          ${pending}
           <nuxy-empty-state
             message=${query && items.length > 0 ? t('empty.noMatching') : t('empty.message')}
             hint=${query && items.length > 0 ? '' : t('empty.hint')}
@@ -179,6 +185,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     return html`
       <div style=${this.wrapperStyle()}>
         <div style=${this.panelStyle()}>
+          ${pending}
           <nuxy-list active-index=${selectedIndex}>
             ${groups.map(
               (group) => html`
@@ -200,6 +207,26 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
         </div>
       </div>
       ${this.renderFooterStatus()}
+    `
+  }
+
+  /** Downloads opened by a deeplink, waiting for confirmation; Enter / Delete come from the footer actions. */
+  private renderPending(t: TranslateFn): TemplateResult | typeof nothing {
+    const pending = this.controller?.state.pending ?? []
+    if (pending.length === 0) return nothing
+    return html`
+      <nuxy-alert variant="warning">
+        <nuxy-text size="sm" bold
+          >${t('pending.title', { count: pending.length }, pending.length)}</nuxy-text
+        >
+        ${pending.map(
+          (entry) =>
+            html`<nuxy-text size="xs" mono
+              >${entry.fileName ? `${entry.fileName} — ${entry.url}` : entry.url}</nuxy-text
+            >`
+        )}
+        <nuxy-text size="xs" variant="muted">${t('pending.hint')}</nuxy-text>
+      </nuxy-alert>
     `
   }
 

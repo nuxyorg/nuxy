@@ -52,13 +52,34 @@
     "selectAll": "すべて選択",
     "exitSelectMultiple": "選択を終了",
     "removeSelected": "選択項目を削除",
-    "holdDeleteToRemove": "長押しで削除"
+    "holdDeleteToRemove": "長押しで削除",
+    "confirmPending": {
+      "one": "ダウンロード",
+      "other": "{count} 件をダウンロード"
+    },
+    "discardPending": "破棄"
   },
   "settings": {
     "downloadDir": {
       "label": "ダウンロード先",
       "placeholder": "~/Downloads",
       "description": "ダウンロードしたファイルを保存するフォルダ"
+    },
+    "confirmDeeplinks": {
+      "label": "ダウンロード前に確認",
+      "description": "nuxy:// リンクから開いたダウンロードは Enter を押すまで待機します。Nuxy の外部(ブラウザ、xdg-open)からのリンクは信頼されません。",
+      "options": {
+        "external": "Nuxy 外部からのリンク",
+        "always": "常に",
+        "never": "しない"
+      }
     }
+  },
+  "pending": {
+    "title": {
+      "one": "このファイルをダウンロードしますか?",
+      "other": "この {count} 件のファイルをダウンロードしますか?"
+    },
+    "hint": "リンクからダウンロードマネージャーが開かれました。Enter でダウンロード、Delete で破棄します。"
   }
 }

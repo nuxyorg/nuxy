@@ -28,6 +28,7 @@ vi.mock('@nuxyorg/core', async () => {
 })
 
 import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import type { ShellAction } from '@nuxyorg/core'
 import type { TorrentItem } from '../types.ts'
 import {
   QbittorrentController,
@@ -402,11 +403,11 @@ describe('QbittorrentController', () => {
     await vi.runOnlyPendingTimersAsync()
 
     const path = 'add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Adef456'
-    expect(await controller.applyDeeplinkPath(path)).toBe(true)
-    expect(await controller.applyDeeplinkPath(path)).toBe(true)
+    expect(await controller.applyDeeplinkPath(path, 'internal')).toBe(true)
+    expect(await controller.applyDeeplinkPath(path, 'internal')).toBe(true)
     expect(addedUrls).toEqual(['magnet:?xt=urn:btih:def456'])
 
-    expect(await controller.applyDeeplinkPath('remove?hash=abc')).toBe(false)
+    expect(await controller.applyDeeplinkPath('remove?hash=abc', 'internal')).toBe(false)
     controller.disconnect()
   })
 
@@ -427,7 +428,7 @@ describe('QbittorrentController', () => {
     const url = encodeURIComponent(
       'magnet:?xt=urn:btih:aaa\nnot a link\nhttps://a.test/b.torrent\nftp://x.test/c'
     )
-    expect(await controller.applyDeeplinkPath(`add?url=${url}`)).toBe(true)
+    expect(await controller.applyDeeplinkPath(`add?url=${url}`, 'internal')).toBe(true)
     expect(addedUrls).toEqual(['magnet:?xt=urn:btih:aaa', 'https://a.test/b.torrent'])
     expect(controller.state.skippedTargets).toEqual(['not a link', 'ftp://x.test/c'])
     controller.disconnect()
@@ -444,10 +445,132 @@ describe('QbittorrentController', () => {
     controller.connect()
     await vi.runOnlyPendingTimersAsync()
 
-    expect(await controller.applyDeeplinkPath('add?url=file%3A%2F%2F%2Fetc%2Fpasswd')).toBe(true)
+    expect(
+      await controller.applyDeeplinkPath('add?url=file%3A%2F%2F%2Fetc%2Fpasswd', 'internal')
+    ).toBe(true)
     expect(addedUrls).toEqual([])
     expect(controller.state.skippedTargets).toEqual(['file:///etc/passwd'])
     controller.disconnect()
+  })
+
+  describe('deeplink confirmation', () => {
+    const URLS = encodeURIComponent('magnet:?xt=urn:btih:aaa\nhttps://a.test/b.torrent\nnope')
+    const PATH = `add?url=${URLS}`
+    let added: string[]
+
+    function setup(mode: unknown): void {
+      added = []
+      mockInvoke((channel, payload) => {
+        if (channel === 'getConfirmMode') {
+          if (mode instanceof Error) throw mode
+          return mode
+        }
+        if (channel === 'add') {
+          added.push((payload as { url: string }).url)
+          return undefined
+        }
+        return channel === 'list' ? [] : null
+      })
+    }
+
+    async function connected(): Promise<QbittorrentController> {
+      const controller = new QbittorrentController(() => {})
+      controller.connect()
+      await vi.runOnlyPendingTimersAsync()
+      return controller
+    }
+
+    it('holds the valid links of an external deeplink until the user confirms', async () => {
+      setup('external')
+      const controller = await connected()
+      expect(await controller.applyDeeplinkPath(PATH, 'external')).toBe(true)
+      expect(added).toEqual([])
+      expect(controller.state.pendingTargets).toEqual([
+        'magnet:?xt=urn:btih:aaa',
+        'https://a.test/b.torrent',
+      ])
+      expect(controller.state.skippedTargets).toEqual(['nope'])
+
+      await controller.confirmPending()
+      expect(added).toEqual(['magnet:?xt=urn:btih:aaa', 'https://a.test/b.torrent'])
+      expect(controller.state.pendingTargets).toEqual([])
+      controller.disconnect()
+    })
+
+    it('drops held links on discard without adding them', async () => {
+      setup('external')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'external')
+      controller.discardPending()
+      expect(controller.state.pendingTargets).toEqual([])
+      expect(controller.state.skippedTargets).toEqual([])
+      expect(added).toEqual([])
+      controller.disconnect()
+    })
+
+    it('adds an internal deeplink right away in external mode', async () => {
+      setup('external')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'internal')
+      expect(added).toEqual(['magnet:?xt=urn:btih:aaa', 'https://a.test/b.torrent'])
+      expect(controller.state.pendingTargets).toEqual([])
+      controller.disconnect()
+    })
+
+    it('holds an internal deeplink in always mode', async () => {
+      setup('always')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'internal')
+      expect(added).toEqual([])
+      expect(controller.state.pendingTargets).toHaveLength(2)
+      controller.disconnect()
+    })
+
+    it('adds an external deeplink right away in never mode', async () => {
+      setup('never')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'external')
+      expect(added).toHaveLength(2)
+      controller.disconnect()
+    })
+
+    it('asks when the mode cannot be read', async () => {
+      setup(new Error('backend down'))
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'internal')
+      expect(added).toEqual([])
+      expect(controller.state.pendingTargets).toHaveLength(2)
+      controller.disconnect()
+    })
+
+    it('treats a deeplink without a source as external', async () => {
+      setup('external')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH)
+      expect(added).toEqual([])
+      controller.disconnect()
+    })
+
+    it('puts confirm on Enter and discard on Delete while links are held', async () => {
+      let getter: (() => ShellAction[]) | null = null
+      vi.mocked(window.core!.shell!.registerShellActions).mockImplementation((fn) => {
+        getter = fn as typeof getter
+      })
+      setup('external')
+      const controller = await connected()
+      await controller.applyDeeplinkPath(PATH, 'external')
+
+      const actions = flattenShellActions(getter!())
+      const enter = actions.find(
+        (a) => a.key === 'Enter' && !a.modifiers?.length && a.activeOn?.() !== false
+      )
+      const del = actions.find(
+        (a) => a.key === 'Delete' && !a.modifiers?.length && a.activeOn?.() !== false
+      )
+      expect(enter?.id).toBe('qbit-confirm-pending')
+      expect(del?.id).toBe('qbit-discard-pending')
+      controller.disconnect()
+    })
   })
 
   it('refresh surfaces list errors without crashing', async () => {

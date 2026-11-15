@@ -216,7 +216,8 @@ describe('DownloadManagerController', () => {
 
       const controller = new DownloadManagerController(() => {})
       const applied = await controller.applyDeeplinkPath(
-        'add?url=https%3A%2F%2Fexample.com%2Ffile.iso'
+        'add?url=https%3A%2F%2Fexample.com%2Ffile.iso',
+        'internal'
       )
       expect(applied).toBe(true)
     })
@@ -226,7 +227,7 @@ describe('DownloadManagerController', () => {
       mockInvoke(() => null)
 
       const controller = new DownloadManagerController(() => {})
-      const applied = await controller.applyDeeplinkPath('not-add')
+      const applied = await controller.applyDeeplinkPath('not-add', 'internal')
 
       expect(applied).toBe(false)
       expect(ipcInvoke).not.toHaveBeenCalledWith(
@@ -247,11 +248,126 @@ describe('DownloadManagerController', () => {
       })
 
       const controller = new DownloadManagerController(() => {})
-      await controller.applyDeeplinkPath('add?url=https://example.com/file.iso')
-      await controller.applyDeeplinkPath('add?url=https://example.com/file.iso')
+      await controller.applyDeeplinkPath('add?url=https://example.com/file.iso', 'internal')
+      await controller.applyDeeplinkPath('add?url=https://example.com/file.iso', 'internal')
 
       expect(addCalls).toBe(1)
     })
+  })
+})
+
+describe('DownloadManagerController deeplink confirmation', () => {
+  const PATH = 'add?url=https%3A%2F%2Fexample.com%2Ffile.iso&fileName=f.iso'
+  let added: Array<{ url: string; fileName?: string }>
+
+  function setup(mode: unknown): void {
+    added = []
+    mockInvoke((channel, payload) => {
+      if (channel === 'getConfirmMode') {
+        if (mode instanceof Error) throw mode
+        return mode
+      }
+      if (channel === 'add') {
+        added.push(payload as { url: string; fileName?: string })
+        return makeItem()
+      }
+      return channel === 'list' ? [] : null
+    })
+  }
+
+  beforeEach(() => {
+    ;(window.core!.ipc!.invoke as ReturnType<typeof vi.fn>).mockReset()
+  })
+
+  it('holds an external deeplink until the user confirms (default mode)', async () => {
+    setup('external')
+    const controller = new DownloadManagerController(() => {})
+    expect(await controller.applyDeeplinkPath(PATH, 'external')).toBe(true)
+    expect(added).toEqual([])
+    expect(controller.state.pending).toEqual([
+      { url: 'https://example.com/file.iso', fileName: 'f.iso' },
+    ])
+
+    await controller.confirmPending()
+    expect(added).toEqual([{ url: 'https://example.com/file.iso', fileName: 'f.iso' }])
+    expect(controller.state.pending).toEqual([])
+  })
+
+  it('drops a held deeplink on discard without downloading', async () => {
+    setup('external')
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH, 'external')
+    controller.discardPending()
+    expect(controller.state.pending).toEqual([])
+    expect(added).toEqual([])
+  })
+
+  it('downloads an internal deeplink right away in external mode', async () => {
+    setup('external')
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH, 'internal')
+    expect(added).toHaveLength(1)
+    expect(controller.state.pending).toEqual([])
+  })
+
+  it('holds an internal deeplink in always mode', async () => {
+    setup('always')
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH, 'internal')
+    expect(added).toEqual([])
+    expect(controller.state.pending).toHaveLength(1)
+  })
+
+  it('downloads an external deeplink right away in never mode', async () => {
+    setup('never')
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH, 'external')
+    expect(added).toHaveLength(1)
+  })
+
+  it('asks when the mode cannot be read', async () => {
+    setup(new Error('backend down'))
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH, 'internal')
+    expect(added).toEqual([])
+    expect(controller.state.pending).toHaveLength(1)
+  })
+
+  it('treats a deeplink without a source as external', async () => {
+    setup('external')
+    const controller = new DownloadManagerController(() => {})
+    await controller.applyDeeplinkPath(PATH)
+    expect(added).toEqual([])
+    expect(controller.state.pending).toHaveLength(1)
+  })
+
+  it('puts confirm on Enter and discard on Delete while something is held', async () => {
+    let getter: (() => ReturnType<DownloadManagerController['getKeyActions']>) | null = null
+    vi.mocked(window.core!.shell!.registerShellActions).mockImplementation((fn) => {
+      getter = fn as typeof getter
+    })
+    setup('external')
+    const controller = new DownloadManagerController(() => {})
+    controller.connect()
+    controller.store.setState({ items: [makeItem()], selectedIndex: 0 })
+    await controller.applyDeeplinkPath(PATH, 'external')
+    controller.store.setState({ items: [makeItem()], selectedIndex: 0 })
+
+    const actions = flattenShellActions(getter!())
+    const firstEnter = actions.find(
+      (a) => a.key === 'Enter' && !a.modifiers?.length && a.activeOn?.() !== false
+    )
+    const firstDelete = actions.find((a) => a.key === 'Delete' && a.activeOn?.() !== false)
+    expect(firstEnter?.id).toBe('dm-confirm-pending')
+    expect(firstDelete?.id).toBe('dm-discard-pending')
+
+    firstDelete?.handler?.()
+    expect(controller.state.pending).toEqual([])
+    const afterEnter = flattenShellActions(getter!()).find(
+      (a) => a.key === 'Enter' && !a.modifiers?.length && a.activeOn?.() !== false
+    )
+    expect(afterEnter?.id).toBe('dm-enter')
+    controller.disconnect()
   })
 })
 
@@ -302,7 +418,7 @@ describe('DownloadManagerController keyboard actions', () => {
     controller.store.setState({ items: [makeItem({ status: 'completed' })], selectedIndex: 0 })
 
     const actions = getter!()
-    const enter = actions.find((a) => a.key === 'Enter' && !a.modifiers?.length)
+    const enter = actions.find((a) => a.id === 'dm-enter')
     const shiftEnter = actions.find((a) => a.key === 'Enter' && a.modifiers?.includes('shift'))
     const del = actions.find((a) => a.id === 'dm-remove')
 
@@ -327,7 +443,7 @@ describe('DownloadManagerController keyboard actions', () => {
     controller.store.setState({ items: [makeItem({ status: 'failed' })], selectedIndex: 0 })
 
     const actions = getter!()
-    const enter = actions.find((a) => a.key === 'Enter' && !a.modifiers?.length)
+    const enter = actions.find((a) => a.id === 'dm-enter')
     const shiftEnter = actions.find((a) => a.key === 'Enter' && a.modifiers?.includes('shift'))
 
     expect(enter?.activeOn?.()).toBe(true)

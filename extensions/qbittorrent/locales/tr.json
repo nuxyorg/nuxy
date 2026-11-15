@@ -77,7 +77,12 @@
     "copyMagnet": "Magnet bağlantısını kopyala",
     "copySavePath": "Kayıt yolunu kopyala",
     "removeKeepData": "Kaldırmak için basılı tut (verileri sakla)",
-    "removeWithData": "Kaldırmak için basılı tut (verileri sil)"
+    "removeWithData": "Kaldırmak için basılı tut (verileri sil)",
+    "confirmPending": {
+      "one": "Torrenti ekle",
+      "other": "{count} torrenti ekle"
+    },
+    "discardPending": "Vazgeç"
   },
   "settings": {
     "host": {
@@ -107,6 +112,22 @@
       "label": "API Anahtarı",
       "placeholder": "Authorization: Bearer başlığı olarak gönderilen token",
       "description": "qBittorrent Web UI'nizin önünde bulunan ters proxy için API anahtarı"
+    },
+    "confirmDeeplinks": {
+      "label": "Eklemeden Önce Sor",
+      "description": "nuxy:// bağlantısıyla açılan torrentler Enter'a basılana kadar bekler. Nuxy dışından gelen bağlantılara (tarayıcı, xdg-open) güvenilmez.",
+      "options": {
+        "external": "Nuxy dışından gelen bağlantılar",
+        "always": "Her zaman",
+        "never": "Hiçbir zaman"
+      }
     }
+  },
+  "deeplinkPending": {
+    "title": {
+      "one": "Bu torrent qBittorrent'e eklensin mi?",
+      "other": "Bu {count} torrent qBittorrent'e eklensin mi?"
+    },
+    "hint": "qBittorrent bir bağlantıyla açıldı. Enter ekler, Delete vazgeçer."
   }
 }

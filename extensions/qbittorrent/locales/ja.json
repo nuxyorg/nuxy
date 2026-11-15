@@ -77,7 +77,12 @@
     "copyMagnet": "マグネットリンクをコピー",
     "copySavePath": "保存先をコピー",
     "removeKeepData": "長押しで削除(データは保持)",
-    "removeWithData": "長押しで削除(データも削除)"
+    "removeWithData": "長押しで削除(データも削除)",
+    "confirmPending": {
+      "one": "トレントを追加",
+      "other": "{count} 件のトレントを追加"
+    },
+    "discardPending": "破棄"
   },
   "settings": {
     "host": {
@@ -107,6 +112,22 @@
       "label": "APIキー",
       "placeholder": "Authorization: Bearerヘッダーとして送信されるトークン",
       "description": "qBittorrent Web UIの前段にあるリバースプロキシ用のAPIキー"
+    },
+    "confirmDeeplinks": {
+      "label": "追加前に確認",
+      "description": "nuxy:// リンクから開いたトレントは Enter を押すまで待機します。Nuxy の外部(ブラウザ、xdg-open)からのリンクは信頼されません。",
+      "options": {
+        "external": "Nuxy 外部からのリンク",
+        "always": "常に",
+        "never": "しない"
+      }
     }
+  },
+  "deeplinkPending": {
+    "title": {
+      "one": "このトレントを qBittorrent に追加しますか?",
+      "other": "この {count} 件のトレントを qBittorrent に追加しますか?"
+    },
+    "hint": "リンクから qBittorrent が開かれました。Enter で追加、Delete で破棄します。"
   }
 }
