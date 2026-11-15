@@ -93,4 +93,20 @@ test.describe('Beaver background deeplinks', () => {
       .toBe(0)
     expect(await isVisible()).toBe(false)
   })
+
+  test('the tool lists the tab and its media', async ({ socketPath, appPage }) => {
+    const pairing = await ipc<{ keyId: string; code: string }>(appPage, 'pairing', { reveal: true })
+    const key = await importPairingKey(parsePairingCode(pairing.code)!)
+    const d = await encryptEnvelope(key, 'media', JSON.stringify(mediaPacket(77)))
+    await send(socketPath, `open:nuxy://${EXT}/media?bg=1&k=${pairing.keyId}&d=${d}\n`)
+    await send(socketPath, `open:nuxy://${EXT}\n`)
+
+    const tool = appPage.locator('nuxy-tool-beaver')
+    await expect(tool).toBeVisible({ timeout: 5000 })
+    await expect(tool).toContainText('E2E page', { timeout: 5000 })
+    await expect(tool).toContainText('E2E video')
+    await expect(tool).toContainText('cdn.example.com')
+    if (process.env.BEAVER_SCREENSHOT)
+      await appPage.screenshot({ path: process.env.BEAVER_SCREENSHOT })
+  })
 })
