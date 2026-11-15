@@ -1,5 +1,6 @@
 #!/bin/bash
-SOCKET="/tmp/nuxy.sock"
+# Same lookup as the app (src/electron/bootstrap/socket-path.ts).
+SOCKET="${NUXY_SOCKET_PATH:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/nuxy.sock}"
 
 send_command() {
     node -e "

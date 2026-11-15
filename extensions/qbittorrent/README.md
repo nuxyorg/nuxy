@@ -84,7 +84,7 @@ pnpm torrent-handler:install
 
 This writes `~/.local/share/applications/nuxy-torrent.desktop`, points `xdg-mime` at it for `x-scheme-handler/magnet` and `application/x-bittorrent`, and uses [`scripts/nuxy-torrent-open.mjs`](../../scripts/nuxy-torrent-open.mjs) to percent-encode the target and either:
 
-1. send `open:nuxy://qbittorrent/add?url=…` to `/tmp/nuxy.sock` if Nuxy is running, or
+1. send `open:nuxy://qbittorrent/add?url=…` to the control socket (`$XDG_RUNTIME_DIR/nuxy.sock`) if Nuxy is running, or
 2. cold-start Electron with `--open=…`.
 
 Manual smoke test:

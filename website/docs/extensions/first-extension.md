@@ -284,7 +284,7 @@ Never import from `lit` directly. Lit is re-exported from `@nuxy/core` for consi
 If you created the extension in `~/.nuxy/extensions/`, restart Nuxy:
 
 ```bash
-echo "toggle" | nc -U /tmp/nuxy.sock
+echo "toggle" | nc -U "${XDG_RUNTIME_DIR:-/tmp}/nuxy.sock"
 ```
 
 If you created it in the repo's `extensions/` directory, `pnpm dev` will auto-sync it.

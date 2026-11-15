@@ -22,7 +22,7 @@
     </key>
     <key name="socket-path" type="s">
       <default>''</default>
-      <summary>Nuxy control socket (empty = $TMPDIR/nuxy.sock)</summary>
+      <summary>Nuxy control socket (empty = $XDG_RUNTIME_DIR/nuxy.sock, else $TMPDIR/nuxy.sock)</summary>
     </key>
   </schema>
 </schemalist>

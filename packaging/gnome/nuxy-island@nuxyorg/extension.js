@@ -1,4 +1,4 @@
-// cspell:words vfunc filenamev
+// cspell:words vfunc filenamev getenv
 // Nuxy Island — GNOME Shell anchor for Nuxy's dynamic island.
 //
 // This extension draws nothing but an 8×8 dot on the panel. Nuxy renders the
@@ -370,7 +370,12 @@ export default class NuxyIslandExtension extends Extension {
 
   _socketPath() {
     const configured = this._settings.get_string('socket-path')
-    return configured || GLib.build_filenamev([GLib.get_tmp_dir(), 'nuxy.sock'])
+    if (configured) return configured
+    // Same lookup as the app (src/electron/bootstrap/socket-path.ts). Read the
+    // variable itself: GLib.get_user_runtime_dir() falls back to the cache dir.
+    const runtimeDir = GLib.getenv('XDG_RUNTIME_DIR')
+    const dir = runtimeDir && GLib.path_is_absolute(runtimeDir) ? runtimeDir : GLib.get_tmp_dir()
+    return GLib.build_filenamev([dir, 'nuxy.sock'])
   }
 
   _send(message) {

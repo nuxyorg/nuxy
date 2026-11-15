@@ -98,7 +98,7 @@ Key modules:
 - `spawn/spawn.ts` — manages Worker threads; `extension-host` worker bundle runs in each thread
 - `protocol/register.ts` — serves extension assets (`frontend.js`, CSS, etc.) via `nuxy-ext://<ext-id>/...`
 
-A UNIX socket at `/tmp/nuxy.sock` accepts `toggle` and `show` commands from `nuxy.sh` or other processes.
+A UNIX socket at `$XDG_RUNTIME_DIR/nuxy.sock` (override: `NUXY_SOCKET_PATH`; fallback: `$TMPDIR/nuxy.sock`; mode `0600`, see `bootstrap/socket-path.ts`) accepts `toggle`, `show` and `open:<nuxy://…>` commands from `nuxy.sh` or other processes.
 
 ### Renderer (`src/renderer/`)
 

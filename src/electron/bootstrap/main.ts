@@ -2,7 +2,6 @@ import { app, protocol, BrowserWindow } from 'electron'
 import net from 'net'
 import os from 'os'
 import fs from 'fs'
-import path from 'path'
 
 import {
   createMainWindow,
@@ -21,6 +20,7 @@ import { platformId, getNowPlaying } from '../media/index.js'
 import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { redactDeeplinkUrl, redactSocketCommand } from '../deeplink/redact.js'
+import { resolveSocketPath, restrictSocketPermissions } from './socket-path.js'
 import { cleanupAttachments } from '../attachments/store.js'
 import { handleIslandSocketCommand } from '../island/service.js'
 
@@ -181,7 +181,7 @@ if (!gotTheLock) {
 
     log.info('Kernel bootstrap complete.')
 
-    const socketPath = process.env.NUXY_SOCKET_PATH || path.join(os.tmpdir(), 'nuxy.sock')
+    const socketPath = resolveSocketPath(process.env, os.tmpdir())
     if (fs.existsSync(socketPath)) {
       try {
         fs.unlinkSync(socketPath)
@@ -240,6 +240,9 @@ if (!gotTheLock) {
     })
 
     server.listen(socketPath, () => {
+      if (!restrictSocketPermissions(socketPath)) {
+        log.warn(`Could not restrict permissions of ${socketPath} to its owner`)
+      }
       log.info(`Listening on UNIX socket at ${socketPath}`)
     })
   })

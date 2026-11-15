@@ -70,8 +70,8 @@ Tool-specific shortcuts appear in the shell footer when a tool is active.
 ## Show and hide
 
 ```bash
-echo "toggle" | nc -U /tmp/nuxy.sock   # toggle visibility
-echo "show"   | nc -U /tmp/nuxy.sock   # force show
+echo "toggle" | nc -U "${XDG_RUNTIME_DIR:-/tmp}/nuxy.sock"   # toggle visibility
+echo "show"   | nc -U "${XDG_RUNTIME_DIR:-/tmp}/nuxy.sock"   # force show
 ```
 
 Bind these to a global shortcut in your desktop environment for instant access.

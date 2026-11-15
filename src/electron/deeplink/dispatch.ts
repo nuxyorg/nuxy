@@ -25,7 +25,7 @@ export type DeeplinkDispatchResult =
  * sends a `deeplink:open` IPC event with the resolved `DeeplinkPayload`.
  *
  * Called from: `open-url` (macOS), `second-instance` argv parsing
- * (Linux/Windows), and the `/tmp/nuxy.sock` control socket (`--open` command)
+ * (Linux/Windows), and the control socket's `open:` command
  * — all `external` — and from the renderer, notification and island clicks
  * (`internal`). `source` defaults to `external` so a forgotten argument
  * errs on the side of treating the link as untrusted.

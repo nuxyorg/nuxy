@@ -37,7 +37,7 @@ the same dispatcher (`src/electron/deeplink/dispatch.ts`):
 2. **Cold start** — if Nuxy isn't running yet and the OS launches it directly
    with a `nuxy://...` argument (or `--open=nuxy://...`), the URL is queued
    until the renderer is ready, then dispatched.
-3. **Control socket / CLI** — the existing `/tmp/nuxy.sock` control channel
+3. **Control socket / CLI** — the existing control socket (`$XDG_RUNTIME_DIR/nuxy.sock`)
    (which already accepts `toggle`/`show`) accepts an `open:<url>` command.
    `nuxy.sh` exposes this as:
 

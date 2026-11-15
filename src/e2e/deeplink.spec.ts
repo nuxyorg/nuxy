@@ -2,7 +2,7 @@
  * End-to-end coverage for the nuxy:// deeplink system.
  *
  * Round-trip under test: a "nuxy://settings/extension/com.nuxy.nyaa" URL,
- * delivered via the `/tmp/nuxy.sock` control socket's "open:<url>" command
+ * delivered via the control socket's "open:<url>" command
  * (the same path `nuxy.sh --open` uses), should:
  *   1. resolve "settings" against the live extension registry
  *      (src/electron/deeplink/dispatch.ts),

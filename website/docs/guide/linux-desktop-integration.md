@@ -130,13 +130,15 @@ nuxy.sh toggle   # show if hidden, hide if visible
 nuxy.sh show     # bring to front / re-center, even if already visible
 ```
 
-Under the hood this connects to the control socket (`/tmp/nuxy.sock` by default,
-see `src/electron/bootstrap/main.ts`) and writes the literal string `toggle` or
-`show`. You can talk to the socket directly without `nuxy.sh`, e.g. for scripting a
+Under the hood this connects to the control socket and writes the literal string
+`toggle` or `show`. The socket is `$NUXY_SOCKET_PATH` if set, else
+`$XDG_RUNTIME_DIR/nuxy.sock`, else `$TMPDIR/nuxy.sock` (see
+`src/electron/bootstrap/socket-path.ts`). It is readable and writable by your user
+only (`0600`). You can talk to the socket directly without `nuxy.sh`, e.g. for scripting a
 custom keybinding:
 
 ```bash
-echo -n "toggle" | socat - UNIX-CONNECT:/tmp/nuxy.sock
+echo -n "toggle" | socat - UNIX-CONNECT:"${XDG_RUNTIME_DIR:-/tmp}/nuxy.sock"
 ```
 
 If the socket file doesn't exist, Nuxy isn't running; `nuxy.sh` with no arguments
@@ -194,7 +196,7 @@ Settings (the first three are in `gnome-extensions prefs nuxy-island@nuxyorg`; `
 | `panel-box`      | `right` | Panel section the dot lives in (`left`, `center`, `right`) |
 | `panel-position` | `0`     | Position inside that section (0 = first, -1 = last)        |
 | `dot-radius`     | `1`     | Corner radius in px (0 = square, 4 = round)                |
-| `socket-path`    | (empty) | Nuxy control socket (empty = `$TMPDIR/nuxy.sock`)          |
+| `socket-path`    | (empty) | Nuxy control socket (empty = `$XDG_RUNTIME_DIR/nuxy.sock`) |
 
 Clicking the dot while nothing is open shows an overview (upcoming reminders and other extension status rows, or a clock). Clicking anywhere else closes the island. Nothing is shown while the dot's monitor is fullscreen.
 
@@ -250,13 +252,13 @@ On startup Nuxy unlinks any stale socket file at its control path before listeni
 (see `src/electron/bootstrap/main.ts`), so a leftover socket from a crashed process
 shouldn't normally block a fresh launch. If you still hit issues:
 
-- Confirm nothing else is bound to the path: `fuser /tmp/nuxy.sock` (or
-  `lsof /tmp/nuxy.sock`).
+- Confirm nothing else is bound to the path: `fuser "$XDG_RUNTIME_DIR/nuxy.sock"`
+  (or `lsof "$XDG_RUNTIME_DIR/nuxy.sock"`).
 - If you're running multiple Nuxy instances/profiles, set `NUXY_SOCKET_PATH` to a
   distinct path per instance before launching, and point your `nuxy.sh` calls at
   the matching socket.
 - Manually remove a stuck socket file (only if you're sure no Nuxy process owns it):
-  `rm /tmp/nuxy.sock`.
+  `rm "$XDG_RUNTIME_DIR/nuxy.sock"`.
 
 **Protocol handler (`nuxy://` deeplinks) not registering**
 

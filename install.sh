@@ -57,7 +57,7 @@ write_wrapper() {
   mkdir -p "$INSTALL_DIR"
   cat > "${INSTALL_DIR}/nuxy.sh" <<SCRIPT
 #!/usr/bin/env bash
-SOCKET="/tmp/nuxy.sock"
+SOCKET="\${NUXY_SOCKET_PATH:-\${XDG_RUNTIME_DIR:-\${TMPDIR:-/tmp}}/nuxy.sock}"
 
 send_command() {
   node -e "
@@ -216,7 +216,7 @@ echo ""
 echo "Global hotkey setup:"
 if [ "$OS" = "darwin" ]; then
   echo "  Use Automator or Hammerspoon to bind a key to:"
-  echo "    echo toggle | nc -U /tmp/nuxy.sock"
+  echo '    echo toggle | nc -U "${TMPDIR:-/tmp}/nuxy.sock"'
 else
   echo "  Bind a shortcut in your DE settings to: nuxy toggle"
   echo "  Or (full path): ${INSTALL_DIR}/nuxy.sh toggle"

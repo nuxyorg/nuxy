@@ -71,10 +71,10 @@ Lit-based bootstrap. Loads the UI kit, applies theme tokens, mounts the shell ex
 
 ## Key runtime paths
 
-| Path                  | Purpose                        |
-| --------------------- | ------------------------------ |
-| `~/.nuxy/nuxyconfig`  | User settings                  |
-| `~/.nuxy/extensions/` | Installed extensions           |
-| `~/.nuxy/data/<id>/`  | Per-extension storage (chroot) |
-| `~/.nuxy/themes/`     | Theme JSON files               |
-| `/tmp/nuxy.sock`      | Toggle/show commands           |
+| Path                         | Purpose                                 |
+| ---------------------------- | --------------------------------------- |
+| `~/.nuxy/nuxyconfig`         | User settings                           |
+| `~/.nuxy/extensions/`        | Installed extensions                    |
+| `~/.nuxy/data/<id>/`         | Per-extension storage (chroot)          |
+| `~/.nuxy/themes/`            | Theme JSON files                        |
+| `$XDG_RUNTIME_DIR/nuxy.sock` | Control socket: toggle/show/open (0600) |

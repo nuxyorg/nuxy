@@ -36,7 +36,11 @@ if (!deeplink) {
   process.exit(2)
 }
 
-const socketPath = process.env.NUXY_SOCKET_PATH || path.join(os.tmpdir(), 'nuxy.sock')
+// Same lookup as the app (src/electron/bootstrap/socket-path.ts).
+const runtimeDir = process.env.XDG_RUNTIME_DIR
+const socketPath =
+  process.env.NUXY_SOCKET_PATH ||
+  path.join(runtimeDir && path.isAbsolute(runtimeDir) ? runtimeDir : os.tmpdir(), 'nuxy.sock')
 
 function sendSocketOpen(url) {
   return new Promise((resolve, reject) => {
