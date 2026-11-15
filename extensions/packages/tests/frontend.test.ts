@@ -24,7 +24,7 @@ vi.mock('@nuxyorg/core', async () => {
   return mock
 })
 
-import { resolveToolElementTag } from '@nuxyorg/core'
+import { nothing, resolveToolElementTag } from '@nuxyorg/core'
 import manifest from '../manifest.json'
 import { NuxyToolPackagesElement } from '../nuxy-tool-packages.ts'
 
@@ -99,5 +99,39 @@ describe('packages frontend deeplink', () => {
     el.committedQuery = 'firefox'
     ;(el as any).applyDeeplink()
     expect(control).not.toHaveBeenCalled()
+  })
+
+  it('warns while the omnibar still holds the query of an external deeplink', () => {
+    const el = new NuxyToolPackagesElement()
+    el.deeplinkSource = 'external'
+    el.committedQuery = 'install/evil-pkg'
+    ;(el as any).applyDeeplink()
+    el.query = 'evil-pkg' // the shell echoes the omnibar text back
+    expect(el.showsExternalDeeplinkWarning).toBe(true)
+
+    const warning = (el as any).renderExternalDeeplinkWarning((key: string) => key)
+    expect(warning.join('')).toContain('variant="warning"')
+    expect(warning.interpolated).toContain('deeplink.externalWarning')
+
+    el.query = 'evil-pk' // the user edits the text: it is theirs now
+    expect(el.showsExternalDeeplinkWarning).toBe(false)
+  })
+
+  it('does not warn for an internal deeplink', () => {
+    const el = new NuxyToolPackagesElement()
+    el.deeplinkSource = 'internal'
+    el.committedQuery = 'libgweather-4'
+    ;(el as any).applyDeeplink()
+    el.query = 'libgweather-4'
+    expect(el.showsExternalDeeplinkWarning).toBe(false)
+    expect((el as any).renderExternalDeeplinkWarning((key: string) => key)).toBe(nothing)
+  })
+
+  it('treats a deeplink without a source as external', () => {
+    const el = new NuxyToolPackagesElement()
+    el.committedQuery = 'search?q=foo'
+    ;(el as any).applyDeeplink()
+    el.query = 'foo'
+    expect(el.showsExternalDeeplinkWarning).toBe(true)
   })
 })

@@ -6,7 +6,7 @@ import {
   property,
   type TemplateResult,
 } from '@nuxyorg/core'
-import type { NuxyToolElement } from '@nuxyorg/core'
+import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import { PackagesController, UPDATE_WARNING_CHOICES } from './controller.ts'
 import type { PackageRow, PackageSource } from './types.ts'
 import { deeplinkQuery } from './utils/deeplink.ts'
@@ -21,10 +21,15 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
   declare committedQuery: string
   @property({ type: String })
   declare extensionId: string
+  /** Origin of the deeplink behind `committedQuery` (set by the tool host). */
+  @property({ attribute: false })
+  declare deeplinkSource: DeeplinkSource | null
 
   private controller: PackagesController | null = null
   private _query = ''
   private _appliedDeeplink: string | null = null
+  /** Omnibar text an external deeplink put there; the warning lasts until the user changes it. */
+  private _externalQuery: string | null = null
 
   get query(): string {
     return this._query
@@ -33,6 +38,10 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
   set query(value: string) {
     const next = value ?? ''
     if (this._query === next) return
+    // Once the user changes the text the deeplink put there it is theirs: no warning again.
+    if (this._externalQuery !== null && this._query === this._externalQuery) {
+      this._externalQuery = null
+    }
     this._query = next
     this.controller?.setQuery(next)
   }
@@ -62,9 +71,25 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
     if (!committed || committed === this._query || committed === this._appliedDeeplink) return
     this._appliedDeeplink = committed
     const query = deeplinkQuery(committed)
+    // A link from outside Nuxy (a web page, a script) chose these package
+    // names, not the user: flag them until the user edits the text. An
+    // unknown source counts as external.
+    this._externalQuery = query !== null && this.deeplinkSource !== 'internal' ? query : null
     if (query !== null && query !== this._query) {
       window.core?.shell?.controlOmniBar?.({ type: 'set', value: query })
     }
+  }
+
+  /** True while the omnibar still holds exactly what an external deeplink put there. */
+  get showsExternalDeeplinkWarning(): boolean {
+    return this._externalQuery !== null && this._query === this._externalQuery
+  }
+
+  private renderExternalDeeplinkWarning(
+    t: (key: string) => string
+  ): TemplateResult | typeof nothing {
+    if (!this.showsExternalDeeplinkWarning) return nothing
+    return html`<nuxy-alert variant="warning">${t('deeplink.externalWarning')}</nuxy-alert>`
   }
 
   disconnectedCallback(): void {
@@ -82,6 +107,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
     const trimmed = c.parsed.text
 
     if (error) return html`<nuxy-alert variant="error">${error}</nuxy-alert>`
+    const warning = this.renderExternalDeeplinkWarning(t)
     if (rows.length === 0) {
       if (c.isLoading) {
         const message =
@@ -90,7 +116,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
             : c.state.installedLoading
               ? t('loading.installed')
               : t('loading.updates')
-        return html`<nuxy-loading-state message=${message}></nuxy-loading-state>`
+        return html`${warning}<nuxy-loading-state message=${message}></nuxy-loading-state>`
       }
       if (c.updatesView) {
         return html`<nuxy-empty-state message=${t('empty.noUpdates')}></nuxy-empty-state>`
@@ -98,12 +124,13 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
       if (c.mode === 'local') {
         return html`<nuxy-empty-state message=${t('empty.noLocal')}></nuxy-empty-state>`
       }
-      return html`<nuxy-empty-state
-        message=${t('empty.noMatching', { query: trimmed })}
-      ></nuxy-empty-state>`
+      return html`${warning}<nuxy-empty-state
+          message=${t('empty.noMatching', { query: trimmed })}
+        ></nuxy-empty-state>`
     }
 
     return html`
+      ${warning}
       <nuxy-two-panel min-scale="1/4" default-position="2/5">
         <div slot="left">${this.renderList(rows)}</div>
         <div slot="right">${this.renderRight()}</div>

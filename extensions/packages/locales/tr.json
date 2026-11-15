@@ -205,5 +205,8 @@
       },
       "selectedHint": "Kısmi güncelleme — risk size ait"
     }
+  },
+  "deeplink": {
+    "externalWarning": "Bu aramayı Nuxy dışından gelen bir bağlantı doldurdu. Bir şey kurmadan önce paket adlarını kontrol edin."
   }
 }

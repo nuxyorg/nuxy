@@ -205,5 +205,8 @@
       },
       "selectedHint": "Partial upgrade — at your own risk"
     }
+  },
+  "deeplink": {
+    "externalWarning": "A link from outside Nuxy filled in this search. Check the package names before you install anything."
   }
 }
