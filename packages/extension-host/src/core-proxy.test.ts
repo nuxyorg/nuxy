@@ -275,6 +275,43 @@ describe('createCoreProxy', () => {
     })
   })
 
+  describe('deeplinks', () => {
+    it('onBackground needs no permission and receives dispatched payloads until unsubscribed', () => {
+      const proxy = build([])
+      const a = vi.fn()
+      const off = proxy.core.deeplinks.onBackground(a)
+      const payload = {
+        extensionId: 'com.nuxy.test',
+        path: 'media',
+        query: { d: 'x' },
+        source: 'external' as const,
+      }
+      proxy.dispatchDeeplinkEvent(payload)
+      expect(a).toHaveBeenCalledWith(payload)
+      off()
+      proxy.dispatchDeeplinkEvent(payload)
+      expect(a).toHaveBeenCalledTimes(1)
+    })
+
+    it('a throwing background listener is logged without the query', () => {
+      const proxy = build([])
+      const ok = vi.fn()
+      proxy.core.deeplinks.onBackground(() => {
+        throw new Error('boom')
+      })
+      proxy.core.deeplinks.onBackground(ok)
+      proxy.dispatchDeeplinkEvent({
+        extensionId: 'com.nuxy.test',
+        path: 'media',
+        query: { d: 'secret' },
+        source: 'external',
+      })
+      expect(ok).toHaveBeenCalled()
+      expect(logger.error).toHaveBeenCalled()
+      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('secret')
+    })
+  })
+
   describe('island', () => {
     it('throws without the "island" permission', () => {
       const { core } = build([])

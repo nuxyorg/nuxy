@@ -158,6 +158,7 @@ export function createMockCore(overrides?: any): {
       setStatus: vi.fn().mockResolvedValue(undefined),
       onAction: vi.fn(() => () => {}),
     },
+    deeplinks: { onBackground: vi.fn(() => () => {}) },
     extensions: { invoke: vi.fn() },
     logger: {
       silly: vi.fn(),
