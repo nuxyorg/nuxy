@@ -7,6 +7,7 @@ import {
 import { parseDeeplinkUrl } from './parse.js'
 import { getExtensionById, resolveExtensionId } from '../extensions/registry.js'
 import { matchDeeplinkScheme } from './manifest.js'
+import { redactDeeplinkUrl } from './redact.js'
 import { getMainWindow } from '../window/manager.js'
 
 const log = kernelLogger.child('Deeplink')
@@ -35,7 +36,8 @@ export function handleDeeplinkUrl(
 ): DeeplinkDispatchResult {
   const parsed = parseDeeplinkUrl(raw)
   if (!parsed) {
-    log.warn(`Failed to parse deeplink URL: ${raw}`)
+    log.warn(`Failed to parse deeplink URL: ${redactDeeplinkUrl(raw)}`)
+    log.silly(`Unparsable deeplink URL: ${raw}`)
     return { ok: false, error: 'invalid-url' }
   }
 
@@ -56,7 +58,7 @@ export function handleDeeplinkUrl(
 
   const win = getMainWindow()
   if (!win || win.isDestroyed()) {
-    log.warn(`No main window available to dispatch deeplink: ${raw}`)
+    log.warn(`No main window available to dispatch deeplink: ${redactDeeplinkUrl(raw)}`)
     return { ok: false, error: 'no-window' }
   }
 
@@ -74,7 +76,8 @@ export function handleDeeplinkUrl(
   if (win.isMinimized()) win.restore()
   win.focus()
 
-  log.info(`Dispatching deeplink to extension "${ext.id}"`, payload)
+  log.info(`Dispatching ${source} deeplink to "${ext.id}" (path "${payload.path}")`)
+  log.silly(`Deeplink payload for "${ext.id}"`, payload)
   win.webContents.send(DEEPLINK_OPEN_CHANNEL, payload)
 
   return { ok: true }

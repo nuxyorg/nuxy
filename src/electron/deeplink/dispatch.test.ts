@@ -10,6 +10,7 @@ const {
   mockRestore,
   mockIsVisible,
   mockSend,
+  mockLog,
 } = vi.hoisted(() => ({
   mockGetExtensionById: vi.fn(),
   mockResolveExtensionId: vi.fn(),
@@ -20,7 +21,13 @@ const {
   mockRestore: vi.fn(),
   mockIsVisible: vi.fn().mockReturnValue(true),
   mockSend: vi.fn(),
+  mockLog: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), silly: vi.fn() },
 }))
+
+vi.mock('@nuxyorg/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@nuxyorg/core')>()
+  return { ...actual, kernelLogger: { child: () => mockLog } }
+})
 
 vi.mock('../extensions/registry.js', () => ({
   getExtensionById: mockGetExtensionById,
@@ -40,6 +47,14 @@ const SETTINGS_MANIFEST = {
   version: '1.0.0',
   type: 'tool',
   deeplinks: { schemes: ['extension/:extId'] },
+}
+
+/** Same manifest without a `deeplinks` field. */
+const BARE_SETTINGS_MANIFEST = {
+  id: 'com.nuxy.settings',
+  name: 'Settings',
+  version: '1.0.0',
+  type: 'tool',
 }
 
 function settingsExtension(manifest: Record<string, unknown> = SETTINGS_MANIFEST) {
@@ -179,9 +194,8 @@ describe('handleDeeplinkUrl', () => {
   })
 
   it('rejects any non-empty path when the manifest has no deeplinks field', () => {
-    const { deeplinks: _omit, ...bare } = SETTINGS_MANIFEST
     mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
-    mockGetExtensionById.mockReturnValue(settingsExtension(bare))
+    mockGetExtensionById.mockReturnValue(settingsExtension(BARE_SETTINGS_MANIFEST))
     mockGetMainWindow.mockReturnValue(fakeWindow())
 
     const result = handleDeeplinkUrl('nuxy://settings/extension/nyaa', 'internal')
@@ -191,9 +205,8 @@ describe('handleDeeplinkUrl', () => {
   })
 
   it('allows an empty path for any extension and drops its query', () => {
-    const { deeplinks: _omit, ...bare } = SETTINGS_MANIFEST
     mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
-    mockGetExtensionById.mockReturnValue(settingsExtension(bare))
+    mockGetExtensionById.mockReturnValue(settingsExtension(BARE_SETTINGS_MANIFEST))
     mockGetMainWindow.mockReturnValue(fakeWindow())
 
     const result = handleDeeplinkUrl('nuxy://settings?q=install%20evil')
@@ -205,5 +218,28 @@ describe('handleDeeplinkUrl', () => {
       query: {},
       source: 'external',
     })
+  })
+
+  it('logs only the extension id and path above silly level', () => {
+    mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+    mockGetExtensionById.mockReturnValue(settingsExtension())
+    mockGetMainWindow.mockReturnValue(fakeWindow())
+
+    handleDeeplinkUrl('nuxy://settings/extension/nyaa?token=secret-value')
+
+    const loud = [...mockLog.info.mock.calls, ...mockLog.warn.mock.calls].flat()
+    expect(JSON.stringify(loud)).not.toContain('secret-value')
+    expect(JSON.stringify(loud)).toContain('extension/nyaa')
+    expect(JSON.stringify(mockLog.silly.mock.calls)).toContain('secret-value')
+  })
+
+  it('does not echo the query of a rejected deeplink above silly level', () => {
+    mockResolveExtensionId.mockReturnValue(undefined)
+
+    handleDeeplinkUrl('nuxy://nope/x?token=secret-value')
+    handleDeeplinkUrl('::: ?token=secret-value')
+
+    const loud = [...mockLog.info.mock.calls, ...mockLog.warn.mock.calls].flat()
+    expect(JSON.stringify(loud)).not.toContain('secret-value')
   })
 })

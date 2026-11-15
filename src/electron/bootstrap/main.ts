@@ -20,6 +20,7 @@ import { kernelLogger } from '@nuxyorg/core'
 import { platformId, getNowPlaying } from '../media/index.js'
 import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
+import { redactDeeplinkUrl, redactSocketCommand } from '../deeplink/redact.js'
 import { cleanupAttachments } from '../attachments/store.js'
 import { handleIslandSocketCommand } from '../island/service.js'
 
@@ -77,13 +78,13 @@ let pendingDeeplinkUrl: string | undefined = findDeeplinkUrlInArgv(process.argv)
 
 function dispatchOrQueueDeeplink(url: string): void {
   if (!isPreloadsLoaded()) {
-    log.info('Queuing deeplink until preloads are ready:', url)
+    log.info('Queuing deeplink until preloads are ready:', redactDeeplinkUrl(url))
     pendingDeeplinkUrl = url
     return
   }
   const result = handleDeeplinkUrl(url, 'external')
   if (!result.ok) {
-    log.warn(`Deeplink dispatch failed (${result.error}):`, url)
+    log.warn(`Deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
   }
 }
 
@@ -115,7 +116,7 @@ if (!gotTheLock) {
     if (deeplinkUrl) {
       const result = handleDeeplinkUrl(deeplinkUrl, 'external')
       if (result.ok) return // handleDeeplinkUrl already shows/focuses the window
-      log.warn(`Deeplink dispatch failed (${result.error}):`, deeplinkUrl)
+      log.warn(`Deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(deeplinkUrl))
     }
 
     const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -149,7 +150,7 @@ if (!gotTheLock) {
     pendingDeeplinkUrl = undefined
     const result = handleDeeplinkUrl(url, 'external')
     if (!result.ok) {
-      log.warn(`Deferred deeplink dispatch failed (${result.error}):`, url)
+      log.warn(`Deferred deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
     }
   })
 
@@ -194,13 +195,15 @@ if (!gotTheLock) {
         const cmd = data.toString().trim()
         // Island anchor traffic (GNOME extension) is frequent and needs no main window.
         if (handleIslandSocketCommand(cmd)) return
-        log.info(`Received socket command: ${cmd}`)
+        log.info(`Received socket command: ${redactSocketCommand(cmd)}`)
 
         const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
         if (!win || win.isDestroyed()) return
 
         if (!isPreloadsLoaded()) {
-          log.warn(`Ignoring socket command "${cmd}" because preloads are not fully loaded yet.`)
+          log.warn(
+            `Ignoring socket command "${redactSocketCommand(cmd)}" because preloads are not fully loaded yet.`
+          )
           return
         }
 
@@ -208,7 +211,7 @@ if (!gotTheLock) {
           const url = cmd.slice('open:'.length)
           const result = handleDeeplinkUrl(url, 'external')
           if (!result.ok) {
-            log.warn(`Socket deeplink dispatch failed (${result.error}):`, url)
+            log.warn(`Socket deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
           }
         } else if (cmd === 'toggle') {
           if (win.isVisible()) {

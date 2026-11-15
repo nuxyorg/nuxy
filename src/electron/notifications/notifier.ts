@@ -11,6 +11,7 @@ import {
 } from '@nuxyorg/core'
 import { activeWorkers } from '../spawn/active-workers.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
+import { redactDeeplinkUrl } from '../deeplink/redact.js'
 import { isSoundName, playThemeSound, resolveSoundFile } from '../sound/play.js'
 
 const log = kernelLogger.child('Notifications')
@@ -152,7 +153,8 @@ export function handleActivation(id: string, actionKey: string): void {
     const url = openToolUrl(n.extId, n.openTool)
     if (url) {
       const res = handleDeeplinkUrl(url, 'internal')
-      if (!res.ok) log.warn(`Notification click deeplink failed (${res.error}): ${url}`)
+      if (!res.ok)
+        log.warn(`Notification click deeplink failed (${res.error}): ${redactDeeplinkUrl(url)}`)
     }
     postToWorker(n.extId, { id, ...(n.tag !== undefined ? { tag: n.tag } : {}), clicked: true })
   } else if (n.actionIds.has(actionKey)) {
