@@ -15,6 +15,6 @@ export function registerDeeplinkChannels(): void {
     if (typeof raw !== 'string') {
       return { ok: false, error: 'invalid-url' }
     }
-    return handleDeeplinkUrl(raw)
+    return handleDeeplinkUrl(raw, 'internal')
   })
 }

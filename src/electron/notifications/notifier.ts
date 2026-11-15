@@ -151,7 +151,7 @@ export function handleActivation(id: string, actionKey: string): void {
   if (actionKey === DEFAULT_ACTION) {
     const url = openToolUrl(n.extId, n.openTool)
     if (url) {
-      const res = handleDeeplinkUrl(url)
+      const res = handleDeeplinkUrl(url, 'internal')
       if (!res.ok) log.warn(`Notification click deeplink failed (${res.error}): ${url}`)
     }
     postToWorker(n.extId, { id, ...(n.tag !== undefined ? { tag: n.tag } : {}), clicked: true })

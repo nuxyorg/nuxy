@@ -1,5 +1,5 @@
 import { LitElement, html, css, nothing, customElement, property, state } from '@nuxyorg/core'
-import type { NuxyToolElement, QueryAttachment } from '@nuxyorg/core'
+import type { DeeplinkSource, NuxyToolElement, QueryAttachment } from '@nuxyorg/core'
 
 const NO_ATTACHMENTS: QueryAttachment[] = []
 
@@ -37,6 +37,7 @@ export class NuxyToolHostElement extends LitElement {
   private _query = ''
   private _committedQuery = ''
   private _attachments: QueryAttachment[] = NO_ATTACHMENTS
+  private _deeplinkSource: DeeplinkSource | null = null
   private toolEl: NuxyToolElement | null = null
   private swapGeneration = 0
   private _loadingTimer: ReturnType<typeof setTimeout> | null = null
@@ -136,9 +137,22 @@ export class NuxyToolHostElement extends LitElement {
     this.syncToolProps()
   }
 
+  /** Origin of the deeplink behind `committedQuery`, or null; handed to the tool as `deeplinkSource`. */
+  get deeplinkSource(): DeeplinkSource | null {
+    return this._deeplinkSource
+  }
+
+  set deeplinkSource(value: DeeplinkSource | null | undefined) {
+    const next = value ?? null
+    if (this._deeplinkSource === next) return
+    this._deeplinkSource = next
+    this.syncToolProps()
+  }
+
   private syncToolProps() {
     if (this.toolEl) {
       this.toolEl.query = this._query
+      this.toolEl.deeplinkSource = this._deeplinkSource
       this.toolEl.committedQuery = this._committedQuery
       if (this.toolEl.attachments !== this._attachments) {
         this.toolEl.attachments = this._attachments
@@ -184,6 +198,7 @@ export class NuxyToolHostElement extends LitElement {
         const el = new Ctor() as unknown as HTMLElement & NuxyToolElement
         el.extensionId = extId
         el.query = this._query
+        el.deeplinkSource = this._deeplinkSource
         el.committedQuery = this._committedQuery
         el.attachments = this._attachments
         this.loading = false

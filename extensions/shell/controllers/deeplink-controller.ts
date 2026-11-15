@@ -1,9 +1,9 @@
-import type { DeeplinkPayload } from '@nuxyorg/core'
+import type { DeeplinkPayload, DeeplinkSource } from '@nuxyorg/core'
 import type { Tool } from '../types.ts'
 
 export interface DeeplinkControllerCallbacks {
-  /** Activates (mounting if needed) the target tool and forwards the query string. */
-  openTool: (toolId: string, initialQuery: string) => void
+  /** Activates (mounting if needed) the target tool and forwards the path+query and its origin. */
+  openTool: (toolId: string, initialQuery: string, source: DeeplinkSource) => void
   getTools: () => Tool[]
 }
 
@@ -60,7 +60,12 @@ export class DeeplinkController {
     // below and wipe the tool we just activated. Pause shell-reset across
     // that window, the same flag suppressBlurHide-style tools already rely on.
     window.core?.shell?.setShellResetPaused?.(true)
-    this.callbacks.openTool(payload.extensionId, encodePathAndQuery(payload.path, payload.query))
+    this.callbacks.openTool(
+      payload.extensionId,
+      encodePathAndQuery(payload.path, payload.query),
+      // A payload without a source predates the field: treat it as untrusted.
+      payload.source ?? 'external'
+    )
     setTimeout(() => window.core?.shell?.setShellResetPaused?.(false), SHELL_RESET_PAUSE_MS)
   }
 }

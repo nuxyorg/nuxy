@@ -15,7 +15,7 @@ import './nuxy-portal-host.ts'
 import './nuxy-shell-resize-handles.ts'
 import './nuxy-shell-omni-bar.ts'
 import './nuxy-command-palette.ts'
-import type { ShellAction } from '@nuxyorg/core'
+import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
 import { isShellActionClickable } from '@nuxyorg/core'
 import type { HoldProgress, Provider, ProviderState } from './types.ts'
 import { renderListRow } from './home-rows.ts'
@@ -46,6 +46,7 @@ function createToolHost(ctrl: ShellController): HTMLElement & {
   extensionId: string
   query: string
   committedQuery: string
+  deeplinkSource: DeeplinkSource | null
 } {
   const Ctor = customElements.get('nuxy-tool-host') as CustomElementConstructor | undefined
   if (!Ctor) {
@@ -55,9 +56,11 @@ function createToolHost(ctrl: ShellController): HTMLElement & {
     extensionId: string
     query: string
     committedQuery: string
+    deeplinkSource: DeeplinkSource | null
   }
   host.extensionId = ctrl.state.activeTool ?? ''
   host.query = ctrl.state.query
+  host.deeplinkSource = ctrl.state.deeplinkSource
   host.committedQuery = ctrl.state.deeplinkPath ?? ctrl.state.savedQuery
   host.setAttribute('loading-message', ctrl.t.t('loading'))
   return host
@@ -284,6 +287,7 @@ export class NuxyShellViewElement extends LitElement {
         extensionId: string
         query: string
         committedQuery: string
+        deeplinkSource: DeeplinkSource | null
       })
     | null = null
   private lastActiveTool: string | null = null
@@ -873,6 +877,7 @@ export class NuxyShellViewElement extends LitElement {
       } else if (this.toolHostEl) {
         this.toolHostEl.extensionId = s.activeTool
         this.toolHostEl.query = s.query
+        this.toolHostEl.deeplinkSource = s.deeplinkSource
         this.toolHostEl.committedQuery = s.deeplinkPath ?? s.savedQuery
       }
       syncToolAttachments(this.toolHostEl, ctrl.toolAttachments)

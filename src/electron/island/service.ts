@@ -140,7 +140,7 @@ function onInteract(payload: { id: string; action?: string; dismiss?: true }): v
     const status = payload.action ? statuses.get(payload.action) : undefined
     if (status) {
       const url = openToolUrl(payload.action!, status.openTool ?? true)
-      if (url) handleDeeplinkUrl(url)
+      if (url) handleDeeplinkUrl(url, 'internal')
     }
     queue.dismissCurrent()
     refresh()
@@ -154,7 +154,7 @@ function onInteract(payload: { id: string; action?: string; dismiss?: true }): v
   } else {
     postToWorker(current.extId, { ...base, clicked: true })
     const url = openToolUrl(current.extId, current.openTool)
-    if (url) handleDeeplinkUrl(url)
+    if (url) handleDeeplinkUrl(url, 'internal')
   }
   queue.dismissCurrent()
   queue.forgetLast(current.id)

@@ -1088,6 +1088,30 @@ describe('ShellController openToolFromApi (core.shell.openTool)', () => {
   })
 })
 
+describe('ShellController openToolFromDeeplink', () => {
+  const tool = {
+    id: 'com.nuxy.qbittorrent',
+    manifest: { id: 'com.nuxy.qbittorrent', name: 'qB', version: '1.0.0', type: 'tool' },
+  }
+
+  it('stores the deeplink path and source for the tool host', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.openToolFromDeeplink('com.nuxy.qbittorrent', 'add?url=x', 'external')
+    expect(ctrl.state.deeplinkPath).toBe('add?url=x')
+    expect(ctrl.state.deeplinkSource).toBe('external')
+  })
+
+  it('clears the source when a tool is opened normally', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.openToolFromDeeplink('com.nuxy.qbittorrent', 'add?url=x', 'external')
+    ctrl.openToolFromApi('com.nuxy.qbittorrent', '')
+    expect(ctrl.state.deeplinkPath).toBeNull()
+    expect(ctrl.state.deeplinkSource).toBeNull()
+  })
+})
+
 describe('ShellController provider item routing', () => {
   it('routes execute to the provider id when the item id differs', async () => {
     vi.mocked(window.core!.ipc.invoke).mockResolvedValue({ success: true, data: {} })

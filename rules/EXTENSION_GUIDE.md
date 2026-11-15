@@ -1207,6 +1207,8 @@ Besides the footer/Ctrl+K registration (`registerShellActions`), tools may use:
 
 Prefer `openTool` over dispatching a `nuxy://<tool-id>/…` deeplink for in-app navigation. Deeplinks still work (the path arrives as `committedQuery`); the Package Manager accepts `nuxy://com.nuxy.packages/<packages>` and `nuxy://com.nuxy.packages/search?q=<packages>` and puts the packages in the omnibar.
 
+**Deeplink source.** Alongside `committedQuery`, the tool host sets `deeplinkSource` on the tool element (`NuxyToolElement.deeplinkSource`): `'external'` when the link came from outside Nuxy (a browser, `xdg-open`, the control socket), `'internal'` when Nuxy dispatched it (`window.core.deeplink.dispatch`, Ctrl+K commands, notification and island clicks), and `null` when the tool was not opened from a deeplink. Treat an `external` path as untrusted input: never start a side effect (a download, an install, a message) from it without the user confirming in the tool.
+
 **Backspace precedence.** Backspace on an empty omnibar returns to the shell, **unless** the tool has an active, unmodified `Backspace` `ShellAction` (no `modifiers`, `activeOn()` true). In that case the key stays in the tool (e.g. "go up one level"). Make such actions' `activeOn` false when there is nothing to go back to, so the user can still leave the tool.
 
 ### 5.12 Scroll viewports — never use native `scrollIntoView`

@@ -40,7 +40,15 @@ describe('DeeplinkController', () => {
     ctrl.bind()
     const handler = onOpen.mock.calls[0][0]
     handler({ extensionId: 'com.nuxy.settings', path: 'extension/nyaa', query: {} })
-    expect(openTool).toHaveBeenCalledWith('com.nuxy.settings', 'extension/nyaa')
+    expect(openTool).toHaveBeenCalledWith('com.nuxy.settings', 'extension/nyaa', 'external')
+  })
+
+  it('forwards the deeplink source to openTool', () => {
+    const ctrl = new DeeplinkController({ openTool, getTools })
+    ctrl.bind()
+    const handler = onOpen.mock.calls[0][0]
+    handler({ extensionId: 'com.nuxy.settings', path: 'x', query: {}, source: 'internal' })
+    expect(openTool).toHaveBeenCalledWith('com.nuxy.settings', 'x', 'internal')
   })
 
   it('appends query params to the forwarded path string', () => {
@@ -54,7 +62,8 @@ describe('DeeplinkController', () => {
     })
     expect(openTool).toHaveBeenCalledWith(
       'com.nuxy.clipboard',
-      'add?url=https%3A%2F%2Fexample.com%2Ffile.iso'
+      'add?url=https%3A%2F%2Fexample.com%2Ffile.iso',
+      'external'
     )
   })
 
@@ -63,7 +72,7 @@ describe('DeeplinkController', () => {
     ctrl.bind()
     const handler = onOpen.mock.calls[0][0]
     handler({ extensionId: 'com.nuxy.settings', path: '', query: {} })
-    expect(openTool).toHaveBeenCalledWith('com.nuxy.settings', '')
+    expect(openTool).toHaveBeenCalledWith('com.nuxy.settings', '', 'external')
   })
 
   it('pauses shell-reset so a window show/focus triggered by the deeplink dispatch does not immediately undo openTool', () => {

@@ -35,7 +35,10 @@ describe('deeplink-channels', () => {
       {} as any,
       'nuxy://settings/extension/com.nuxy.nyaa'
     )
-    expect(handleDeeplinkUrl).toHaveBeenCalledWith('nuxy://settings/extension/com.nuxy.nyaa')
+    expect(handleDeeplinkUrl).toHaveBeenCalledWith(
+      'nuxy://settings/extension/com.nuxy.nyaa',
+      'internal'
+    )
     expect(result).toEqual({ ok: true })
   })
 

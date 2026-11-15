@@ -1,4 +1,9 @@
-import { DEEPLINK_OPEN_CHANNEL, kernelLogger, type DeeplinkPayload } from '@nuxyorg/core'
+import {
+  DEEPLINK_OPEN_CHANNEL,
+  kernelLogger,
+  type DeeplinkPayload,
+  type DeeplinkSource,
+} from '@nuxyorg/core'
 import { parseDeeplinkUrl } from './parse.js'
 import { getExtensionById, resolveExtensionId } from '../extensions/registry.js'
 import { getMainWindow } from '../window/manager.js'
@@ -15,9 +20,15 @@ export type DeeplinkDispatchResult =
  * sends a `deeplink:open` IPC event with the resolved `DeeplinkPayload`.
  *
  * Called from: `open-url` (macOS), `second-instance` argv parsing
- * (Linux/Windows), and the `/tmp/nuxy.sock` control socket (`--open` command).
+ * (Linux/Windows), and the `/tmp/nuxy.sock` control socket (`--open` command)
+ * — all `external` — and from the renderer, notification and island clicks
+ * (`internal`). `source` defaults to `external` so a forgotten argument
+ * errs on the side of treating the link as untrusted.
  */
-export function handleDeeplinkUrl(raw: string): DeeplinkDispatchResult {
+export function handleDeeplinkUrl(
+  raw: string,
+  source: DeeplinkSource = 'external'
+): DeeplinkDispatchResult {
   const parsed = parseDeeplinkUrl(raw)
   if (!parsed) {
     log.warn(`Failed to parse deeplink URL: ${raw}`)
@@ -41,6 +52,7 @@ export function handleDeeplinkUrl(raw: string): DeeplinkDispatchResult {
     extensionId: ext.id,
     path: parsed.path,
     query: parsed.query,
+    source,
   }
 
   const wasVisible = win.isVisible()

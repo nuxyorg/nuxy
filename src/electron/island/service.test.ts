@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   interact: null as null | ((p: { id: string; action?: string; dismiss?: true }) => void),
   workers: new Map<string, { postMessage: ReturnType<typeof import('vitest').vi.fn> }>(),
   deeplinks: [] as string[],
+  deeplinkSources: [] as (string | undefined)[],
 }))
 
 vi.mock('electron', () => ({ Notification: class {} }))
@@ -17,8 +18,9 @@ vi.mock('./window.js', () => ({
 }))
 vi.mock('../spawn/active-workers.js', () => ({ activeWorkers: h.workers }))
 vi.mock('../deeplink/dispatch.js', () => ({
-  handleDeeplinkUrl: vi.fn((url: string) => {
+  handleDeeplinkUrl: vi.fn((url: string, source?: string) => {
     h.deeplinks.push(url)
+    h.deeplinkSources.push(source)
     return { ok: true }
   }),
 }))
@@ -64,6 +66,7 @@ beforeEach(() => {
   vi.setSystemTime(0)
   h.renders.length = 0
   h.deeplinks.length = 0
+  h.deeplinkSources.length = 0
   h.workers.clear()
   h.workers.set('ext.a', { postMessage: vi.fn() })
   resetIslandForTests()
@@ -151,6 +154,7 @@ describe('island service', () => {
       event: { id, tag: 't1', clicked: true },
     })
     expect(h.deeplinks).toEqual(['nuxy://ext.a/reminder/1'])
+    expect(h.deeplinkSources).toEqual(['internal'])
     expect(lastView()).toBeNull()
   })
 
@@ -253,6 +257,7 @@ describe('island service', () => {
     handleIslandSocketCommand('island:click')
     h.interact!({ id: 'overview', action: 'ext.a' })
     expect(h.deeplinks).toEqual(['nuxy://ext.a/reminder/1'])
+    expect(h.deeplinkSources).toEqual(['internal'])
     expect(lastView()).toBeNull()
   })
 

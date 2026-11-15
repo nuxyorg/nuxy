@@ -70,7 +70,25 @@ describe('handleDeeplinkUrl', () => {
       extensionId: 'com.nuxy.settings',
       path: 'extension/nyaa',
       query: {},
+      source: 'external',
     })
+  })
+
+  it('marks a deeplink as external unless the caller says otherwise', () => {
+    mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+    mockGetExtensionById.mockReturnValue({
+      id: 'com.nuxy.settings',
+      folderName: 'settings',
+      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+    })
+    mockGetMainWindow.mockReturnValue(fakeWindow())
+
+    handleDeeplinkUrl('nuxy://settings/extension/nyaa', 'internal')
+
+    expect(mockSend).toHaveBeenCalledWith(
+      DEEPLINK_OPEN_CHANNEL,
+      expect.objectContaining({ source: 'internal' })
+    )
   })
 
   it('focuses and shows the main window when dispatching', () => {

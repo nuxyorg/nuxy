@@ -1,5 +1,10 @@
 /* cspell:ignore prefs unhides */
-import type { ShellBridgeSnapshot, ReactiveControllerHost, ToolWindowSize } from '@nuxyorg/core'
+import type {
+  DeeplinkSource,
+  ShellBridgeSnapshot,
+  ReactiveControllerHost,
+  ToolWindowSize,
+} from '@nuxyorg/core'
 import { flattenShellActions, logCaughtError } from '@nuxyorg/core'
 import { createStore, type Store, createTranslator, type Translator } from '@nuxyorg/extension-sdk'
 import { getZoom } from './utils/zoom.ts'
@@ -113,6 +118,8 @@ export interface ShellCoreState {
    * savedQuery when set. Cleared whenever a tool is opened by any other means.
    */
   deeplinkPath: string | null
+  /** Origin of `deeplinkPath` (handed to the tool as `deeplinkSource`); null when not set. */
+  deeplinkSource: DeeplinkSource | null
   selectedIndex: number
   showOmniBar: boolean
   isInitialLoad: boolean
@@ -261,6 +268,7 @@ export class ShellController {
       query: '',
       savedQuery: '',
       deeplinkPath: null,
+      deeplinkSource: null,
       selectedIndex: -1,
       showOmniBar: true,
       isInitialLoad: true,
@@ -367,7 +375,7 @@ export class ShellController {
     })
 
     this._deeplink = new DeeplinkController({
-      openTool: (toolId, path) => this.openToolFromDeeplink(toolId, path),
+      openTool: (toolId, path, source) => this.openToolFromDeeplink(toolId, path, source),
       getTools: () => this.tools.tools,
     })
   }
@@ -911,7 +919,7 @@ export class ShellController {
         this._sync.updatePosition(true, targetH, fromHomeWidth ? targetW : undefined)
       }
     }
-    this.store.setState({ deeplinkPath: null })
+    this.store.setState({ deeplinkPath: null, deeplinkSource: null })
     this.tools.setActiveTool(toolId)
     this.query.handleChange(initialQuery)
     this.navigation.reset()
@@ -928,9 +936,9 @@ export class ShellController {
    * like "extension/com.nuxy.nyaa" is not a search string and must not show
    * up in the visible search box or be applied as a filter by the tool.
    */
-  openToolFromDeeplink(toolId: string, path: string): void {
+  openToolFromDeeplink(toolId: string, path: string, source: DeeplinkSource): void {
     this.openTool(toolId, '')
-    this.store.setState({ deeplinkPath: path })
+    this.store.setState({ deeplinkPath: path, deeplinkSource: source })
   }
 
   /** `core.shell.openTool(toolId, query)` from a tool/extension frontend. Unknown ids are ignored. */

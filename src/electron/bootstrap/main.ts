@@ -81,7 +81,7 @@ function dispatchOrQueueDeeplink(url: string): void {
     pendingDeeplinkUrl = url
     return
   }
-  const result = handleDeeplinkUrl(url)
+  const result = handleDeeplinkUrl(url, 'external')
   if (!result.ok) {
     log.warn(`Deeplink dispatch failed (${result.error}):`, url)
   }
@@ -113,7 +113,7 @@ if (!gotTheLock) {
 
     const deeplinkUrl = findDeeplinkUrlInArgv(argv)
     if (deeplinkUrl) {
-      const result = handleDeeplinkUrl(deeplinkUrl)
+      const result = handleDeeplinkUrl(deeplinkUrl, 'external')
       if (result.ok) return // handleDeeplinkUrl already shows/focuses the window
       log.warn(`Deeplink dispatch failed (${result.error}):`, deeplinkUrl)
     }
@@ -147,7 +147,7 @@ if (!gotTheLock) {
     if (!pendingDeeplinkUrl) return
     const url = pendingDeeplinkUrl
     pendingDeeplinkUrl = undefined
-    const result = handleDeeplinkUrl(url)
+    const result = handleDeeplinkUrl(url, 'external')
     if (!result.ok) {
       log.warn(`Deferred deeplink dispatch failed (${result.error}):`, url)
     }
@@ -206,7 +206,7 @@ if (!gotTheLock) {
 
         if (cmd.startsWith('open:')) {
           const url = cmd.slice('open:'.length)
-          const result = handleDeeplinkUrl(url)
+          const result = handleDeeplinkUrl(url, 'external')
           if (!result.ok) {
             log.warn(`Socket deeplink dispatch failed (${result.error}):`, url)
           }

@@ -189,7 +189,7 @@ describe('notify-send backend', () => {
     const { id } = showNotification(EXT, { title: 'Tea', openTool: true, tag: 't1' })
     emitStdout(h.children[0], '17\n')
     emitStdout(h.children[0], 'default\n')
-    expect(handleDeeplinkUrl).toHaveBeenCalledWith(`nuxy://${EXT}`)
+    expect(handleDeeplinkUrl).toHaveBeenCalledWith(`nuxy://${EXT}`, 'internal')
     expect(worker.postMessage).toHaveBeenCalledWith({
       kind: 'event',
       type: 'notification:event',
@@ -285,7 +285,7 @@ describe('Electron backend', () => {
 
     const second = showNotification(EXT, { title: 'Two' })
     h.electronNotifications[1].emit('click')
-    expect(handleDeeplinkUrl).toHaveBeenCalledWith(`nuxy://${EXT}`)
+    expect(handleDeeplinkUrl).toHaveBeenCalledWith(`nuxy://${EXT}`, 'internal')
     expect(worker.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({ event: { id: second.id, clicked: true } })
     )
