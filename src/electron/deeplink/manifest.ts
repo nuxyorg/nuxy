@@ -5,8 +5,10 @@ export type DeeplinkConfigValidation = { ok: true } | { ok: false; error: string
 /**
  * Validates the optional `manifest.deeplinks` field:
  * ```json
- * "deeplinks": { "schemes": ["add", "extension/:extId"] }
+ * "deeplinks": { "schemes": ["add", "extension/:extId"], "background": ["add"] }
  * ```
+ * `background` (optional) lists the schemes delivered to the worker without
+ * showing the window; each entry must also be in `schemes`.
  * `schemes` entries are path templates matched against the `path` segment of
  * a `nuxy://<extension-id>/<path>` URL (after the host). Segments prefixed
  * with `:` are named parameters. Entries must not start with a leading slash
@@ -37,7 +39,41 @@ export function validateDeeplinksConfig(
     }
   }
 
+  if (deeplinks.background !== undefined) {
+    if (!Array.isArray(deeplinks.background)) {
+      return { ok: false, error: '"deeplinks.background" must be an array of strings' }
+    }
+    for (const entry of deeplinks.background) {
+      if (typeof entry !== 'string') {
+        return {
+          ok: false,
+          error: `"deeplinks.background" entry is not a string: ${String(entry)}`,
+        }
+      }
+      if (!deeplinks.schemes.includes(entry)) {
+        return {
+          ok: false,
+          error: `"deeplinks.background" entry is not in "deeplinks.schemes": "${entry}"`,
+        }
+      }
+    }
+  }
+
   return { ok: true }
+}
+
+/**
+ * Whether a deeplink `path` is a **background** deeplink of the extension:
+ * it matches an entry of `deeplinks.background` (same matching rules as
+ * `schemes`). Background deeplinks never show the window; dispatch delivers
+ * them straight to the extension's worker (`core.deeplinks.onBackground`).
+ */
+export function isBackgroundDeeplink(
+  deeplinks: ExtensionDeeplinkConfig | undefined,
+  path: string
+): boolean {
+  if (!path) return false
+  return matchDeeplinkScheme(deeplinks?.background, path)
 }
 
 /**
