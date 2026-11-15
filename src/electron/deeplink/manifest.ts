@@ -39,3 +39,26 @@ export function validateDeeplinksConfig(
 
   return { ok: true }
 }
+
+/**
+ * Whether `path` (a deeplink path without leading/trailing slashes, e.g.
+ * "extension/com.nuxy.nyaa") matches one of the extension's declared
+ * `deeplinks.schemes`. Literal segments compare case-sensitively; a `:name`
+ * segment matches exactly one non-empty segment. No schemes → no match.
+ *
+ * Dispatch rejects every non-empty path that does not match, so a manifest's
+ * `schemes` list is the whole deeplink surface of that extension.
+ */
+export function matchDeeplinkScheme(schemes: readonly string[] | undefined, path: string): boolean {
+  if (!schemes || schemes.length === 0) return false
+  const segments = path.split('/')
+  return schemes.some((scheme) => {
+    const pattern = scheme.split('/')
+    if (pattern.length !== segments.length) return false
+    return pattern.every((part, i) => {
+      const segment = segments[i]
+      if (part.startsWith(':')) return segment.length > 0
+      return part === segment
+    })
+  })
+}

@@ -9,8 +9,8 @@ export interface AddDeeplinkResult {
  * deeplink's path+query suffix verbatim, e.g. "add?url=https%3A%2F%2F...".
  * Returns null when the path isn't the "add" shape, or lacks a `url` param —
  * this is intentionally permissive (no throwing) since callers re-check this
- * on every update until it returns a result (the manifest's `deeplinks` field
- * is advisory, not a hard contract).
+ * on every update until it returns a result. The kernel only lets paths the
+ * manifest's `deeplinks.schemes` declares through.
  */
 export function parseAddDeeplink(path: string): AddDeeplinkResult | null {
   if (!path) return null

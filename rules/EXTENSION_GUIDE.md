@@ -236,6 +236,19 @@ Give items unique `id`s when you return several with the same `execute.channel`;
 - `callable: true` — other extensions may invoke this one via `core.extensions.invoke`
 - `caller: true` — this extension calls other extensions. Only set when necessary.
 
+### Deeplinks
+
+An extension reachable as `nuxy://<id>/<path>?<query>` must declare every path it handles:
+
+```json
+{ "deeplinks": { "schemes": ["add", "extension/:extId"] } }
+```
+
+- The kernel rejects any non-empty path that matches no scheme (`scheme-not-allowed`). `nuxy://<id>` alone only opens the tool and never carries a query.
+- `:name` matches exactly one non-empty segment; literal segments are case-sensitive.
+- Declare only what you handle. A deeplink's path and query are untrusted input, and an `external` one (see `deeplinkSource`, §5.11) must never start a side effect without the user confirming.
+- When you add a deeplink a bundled extension produces, add it to `src/electron/deeplink/bundled-schemes.test.ts`.
+
 ### Behavior
 
 Configure optional shell/runtime integration behaviors:

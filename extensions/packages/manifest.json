@@ -28,6 +28,9 @@
   "behavior": {
     "onComplete": "returnToShellAndHide"
   },
+  "deeplinks": {
+    "schemes": ["search", "search/:query", "install/:packages", ":packages"]
+  },
   "entry": {
     "backend": "backend.ts",
     "frontend": "frontend.ts",

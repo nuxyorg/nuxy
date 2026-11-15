@@ -34,6 +34,18 @@ vi.mock('../window/manager.js', () => ({
 import { handleDeeplinkUrl } from './dispatch.js'
 import { DEEPLINK_OPEN_CHANNEL } from '@nuxyorg/core'
 
+const SETTINGS_MANIFEST = {
+  id: 'com.nuxy.settings',
+  name: 'Settings',
+  version: '1.0.0',
+  type: 'tool',
+  deeplinks: { schemes: ['extension/:extId'] },
+}
+
+function settingsExtension(manifest: Record<string, unknown> = SETTINGS_MANIFEST) {
+  return { id: 'com.nuxy.settings', folderName: 'settings', manifest }
+}
+
 function fakeWindow() {
   return {
     isDestroyed: () => false,
@@ -58,7 +70,7 @@ describe('handleDeeplinkUrl', () => {
     mockGetExtensionById.mockReturnValue({
       id: 'com.nuxy.settings',
       folderName: 'settings',
-      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+      manifest: SETTINGS_MANIFEST,
     })
     const win = fakeWindow()
     mockGetMainWindow.mockReturnValue(win)
@@ -79,7 +91,7 @@ describe('handleDeeplinkUrl', () => {
     mockGetExtensionById.mockReturnValue({
       id: 'com.nuxy.settings',
       folderName: 'settings',
-      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+      manifest: SETTINGS_MANIFEST,
     })
     mockGetMainWindow.mockReturnValue(fakeWindow())
 
@@ -96,7 +108,7 @@ describe('handleDeeplinkUrl', () => {
     mockGetExtensionById.mockReturnValue({
       id: 'com.nuxy.settings',
       folderName: 'settings',
-      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+      manifest: SETTINGS_MANIFEST,
     })
     mockIsVisible.mockReturnValue(false)
     const win = fakeWindow()
@@ -126,7 +138,7 @@ describe('handleDeeplinkUrl', () => {
     mockGetExtensionById.mockReturnValue({
       id: 'com.nuxy.settings',
       folderName: 'settings',
-      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+      manifest: SETTINGS_MANIFEST,
     })
     mockGetMainWindow.mockReturnValue(null)
 
@@ -139,16 +151,59 @@ describe('handleDeeplinkUrl', () => {
     mockGetExtensionById.mockReturnValue({
       id: 'com.nuxy.settings',
       folderName: 'settings',
-      manifest: { id: 'com.nuxy.settings', name: 'Settings', version: '1.0.0', type: 'tool' },
+      manifest: SETTINGS_MANIFEST,
     })
     mockGetMainWindow.mockReturnValue(fakeWindow())
 
-    handleDeeplinkUrl('nuxy://settings/foo')
+    handleDeeplinkUrl('nuxy://settings/extension/foo')
 
     expect(mockResolveExtensionId).toHaveBeenCalledWith('settings')
     expect(mockSend).toHaveBeenCalledWith(
       DEEPLINK_OPEN_CHANNEL,
       expect.objectContaining({ extensionId: 'com.nuxy.settings' })
     )
+  })
+
+  it('rejects a path the manifest does not declare without showing the window', () => {
+    mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+    mockGetExtensionById.mockReturnValue(settingsExtension())
+    mockIsVisible.mockReturnValue(false)
+    mockGetMainWindow.mockReturnValue(fakeWindow())
+
+    const result = handleDeeplinkUrl('nuxy://settings/something/else')
+
+    expect(result).toEqual({ ok: false, error: 'scheme-not-allowed' })
+    expect(mockSend).not.toHaveBeenCalled()
+    expect(mockShow).not.toHaveBeenCalled()
+    expect(mockFocus).not.toHaveBeenCalled()
+  })
+
+  it('rejects any non-empty path when the manifest has no deeplinks field', () => {
+    const { deeplinks: _omit, ...bare } = SETTINGS_MANIFEST
+    mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+    mockGetExtensionById.mockReturnValue(settingsExtension(bare))
+    mockGetMainWindow.mockReturnValue(fakeWindow())
+
+    const result = handleDeeplinkUrl('nuxy://settings/extension/nyaa', 'internal')
+
+    expect(result).toEqual({ ok: false, error: 'scheme-not-allowed' })
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('allows an empty path for any extension and drops its query', () => {
+    const { deeplinks: _omit, ...bare } = SETTINGS_MANIFEST
+    mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+    mockGetExtensionById.mockReturnValue(settingsExtension(bare))
+    mockGetMainWindow.mockReturnValue(fakeWindow())
+
+    const result = handleDeeplinkUrl('nuxy://settings?q=install%20evil')
+
+    expect(result).toEqual({ ok: true })
+    expect(mockSend).toHaveBeenCalledWith(DEEPLINK_OPEN_CHANNEL, {
+      extensionId: 'com.nuxy.settings',
+      path: '',
+      query: {},
+      source: 'external',
+    })
   })
 })

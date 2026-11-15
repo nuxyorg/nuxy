@@ -6,13 +6,17 @@ import {
 } from '@nuxyorg/core'
 import { parseDeeplinkUrl } from './parse.js'
 import { getExtensionById, resolveExtensionId } from '../extensions/registry.js'
+import { matchDeeplinkScheme } from './manifest.js'
 import { getMainWindow } from '../window/manager.js'
 
 const log = kernelLogger.child('Deeplink')
 
 export type DeeplinkDispatchResult =
   | { ok: true }
-  | { ok: false; error: 'invalid-url' | 'unknown-extension' | 'no-window' }
+  | {
+      ok: false
+      error: 'invalid-url' | 'unknown-extension' | 'scheme-not-allowed' | 'no-window'
+    }
 
 /**
  * Parses a raw `nuxy://...` URL, resolves the extension id against the live
@@ -42,6 +46,14 @@ export function handleDeeplinkUrl(
     return { ok: false, error: 'unknown-extension' }
   }
 
+  // A non-empty path must match the manifest's `deeplinks.schemes`; that list
+  // is the extension's entire deeplink surface. An empty path only opens the
+  // tool, so its query is dropped: nothing reaches the tool from it.
+  if (parsed.path && !matchDeeplinkScheme(ext.manifest.deeplinks?.schemes, parsed.path)) {
+    log.warn(`Deeplink path not declared by "${ext.id}": ${parsed.path}`)
+    return { ok: false, error: 'scheme-not-allowed' }
+  }
+
   const win = getMainWindow()
   if (!win || win.isDestroyed()) {
     log.warn(`No main window available to dispatch deeplink: ${raw}`)
@@ -51,7 +63,7 @@ export function handleDeeplinkUrl(
   const payload: DeeplinkPayload = {
     extensionId: ext.id,
     path: parsed.path,
-    query: parsed.query,
+    query: parsed.path ? parsed.query : {},
     source,
   }
 

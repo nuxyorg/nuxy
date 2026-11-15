@@ -59,9 +59,17 @@ the same dispatcher (`src/electron/deeplink/dispatch.ts`):
 2. Resolves `extensionId` against the live extension registry. Unknown ids
    are rejected (`unknown-extension`) — a deeplink can never target an
    extension that isn't installed/loaded.
-3. Shows/focuses the main window if it's hidden or minimized.
-4. Sends a `deeplink:open` IPC event (`DEEPLINK_OPEN_CHANNEL` in
-   `@nuxyorg/core`) to the renderer with the resolved `DeeplinkPayload`.
+3. Checks a non-empty `path` against the target manifest's
+   `deeplinks.schemes` (see below). A path no scheme declares is rejected
+   (`scheme-not-allowed`) before the window is touched. An empty path
+   (`nuxy://<id>`) only opens the tool and is always allowed; its query is
+   dropped.
+4. Shows/focuses the main window if it's hidden or minimized.
+5. Sends a `deeplink:open` IPC event (`DEEPLINK_OPEN_CHANNEL` in
+   `@nuxyorg/core`) to the renderer with the resolved `DeeplinkPayload`,
+   including `source`: `external` for OS / `open-url` / control-socket
+   deeplinks, `internal` for `window.core.deeplink.dispatch`, notification
+   and island clicks. Tools receive it as `deeplinkSource`.
 
 The renderer shell's `DeeplinkController`
 (`extensions/shell/controllers/deeplink-controller.ts`) listens via
@@ -71,8 +79,9 @@ target tool, forwarding `path`/`query` to it as a query string.
 
 ## Declaring accepted deeplinks in a manifest
 
-An extension that wants to advertise which deeplink paths it accepts can add
-an optional `deeplinks` field to its `manifest.json`:
+An extension that accepts deeplink paths must declare them in the
+`deeplinks` field of its `manifest.json`. Without it, only `nuxy://<id>`
+(open the tool) reaches the extension:
 
 ```json
 {
@@ -85,19 +94,18 @@ an optional `deeplinks` field to its `manifest.json`:
 
 - Each entry is a path template matched against the `path` segment of an
   incoming `nuxy://<extension-id>/<path>` URL (the part after the host).
-- A segment prefixed with `:` is a named parameter and matches any single
-  path segment (e.g. `extension/:extId` matches `extension/nyaa`).
+- A segment prefixed with `:` is a named parameter and matches exactly one
+  non-empty path segment (e.g. `extension/:extId` matches `extension/nyaa`,
+  but not `extension` or `extension/a/b`). Literal segments compare
+  case-sensitively.
 - Entries must not start with `/` — paths are always relative to the
   extension id, which is already the host segment of the URL.
-- `schemes` is validated at extension-load time
-  (`src/electron/deeplink/manifest.ts`) but is advisory at dispatch time: an
-  unmatched path is only logged as a warning, not blocked, so an extension
-  can still choose to handle freeform paths itself.
-
-This field is primarily documentation + early validation. The actual routing
-decision (which tool gets activated, what it does with the path/query) is
-made by the target extension's own frontend code once `deeplink:open`
-reaches it.
+- `schemes` is validated at extension-load time and **enforced at dispatch
+  time** (`matchDeeplinkScheme` in `src/electron/deeplink/manifest.ts`): the
+  list is the extension's whole deeplink surface. Declare only the paths you
+  handle, and treat everything in them as untrusted input.
+- `src/electron/deeplink/bundled-schemes.test.ts` checks that the deeplinks
+  bundled extensions produce stay declared.
 
 ## Worked example: Settings panel deeplink
 
