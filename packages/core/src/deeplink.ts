@@ -54,6 +54,14 @@ export interface ParsedDeeplink {
  */
 export interface ExtensionDeeplinkConfig {
   schemes: string[]
+  /**
+   * Schemes delivered in the **background**: the window is not shown and the
+   * renderer is not involved; the payload goes to the extension's worker via
+   * `core.deeplinks.onBackground`. Every entry must also be in `schemes`.
+   * Use for machine-to-machine traffic (e.g. a browser extension pushing data);
+   * a background handler must never start a side effect on its own.
+   */
+  background?: string[]
 }
 
 /**
@@ -82,6 +90,12 @@ export interface ExtensionCallerCommand {
 export interface ExtensionCallerConfig {
   commands: ExtensionCallerCommand[]
 }
+
+/**
+ * Host → worker message type carrying a background deeplink
+ * (`deeplinks.background`) to `core.deeplinks.onBackground` listeners.
+ */
+export const DEEPLINK_BACKGROUND_EVENT_TYPE = 'deeplink:background' as const
 
 /** IPC channel name the main process uses to push a resolved deeplink to the renderer. */
 export const DEEPLINK_OPEN_CHANNEL = 'deeplink:open' as const

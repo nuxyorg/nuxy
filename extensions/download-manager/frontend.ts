@@ -13,6 +13,7 @@ import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { DownloadManagerController } from './controller.ts'
 import { formatBytes, formatSpeed } from './utils/format.ts'
 import { groupDownloadsByDate } from './utils/group-by-date.ts'
+import { groupSegments } from './utils/linked.ts'
 import type { DownloadItem, DownloadStatus } from './types.ts'
 
 const TAG = 'nuxy-tool-download-manager'
@@ -39,6 +40,10 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       border-radius: var(--radius-md);
       object-fit: cover;
       flex-shrink: 0;
+    }
+
+    .nuxy-dm-part {
+      padding-left: var(--space-6);
     }
 
     .nuxy-dm-progress {
@@ -242,18 +247,31 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     multiSelectMode: boolean,
     checkedIds: Set<string>
   ): TemplateResult {
+    const isPart = item.group?.role === 'part'
+    const allItems = this.controller?.state.items ?? []
+    // A linked download's output: one progress section per part.
+    const segments = item.group?.role === 'output' ? groupSegments(allItems, item.group.id) : []
+    const partsDone = segments.filter((s) => s.max !== null && s.value >= s.max).length
+    const partsText = segments.length
+      ? t('item.parts', { done: partsDone, count: segments.length }, segments.length)
+      : null
     const meta =
-      item.status === 'downloading'
-        ? `${this.statusLabel(item.status, t)} — ${formatBytes(item.bytesDownloaded)} (${formatSpeed(item.speedBps)})`
-        : item.status === 'failed' && item.error
-          ? `${this.statusLabel(item.status, t)} — ${item.error}`
-          : this.statusLabel(item.status, t)
+      item.phase === 'merging' && item.status === 'downloading'
+        ? [t('status.merging'), partsText].filter(Boolean).join(' · ')
+        : item.status === 'downloading'
+          ? `${this.statusLabel(item.status, t)} — ${[partsText, formatBytes(item.bytesDownloaded)]
+              .filter(Boolean)
+              .join(' · ')} (${formatSpeed(item.speedBps)})`
+          : item.status === 'failed' && item.error
+            ? `${this.statusLabel(item.status, t)} — ${item.error}`
+            : this.statusLabel(item.status, t)
 
-    const showProgressBar = item.status === 'downloading'
+    const showProgressBar = item.status === 'downloading' && item.phase !== 'merging'
     const knownSize = showProgressBar && item.totalBytes !== null
 
     return html`
       <nuxy-list-item
+        class=${isPart ? 'nuxy-dm-part' : ''}
         ?active=${active}
         @click=${() => {
           if (multiSelectMode) this.controller?.toggleCheck(item.id)
@@ -271,7 +289,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
               ></nuxy-checkbox>
             `
           : nothing}
-        ${item.thumbnail
+        ${item.thumbnail && !isPart
           ? html`<img
               class="nuxy-dm-thumbnail"
               src=${item.thumbnail}
@@ -281,18 +299,28 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
             />`
           : nothing}
         <nuxy-list-item-body>
-          <nuxy-list-item-text ?active=${active}>${item.fileName}</nuxy-list-item-text>
+          <nuxy-list-item-text ?active=${active}
+            >${isPart && item.group?.label ? item.group.label : item.fileName}</nuxy-list-item-text
+          >
           <nuxy-list-item-meta>${meta}</nuxy-list-item-meta>
-          ${showProgressBar
+          ${showProgressBar && segments.length > 1
             ? html`
                 <nuxy-progress-bar
                   class="nuxy-dm-progress"
-                  value=${knownSize ? item.bytesDownloaded : nothing}
-                  max=${knownSize ? (item.totalBytes ?? 100) : 100}
+                  segments=${JSON.stringify(segments)}
                   size="sm"
                 ></nuxy-progress-bar>
               `
-            : nothing}
+            : showProgressBar
+              ? html`
+                  <nuxy-progress-bar
+                    class="nuxy-dm-progress"
+                    value=${knownSize ? item.bytesDownloaded : nothing}
+                    max=${knownSize ? (item.totalBytes ?? 100) : 100}
+                    size="sm"
+                  ></nuxy-progress-bar>
+                `
+              : nothing}
         </nuxy-list-item-body>
       </nuxy-list-item>
     `

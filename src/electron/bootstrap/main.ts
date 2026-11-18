@@ -17,10 +17,15 @@ import { scanExtensions } from '../extensions/scanner.js'
 import { reloadConfig, setSettingsReloadCallback } from '../config/nuxyconfig.js'
 import { kernelLogger } from '@nuxyorg/core'
 import { platformId, getNowPlaying } from '../media/index.js'
-import { findDeeplinkUrlInArgv } from '../deeplink/argv.js'
+import {
+  findDeeplinkUrlInArgv,
+  isBackgroundDeeplinkUrl,
+  isBackgroundOnlyLaunch,
+} from '../deeplink/argv.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { redactDeeplinkUrl, redactSocketCommand } from '../deeplink/redact.js'
 import { resolveSocketPath, restrictSocketPermissions } from './socket-path.js'
+import { attachCommandReader, MAX_SOCKET_COMMAND_BYTES } from './socket-commands.js'
 import { cleanupAttachments } from '../attachments/store.js'
 import { handleIslandSocketCommand } from '../island/service.js'
 
@@ -97,8 +102,28 @@ app.on('open-url', (event, url) => {
 if (!gotTheLock) {
   log.warn('Another instance is already running — quitting.')
   app.quit()
+} else if (isBackgroundOnlyLaunch(process.argv)) {
+  // Background traffic (bg=1) never starts Nuxy: no windows, no extensions.
+  log.info('Started only for a background deeplink while Nuxy was not running — exiting.')
+  pendingDeeplinkUrl = undefined
+  app.exit(0)
 } else {
   app.on('second-instance', (_event, argv) => {
+    // A background deeplink (bg=1) is delivered without touching the window,
+    // whatever the result.
+    const backgroundUrl = findDeeplinkUrlInArgv(argv)
+    if (isBackgroundDeeplinkUrl(backgroundUrl)) {
+      if (!isPreloadsLoaded()) return
+      const result = handleDeeplinkUrl(backgroundUrl!, 'external')
+      if (!result.ok) {
+        log.warn(
+          `Background deeplink dispatch failed (${result.error}):`,
+          redactDeeplinkUrl(backgroundUrl!)
+        )
+      }
+      return
+    }
+
     log.info('Second instance attempted — focusing existing window.')
 
     try {
@@ -190,52 +215,55 @@ if (!gotTheLock) {
       }
     }
 
-    const server = net.createServer((socket) => {
-      socket.on('data', (data) => {
-        const cmd = data.toString().trim()
-        // Island anchor traffic (GNOME extension) is frequent and needs no main window.
-        if (handleIslandSocketCommand(cmd)) return
-        log.info(`Received socket command: ${redactSocketCommand(cmd)}`)
+    const handleSocketCommand = (cmd: string): void => {
+      // Island anchor traffic (GNOME extension) is frequent and needs no main window.
+      if (handleIslandSocketCommand(cmd)) return
+      log.info(`Received socket command: ${redactSocketCommand(cmd)}`)
 
-        const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
-        if (!win || win.isDestroyed()) return
+      const win = getMainWindow() ?? BrowserWindow.getAllWindows()[0]
+      if (!win || win.isDestroyed()) return
 
-        if (!isPreloadsLoaded()) {
-          log.warn(
-            `Ignoring socket command "${redactSocketCommand(cmd)}" because preloads are not fully loaded yet.`
-          )
-          return
+      if (!isPreloadsLoaded()) {
+        log.warn(
+          `Ignoring socket command "${redactSocketCommand(cmd)}" because preloads are not fully loaded yet.`
+        )
+        return
+      }
+
+      if (cmd.startsWith('open:')) {
+        const url = cmd.slice('open:'.length)
+        const result = handleDeeplinkUrl(url, 'external')
+        if (!result.ok) {
+          log.warn(`Socket deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
         }
-
-        if (cmd.startsWith('open:')) {
-          const url = cmd.slice('open:'.length)
-          const result = handleDeeplinkUrl(url, 'external')
-          if (!result.ok) {
-            log.warn(`Socket deeplink dispatch failed (${result.error}):`, redactDeeplinkUrl(url))
-          }
-        } else if (cmd === 'toggle') {
-          if (win.isVisible()) {
-            tryHideMainWindow('socket-toggle', () => win.hide())
-          } else {
-            applyConfigToWindow(win)
-            positionWindowOnDisplay(win)
-            win.show() // 'show' event in manager.ts sends window:show
-            if (win.isMinimized()) win.restore()
-            win.focus()
-          }
-        } else if (cmd === 'show') {
+      } else if (cmd === 'toggle') {
+        if (win.isVisible()) {
+          tryHideMainWindow('socket-toggle', () => win.hide())
+        } else {
           applyConfigToWindow(win)
-          const wasVisible = win.isVisible()
-          if (!wasVisible) {
-            positionWindowOnDisplay(win)
-            win.show() // 'show' event in manager.ts sends window:show
-          } else {
-            positionWindowOnDisplay(win)
-          }
+          positionWindowOnDisplay(win)
+          win.show() // 'show' event in manager.ts sends window:show
           if (win.isMinimized()) win.restore()
           win.focus()
-          if (wasVisible) win.webContents.send('window:show')
         }
+      } else if (cmd === 'show') {
+        applyConfigToWindow(win)
+        const wasVisible = win.isVisible()
+        if (!wasVisible) {
+          positionWindowOnDisplay(win)
+          win.show() // 'show' event in manager.ts sends window:show
+        } else {
+          positionWindowOnDisplay(win)
+        }
+        if (win.isMinimized()) win.restore()
+        win.focus()
+        if (wasVisible) win.webContents.send('window:show')
+      }
+    }
+
+    const server = net.createServer((socket) => {
+      attachCommandReader(socket, handleSocketCommand, () => {
+        log.warn(`Socket command over ${MAX_SOCKET_COMMAND_BYTES} bytes, connection dropped`)
       })
     })
 

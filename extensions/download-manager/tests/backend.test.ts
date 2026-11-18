@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { type CoreContext } from '@nuxyorg/extension-sdk'
+import { type CoreContext, type IpcInvokeContext } from '@nuxyorg/extension-sdk'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
 import { register } from '../backend.ts'
 import type { DownloadItem } from '../types.ts'
@@ -29,7 +29,7 @@ function createFakeSpawnHandle(): FakeSpawnHandle {
 
 describe('download-manager backend', () => {
   let core: CoreContext
-  let handlers: Record<string, (payload?: unknown) => Promise<unknown>>
+  let handlers: Record<string, (payload?: unknown, context?: IpcInvokeContext) => Promise<unknown>>
   let publicChannels: Set<string>
   let spawnHandle: FakeSpawnHandle
 
@@ -76,8 +76,10 @@ describe('download-manager backend', () => {
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'download-manager' })
   })
 
-  it('exposes registerExternal and updateExternal publicly, matching manifest.ipc.public', () => {
-    expect(publicChannels).toEqual(new Set(['registerExternal', 'updateExternal']))
+  it('exposes the external-job channels publicly, matching manifest.ipc.public', () => {
+    expect(publicChannels).toEqual(
+      new Set(['registerExternal', 'updateExternal', 'removeExternal'])
+    )
   })
 
   describe('eval handler', () => {
@@ -545,6 +547,91 @@ describe('download-manager backend', () => {
       expect(core.fs.rm).not.toHaveBeenCalled()
       const items = (await handlers.list()) as DownloadItem[]
       expect(items.find((i) => i.id === item.id)?.status).toBe('cancelled')
+    })
+  })
+
+  describe('linked downloads (groups)', () => {
+    const OTHER = 'com.evil.other'
+    const reg = (jobId: string, extra: Record<string, unknown> = {}) =>
+      handlers.registerExternal(
+        {
+          extensionId: VIDEO_DL_ID,
+          jobId,
+          url: 'https://x/v',
+          fileName: jobId,
+          ...extra,
+        },
+        { callerExtId: VIDEO_DL_ID }
+      ) as Promise<DownloadItem>
+    const list = async () => (await handlers.list()) as DownloadItem[]
+
+    it('registerExternal stores the group, role and label', async () => {
+      const out = await reg('job-1', { groupId: 'job-1', role: 'output' })
+      const part = await reg('job-1:p1', {
+        groupId: 'job-1',
+        role: 'part',
+        label: 'audio · Turkish',
+      })
+      expect(out.group).toEqual({ id: 'job-1', role: 'output' })
+      expect(part.group).toEqual({ id: 'job-1', role: 'part', label: 'audio · Turkish' })
+    })
+
+    it('only the owning extension may register, update or remove its jobs', async () => {
+      await reg('job-1')
+      await expect(
+        handlers.registerExternal(
+          { extensionId: VIDEO_DL_ID, jobId: 'x', url: 'https://x', fileName: 'x' },
+          { callerExtId: OTHER }
+        )
+      ).rejects.toThrow()
+      await expect(
+        handlers.updateExternal(
+          { extensionId: VIDEO_DL_ID, jobId: 'job-1', status: 'failed' },
+          { callerExtId: OTHER }
+        )
+      ).rejects.toThrow()
+      await expect(
+        handlers.removeExternal(
+          { extensionId: VIDEO_DL_ID, jobId: 'job-1' },
+          { callerExtId: OTHER }
+        )
+      ).rejects.toThrow()
+      expect((await list())[0].status).toBe('downloading')
+      await handlers.removeExternal(
+        { extensionId: VIDEO_DL_ID, jobId: 'job-1' },
+        { callerExtId: VIDEO_DL_ID }
+      )
+      expect(await list()).toEqual([])
+    })
+
+    it('controls on a part go to the output job', async () => {
+      await reg('job-1', { groupId: 'job-1', role: 'output' })
+      const part = await reg('job-1:p1', { groupId: 'job-1', role: 'part' })
+      await handlers.pause({ id: part.id })
+      expect(core.extensions.invoke).toHaveBeenCalledWith(VIDEO_DL_ID, 'pause', { jobId: 'job-1' })
+    })
+
+    it('removeGroup cancels a running group once and removes every item of it', async () => {
+      const out = await reg('job-1', { groupId: 'job-1', role: 'output' })
+      await reg('job-1:p1', { groupId: 'job-1', role: 'part' })
+      await reg('job-1:p2', { groupId: 'job-1', role: 'part' })
+      await reg('job-2')
+      await handlers.removeGroup({ id: out.id })
+      expect(vi.mocked(core.extensions.invoke).mock.calls).toEqual([
+        [VIDEO_DL_ID, 'cancel', { jobId: 'job-1' }],
+      ])
+      expect((await list()).map((i) => i.source?.jobId)).toEqual(['job-2'])
+    })
+
+    it('removeGroup on a finished group only removes the items', async () => {
+      const out = await reg('job-1', { groupId: 'job-1', role: 'output' })
+      await handlers.updateExternal(
+        { extensionId: VIDEO_DL_ID, jobId: 'job-1', status: 'completed' },
+        { callerExtId: VIDEO_DL_ID }
+      )
+      await handlers.removeGroup({ id: out.id })
+      expect(core.extensions.invoke).not.toHaveBeenCalled()
+      expect(await list()).toEqual([])
     })
   })
 })

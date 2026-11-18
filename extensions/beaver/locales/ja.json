@@ -1,0 +1,114 @@
+{
+  "meta": {
+    "name": "Beaver"
+  },
+  "search": {
+    "placeholder": "メディアを絞り込む…"
+  },
+  "loading": "メディアを読み込み中…",
+  "repair": {
+    "confirm": "Beaver を再ペアリングしますか？新しいペアリングコードを貼り付けるまで、ブラウザ拡張機能は送信しません。"
+  },
+  "empty": {
+    "unpairedTitle": "Beaver ブラウザ拡張機能とペアリング",
+    "unpairedMessage": "ペアリングコードをコピーし（Ctrl+K → ペアリングコードをコピー）、Beaver 拡張機能の「Nuxy とペアリング」に貼り付けてから「Nuxy に接続」を押してください。",
+    "pairedTitle": "まだメディアがありません",
+    "pairedMessage": "ブラウザで動画や音声のあるページを開いてください。ブラウザ拡張機能と nuxy:// ハンドラー（pnpm deeplink-handler:install）が必要です。",
+    "keyId": "ペアリングキー {keyId}",
+    "noMatch": "条件に一致するメディアはありません。",
+    "selectTab": "タブを選択してください。"
+  },
+  "tab": {
+    "untitled": "無題のタブ",
+    "count": {
+      "other": "{count} 件"
+    },
+    "justNow": "たった今",
+    "minutesAgo": {
+      "other": "{count} 分前"
+    },
+    "source": "{host} から（{browser}）"
+  },
+  "row": {
+    "variants": {
+      "other": "{count} 種類の画質"
+    },
+    "subtitles": {
+      "other": "字幕 {count} 件"
+    },
+    "audio": "音声: {track}",
+    "live": "ライブ",
+    "loading": "読み込み中",
+    "started": "開始済み"
+  },
+  "kind": {
+    "hls": "HLS",
+    "dash": "DASH",
+    "flv": "FLV",
+    "ts": "TS",
+    "video": "動画",
+    "audio": "音声",
+    "image": "画像",
+    "subtitle": "字幕"
+  },
+  "formats": {
+    "title": "形式を選択",
+    "none": "形式が見つかりません。",
+    "best": "最高画質の動画 + 音声",
+    "bestNote": "結合済み（yt-dlp の既定と同じ）",
+    "hint": "Space で動画 1 つと任意の数の音声・字幕を選ぶと 1 つのファイルにまとめます",
+    "markedVideo": "動画 ✓",
+    "markedAudio": "音声 ✓",
+    "subtitles": "字幕",
+    "markedSubtitle": "字幕 ✓",
+    "fromPage": "ページから"
+  },
+  "audio": {
+    "none": "なし",
+    "separate": "別トラック"
+  },
+  "toast": {
+    "codeCopied": "ペアリングコードをコピーしました",
+    "urlCopied": "メディア URL をコピーしました",
+    "repaired": "新しいペアリングコードを作成しました"
+  },
+  "actions": {
+    "navigate": "移動",
+    "switchPanel": "タブ / メディア",
+    "openTab": "タブを開く",
+    "formats": "形式",
+    "download": "ダウンロード",
+    "downloadFormat": "ダウンロード",
+    "downloadMarked": "結合してダウンロード",
+    "mark": "結合用に選択",
+    "back": "戻る",
+    "audioOnly": "音声のみダウンロード",
+    "audioTrack": "音声トラック",
+    "audioTrackValue": "音声トラック: {track}",
+    "copyUrl": "メディア URL をコピー",
+    "remove": "リストから削除",
+    "copyCode": "ペアリングコードをコピー",
+    "repair": "再ペアリング",
+    "repairConfirm": "再ペアリング",
+    "repairCancel": "キャンセル"
+  },
+  "errors": {
+    "gone": "このメディアはもう一覧にありません。",
+    "downloader": "Video Downloader が応答しませんでした。"
+  },
+  "preview": {
+    "loading": "プレビューを読み込み中…",
+    "none": "プレビューなし",
+    "truncated": "最初の 64 KB のみ表示しています。"
+  },
+  "details": {
+    "title": "詳細",
+    "kind": "種類",
+    "quality": "画質",
+    "size": "サイズ",
+    "duration": "長さ",
+    "audio": "音声",
+    "host": "ホスト",
+    "file": "ファイル"
+  }
+}

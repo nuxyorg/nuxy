@@ -15,6 +15,7 @@ import type {
   NotificationEvent,
   NotificationShowResult,
   IslandEvent,
+  DeeplinkPayload,
   IslandShowResult,
 } from '@nuxyorg/core'
 import {
@@ -45,6 +46,7 @@ export function createCoreProxy(
   getSyncPayload: () => ExtensionRuntimeMeta
   dispatchNotificationEvent: (event: NotificationEvent) => void
   dispatchIslandEvent: (event: IslandEvent) => void
+  dispatchDeeplinkEvent: (payload: DeeplinkPayload) => void
 } {
   const privateIpcChannels: string[] = []
   const publicIpcChannels: string[] = []
@@ -146,6 +148,22 @@ export function createCoreProxy(
     }
   }
 
+  const deeplinkListeners = new Set<(payload: DeeplinkPayload) => void>()
+
+  function dispatchDeeplinkEvent(payload: DeeplinkPayload): void {
+    for (const listener of [...deeplinkListeners]) {
+      try {
+        listener(payload)
+      } catch (err) {
+        // Path only: the query may carry secrets.
+        logger.error(
+          `deeplinks: onBackground listener threw (path "${payload.path}")`,
+          err instanceof Error ? err.message : String(err)
+        )
+      }
+    }
+  }
+
   function dbPath(name: string): string {
     return path.join(dataDir, `${name}.db`)
   }
@@ -241,6 +259,14 @@ export function createCoreProxy(
         islandListeners.add(listener)
         return () => {
           islandListeners.delete(listener)
+        }
+      },
+    },
+    deeplinks: {
+      onBackground: (listener) => {
+        deeplinkListeners.add(listener)
+        return () => {
+          deeplinkListeners.delete(listener)
         }
       },
     },
@@ -348,6 +374,7 @@ export function createCoreProxy(
     initI18n,
     dispatchNotificationEvent,
     dispatchIslandEvent,
+    dispatchDeeplinkEvent,
     getSyncPayload: (): ExtensionRuntimeMeta => ({
       ipcChannels: [...privateIpcChannels, ...publicIpcChannels],
       privateIpcChannels: [...privateIpcChannels],

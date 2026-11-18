@@ -4,5 +4,7 @@ export interface ProgressBarProps {
   size?: 'sm' | 'md' | 'lg'
   label?: string
   showValue?: boolean
+  /** JSON `[{ value, max }]`: one section per part (e.g. a merged download's streams). */
+  segments?: string
   className?: string
 }

@@ -25,6 +25,7 @@ export type { ToolOnCompleteBehavior } from './tool-behavior'
 
 export type {
   CoreContext,
+  DeeplinkPayload,
   ExtensionManifest,
   ExtensionType,
   IpcInvokeContext,

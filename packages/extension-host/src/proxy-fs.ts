@@ -1,5 +1,6 @@
 import fsPromises from 'fs/promises'
 import os from 'os'
+import path from 'path'
 import type { CoreContext } from '@nuxyorg/core'
 import { HostChannel } from '@nuxyorg/core'
 
@@ -25,13 +26,29 @@ export function buildFsApi(
       checkPermission('fs', 'core.fs.readFileBinary')
       return fsPromises.readFile(p).then((buf) => new Uint8Array(buf))
     },
-    writeFile: (p: string, data: string | Uint8Array) => {
+    writeFile: async (p: string, data: string | Uint8Array, opts?: { mode?: number }) => {
       checkPermission('fs', 'core.fs.writeFile')
-      return fsPromises.writeFile(p, data instanceof Uint8Array ? Buffer.from(data) : data)
+      const body = data instanceof Uint8Array ? Buffer.from(data) : data
+      if (opts?.mode === undefined) return fsPromises.writeFile(p, body)
+      await fsPromises.writeFile(p, body, { mode: opts.mode })
+      // `mode` only applies when the file is created: tighten an existing one too.
+      await fsPromises.chmod(p, opts.mode)
     },
-    mkdir: (p: string, opts?: { recursive?: boolean }) => {
+    mkdir: (p: string, opts?: { recursive?: boolean; mode?: number }) => {
       checkPermission('fs', 'core.fs.mkdir')
       return fsPromises.mkdir(p, opts).then(() => {})
+    },
+    mkdtemp: async (prefix: string) => {
+      checkPermission('fs', 'core.fs.mkdtemp')
+      if (!/^[A-Za-z0-9._-]+$/.test(prefix) || prefix.startsWith('.')) {
+        throw new Error(`core.fs.mkdtemp: invalid prefix "${prefix}"`)
+      }
+      // Node creates it with mode 0700.
+      return fsPromises.mkdtemp(path.join(os.tmpdir(), prefix))
+    },
+    rmdir: (p: string) => {
+      checkPermission('fs', 'core.fs.rmdir')
+      return fsPromises.rmdir(p)
     },
     rename: (src: string, dest: string) => {
       checkPermission('fs', 'core.fs.rename')

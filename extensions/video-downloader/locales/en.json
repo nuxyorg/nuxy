@@ -43,7 +43,9 @@
     "unavailable": "This video is unavailable — it may have been removed or made private.",
     "rateLimited": "The site is rate-limiting requests. Wait a bit and try again.",
     "drm": "This video is DRM-protected and can't be downloaded.",
-    "network": "Couldn't reach the site. Check your connection or proxy settings."
+    "network": "Couldn't reach the site. Check your connection or proxy settings.",
+    "invalidRequest": "This request is not valid.",
+    "ffmpegMissing": "ffmpeg is required to merge separate audio. Install ffmpeg and try again."
   },
   "install": {
     "notInstalled": "yt-dlp is not installed.",
@@ -62,5 +64,10 @@
       "placeholder": "-4 --no-playlist",
       "description": "Additional command-line flags passed to yt-dlp on every download (e.g. -4 to force IPv4). Quote values that contain spaces."
     }
+  },
+  "parts": {
+    "video": "video",
+    "audio": "audio",
+    "subtitle": "subtitle"
   }
 }

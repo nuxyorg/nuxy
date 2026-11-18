@@ -1,0 +1,30 @@
+{
+  "id": "com.nuxy.beaver",
+  "name": "Beaver",
+  "version": "1.1.0",
+  "type": "tool",
+  "category": "media",
+  "icon": "video",
+  "description": "Media found by the Beaver browser extension, downloaded with Video Downloader.",
+  "permissions": ["storage", "network"],
+  "capabilities": {
+    "callable": false,
+    "caller": true
+  },
+  "deeplinks": {
+    "schemes": ["media", "tab-closed"],
+    "background": ["media", "tab-closed"]
+  },
+  "behavior": {
+    "onComplete": "stay"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-beaver"
+  }
+}

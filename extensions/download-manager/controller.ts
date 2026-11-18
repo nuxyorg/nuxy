@@ -5,6 +5,7 @@ import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { parseAddDeeplink } from './utils/parse-deeplink.ts'
 import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
+import { orderLinked } from './utils/linked.ts'
 import type { DownloadItem, PendingDownload } from './types.ts'
 
 const EXT_ID = 'com.nuxy.download-manager'
@@ -44,7 +45,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const items = q
       ? this.state.items.filter((item) => item.fileName.toLowerCase().includes(q))
       : this.state.items
-    return items.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    return orderLinked(items)
   }
 
   setQuery(query: string): void {
@@ -185,6 +186,28 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     await this.refresh()
   }
 
+  /** Every listed item linked with `item` (itself included); just `[item]` outside a group. */
+  linkedWith(item: DownloadItem): DownloadItem[] {
+    const g = item.group
+    if (!g) return [item]
+    return this.state.items.filter(
+      (i) => i.group?.id === g.id && i.source?.extensionId === item.source?.extensionId
+    )
+  }
+
+  /** Removes `item`, or its whole group (cancelled first by the backend if still running). */
+  private async removeItem(item: DownloadItem): Promise<void> {
+    if (item.group) {
+      await invoke('removeGroup', { id: item.id })
+      await this.refresh()
+      return
+    }
+    if (item.status === 'downloading' || item.status === 'paused' || item.status === 'queued') {
+      await this.cancel(item.id)
+    }
+    await this.remove(item.id)
+  }
+
   /**
    * Handles the `nuxy://download-manager/add?url=...` deeplink. `path` is the
    * deeplink path+query suffix forwarded verbatim as `committedQuery`
@@ -250,15 +273,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const selected = selectedIndex >= 0 ? filteredItems[selectedIndex] : null
     if (!selected) return
 
-    const remainingCount = filteredItems.length - 1
-    if (
-      selected.status === 'downloading' ||
-      selected.status === 'paused' ||
-      selected.status === 'queued'
-    ) {
-      await this.cancel(selected.id)
-    }
-    await this.remove(selected.id)
+    const remainingCount = filteredItems.length - this.linkedWith(selected).length
+    await this.removeItem(selected)
 
     if (remainingCount === 0) {
       this.store.setState({ selectedIndex: -1, multiSelectMode: false, checkedIds: new Set() })
@@ -275,13 +291,15 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const ids = items.filter((item) => checkedIds.has(item.id)).map((item) => item.id)
     if (ids.length === 0) return
 
+    const doneGroups = new Set<string>()
     for (const id of ids) {
       const item = items.find((i) => i.id === id)
       if (!item) continue
-      if (item.status === 'downloading' || item.status === 'paused' || item.status === 'queued') {
-        await this.cancel(id)
+      if (item.group) {
+        if (doneGroups.has(item.group.id)) continue
+        doneGroups.add(item.group.id)
       }
-      await this.remove(id)
+      await this.removeItem(item)
     }
 
     const remainingCount = this.filteredItems.length
@@ -339,6 +357,13 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       selected.status !== 'failed' &&
       selected.status !== 'downloading' &&
       selected.status !== 'paused'
+
+    // Removing one item of a linked download removes all of it: say so.
+    const linkedCount = selected?.group ? this.linkedWith(selected).length : 1
+    const deleteLabel =
+      linkedCount > 1
+        ? t('actions.holdDeleteGroup', { count: linkedCount }, linkedCount)
+        : t('actions.holdDeleteToRemove')
 
     const pendingCount = this.state.pending.length
 
@@ -473,10 +498,10 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       {
         id: 'dm-remove',
         key: 'Delete',
-        label: t('actions.holdDeleteToRemove'),
+        label: deleteLabel,
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.holdDeleteToRemove'),
+        holdCancelToast: deleteLabel,
         activeOn: () => !multiSelectMode && selectedIndex >= 0 && selectedIndex < items.length,
         handler: () => void this.handleRemove(),
       },

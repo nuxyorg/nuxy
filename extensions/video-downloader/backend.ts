@@ -5,6 +5,7 @@ import type {
   GetFormatsPayload,
   JobIdPayload,
   VideoFormat,
+  SubtitleTrack,
   VideoMetadata,
 } from './types.ts'
 import { isHttpUrl, isVideoUrl } from './utils/video-url.ts'
@@ -12,6 +13,8 @@ import { classifyYtdlpError } from './utils/classify-error.ts'
 import { assertJobControl } from './utils/job-control.ts'
 import { parseExtraArgs } from './utils/parse-args.ts'
 import { resolveThumbnailUrl } from './utils/fetch-thumbnail.ts'
+import { validateMediaPayload, type MediaRequest } from './utils/media-plan.ts'
+import { MediaJobs, writeSecretFiles, type SecretFiles } from './media-jobs.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
 const DOWNLOAD_MANAGER_ID = 'com.nuxy.download-manager'
@@ -23,6 +26,32 @@ const ALREADY_DOWNLOADED_RE = /\[download]\s+(.+?)\s+has already been downloaded
 const MERGED_RE = /\[(?:Merger|ffmpeg)] Merging formats into\s+"(.+?)"/
 
 let ytdlpBin: string | null | undefined
+let ffmpegBin: string | null | undefined
+
+async function resolveFfmpegBin(core: CoreContext): Promise<string | null> {
+  if (ffmpegBin !== undefined) return ffmpegBin
+  const { code, stdout } = await core.shell
+    .exec('which', ['ffmpeg'])
+    .catch(() => ({ code: 1, stdout: '' }))
+  ffmpegBin = code === 0 && stdout.trim() ? stdout.trim() : null
+  return ffmpegBin
+}
+
+/** Whether a request carries context that must reach yt-dlp through secret files. */
+function hasRequestContext(req: MediaRequest): boolean {
+  return Boolean(
+    req.referer || req.origin || req.userAgent || req.cookies || Object.keys(req.headers).length
+  )
+}
+
+function secretArgs(secrets: SecretFiles | null): string[] {
+  if (!secrets) return []
+  return [
+    '--config-locations',
+    secrets.configPath,
+    ...(secrets.cookiesPath ? ['--cookies', secrets.cookiesPath] : []),
+  ]
+}
 
 async function readExtraArgs(core: CoreContext): Promise<string[]> {
   return parseExtraArgs(await core.settings.read<string>('extraArgs'))
@@ -80,10 +109,21 @@ async function checkBinary(core: CoreContext): Promise<boolean> {
 
 export function register(core: CoreContext): void {
   ytdlpBin = undefined
+  ffmpegBin = undefined
   core.registry.registerTool({ name: 'video-downloader' })
   core.registry.registerProvider({ name: 'video-downloader' })
 
   const jobs = new Map<string, ActiveJob>()
+  const mediaJobs = new MediaJobs(core)
+
+  async function mediaDeps(needFfmpeg: boolean) {
+    const ytdlp = await resolveYtdlpBin(core)
+    if (!ytdlp) throw new Error(core.i18n.t('install.notInstalled'))
+    const ffmpeg = await resolveFfmpegBin(core)
+    if (needFfmpeg && !ffmpeg) throw new Error(core.i18n.t('errors.ffmpegMissing'))
+    const dir = resolveDownloadDir(core, await core.settings.read<string>('downloadPath'))
+    return { ytdlp, ffmpeg, dir, extraArgs: await readExtraArgs(core) }
+  }
   let installed: boolean | null = null
 
   void checkBinary(core).then((ok) => {
@@ -159,104 +199,144 @@ export function register(core: CoreContext): void {
     installed: installed ?? (await checkBinary(core)),
   }))
 
-  core.ipc.handle('getFormats', async (payload: unknown): Promise<VideoMetadata> => {
-    const { url } = payload as GetFormatsPayload
-    const bin = await resolveYtdlpBin(core)
-    if (!bin) throw new Error(core.i18n.t('install.notInstalled'))
+  core.ipc.handle(
+    'getFormats',
+    async (payload: unknown): Promise<VideoMetadata> => {
+      const checked = validateMediaPayload(payload as GetFormatsPayload)
+      if (!checked.ok) throw new Error(core.i18n.t('errors.invalidRequest'))
+      const req = checked.value
+      const bin = await resolveYtdlpBin(core)
+      if (!bin) throw new Error(core.i18n.t('install.notInstalled'))
 
-    const extraArgs = await readExtraArgs(core)
-    const execArgs = ['-J', '--no-download', ...extraArgs, url]
+      const extraArgs = await readExtraArgs(core)
+      const secrets = hasRequestContext(req) ? await writeSecretFiles(core, req) : null
+      const execArgs = [...secretArgs(secrets), '-J', '--no-download', ...extraArgs, '--', req.url]
 
-    let stdout: string
-    let stderr: string | undefined
-    let code: number
-    try {
-      ;({ stdout, stderr, code } = await core.shell.exec(bin, execArgs, {
-        maxBuffer: 10 * 1024 * 1024,
-      }))
-    } catch (err) {
-      const e = err as { code?: string }
-      if (e.code === 'ENOENT') {
-        throw new Error(core.i18n.t('install.notInstalled'))
+      let stdout: string
+      let stderr: string | undefined
+      let code: number
+      try {
+        ;({ stdout, stderr, code } = await core.shell.exec(bin, execArgs, {
+          maxBuffer: 10 * 1024 * 1024,
+        }))
+      } catch (err) {
+        const e = err as { code?: string }
+        if (e.code === 'ENOENT') {
+          throw new Error(core.i18n.t('install.notInstalled'))
+        }
+        throw err
+      } finally {
+        await secrets?.cleanup()
       }
-      throw err
-    }
 
-    if (code !== 0) {
-      // Line 1: localized cause; line 2 (optional): yt-dlp's own message.
-      const { kind, detail } = classifyYtdlpError(stderr ?? '')
-      const message =
-        kind === 'unknown' ? core.i18n.t('errors.fetchFailed') : core.i18n.t(`errors.${kind}`)
-      throw new Error(detail ? `${message}\n${detail}` : message)
-    }
+      if (code !== 0) {
+        // Line 1: localized cause; line 2 (optional): yt-dlp's own message.
+        const { kind, detail } = classifyYtdlpError(stderr ?? '')
+        const message =
+          kind === 'unknown' ? core.i18n.t('errors.fetchFailed') : core.i18n.t(`errors.${kind}`)
+        throw new Error(detail ? `${message}\n${detail}` : message)
+      }
 
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(stdout)
-    } catch {
-      throw new Error(core.i18n.t('errors.fetchFailed'))
-    }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(stdout)
+      } catch {
+        throw new Error(core.i18n.t('errors.fetchFailed'))
+      }
 
-    if (!parsed || typeof parsed !== 'object') {
-      throw new Error(core.i18n.t('errors.fetchFailed'))
-    }
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error(core.i18n.t('errors.fetchFailed'))
+      }
 
-    const data = parsed as {
-      title?: string
-      thumbnail?: string
-      thumbnails?: Array<{ url: string }>
-      duration?: number
-      uploader?: string
-      channel?: string
-      formats: Array<{
-        format_id: string
-        ext: string
-        resolution?: string
-        width?: number
-        height?: number
-        filesize?: number | null
-        filesize_approx?: number | null
-        format_note?: string
-        vcodec?: string
-        acodec?: string
-        fps?: number | null
-        tbr?: number | null
-      }>
-    }
+      const data = parsed as {
+        title?: string
+        thumbnail?: string
+        thumbnails?: Array<{ url: string }>
+        subtitles?: Record<string, Array<{ ext?: string; name?: string; url?: string }> | undefined>
+        duration?: number
+        uploader?: string
+        channel?: string
+        formats: Array<{
+          format_id: string
+          ext: string
+          resolution?: string
+          width?: number
+          height?: number
+          filesize?: number | null
+          filesize_approx?: number | null
+          format_note?: string
+          vcodec?: string
+          acodec?: string
+          fps?: number | null
+          tbr?: number | null
+        }>
+      }
 
-    const title = data.title ?? 'Unknown Video'
-    const rawThumbnail =
-      data.thumbnail ??
-      (data.thumbnails && data.thumbnails.length > 0
-        ? data.thumbnails[data.thumbnails.length - 1].url
-        : null) ??
-      null
-    const thumbnail = await resolveThumbnailUrl(core, rawThumbnail, extraArgs)
-    const duration = typeof data.duration === 'number' ? data.duration : null
-    const uploader = data.uploader ?? data.channel ?? null
+      const title = data.title ?? 'Unknown Video'
+      const rawThumbnail =
+        data.thumbnail ??
+        (data.thumbnails && data.thumbnails.length > 0
+          ? data.thumbnails[data.thumbnails.length - 1].url
+          : null) ??
+        null
+      const thumbnail = await resolveThumbnailUrl(core, rawThumbnail, extraArgs)
+      const duration = typeof data.duration === 'number' ? data.duration : null
+      const uploader = data.uploader ?? data.channel ?? null
 
-    if (!Array.isArray(data.formats)) {
-      throw new Error(core.i18n.t('errors.noFormats'))
-    }
+      if (!Array.isArray(data.formats)) {
+        throw new Error(core.i18n.t('errors.noFormats'))
+      }
 
-    const formats = data.formats.map(
-      (f): VideoFormat => ({
-        formatId: f.format_id,
-        ext: f.ext,
-        resolution:
-          f.resolution ??
-          (f.vcodec !== 'none' && f.height ? `${f.width}x${f.height}` : 'audio only'),
-        filesize: f.filesize ?? f.filesize_approx ?? null,
-        note: f.format_note ?? f.resolution ?? '',
-        vcodec: f.vcodec ?? 'none',
-        acodec: f.acodec ?? 'none',
-        fps: f.fps ?? null,
-        tbr: f.tbr ?? null,
-      })
-    )
+      const formats = data.formats.map(
+        (f): VideoFormat => ({
+          formatId: f.format_id,
+          ext: f.ext,
+          resolution:
+            f.resolution ??
+            (f.vcodec !== 'none' && f.height ? `${f.width}x${f.height}` : 'audio only'),
+          filesize: f.filesize ?? f.filesize_approx ?? null,
+          note: f.format_note ?? f.resolution ?? '',
+          vcodec: f.vcodec ?? 'none',
+          acodec: f.acodec ?? 'none',
+          fps: f.fps ?? null,
+          tbr: f.tbr ?? null,
+        })
+      )
 
-    return { title, thumbnail, duration, uploader, formats }
-  })
+      const subtitles: SubtitleTrack[] = Object.entries(data.subtitles ?? {}).flatMap(
+        ([lang, list]) =>
+          Array.isArray(list) && list.length > 0 && lang !== 'live_chat'
+            ? [
+                {
+                  lang,
+                  name: list[0]?.name || lang,
+                  ext: list[0]?.ext ?? '',
+                  ...(typeof list[0]?.url === 'string' ? { url: list[0].url } : {}),
+                },
+              ]
+            : []
+      )
+
+      return { title, thumbnail, duration, uploader, formats, subtitles }
+    },
+    { expose: 'public' }
+  )
+
+  core.ipc.handle(
+    'downloadMedia',
+    async (payload: unknown): Promise<{ jobId: string }> => {
+      const checked = validateMediaPayload(payload)
+      if (!checked.ok) throw new Error(core.i18n.t('errors.invalidRequest'))
+      const deps = await mediaDeps(Boolean(checked.value.audioUrl))
+      try {
+        await core.fs.mkdir(deps.dir, { recursive: true })
+      } catch {
+        throw new Error(core.i18n.t('errors.downloadFailed'))
+      }
+      return mediaJobs.start(checked.value, deps)
+    },
+    { expose: 'public' }
+  )
 
   core.ipc.handle('download', async (payload: unknown): Promise<{ jobId: string }> => {
     const { url, formatId, metadata } = payload as DownloadPayload
@@ -279,6 +359,7 @@ export function register(core: CoreContext): void {
       '-o',
       outputTemplate,
       ...extraArgs,
+      '--',
       url,
     ]
 
@@ -307,7 +388,7 @@ export function register(core: CoreContext): void {
       thumbnail: metadata?.thumbnail ?? null,
     })
 
-    core.logger.info(`Queued video download: ${url} -> ${dir}`)
+    core.logger.info(`Queued video download from ${new URL(url).host} -> ${dir}`)
     return { jobId }
   })
 
@@ -315,6 +396,12 @@ export function register(core: CoreContext): void {
     'pause',
     async (payload: unknown, context?: IpcInvokeContext): Promise<void> => {
       const { jobId } = payload as JobIdPayload
+      const media = mediaJobs.get(jobId)
+      if (media) {
+        assertJobControl(media, EXT_ID, context)
+        mediaJobs.pause(jobId)
+        return
+      }
       const job = jobs.get(jobId)
       if (!job) return
       assertJobControl(job, EXT_ID, context)
@@ -327,6 +414,12 @@ export function register(core: CoreContext): void {
     'resume',
     async (payload: unknown, context?: IpcInvokeContext): Promise<void> => {
       const { jobId } = payload as JobIdPayload
+      const media = mediaJobs.get(jobId)
+      if (media) {
+        assertJobControl(media, EXT_ID, context)
+        mediaJobs.resume(jobId, await mediaDeps(false))
+        return
+      }
       const job = jobs.get(jobId)
       if (!job) return
       assertJobControl(job, EXT_ID, context)
@@ -339,6 +432,7 @@ export function register(core: CoreContext): void {
         '-o',
         job.outputTemplate,
         ...job.extraArgs,
+        '--',
         job.url,
       ])
       job.handle = handle
@@ -351,6 +445,12 @@ export function register(core: CoreContext): void {
     'cancel',
     async (payload: unknown, context?: IpcInvokeContext): Promise<void> => {
       const { jobId } = payload as JobIdPayload
+      const media = mediaJobs.get(jobId)
+      if (media) {
+        assertJobControl(media, EXT_ID, context)
+        await mediaJobs.cancel(jobId)
+        return
+      }
       const job = jobs.get(jobId)
       if (!job) return
       assertJobControl(job, EXT_ID, context)

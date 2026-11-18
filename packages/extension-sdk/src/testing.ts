@@ -145,6 +145,8 @@ export function createMockCore(overrides?: any): {
       mkdir: vi.fn(),
       rename: vi.fn(),
       rm: vi.fn(),
+      mkdtemp: vi.fn().mockResolvedValue('/tmp/nuxy-test-abc123'),
+      rmdir: vi.fn(),
       stat: vi.fn(),
       homedir: vi.fn().mockReturnValue('/home/user'),
       tmpdir: vi.fn().mockReturnValue('/tmp'),
@@ -158,6 +160,7 @@ export function createMockCore(overrides?: any): {
       setStatus: vi.fn().mockResolvedValue(undefined),
       onAction: vi.fn(() => () => {}),
     },
+    deeplinks: { onBackground: vi.fn(() => () => {}) },
     extensions: { invoke: vi.fn() },
     logger: {
       silly: vi.fn(),

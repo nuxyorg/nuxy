@@ -1,4 +1,4 @@
-import type { CoreContext } from '@nuxyorg/extension-sdk'
+import type { CoreContext, IpcInvokeContext } from '@nuxyorg/extension-sdk'
 import type { SpawnHandle } from '@nuxyorg/core'
 import type {
   AddDownloadPayload,
@@ -13,6 +13,14 @@ import { candidateFileName } from './utils/unique-name.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 
 const QUEUE_FILE = 'queue.json'
+const LIVE = new Set<DownloadStatus>(['queued', 'downloading', 'paused'])
+
+/** External jobs are changed only by their owner (or by this extension itself). */
+function assertOwner(extensionId: string, context?: IpcInvokeContext): void {
+  const caller = context?.callerExtId
+  if (caller === undefined || caller === 'com.nuxy.download-manager') return
+  if (caller !== extensionId) throw new Error('Not authorized to change this download')
+}
 const POLL_INTERVAL_MS = 1000
 
 interface ActiveDownload {
@@ -79,6 +87,21 @@ export function register(core: CoreContext): void {
 
   function persist(): void {
     void core.storage.write(QUEUE_FILE, Array.from(items.values()))
+  }
+
+  function groupItems(groupId: string, extensionId?: string): DownloadItem[] {
+    return [...items.values()].filter(
+      (i) => i.group?.id === groupId && (!extensionId || i.source?.extensionId === extensionId)
+    )
+  }
+
+  /** Controls of a part act on its group's output job (the owner knows only that one). */
+  function controlTarget(item: DownloadItem | undefined): DownloadItem | undefined {
+    if (!item?.group || item.group.role !== 'part') return item
+    return (
+      groupItems(item.group.id, item.source?.extensionId).find((i) => i.group?.role === 'output') ??
+      item
+    )
   }
 
   function findBySource(extensionId: string, jobId: string): DownloadItem | undefined {
@@ -291,8 +314,8 @@ export function register(core: CoreContext): void {
   })
 
   core.ipc.handle('pause', async (payload: unknown): Promise<void> => {
-    const { id } = payload as DownloadIdPayload
-    const item = items.get(id)
+    const item = controlTarget(items.get((payload as DownloadIdPayload).id))
+    const id = item?.id ?? ''
     if (!item || item.status !== 'downloading') return
     if (item.source) {
       await core.extensions.invoke(item.source.extensionId, 'pause', { jobId: item.source.jobId })
@@ -308,8 +331,8 @@ export function register(core: CoreContext): void {
   })
 
   core.ipc.handle('resume', async (payload: unknown): Promise<void> => {
-    const { id } = payload as DownloadIdPayload
-    const item = items.get(id)
+    const item = controlTarget(items.get((payload as DownloadIdPayload).id))
+    const id = item?.id ?? ''
     if (!item || (item.status !== 'paused' && item.status !== 'failed')) return
     if (item.source) {
       await core.extensions.invoke(item.source.extensionId, 'resume', {
@@ -323,8 +346,8 @@ export function register(core: CoreContext): void {
   })
 
   core.ipc.handle('cancel', async (payload: unknown): Promise<void> => {
-    const { id } = payload as DownloadIdPayload
-    const item = items.get(id)
+    const item = controlTarget(items.get((payload as DownloadIdPayload).id))
+    const id = item?.id ?? ''
     if (!item) return
     if (item.source) {
       await core.extensions.invoke(item.source.extensionId, 'cancel', {
@@ -346,9 +369,20 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle(
     'registerExternal',
-    async (payload: unknown): Promise<DownloadItem> => {
-      const { extensionId, jobId, url, fileName, filePath, totalBytes, thumbnail } =
-        payload as RegisterExternalPayload
+    async (payload: unknown, context?: IpcInvokeContext): Promise<DownloadItem> => {
+      const {
+        extensionId,
+        jobId,
+        url,
+        fileName,
+        filePath,
+        totalBytes,
+        thumbnail,
+        groupId,
+        role,
+        label,
+      } = payload as RegisterExternalPayload
+      assertOwner(extensionId, context)
       const now = new Date().toISOString()
       const item: DownloadItem = {
         id: crypto.randomUUID(),
@@ -364,6 +398,15 @@ export function register(core: CoreContext): void {
         updatedAt: now,
         source: { extensionId, jobId },
         thumbnail: thumbnail ?? null,
+        ...(typeof groupId === 'string' && groupId
+          ? {
+              group: {
+                id: groupId,
+                role: role === 'part' ? ('part' as const) : ('output' as const),
+                ...(typeof label === 'string' && label ? { label } : {}),
+              },
+            }
+          : {}),
       }
       items.set(item.id, item)
       persist()
@@ -374,8 +417,9 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle(
     'updateExternal',
-    async (payload: unknown): Promise<void> => {
+    async (payload: unknown, context?: IpcInvokeContext): Promise<void> => {
       const { extensionId, jobId, filePath, ...patch } = payload as UpdateExternalPayload
+      assertOwner(extensionId, context)
       const item = findBySource(extensionId, jobId)
       if (!item) return
       touch(item.id, { ...patch, ...(filePath ? { filePath } : {}) })
@@ -384,11 +428,41 @@ export function register(core: CoreContext): void {
     { expose: 'public' }
   )
 
-  core.ipc.handle('removeExternal', async (payload: unknown): Promise<void> => {
-    const { extensionId, jobId } = payload as RemoveExternalPayload
-    const item = findBySource(extensionId, jobId)
+  core.ipc.handle(
+    'removeExternal',
+    async (payload: unknown, context?: IpcInvokeContext): Promise<void> => {
+      const { extensionId, jobId } = payload as RemoveExternalPayload
+      assertOwner(extensionId, context)
+      const item = findBySource(extensionId, jobId)
+      if (!item) return
+      items.delete(item.id)
+      persist()
+    },
+    { expose: 'public' }
+  )
+
+  /** Removes a whole group (any of its items given); a running group is cancelled first. */
+  core.ipc.handle('removeGroup', async (payload: unknown): Promise<void> => {
+    const item = items.get((payload as DownloadIdPayload).id)
     if (!item) return
-    items.delete(item.id)
+    if (!item.group) {
+      items.delete(item.id)
+      persist()
+      return
+    }
+    const members = groupItems(item.group.id, item.source?.extensionId)
+    const output = controlTarget(item)
+    if (output?.source && members.some((m) => LIVE.has(m.status))) {
+      try {
+        await core.extensions.invoke(output.source.extensionId, 'cancel', {
+          jobId: output.source.jobId,
+        })
+      } catch (err) {
+        // The items go anyway; the owner may already have finished or failed.
+        core.logger.warn('Cancelling a linked download failed', String(err))
+      }
+    }
+    for (const m of members) items.delete(m.id)
     persist()
   })
 

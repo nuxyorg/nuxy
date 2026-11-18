@@ -11,7 +11,9 @@ const {
   mockIsVisible,
   mockSend,
   mockLog,
+  mockDeliverBackground,
 } = vi.hoisted(() => ({
+  mockDeliverBackground: vi.fn(),
   mockGetExtensionById: vi.fn(),
   mockResolveExtensionId: vi.fn(),
   mockGetMainWindow: vi.fn(),
@@ -34,11 +36,15 @@ vi.mock('../extensions/registry.js', () => ({
   resolveExtensionId: mockResolveExtensionId,
 }))
 
+vi.mock('./background.js', () => ({
+  deliverBackgroundDeeplink: mockDeliverBackground,
+}))
+
 vi.mock('../window/manager.js', () => ({
   getMainWindow: mockGetMainWindow,
 }))
 
-import { handleDeeplinkUrl } from './dispatch.js'
+import { handleDeeplinkUrl, MAX_DEEPLINK_URL_LENGTH } from './dispatch.js'
 import { DEEPLINK_OPEN_CHANNEL } from '@nuxyorg/core'
 
 const SETTINGS_MANIFEST = {
@@ -241,5 +247,105 @@ describe('handleDeeplinkUrl', () => {
 
     const loud = [...mockLog.info.mock.calls, ...mockLog.warn.mock.calls].flat()
     expect(JSON.stringify(loud)).not.toContain('secret-value')
+  })
+
+  describe('background deeplinks', () => {
+    const BEAVER = {
+      id: 'com.nuxy.beaver',
+      folderName: 'beaver',
+      manifest: {
+        id: 'com.nuxy.beaver',
+        name: 'Beaver',
+        version: '1.0.0',
+        type: 'tool',
+        deeplinks: { schemes: ['media', 'tab-closed', 'add'], background: ['media', 'tab-closed'] },
+      },
+    }
+
+    beforeEach(() => {
+      mockResolveExtensionId.mockReturnValue('com.nuxy.beaver')
+      mockGetExtensionById.mockReturnValue(BEAVER)
+      mockDeliverBackground.mockReturnValue({ ok: true, background: true })
+    })
+
+    it('delivers to the worker without touching the window or the renderer', () => {
+      mockIsVisible.mockReturnValue(false)
+      mockGetMainWindow.mockReturnValue(fakeWindow())
+
+      const result = handleDeeplinkUrl('nuxy://com.nuxy.beaver/media?bg=1&k=ab&d=xyz')
+
+      expect(result).toEqual({ ok: true, background: true })
+      expect(mockDeliverBackground).toHaveBeenCalledWith({
+        extensionId: 'com.nuxy.beaver',
+        path: 'media',
+        query: { bg: '1', k: 'ab', d: 'xyz' },
+        source: 'external',
+      })
+      expect(mockShow).not.toHaveBeenCalled()
+      expect(mockFocus).not.toHaveBeenCalled()
+      expect(mockSend).not.toHaveBeenCalled()
+    })
+
+    it('works without a main window', () => {
+      mockGetMainWindow.mockReturnValue(null)
+      expect(handleDeeplinkUrl('nuxy://com.nuxy.beaver/tab-closed?d=1')).toEqual({
+        ok: true,
+        background: true,
+      })
+    })
+
+    it('passes on a delivery failure (no worker, rate limit)', () => {
+      mockDeliverBackground.mockReturnValue({ ok: false, error: 'rate-limited' })
+      expect(handleDeeplinkUrl('nuxy://com.nuxy.beaver/media?d=1')).toEqual({
+        ok: false,
+        error: 'rate-limited',
+      })
+    })
+
+    it('keeps foreground schemes of the same extension in the foreground', () => {
+      mockGetMainWindow.mockReturnValue(fakeWindow())
+      handleDeeplinkUrl('nuxy://com.nuxy.beaver/add?x=1')
+      expect(mockDeliverBackground).not.toHaveBeenCalled()
+      expect(mockSend).toHaveBeenCalled()
+    })
+
+    it('the empty path still opens the tool in the foreground', () => {
+      mockGetMainWindow.mockReturnValue(fakeWindow())
+      handleDeeplinkUrl('nuxy://com.nuxy.beaver')
+      expect(mockDeliverBackground).not.toHaveBeenCalled()
+      expect(mockSend).toHaveBeenCalled()
+    })
+
+    it('does not deliver an undeclared path in the background', () => {
+      expect(handleDeeplinkUrl('nuxy://com.nuxy.beaver/other?d=1')).toEqual({
+        ok: false,
+        error: 'scheme-not-allowed',
+      })
+      expect(mockDeliverBackground).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('size limit', () => {
+    it('rejects URLs longer than 64 KB before parsing', () => {
+      mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+      mockGetExtensionById.mockReturnValue(settingsExtension())
+      mockGetMainWindow.mockReturnValue(fakeWindow())
+      const base = 'nuxy://settings/extension/nyaa?d='
+      const big = base + 'a'.repeat(MAX_DEEPLINK_URL_LENGTH - base.length + 1)
+
+      expect(handleDeeplinkUrl(big)).toEqual({ ok: false, error: 'too-large' })
+      expect(mockResolveExtensionId).not.toHaveBeenCalled()
+      expect(mockSend).not.toHaveBeenCalled()
+      expect(JSON.stringify(mockLog.warn.mock.calls)).not.toContain('aaaa')
+    })
+
+    it('accepts a URL of exactly 64 KB', () => {
+      mockResolveExtensionId.mockReturnValue('com.nuxy.settings')
+      mockGetExtensionById.mockReturnValue(settingsExtension())
+      mockGetMainWindow.mockReturnValue(fakeWindow())
+      const base = 'nuxy://settings/extension/nyaa?d='
+      const exact = base + 'a'.repeat(MAX_DEEPLINK_URL_LENGTH - base.length)
+      expect(handleDeeplinkUrl(exact)).toEqual({ ok: true })
+    })
   })
 })

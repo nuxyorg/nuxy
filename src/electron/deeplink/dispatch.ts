@@ -6,23 +6,38 @@ import {
 } from '@nuxyorg/core'
 import { parseDeeplinkUrl } from './parse.js'
 import { getExtensionById, resolveExtensionId } from '../extensions/registry.js'
-import { matchDeeplinkScheme } from './manifest.js'
+import { isBackgroundDeeplink, matchDeeplinkScheme } from './manifest.js'
+import { deliverBackgroundDeeplink } from './background.js'
 import { redactDeeplinkUrl } from './redact.js'
 import { getMainWindow } from '../window/manager.js'
 
 const log = kernelLogger.child('Deeplink')
 
+/** Longest raw deeplink URL accepted (64 KB); longer ones are rejected before parsing. */
+export const MAX_DEEPLINK_URL_LENGTH = 64 * 1024
+
 export type DeeplinkDispatchResult =
-  | { ok: true }
+  | { ok: true; background?: true }
   | {
       ok: false
-      error: 'invalid-url' | 'unknown-extension' | 'scheme-not-allowed' | 'no-window'
+      error:
+        | 'invalid-url'
+        | 'too-large'
+        | 'unknown-extension'
+        | 'scheme-not-allowed'
+        | 'no-window'
+        | 'no-worker'
+        | 'rate-limited'
     }
 
 /**
  * Parses a raw `nuxy://...` URL, resolves the extension id against the live
  * extension registry, and — if a main window exists — shows/focuses it and
  * sends a `deeplink:open` IPC event with the resolved `DeeplinkPayload`.
+ *
+ * Background deeplinks (paths in `deeplinks.background`) skip the window and
+ * go to the extension worker (`deliverBackgroundDeeplink`). URLs longer than
+ * {@link MAX_DEEPLINK_URL_LENGTH} are rejected first (`too-large`).
  *
  * Called from: `open-url` (macOS), `second-instance` argv parsing
  * (Linux/Windows), and the control socket's `open:` command
@@ -34,6 +49,11 @@ export function handleDeeplinkUrl(
   raw: string,
   source: DeeplinkSource = 'external'
 ): DeeplinkDispatchResult {
+  if (raw.length > MAX_DEEPLINK_URL_LENGTH) {
+    log.warn(`Deeplink URL rejected: ${raw.length} characters (max ${MAX_DEEPLINK_URL_LENGTH})`)
+    return { ok: false, error: 'too-large' }
+  }
+
   const parsed = parseDeeplinkUrl(raw)
   if (!parsed) {
     log.warn(`Failed to parse deeplink URL: ${redactDeeplinkUrl(raw)}`)
@@ -54,6 +74,17 @@ export function handleDeeplinkUrl(
   if (parsed.path && !matchDeeplinkScheme(ext.manifest.deeplinks?.schemes, parsed.path)) {
     log.warn(`Deeplink path not declared by "${ext.id}": ${parsed.path}`)
     return { ok: false, error: 'scheme-not-allowed' }
+  }
+
+  // Background deeplinks (`deeplinks.background`) go straight to the worker:
+  // no window, no renderer, no focus change.
+  if (isBackgroundDeeplink(ext.manifest.deeplinks, parsed.path)) {
+    return deliverBackgroundDeeplink({
+      extensionId: ext.id,
+      path: parsed.path,
+      query: parsed.query,
+      source,
+    })
   }
 
   const win = getMainWindow()

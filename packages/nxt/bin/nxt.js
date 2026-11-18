@@ -240,7 +240,7 @@ const program = new Command()
 program
   .name('nxt')
   .description('Nuxy Extension Tooling — package, install, and publish .nuxyext extensions')
-  .version('0.1.0')
+  .version(require('../package.json').version)
 
 // ── nxt package ──────────────────────────────────────────────────────────────
 program

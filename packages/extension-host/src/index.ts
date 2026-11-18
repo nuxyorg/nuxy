@@ -3,7 +3,11 @@ import { createCoreProxy } from './core-proxy.js'
 import { loadExtensionModule } from './load-extension.js'
 import { createWorkerLogger } from './worker-log.js'
 import { createCallHost, resolveHostReply } from './call-host.js'
-import { NOTIFICATION_EVENT_TYPE, ISLAND_EVENT_TYPE } from '@nuxyorg/core'
+import {
+  NOTIFICATION_EVENT_TYPE,
+  ISLAND_EVENT_TYPE,
+  DEEPLINK_BACKGROUND_EVENT_TYPE,
+} from '@nuxyorg/core'
 import type { HostToWorkerMessage, WorkerToHostMessage } from '@nuxyorg/core'
 
 interface WorkerData {
@@ -55,6 +59,11 @@ parentPort!.on('message', (msg: HostToWorkerMessage) => {
     return
   }
 
+  if (msg?.type === DEEPLINK_BACKGROUND_EVENT_TYPE) {
+    dispatchDeeplinkEvent(msg.payload)
+    return
+  }
+
   if (msg?.type === ISLAND_EVENT_TYPE) {
     dispatchIslandEvent(msg.event)
     return
@@ -81,17 +90,23 @@ parentPort!.on('message', (msg: HostToWorkerMessage) => {
 
 const callHost = createCallHost(pendingHostCalls, (msg) => parentPort!.postMessage(msg))
 
-const { core, initI18n, getSyncPayload, dispatchNotificationEvent, dispatchIslandEvent } =
-  createCoreProxy(
-    callHost,
-    logger,
-    (channel, handler) => {
-      channelHandlers.set(channel, handler)
-    },
-    extId,
-    permissions,
-    extDir
-  )
+const {
+  core,
+  initI18n,
+  getSyncPayload,
+  dispatchNotificationEvent,
+  dispatchIslandEvent,
+  dispatchDeeplinkEvent,
+} = createCoreProxy(
+  callHost,
+  logger,
+  (channel, handler) => {
+    channelHandlers.set(channel, handler)
+  },
+  extId,
+  permissions,
+  extDir
+)
 
 if (!permissions.includes('network')) {
   globalThis.fetch = (() => {

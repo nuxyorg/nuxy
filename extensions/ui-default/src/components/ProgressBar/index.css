@@ -37,6 +37,17 @@
   transition: width 0.3s ease;
 }
 
+.nuxy-progress__segments {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+}
+
+.nuxy-progress__segment {
+  flex: 1;
+  min-width: 0;
+}
+
 .nuxy-progress__fill--indeterminate {
   width: 40% !important;
   animation: nuxy-progress-indeterminate 1.4s ease infinite;

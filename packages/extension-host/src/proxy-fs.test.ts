@@ -123,4 +123,64 @@ describe('buildFsApi', () => {
     expect(() => api.readFile('/tmp/foo.txt')).toThrow('Permission Denied')
     expect(readFileSpy).not.toHaveBeenCalled()
   })
+
+  describe('owner-only files (real fs)', () => {
+    let dir: string
+
+    beforeEach(async () => {
+      dir = await fsPromises.mkdtemp(`${os.tmpdir()}/proxy-fs-test-`)
+    })
+
+    afterEach(async () => {
+      await fsPromises.rm(dir, { recursive: true, force: true })
+    })
+
+    const modeOf = async (p: string) => (await fsPromises.stat(p)).mode & 0o777
+
+    it('writeFile applies { mode } to a new file', async () => {
+      await api.writeFile(`${dir}/secret.txt`, 'x', { mode: 0o600 })
+      expect(await modeOf(`${dir}/secret.txt`)).toBe(0o600)
+    })
+
+    it('writeFile with { mode } tightens an existing file', async () => {
+      await fsPromises.writeFile(`${dir}/old.txt`, 'x', { mode: 0o644 })
+      await api.writeFile(`${dir}/old.txt`, 'y', { mode: 0o600 })
+      expect(await modeOf(`${dir}/old.txt`)).toBe(0o600)
+      expect(await fsPromises.readFile(`${dir}/old.txt`, 'utf8')).toBe('y')
+    })
+
+    it('mkdir passes { mode }', async () => {
+      await api.mkdir(`${dir}/sub`, { mode: 0o700 })
+      expect(await modeOf(`${dir}/sub`)).toBe(0o700)
+    })
+
+    it('mkdtemp creates a unique 0700 directory under the system temp dir', async () => {
+      const a = await api.mkdtemp('nuxy-test-')
+      const b = await api.mkdtemp('nuxy-test-')
+      try {
+        expect(checkPermission).toHaveBeenCalledWith('fs', 'core.fs.mkdtemp')
+        expect(a).not.toBe(b)
+        expect(a.startsWith(`${os.tmpdir()}/nuxy-test-`)).toBe(true)
+        expect(await modeOf(a)).toBe(0o700)
+      } finally {
+        await fsPromises.rmdir(a)
+        await fsPromises.rmdir(b)
+      }
+    })
+
+    it('mkdtemp rejects a prefix with a path separator', async () => {
+      await expect(api.mkdtemp('../evil-')).rejects.toThrow(/prefix/)
+    })
+
+    it('rmdir removes an empty directory only', async () => {
+      await fsPromises.mkdir(`${dir}/empty`)
+      await api.rmdir(`${dir}/empty`)
+      expect(await api.fileExists).toBeDefined()
+      await expect(fsPromises.stat(`${dir}/empty`)).rejects.toThrow()
+      await fsPromises.mkdir(`${dir}/full`)
+      await fsPromises.writeFile(`${dir}/full/f`, 'x')
+      await expect(api.rmdir(`${dir}/full`)).rejects.toThrow()
+      expect(checkPermission).toHaveBeenCalledWith('fs', 'core.fs.rmdir')
+    })
+  })
 })

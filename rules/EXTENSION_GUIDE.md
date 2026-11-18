@@ -248,6 +248,24 @@ An extension reachable as `nuxy://<id>/<path>?<query>` must declare every path i
 - `:name` matches exactly one non-empty segment; literal segments are case-sensitive.
 - Declare only what you handle. A deeplink's path and query are untrusted input, and an `external` one (see `deeplinkSource`, §5.11) must never start a side effect without the user confirming.
 - When you add a deeplink a bundled extension produces, add it to `src/electron/deeplink/bundled-schemes.test.ts`.
+- Deeplinks longer than 64 KB are rejected.
+
+**Background deeplinks.** Paths listed in `deeplinks.background` (each must also be in `schemes`) never show the window and never reach the frontend. The kernel delivers them to the backend worker, at most 5 per second per extension:
+
+```json
+{ "deeplinks": { "schemes": ["media", "tab-closed"], "background": ["media", "tab-closed"] } }
+```
+
+```ts
+const off = core.deeplinks.onBackground((payload) => {
+  // payload = { extensionId, path: 'media', query: { … }, source: 'external' }
+  // Validate everything; only update state. Never start a download, a process or a message here.
+})
+```
+
+- No permission needed; register the listener once in `register()`. Deeplinks arriving while the worker is not running are dropped.
+- Senders add `bg=1` to the query so a link never starts Nuxy when it is not running.
+- Never log the query above `silly`: background traffic often carries secrets.
 
 ### Behavior
 
@@ -530,8 +548,9 @@ const entries = await core.fs.readDir('/some/dir')
 // Read a file as text
 const text = await core.fs.readFile('/some/path', 'utf8')
 
-// Write a file
+// Write a file (optionally owner-only; mode also tightens an existing file)
 await core.fs.writeFile('/some/path', data)
+await core.fs.writeFile('/some/secret', data, { mode: 0o600 })
 
 // Create directories recursively
 await core.fs.mkdir('/some/dir', { recursive: true })
@@ -541,6 +560,10 @@ await core.fs.rename('/old', '/new')
 
 // Delete a file
 await core.fs.rm('/some/path')
+
+// Private temp directory (0700, unique) and removing an empty directory
+const tmp = await core.fs.mkdtemp('my-ext-')
+await core.fs.rmdir(tmp)
 
 // Stat (type, size, mtime)
 const stat = await core.fs.stat('/some/path')
@@ -1598,7 +1621,7 @@ core.clipboard.writeFiles(paths)      // → Promise<void>
 core.fs.fileExists(path)              // → Promise<boolean>
 
 core.storage.read<T>(file)            // → Promise<T | null>   (JSON, namespaced by ext id)
-core.storage.write<T>(file, data)     // → Promise<void>
+core.storage.write<T>(file, data)     // → Promise<void>   (files 0600, dir 0700)
 
 core.media.getNowPlaying()            // → Promise<NowPlaying | null>
 
@@ -1610,6 +1633,8 @@ core.island.show(opts)                // → Promise<{ id, available }>   (needs
 core.island.dismiss(id)               // → Promise<void>
 core.island.setStatus(status | null)  // → Promise<void>   (dot-click overview row)
 core.island.onAction(cb)              // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
+
+core.deeplinks.onBackground(cb)       // → unsubscribe fn; cb(DeeplinkPayload) for deeplinks.background paths
 
 core.extensions.invoke(id, ch, data)  // → Promise<IpcResult>
 

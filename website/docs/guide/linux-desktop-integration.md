@@ -144,6 +144,20 @@ echo -n "toggle" | socat - UNIX-CONNECT:"${XDG_RUNTIME_DIR:-/tmp}/nuxy.sock"
 If the socket file doesn't exist, Nuxy isn't running; `nuxy.sh` with no arguments
 falls back to starting it (`pnpm dev` in a source checkout).
 
+### `nuxy://` links
+
+To let browsers and `xdg-open` hand `nuxy://` links to Nuxy from a source
+checkout, register the handler once:
+
+```bash
+pnpm deeplink-handler:install    # writes ~/.local/share/applications/nuxy-open.desktop
+xdg-mime query default x-scheme-handler/nuxy   # → nuxy-open.desktop
+```
+
+`pnpm deeplink-handler:uninstall` removes it. Stop or unpair the Beaver browser
+extension first: with no handler, every background link it opens makes GNOME show
+an "Open With" window. See [Deeplinks](./deeplinks.md#background-deeplinks).
+
 ---
 
 ## GNOME
