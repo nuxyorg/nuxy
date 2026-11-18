@@ -5,7 +5,9 @@ import type {
   ListResult,
   MediaRef,
   PairingResult,
+  PreviewResult,
   StoredMedia,
+  SubtitleView,
 } from './types.ts'
 import {
   b64urlDecode,
@@ -18,6 +20,12 @@ import {
   pairingCode,
 } from './utils/crypto.ts'
 import { parseMediaPacket, parseTabClosedPacket } from './utils/packet.ts'
+import {
+  fetchPreview,
+  fetchSubtitlePreview,
+  previewHeaders,
+  previewTypeOf,
+} from './utils/preview.ts'
 import { ReplayGuard } from './utils/replay.ts'
 import { TabStore } from './utils/tabs.ts'
 
@@ -26,6 +34,10 @@ const VIDEO_DOWNLOADER_ID = 'com.nuxy.video-downloader'
 const PAIRING_FILE = 'pairing.json'
 const SWEEP_INTERVAL_MS = 60_000
 const PATHS = new Set(['media', 'tab-closed'])
+/** Fetched previews kept in memory (by URL); the oldest go first. */
+const MAX_CACHED_PREVIEWS = 100
+/** Largest cover handed to Download Manager (it stores the queue on disk). */
+const MAX_FORWARDED_THUMBNAIL = 500_000
 
 interface StoredPairing {
   key: string
@@ -63,6 +75,15 @@ async function toPairing(stored: StoredPairing): Promise<Pairing | null> {
 
 function replayReason(verdict: 'stale' | 'replay'): string {
   return verdict === 'stale' ? 'timestamp out of range' : 'replayed'
+}
+
+/** Last path segment of a URL (decoded). */
+function fileName(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() ?? '')
+  } catch {
+    return ''
+  }
 }
 
 function asRef(payload: unknown): MediaRef {
@@ -207,6 +228,55 @@ export function register(core: CoreContext): void {
     return res as T
   }
 
+  const previews = new Map<string, Promise<PreviewResult | null>>()
+
+  /** URL of the row's preview (the image or text itself, else its cover). */
+  function previewUrl(m: StoredMedia): string | null {
+    const type = previewTypeOf(m)
+    if (!type) return null
+    return type === 'thumbnail' ? m.coverUrl : m.url
+  }
+
+  /** Fetches (once, cached by URL) a preview of `url` with the context of `m`. */
+  function cachedPreview(
+    url: string,
+    load: () => Promise<PreviewResult | null>
+  ): Promise<PreviewResult | null> {
+    let pending = previews.get(url)
+    if (!pending) {
+      pending = load()
+      previews.set(url, pending)
+      while (previews.size > MAX_CACHED_PREVIEWS) {
+        previews.delete(previews.keys().next().value as string)
+      }
+    }
+    return pending
+  }
+
+  function preview(m: StoredMedia): Promise<PreviewResult | null> {
+    const type = previewTypeOf(m)
+    const url = previewUrl(m)
+    if (!type || !url) return Promise.resolve(null)
+    const headersFor = (u: string) => previewHeaders(m, u)
+    return cachedPreview(url, () =>
+      // Subtitles may be HLS playlists: their first segment is what is worth showing.
+      m.kind === 'subtitle'
+        ? fetchSubtitlePreview(fetch, url, headersFor)
+        : fetchPreview(fetch, url, headersFor(url), type)
+    )
+  }
+
+  /** yt-dlp subtitle URLs per media row (`tabId:mediaId` → lang → URL); backend only. */
+  const subtitleUrls = new Map<string, Map<string, string>>()
+
+  /** An already fetched image preview small enough for Download Manager. */
+  async function cachedThumbnail(m: StoredMedia): Promise<string | undefined> {
+    const url = previewUrl(m)
+    const res = url ? await previews.get(url) : null
+    if (!res || res.type === 'text' || res.data.length > MAX_FORWARDED_THUMBNAIL) return undefined
+    return res.data
+  }
+
   core.ipc.handle('list', async (): Promise<ListResult> => listResult())
 
   core.ipc.handle('pairing', async (payload: unknown): Promise<PairingResult> => {
@@ -230,11 +300,38 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle('formats', async (payload: unknown) => {
     const m = await media(asRef(payload))
-    const data = await callDownloader<{ title: string; formats: FormatView[] }>('getFormats', {
-      url: m.url,
-      ...requestContext(m),
-    })
-    return { title: data.title, formats: data.formats }
+    const data = await callDownloader<{
+      title: string
+      formats: FormatView[]
+      subtitles?: Array<Pick<SubtitleView, 'lang' | 'name' | 'ext'> & { url?: string }>
+    }>('getFormats', { url: m.url, ...requestContext(m) })
+    const ref = asRef(payload)
+    // Kept here for previews; the frontend gets no URL.
+    subtitleUrls.set(
+      `${ref.tabId}:${ref.mediaId}`,
+      new Map((data.subtitles ?? []).flatMap((s) => (s.url ? [[s.lang, s.url]] : [])))
+    )
+    while (subtitleUrls.size > MAX_CACHED_PREVIEWS) {
+      subtitleUrls.delete(subtitleUrls.keys().next().value as string)
+    }
+    // What yt-dlp found in the stream, then the subtitle files the page loaded.
+    const subtitles: SubtitleView[] = [
+      ...(data.subtitles ?? []).map(({ lang, name, ext }) => ({
+        lang,
+        name,
+        ext,
+        key: `ytdlp:${lang}`,
+        source: 'ytdlp' as const,
+      })),
+      ...store.pageSubtitles(ref.tabId).map((p) => ({
+        key: `page:${p.mediaId}`,
+        lang: '',
+        name: p.name,
+        ext: /\.([A-Za-z0-9]+)$/.exec(p.name)?.[1]?.toLowerCase() ?? '',
+        source: 'page' as const,
+      })),
+    ]
+    return { title: data.title, formats: data.formats, subtitles }
   })
 
   core.ipc.handle('download', async (payload: unknown): Promise<{ jobId: string }> => {
@@ -250,12 +347,33 @@ export function register(core: CoreContext): void {
           ? m.audioOptions[track]?.url
           : (m.audioUrl ?? m.audioOptions[0]?.url ?? undefined)
     const audioOnly = req.audioOnly === true
+    const formatId = typeof req.formatId === 'string' && req.formatId ? req.formatId : undefined
+    const subtitleLangs = Array.isArray(req.subtitleLangs)
+      ? req.subtitleLangs.filter((l): l is string => typeof l === 'string' && l.length > 0)
+      : []
+    // Marked formats (`video+audio+…`) or subtitles: yt-dlp merges everything
+    // into one file, so no separately downloaded audio on top.
+    const merged = (formatId?.includes('+') ?? false) || subtitleLangs.length > 0
+    // Page subtitle files of the same tab, by media id; unknown ids are skipped.
+    const subtitleUrls = (Array.isArray(req.pageSubtitles) ? req.pageSubtitles : [])
+      .map((id) => (typeof id === 'string' ? store.get(ref.tabId, id) : undefined))
+      .filter((s): s is StoredMedia => !!s && s.kind === 'subtitle')
+      .map((s) => ({ url: s.url, name: s.group?.label || fileName(s.url) || s.id }))
+    const partLabels =
+      req.partLabels && typeof req.partLabels === 'object' && !Array.isArray(req.partLabels)
+        ? req.partLabels
+        : undefined
+    const thumbnail = await cachedThumbnail(m)
     const result = await callDownloader<{ jobId: string }>('downloadMedia', {
       url: audioOnly && chosenAudio ? chosenAudio : m.url,
-      audioUrl: audioOnly ? undefined : chosenAudio,
+      audioUrl: audioOnly || merged ? undefined : chosenAudio,
       audioOnly,
-      formatId: typeof req.formatId === 'string' ? req.formatId : undefined,
+      formatId,
+      ...(subtitleLangs.length && !audioOnly ? { subtitleLangs } : {}),
+      ...(subtitleUrls.length && !audioOnly ? { subtitleUrls } : {}),
+      ...(partLabels ? { partLabels } : {}),
       fileName: m.title || tab?.title || undefined,
+      ...(thumbnail ? { thumbnail } : {}),
       ...requestContext(m),
     })
     store.markStarted(ref.tabId, ref.mediaId)
@@ -267,6 +385,29 @@ export function register(core: CoreContext): void {
     await queue
     store.remove(ref.tabId, ref.mediaId)
     return listResult()
+  })
+
+  core.ipc.handle(
+    'preview',
+    async (payload: unknown): Promise<PreviewResult | null> => preview(await media(asRef(payload)))
+  )
+
+  /** Preview of a subtitle in the format list (`SubtitleView.key`) of a media row. */
+  core.ipc.handle('subtitlePreview', async (payload: unknown): Promise<PreviewResult | null> => {
+    const ref = asRef(payload)
+    const key = (payload as { key?: unknown }).key
+    if (typeof key !== 'string') return null
+    const m = await media(ref)
+    if (key.startsWith('page:')) {
+      const sub = store.get(ref.tabId, key.slice('page:'.length))
+      return sub?.kind === 'subtitle' ? preview(sub) : null
+    }
+    if (key.startsWith('ytdlp:')) {
+      const url = subtitleUrls.get(`${ref.tabId}:${ref.mediaId}`)?.get(key.slice('ytdlp:'.length))
+      if (!url) return null
+      return cachedPreview(url, () => fetchSubtitlePreview(fetch, url, (u) => previewHeaders(m, u)))
+    }
+    return null
   })
 
   core.ipc.handle('mediaUrl', async (payload: unknown) => ({

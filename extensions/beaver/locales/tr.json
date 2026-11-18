@@ -36,6 +36,10 @@
       "one": "{count} kalite",
       "other": "{count} kalite"
     },
+    "subtitles": {
+      "one": "{count} altyazı",
+      "other": "{count} altyazı"
+    },
     "audio": "ses: {track}",
     "live": "canlı",
     "loading": "yükleniyor",
@@ -53,14 +57,21 @@
   },
   "formats": {
     "title": "Bir format seçin",
-    "none": "Format bulunamadı."
+    "none": "Format bulunamadı.",
+    "best": "En iyi video + ses",
+    "bestNote": "birleştirilmiş, yt-dlp varsayılanı gibi",
+    "hint": "Boşluk ile bir video, istediğin kadar ses ve altyazı işaretle; hepsi tek dosyada birleşir",
+    "markedVideo": "video ✓",
+    "markedAudio": "ses ✓",
+    "subtitles": "Altyazılar",
+    "markedSubtitle": "altyazı ✓",
+    "fromPage": "sayfadan"
   },
   "audio": {
     "none": "yok",
     "separate": "ayrı"
   },
   "toast": {
-    "started": "İndirme başladı — İndirme Yöneticisi'ne bakın",
     "codeCopied": "Eşleşme kodu kopyalandı",
     "urlCopied": "Medya adresi kopyalandı",
     "repaired": "Yeni eşleşme kodu oluşturuldu"
@@ -72,6 +83,8 @@
     "formats": "Formatlar",
     "download": "İndir",
     "downloadFormat": "İndir",
+    "downloadMarked": "Birleştirip indir",
+    "mark": "Birleştirmek için işaretle",
     "back": "Geri",
     "audioOnly": "Yalnızca sesi indir",
     "audioTrack": "Ses kanalı",
@@ -86,5 +99,20 @@
   "errors": {
     "gone": "Bu medya artık listede değil.",
     "downloader": "Video Downloader yanıt vermedi."
+  },
+  "preview": {
+    "loading": "Önizleme yükleniyor…",
+    "none": "Önizleme yok",
+    "truncated": "Yalnızca ilk 64 KB gösteriliyor."
+  },
+  "details": {
+    "title": "Ayrıntılar",
+    "kind": "Tür",
+    "quality": "Kalite",
+    "size": "Boyut",
+    "duration": "Süre",
+    "audio": "Ses",
+    "host": "Sunucu",
+    "file": "Dosya"
   }
 }

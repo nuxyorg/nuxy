@@ -36,6 +36,10 @@
       "one": "{count} quality",
       "other": "{count} qualities"
     },
+    "subtitles": {
+      "one": "{count} subtitle",
+      "other": "{count} subtitles"
+    },
     "audio": "audio: {track}",
     "live": "live",
     "loading": "loading",
@@ -53,14 +57,21 @@
   },
   "formats": {
     "title": "Choose a format",
-    "none": "No formats found."
+    "none": "No formats found.",
+    "best": "Best video + audio",
+    "bestNote": "merged, like yt-dlp’s default",
+    "hint": "Space marks one video, any audio tracks and subtitles; they go into one file",
+    "markedVideo": "video ✓",
+    "markedAudio": "audio ✓",
+    "subtitles": "Subtitles",
+    "markedSubtitle": "subtitle ✓",
+    "fromPage": "from page"
   },
   "audio": {
     "none": "none",
     "separate": "separate"
   },
   "toast": {
-    "started": "Download started — see Download Manager",
     "codeCopied": "Pairing code copied",
     "urlCopied": "Media URL copied",
     "repaired": "New pairing code created"
@@ -72,6 +83,8 @@
     "formats": "Formats",
     "download": "Download",
     "downloadFormat": "Download",
+    "downloadMarked": "Download merged",
+    "mark": "Mark to merge",
     "back": "Back",
     "audioOnly": "Download audio only",
     "audioTrack": "Audio track",
@@ -86,5 +99,20 @@
   "errors": {
     "gone": "This media is no longer listed.",
     "downloader": "Video Downloader did not answer."
+  },
+  "preview": {
+    "loading": "Loading preview…",
+    "none": "No preview",
+    "truncated": "Only the first 64 KB are shown."
+  },
+  "details": {
+    "title": "Details",
+    "kind": "Type",
+    "quality": "Quality",
+    "size": "Size",
+    "duration": "Duration",
+    "audio": "Audio",
+    "host": "Host",
+    "file": "File"
   }
 }

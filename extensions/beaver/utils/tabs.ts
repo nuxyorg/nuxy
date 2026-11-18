@@ -1,6 +1,14 @@
 /** In-memory tab/media state of the Beaver backend. Nothing here is ever persisted. */
-import type { MediaPacket, MediaRowView, StoredMedia, StoredTab, TabView } from '../types.ts'
+import type {
+  MediaPacket,
+  MediaRowView,
+  PageSubtitle,
+  StoredMedia,
+  StoredTab,
+  TabView,
+} from '../types.ts'
 import { MAX_MEDIA_PER_TAB } from './packet.ts'
+import { previewTypeOf } from './preview.ts'
 
 /** A tab without a packet for this long is dropped with its media and cookies. */
 export const TAB_TTL_MS = 30 * 60_000
@@ -91,6 +99,15 @@ export class TabStore {
     }
   }
 
+  /** The tab's subtitle files (not stream playlists), named by their group label or file. */
+  pageSubtitles(tabId: number): PageSubtitle[] {
+    const tab = this.tabs.get(tabId)
+    if (!tab) return []
+    return [...tab.media.values()]
+      .filter((m) => m.kind === 'subtitle' && isDirect(m))
+      .map((m) => ({ mediaId: m.id, name: m.group?.label || fileOf(m.url) || m.id }))
+  }
+
   closeTab(tabId: number): void {
     this.tabs.delete(tabId)
   }
@@ -137,20 +154,23 @@ export class TabStore {
   private rows(tab: StoredTab): MediaRowView[] {
     const all = [...tab.media.values()]
     const variants = new Map<string, number>()
+    const subtitles = new Map<string, number>()
     const folded = new Set<string>()
     for (const m of all) {
       const g = m.group
-      if (!g || (g.role !== 'variant' && g.role !== 'audio')) continue
+      if (!g || g.role === 'master') continue
       if (!g.masterId || !tab.media.has(g.masterId)) continue
       folded.add(m.id)
       if (g.role === 'variant') variants.set(g.masterId, (variants.get(g.masterId) ?? 0) + 1)
+      if (g.role === 'subtitle') subtitles.set(g.masterId, (subtitles.get(g.masterId) ?? 0) + 1)
     }
     return all
       .filter((m) => !folded.has(m.id))
       .map((m) => ({
         id: m.id,
         kind: m.kind,
-        title: m.title || tab.title || fileOf(m.url),
+        // The page title is already the tab's name; repeating it on every row says nothing.
+        title: m.title && m.title !== tab.title ? m.title : '',
         host: hostOf(m.url),
         file: fileOf(m.url),
         quality: quality(m),
@@ -160,8 +180,10 @@ export class TabStore {
         direct: isDirect(m),
         started: m.started,
         variants: variants.get(m.id) ?? 0,
+        subtitles: subtitles.get(m.id) ?? 0,
         audioTracks: m.audioOptions.map((o) => o.label),
         hasSeparateAudio: m.audioUrl !== null,
+        preview: previewTypeOf(m),
       }))
   }
 }

@@ -8,8 +8,43 @@ import {
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { BeaverController } from './controller.ts'
-import type { FormatView, MediaRowView, TabView } from './types.ts'
-import { formatBytes, formatSeconds, minutesAgo } from './utils/view.ts'
+import type { FormatView, MediaRowView, PreviewResult, SubtitleView, TabView } from './types.ts'
+import { formatBytes, formatSeconds, minutesAgo, rowLabel } from './utils/view.ts'
+
+const STYLES = html`<style>
+  nuxy-tool-beaver .beaver-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-3);
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--surface-overlay);
+    flex-shrink: 0;
+  }
+  nuxy-tool-beaver .beaver-preview__image {
+    max-width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+  }
+  nuxy-tool-beaver .beaver-preview__text {
+    width: 100%;
+    max-height: 320px;
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-mono);
+    font-size: var(--font-xs);
+    color: var(--text-secondary);
+  }
+  nuxy-tool-beaver .beaver-preview__note {
+    color: var(--text-muted);
+    font-size: var(--font-xs);
+  }
+</style>`
 
 @customElement('nuxy-tool-beaver')
 export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement {
@@ -88,10 +123,13 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
     }
 
     return html`
-      ${repair}${error}
-      <nuxy-two-panel min-scale="1/4" default-position="1/3">
+      ${STYLES}${repair}${error}
+      <nuxy-two-panel min-scale="1/5" default-position="1/4">
         <div slot="left">${this.renderTabs(tabs)}</div>
-        <div slot="right">${this.renderRight()}</div>
+        <nuxy-two-panel slot="right" min-scale="1/4" default-position="1/2">
+          <div slot="left">${this.renderMiddle()}</div>
+          <div slot="right">${this.renderDetails()}</div>
+        </nuxy-two-panel>
       </nuxy-two-panel>
     `
   }
@@ -129,11 +167,11 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
     `
   }
 
-  private renderRight(): TemplateResult {
+  private renderMiddle(): TemplateResult {
     const c = this.controller!
     const t = c.t.t
     const s = c.state
-    if (s.formats) return this.renderFormats(s.formats.title, s.formats.list)
+    if (s.formats) return this.renderFormats(s.formats.title, s.formats.list, s.formats.subtitles)
     const tab = c.selectedTab
     if (!tab) return html`<nuxy-empty-state message=${t('empty.selectTab')}></nuxy-empty-state>`
     const focused = s.focus === 'media'
@@ -147,6 +185,77 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
         ${tab.rows.map((row, i) => this.renderRow(tab, row, i === selected, focused))}
       </nuxy-list>
     `
+  }
+
+  /** Third panel: preview and details of the selected row. */
+  private renderDetails(): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    const tab = c.selectedTab
+    const row = c.selectedRow
+    if (!tab || !row)
+      return html`<nuxy-empty-state message=${t('preview.none')}></nuxy-empty-state>`
+    // In the format list, a subtitle under the cursor shows its own text.
+    const sub = c.selectedSubtitle
+    if (sub) {
+      return html`
+        <nuxy-section-header
+          label=${sub.name}
+          description=${[sub.lang, sub.ext].filter(Boolean).join(' · ')}
+        ></nuxy-section-header>
+        ${this.renderPreviewResult(c.subtitlePreviewOf(sub.key))}
+      `
+    }
+    const ref = { tabId: tab.id, mediaId: row.id }
+    const track = c.audioTrackLabel(ref, row)
+    const rows = [
+      { label: t('details.kind'), value: t(`kind.${row.kind}`) },
+      { label: t('details.quality'), value: row.quality },
+      { label: t('details.size'), value: formatBytes(row.size) },
+      { label: t('details.duration'), value: formatSeconds(row.duration) },
+      { label: t('details.audio'), value: track },
+      { label: t('details.host'), value: row.host },
+      { label: t('details.file'), value: row.file },
+    ].filter((r): r is { label: string; value: string } => !!r.value)
+    return html`
+      <nuxy-section-header label=${rowLabel(row, t(`kind.${row.kind}`))}></nuxy-section-header>
+      ${this.renderPreview(tab, row)}
+      <nuxy-properties-panel
+        title=${t('details.title')}
+        rows=${JSON.stringify(rows)}
+      ></nuxy-properties-panel>
+    `
+  }
+
+  /** Image, text or cover thumbnail of the selected row (fetched by the backend). */
+  private renderPreview(tab: TabView, row: MediaRowView): TemplateResult {
+    const c = this.controller!
+    return this.renderPreviewResult(
+      row.preview ? c.previewOf({ tabId: tab.id, mediaId: row.id }) : null
+    )
+  }
+
+  private renderPreviewResult(res: PreviewResult | null | 'loading' | undefined): TemplateResult {
+    const t = this.controller!.t.t
+    if (res === undefined || res === 'loading' || res === null) {
+      return html`<div class="beaver-preview">
+        <span class="beaver-preview__note"
+          >${res === 'loading' ? t('preview.loading') : t('preview.none')}</span
+        >
+      </div>`
+    }
+    if (res.type === 'text') {
+      return html`<div class="beaver-preview">
+        <pre class="beaver-preview__text">${res.data}</pre>
+        ${res.truncated
+          ? html`<span class="beaver-preview__note">${t('preview.truncated')}</span>`
+          : nothing}
+      </div>`
+    }
+    // Image or cover thumbnail.
+    return html`<div class="beaver-preview">
+      <img class="beaver-preview__image" src=${res.data} alt="" />
+    </div>`
   }
 
   private renderRow(
@@ -166,6 +275,7 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
       row.host,
       row.quality,
       row.variants ? t('row.variants', { count: row.variants + 1 }, row.variants + 1) : null,
+      row.subtitles ? t('row.subtitles', { count: row.subtitles }, row.subtitles) : null,
       formatBytes(row.size),
       formatSeconds(row.duration),
       track ? t('row.audio', { track }) : null,
@@ -176,7 +286,7 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
       <nuxy-list-item ?active=${selected && focused}>
         <nuxy-list-item-body>
           <nuxy-list-item-text ?active=${selected} variant=${started ? 'success' : 'default'}
-            >${row.title || row.file}</nuxy-list-item-text
+            >${rowLabel(row, t(`kind.${row.kind}`))}</nuxy-list-item-text
           >
           <nuxy-list-item-meta>${meta}</nuxy-list-item-meta>
         </nuxy-list-item-body>
@@ -188,21 +298,39 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
     `
   }
 
-  private renderFormats(title: string, list: FormatView[]): TemplateResult {
+  private renderFormats(
+    title: string,
+    list: FormatView[],
+    subtitles: SubtitleView[]
+  ): TemplateResult {
     const c = this.controller!
     const t = c.t.t
-    if (list.length === 0) {
+    const index = c.state.formatIndex
+    const subIndex = index - list.length
+    if (list.length === 0 && subtitles.length === 0) {
       return html`<nuxy-empty-state message=${t('formats.none')}></nuxy-empty-state>`
     }
     return html`
-      <nuxy-section-header label=${title} description=${t('formats.title')}></nuxy-section-header>
-      <nuxy-list active-index=${c.state.formatIndex}>
-        ${list.map(
-          (f, i) => html`
+      <nuxy-section-header
+        label=${title}
+        description=${`${t('formats.title')} · ${t('formats.hint')}`}
+      ></nuxy-section-header>
+      <nuxy-list active-index=${subIndex < 0 ? index : -1}>
+        ${list.map((f, i) => {
+          const marks = c.state.marks
+          const marked =
+            marks.video === f.formatId
+              ? t('formats.markedVideo')
+              : marks.audio.includes(f.formatId)
+                ? t('formats.markedAudio')
+                : null
+          return html`
             <nuxy-list-item ?active=${i === c.state.formatIndex}>
               <nuxy-list-item-body>
-                <nuxy-list-item-text ?active=${i === c.state.formatIndex}
-                  >${f.resolution} · ${f.ext}</nuxy-list-item-text
+                <nuxy-list-item-text
+                  ?active=${i === c.state.formatIndex}
+                  variant=${marked ? 'success' : 'default'}
+                  >${f.best ? f.resolution : `${f.resolution} · ${f.ext}`}</nuxy-list-item-text
                 >
                 <nuxy-list-item-meta
                   >${[f.note, formatBytes(f.filesize), f.formatId]
@@ -210,9 +338,45 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
                     .join(' · ')}</nuxy-list-item-meta
                 >
               </nuxy-list-item-body>
+              ${marked ? html`<nuxy-tag variant="green">${marked}</nuxy-tag>` : nothing}
             </nuxy-list-item>
           `
-        )}
+        })}
+      </nuxy-list>
+      ${subtitles.length ? this.renderSubtitles(subtitles, subIndex) : nothing}
+    `
+  }
+
+  /** Subtitles after the formats; Space marks them for embedding. */
+  private renderSubtitles(subtitles: SubtitleView[], active: number): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    return html`
+      <nuxy-section-header label=${t('formats.subtitles')}></nuxy-section-header>
+      <nuxy-list active-index=${active}>
+        ${subtitles.map((sub, i) => {
+          const marked = c.state.marks.subtitles.includes(sub.key)
+          return html`
+            <nuxy-list-item ?active=${i === active}>
+              <nuxy-list-item-body>
+                <nuxy-list-item-text
+                  ?active=${i === active}
+                  variant=${marked ? 'success' : 'default'}
+                  >${sub.name}</nuxy-list-item-text
+                >
+                <nuxy-list-item-meta
+                  >${[sub.lang, sub.ext].filter(Boolean).join(' · ')}</nuxy-list-item-meta
+                >
+              </nuxy-list-item-body>
+              ${sub.source === 'page'
+                ? html`<nuxy-tag>${t('formats.fromPage')}</nuxy-tag>`
+                : nothing}
+              ${marked
+                ? html`<nuxy-tag variant="green">${t('formats.markedSubtitle')}</nuxy-tag>`
+                : nothing}
+            </nuxy-list-item>
+          `
+        })}
       </nuxy-list>
     `
   }

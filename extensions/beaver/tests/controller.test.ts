@@ -1,3 +1,4 @@
+// cspell:words WEBVTT
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const hoisted = vi.hoisted(async () => {
@@ -9,6 +10,7 @@ const hoisted = vi.hoisted(async () => {
       refreshShellActions: vi.fn(),
       controlOmniBar: vi.fn(),
       setSearchPlaceholder: vi.fn(),
+      openTool: vi.fn(),
     },
     events: { on: vi.fn(() => () => {}) },
   })
@@ -44,6 +46,8 @@ function row(id: string, overrides: Partial<MediaRowView> = {}): MediaRowView {
     variants: 0,
     audioTracks: [],
     hasSeparateAudio: false,
+    preview: null,
+    subtitles: 0,
     ...overrides,
   }
 }
@@ -85,7 +89,7 @@ describe('BeaverController', () => {
         browser: 'chrome',
         lastSeen: 0,
         rows: [
-          row('a', { audioTracks: ['English', 'Turkish'] }),
+          row('a', { audioTracks: ['English', 'Turkish'], preview: 'thumbnail' }),
           row('b', { kind: 'video', direct: true, file: 'clip.mp4' }),
         ],
       },
@@ -124,6 +128,15 @@ describe('BeaverController', () => {
                   acodec: 'mp4a',
                 },
                 {
+                  formatId: 'vo',
+                  ext: 'mp4',
+                  resolution: '3840x2160',
+                  filesize: null,
+                  note: '',
+                  vcodec: 'vp9',
+                  acodec: 'none',
+                },
+                {
                   formatId: 'hd',
                   ext: 'mp4',
                   resolution: '1920x1080',
@@ -132,11 +145,35 @@ describe('BeaverController', () => {
                   vcodec: 'avc1',
                   acodec: 'mp4a',
                 },
+                {
+                  formatId: 'aud2',
+                  ext: 'm4a',
+                  resolution: 'audio only',
+                  filesize: null,
+                  note: 'Turkish',
+                  vcodec: 'none',
+                  acodec: 'none',
+                },
+              ],
+              subtitles: [
+                { key: 'ytdlp:tr', lang: 'tr', name: 'Turkish', ext: 'vtt', source: 'ytdlp' },
+                { key: 'ytdlp:en', lang: 'en', name: 'English', ext: 'vtt', source: 'ytdlp' },
+                { key: 'page:s1', lang: '', name: 'sub.srt', ext: 'srt', source: 'page' },
               ],
             },
           }
         case 'download':
           return { success: true, data: { jobId: 'j1' } }
+        case 'subtitlePreview':
+          return {
+            success: true,
+            data: { type: 'text', data: `WEBVTT ${payload.key}`, truncated: false },
+          }
+        case 'preview':
+          return {
+            success: true,
+            data: { type: 'thumbnail', data: 'data:image/png;base64,AA==', truncated: false },
+          }
         case 'pairing':
           return { success: true, data: { keyId: 'abcd1234', paired: true, code: 'beaver1:CODE' } }
         case 'mediaUrl':
@@ -192,20 +229,140 @@ describe('BeaverController', () => {
     expect(() => press(c, 'ArrowLeft')).toThrow()
   })
 
-  it('Enter on a stream loads formats, Enter again downloads the chosen format', async () => {
+  it('Enter on a stream loads formats; the first entry is best video+audio', async () => {
     press(c, 'Enter')
     await settle()
     expect(calls.at(-1)).toEqual({ channel: 'formats', payload: { tabId: 1, mediaId: 'a' } })
-    expect(c.state.formats?.list.map((f) => f.formatId)).toEqual(['hd', 'aud'])
+    expect(c.state.formats?.list.map((f) => f.formatId)).toEqual(['', 'hd', 'vo', 'aud', 'aud2'])
+    expect(c.state.formats?.subtitles.map((x) => x.key)).toEqual([
+      'ytdlp:tr',
+      'ytdlp:en',
+      'page:s1',
+    ])
+    expect(c.state.formats?.list[0].best).toBe(true)
     press(c, 'Enter')
     await settle()
     expect(calls.find((x) => x.channel === 'download')?.payload).toEqual({
       tabId: 1,
       mediaId: 'a',
-      formatId: 'hd',
       audioTrack: 0,
     })
     expect(c.state.formats).toBeNull()
+  })
+
+  it('Enter on a listed format downloads that format', async () => {
+    press(c, 'Enter')
+    await settle()
+    press(c, 'ArrowDown')
+    press(c, 'Enter')
+    await settle()
+    expect(calls.find((x) => x.channel === 'download')?.payload).toMatchObject({ formatId: 'hd' })
+  })
+
+  it('Space marks a video, several audios and subtitles; Enter downloads them in one file', async () => {
+    press(c, 'Enter')
+    await settle()
+    expect(
+      all(c)
+        .find((a) => a.key === ' ')
+        ?.activeOn?.()
+    ).toBe(false) // not on "best"
+    press(c, 'ArrowDown')
+    press(c, 'ArrowDown')
+    press(c, ' ') // vo
+    press(c, 'ArrowDown')
+    press(c, ' ') // aud
+    press(c, 'ArrowDown')
+    press(c, ' ') // aud2
+    press(c, 'ArrowDown')
+    expect(c.selectedSubtitle?.lang).toBe('tr') // the cursor moves on into the subtitles
+    press(c, ' ') // tr
+    press(c, 'ArrowDown')
+    press(c, ' ') // en
+    press(c, 'ArrowDown')
+    press(c, ' ') // page subtitle
+    press(c, 'ArrowDown') // stays on the last entry
+    expect(c.selectedSubtitle?.key).toBe('page:s1')
+    expect(c.state.marks).toEqual({
+      video: 'vo',
+      audio: ['aud', 'aud2'],
+      subtitles: ['ytdlp:tr', 'ytdlp:en', 'page:s1'],
+    })
+    press(c, 'ArrowUp')
+    press(c, 'Enter') // Enter downloads the marks wherever the cursor is
+    await settle()
+    expect(calls.find((x) => x.channel === 'download')?.payload).toMatchObject({
+      formatId: 'vo+aud+aud2',
+      subtitleLangs: ['tr', 'en'],
+      pageSubtitles: ['s1'],
+      // Names for Download Manager's part rows.
+      partLabels: {
+        vo: '3840x2160',
+        aud: 'audio only',
+        aud2: 'Turkish',
+        tr: 'Turkish',
+        en: 'English',
+      },
+    })
+  })
+
+  it('the subtitle under the cursor in the format list gets a text preview, once', async () => {
+    press(c, 'Enter')
+    await settle()
+    for (let i = 0; i < 5; i++) press(c, 'ArrowDown')
+    await settle()
+    expect(c.selectedSubtitle?.key).toBe('ytdlp:tr')
+    expect(c.subtitlePreviewOf('ytdlp:tr')).toMatchObject({ data: 'WEBVTT ytdlp:tr' })
+    press(c, 'ArrowUp')
+    press(c, 'ArrowDown')
+    await settle()
+    expect(calls.filter((x) => x.channel === 'subtitlePreview')).toEqual([
+      { channel: 'subtitlePreview', payload: { tabId: 1, mediaId: 'a', key: 'ytdlp:tr' } },
+    ])
+  })
+
+  it('subtitles alone go with the best format', async () => {
+    press(c, 'Enter')
+    await settle()
+    for (let i = 0; i < 5; i++) press(c, 'ArrowDown')
+    press(c, ' ') // tr
+    press(c, 'Enter')
+    await settle()
+    const payload = calls.find((x) => x.channel === 'download')?.payload
+    expect(payload).toMatchObject({ subtitleLangs: ['tr'] })
+    expect(payload.pageSubtitles).toBeUndefined()
+    expect(payload.formatId).toBeUndefined()
+  })
+
+  it('Space only marks while the omnibar is empty', async () => {
+    press(c, 'Enter')
+    await settle()
+    press(c, 'ArrowDown')
+    c.setQuery('x y')
+    expect(
+      all(c)
+        .find((a) => a.key === ' ')
+        ?.activeOn?.()
+    ).toBe(false)
+  })
+
+  it('opens Download Manager once a download has started', async () => {
+    press(c, 'ArrowDown')
+    press(c, 'Enter')
+    await settle()
+    expect(window.core!.shell!.openTool).toHaveBeenCalledWith('com.nuxy.download-manager')
+  })
+
+  it('loads the preview of the selected row once', async () => {
+    await settle()
+    expect(calls.filter((x) => x.channel === 'preview')).toEqual([
+      { channel: 'preview', payload: { tabId: 1, mediaId: 'a' } },
+    ])
+    expect(c.previewOf({ tabId: 1, mediaId: 'a' })).toMatchObject({ type: 'thumbnail' })
+    press(c, 'ArrowDown') // row b has no preview
+    press(c, 'ArrowUp')
+    await vi.advanceTimersByTimeAsync(REFRESH_MS)
+    expect(calls.filter((x) => x.channel === 'preview')).toHaveLength(1)
   })
 
   it('Backspace leaves the format list', async () => {

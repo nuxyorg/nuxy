@@ -92,6 +92,19 @@ export interface MediaRowView {
   variants: number
   audioTracks: string[]
   hasSeparateAudio: boolean
+  /** Subtitle renditions folded into this row (yt-dlp lists them in the format list). */
+  subtitles: number
+  /** What the `preview` channel returns for this row (null = nothing to show). */
+  preview: PreviewType | null
+}
+
+export type PreviewType = 'image' | 'text' | 'thumbnail'
+
+/** `preview` answer: images as `data:` URLs, text cut at a size limit. */
+export interface PreviewResult {
+  type: PreviewType
+  data: string
+  truncated: boolean
 }
 
 export interface TabView {
@@ -126,6 +139,26 @@ export interface FormatView {
   acodec?: string
   fps?: number | null
   tbr?: number | null
+  /** Frontend-only "best video + audio" entry (downloads without a format id). */
+  best?: boolean
+}
+
+/**
+ * A subtitle that can be embedded: one yt-dlp found (`getFormats`) or a
+ * subtitle file the page loaded. `key` is `ytdlp:<lang>` or `page:<mediaId>`.
+ */
+export interface SubtitleView {
+  key: string
+  lang: string
+  name: string
+  ext: string
+  source: 'ytdlp' | 'page'
+}
+
+/** A direct subtitle file of a tab (no URL: the backend keeps it). */
+export interface PageSubtitle {
+  mediaId: string
+  name: string
 }
 
 export interface MediaRef {
@@ -138,14 +171,25 @@ export interface DownloadRequest extends MediaRef {
   audioOnly?: boolean
   /** Index into the row's audio tracks; -1 = no separate audio. */
   audioTrack?: number
+  /** Subtitle languages to embed (yt-dlp merges everything into one mkv). */
+  subtitleLangs?: string[]
+  /** Media ids of the tab's subtitle files to mux in. */
+  pageSubtitles?: string[]
+  /** Part names for Download Manager, by format id or subtitle language. */
+  partLabels?: Record<string, string>
 }
 
 export interface IpcChannels extends IpcChannelMap {
   list: { input: void; output: ListResult }
   pairing: { input: { reveal?: boolean } | void; output: PairingResult }
   repair: { input: void; output: PairingResult }
-  formats: { input: MediaRef; output: { title: string; formats: FormatView[] } }
+  formats: {
+    input: MediaRef
+    output: { title: string; formats: FormatView[]; subtitles: SubtitleView[] }
+  }
   download: { input: DownloadRequest; output: { jobId: string } }
   remove: { input: MediaRef; output: ListResult }
   mediaUrl: { input: MediaRef; output: { url: string } }
+  preview: { input: MediaRef; output: PreviewResult | null }
+  subtitlePreview: { input: MediaRef & { key: string }; output: PreviewResult | null }
 }

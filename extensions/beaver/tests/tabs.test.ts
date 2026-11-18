@@ -133,7 +133,7 @@ describe('TabStore', () => {
       expect(tabs[0].host).toBe('other.org')
     })
 
-    it('folds variants and audio renditions into their master row', () => {
+    it('folds variants, audio and subtitle renditions into their master row', () => {
       const s = new TabStore()
       s.applyMedia(
         packet([
@@ -161,8 +161,64 @@ describe('TabStore', () => {
         now
       )
       const rows = s.view()[0].rows
-      expect(rows.map((r) => r.id)).toEqual(['m', 'sub', 'lone'])
+      expect(rows.map((r) => r.id)).toEqual(['m', 'lone'])
       expect(rows[0].variants).toBe(2)
+      expect(rows[0].subtitles).toBe(1)
+    })
+
+    it('drops a row title that only repeats the tab title', () => {
+      const s = new TabStore()
+      s.applyMedia(
+        packet([item('same', { title: 'Watch page' }), item('own', { title: 'Trailer' })]),
+        now
+      )
+      const [same, own] = s.view()[0].rows
+      expect(same.title).toBe('')
+      expect(own.title).toBe('Trailer')
+    })
+
+    it('says which preview a row has: image, text or a cover thumbnail', () => {
+      const s = new TabStore()
+      s.applyMedia(
+        packet([
+          item('img', { kind: 'image', url: 'https://x.org/p.jpg' }),
+          item('sub', { kind: 'subtitle', url: 'https://x.org/en.vtt' }),
+          item('txt', { kind: 'video', url: 'https://x.org/notes.txt', mime: 'text/plain' }),
+          item('cov', { coverUrl: 'https://x.org/poster.jpg' }),
+          item('none'),
+        ]),
+        now
+      )
+      expect(s.view()[0].rows.map((r) => r.preview)).toEqual([
+        'image',
+        'text',
+        'text',
+        'thumbnail',
+        null,
+      ])
+      expect(JSON.stringify(s.view())).not.toContain('poster.jpg')
+    })
+
+    it('pageSubtitles lists the direct subtitle files of a tab, without URLs', () => {
+      const s = new TabStore()
+      s.applyMedia(
+        packet([
+          item('m'),
+          item('srt', { kind: 'subtitle', url: 'https://x.org/sub/tr.srt?sig=SIGNED' }),
+          item('vtt', {
+            kind: 'subtitle',
+            url: 'https://x.org/en.vtt',
+            group: { id: 'g', role: 'subtitle', label: 'English', masterId: 'm', bandwidth: null },
+          }),
+          item('hls', { kind: 'subtitle', url: 'https://x.org/subs.m3u8' }),
+        ]),
+        now
+      )
+      expect(s.pageSubtitles(1)).toEqual([
+        { mediaId: 'srt', name: 'tr.srt' },
+        { mediaId: 'vtt', name: 'English' },
+      ])
+      expect(s.pageSubtitles(99)).toEqual([])
     })
 
     it('marks direct files and lists audio tracks', () => {

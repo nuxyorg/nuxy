@@ -33,6 +33,9 @@
     "variants": {
       "other": "{count} 種類の画質"
     },
+    "subtitles": {
+      "other": "字幕 {count} 件"
+    },
     "audio": "音声: {track}",
     "live": "ライブ",
     "loading": "読み込み中",
@@ -50,14 +53,21 @@
   },
   "formats": {
     "title": "形式を選択",
-    "none": "形式が見つかりません。"
+    "none": "形式が見つかりません。",
+    "best": "最高画質の動画 + 音声",
+    "bestNote": "結合済み（yt-dlp の既定と同じ）",
+    "hint": "Space で動画 1 つと任意の数の音声・字幕を選ぶと 1 つのファイルにまとめます",
+    "markedVideo": "動画 ✓",
+    "markedAudio": "音声 ✓",
+    "subtitles": "字幕",
+    "markedSubtitle": "字幕 ✓",
+    "fromPage": "ページから"
   },
   "audio": {
     "none": "なし",
     "separate": "別トラック"
   },
   "toast": {
-    "started": "ダウンロードを開始しました — ダウンロードマネージャーを確認してください",
     "codeCopied": "ペアリングコードをコピーしました",
     "urlCopied": "メディア URL をコピーしました",
     "repaired": "新しいペアリングコードを作成しました"
@@ -69,6 +79,8 @@
     "formats": "形式",
     "download": "ダウンロード",
     "downloadFormat": "ダウンロード",
+    "downloadMarked": "結合してダウンロード",
+    "mark": "結合用に選択",
     "back": "戻る",
     "audioOnly": "音声のみダウンロード",
     "audioTrack": "音声トラック",
@@ -83,5 +95,20 @@
   "errors": {
     "gone": "このメディアはもう一覧にありません。",
     "downloader": "Video Downloader が応答しませんでした。"
+  },
+  "preview": {
+    "loading": "プレビューを読み込み中…",
+    "none": "プレビューなし",
+    "truncated": "最初の 64 KB のみ表示しています。"
+  },
+  "details": {
+    "title": "詳細",
+    "kind": "種類",
+    "quality": "画質",
+    "size": "サイズ",
+    "duration": "長さ",
+    "audio": "音声",
+    "host": "ホスト",
+    "file": "ファイル"
   }
 }

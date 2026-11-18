@@ -7,15 +7,28 @@ import type {
   MediaRef,
   MediaRowView,
   PairingResult,
+  PreviewResult,
+  SubtitleView,
   TabView,
 } from './types.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
-import { filterTabs, sortFormats } from './utils/view.ts'
+import {
+  filterTabs,
+  mergedFormatId,
+  sortFormats,
+  toggleMark,
+  toggleSubtitle,
+  splitSubtitleMarks,
+  type FormatMarks,
+} from './utils/view.ts'
 
 /** The list refreshes this often while the tool is open (packets arrive in the background). */
 export const REFRESH_MS = 2_000
 
 export type Focus = 'tabs' | 'media'
+
+const DOWNLOAD_MANAGER_ID = 'com.nuxy.download-manager'
+const NO_MARKS: FormatMarks = { video: null, audio: [], subtitles: [] }
 
 export interface BeaverViewState {
   query: string
@@ -27,10 +40,19 @@ export interface BeaverViewState {
   focus: Focus
   tabIndex: number
   rowIndex: number
-  /** Format picker for one media row (after Enter on a stream). */
-  formats: { ref: MediaRef; title: string; list: FormatView[] } | null
+  /**
+   * Format picker for one media row (after Enter on a stream): the formats,
+   * then the subtitles; `formatIndex` runs over both.
+   */
+  formats: { ref: MediaRef; title: string; list: FormatView[]; subtitles: SubtitleView[] } | null
   formatsLoading: MediaRef | null
   formatIndex: number
+  /** Formats and subtitles marked with Space, downloaded into one file. */
+  marks: FormatMarks
+  /** Fetched previews per row key; `null` = none available, absent = not asked yet. */
+  previews: Record<string, PreviewResult | null | 'loading'>
+  /** Format-list subtitle previews per `rowKey#subtitleKey`. */
+  subtitlePreviews: Record<string, PreviewResult | null | 'loading'>
   /** Chosen audio track per row key (`tabId:mediaId`); -1 = none. */
   audioTrack: Record<string, number>
   /** Re-pair asked, waiting for Enter (confirm) or Delete (cancel). */
@@ -61,6 +83,9 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         formats: null,
         formatsLoading: null,
         formatIndex: 0,
+        marks: NO_MARKS,
+        previews: {},
+        subtitlePreviews: {},
         audioTrack: {},
         confirmRepair: false,
         starting: {},
@@ -117,6 +142,19 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     return this.state.formats?.list[this.state.formatIndex] ?? null
   }
 
+  /** The subtitle under the cursor (the entries after the formats). */
+  get selectedSubtitle(): SubtitleView | null {
+    const f = this.state.formats
+    if (!f) return null
+    return f.subtitles[this.state.formatIndex - f.list.length] ?? null
+  }
+
+  /** Anything marked: Enter downloads the marks. */
+  get hasMarks(): boolean {
+    const m = this.state.marks
+    return m.video !== null || m.audio.length > 0 || m.subtitles.length > 0
+  }
+
   /** Audio track index used for a row: the chosen one, else the first (C9). */
   audioTrackOf(ref: MediaRef, row: MediaRowView): number {
     const chosen = this.state.audioTrack[rowKey(ref)]
@@ -128,6 +166,44 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     const i = this.audioTrackOf(ref, row)
     if (i < 0) return row.audioTracks.length ? this.t.t('audio.none') : null
     return row.audioTracks[i] ?? (row.hasSeparateAudio ? this.t.t('audio.separate') : null)
+  }
+
+  previewOf(ref: MediaRef): PreviewResult | null | 'loading' | undefined {
+    return this.state.previews[rowKey(ref)]
+  }
+
+  /** Asks the backend for the selected row's preview, once per row. */
+  private loadPreview(): void {
+    const ref = this.selectedRef
+    const row = this.selectedRow
+    if (!ref || !row?.preview) return
+    const key = rowKey(ref)
+    if (key in this.state.previews) return
+    this.store.setState({ previews: { ...this.state.previews, [key]: 'loading' } })
+    invoke<PreviewResult | null>('preview', ref)
+      .catch(() => null)
+      .then((res) => this.store.setState({ previews: { ...this.state.previews, [key]: res } }))
+  }
+
+  /** Preview of a subtitle of the open format list (by `SubtitleView.key`). */
+  subtitlePreviewOf(key: string): PreviewResult | null | 'loading' | undefined {
+    const f = this.state.formats
+    return f ? this.state.subtitlePreviews[`${rowKey(f.ref)}#${key}`] : undefined
+  }
+
+  /** Asks the backend for the preview of the subtitle under the cursor, once each. */
+  private loadSubtitlePreview(): void {
+    const f = this.state.formats
+    const sub = this.selectedSubtitle
+    if (!f || !sub) return
+    const id = `${rowKey(f.ref)}#${sub.key}`
+    if (id in this.state.subtitlePreviews) return
+    const set = (value: PreviewResult | null | 'loading') =>
+      this.store.setState({ subtitlePreviews: { ...this.state.subtitlePreviews, [id]: value } })
+    set('loading')
+    invoke<PreviewResult | null>('subtitlePreview', { ...f.ref, key: sub.key })
+      .catch(() => null)
+      .then(set)
   }
 
   isStarting(ref: MediaRef): boolean {
@@ -145,6 +221,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
       error: null,
     })
     this.clampSelection()
+    this.loadPreview()
     window.core?.shell?.refreshShellActions()
   }
 
@@ -176,7 +253,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         (t) => t.id === f.ref.tabId && t.rows.some((r) => r.id === f.ref.mediaId)
       )
     ) {
-      this.store.setState({ formats: null, formatIndex: 0 })
+      this.store.setState({ formats: null, formatIndex: 0, marks: NO_MARKS })
     }
   }
 
@@ -184,6 +261,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     if (query === this.state.query) return
     this.store.setState({ query, tabIndex: 0, rowIndex: 0 })
     this.clampSelection()
+    this.loadPreview()
     window.core?.shell?.refreshShellActions()
   }
 
@@ -192,8 +270,9 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
   move(delta: number): void {
     const s = this.state
     if (s.formats) {
-      const max = s.formats.list.length - 1
+      const max = s.formats.list.length + s.formats.subtitles.length - 1
       this.store.setState({ formatIndex: Math.max(0, Math.min(max, s.formatIndex + delta)) })
+      this.loadSubtitlePreview()
     } else if (s.focus === 'tabs') {
       const max = this.visibleTabs.length - 1
       this.store.setState({ tabIndex: Math.max(0, Math.min(max, s.tabIndex + delta)), rowIndex: 0 })
@@ -201,6 +280,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
       const max = (this.selectedTab?.rows.length ?? 0) - 1
       this.store.setState({ rowIndex: Math.max(0, Math.min(max, s.rowIndex + delta)) })
     }
+    this.loadPreview()
     window.core?.shell?.refreshShellActions()
   }
 
@@ -211,7 +291,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
   }
 
   closeFormats(): void {
-    this.store.setState({ formats: null, formatIndex: 0, formatsLoading: null })
+    this.store.setState({ formats: null, formatIndex: 0, formatsLoading: null, marks: NO_MARKS })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -231,12 +311,31 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     this.store.setState({ formatsLoading: ref, formats: null, formatIndex: 0 })
     window.core?.shell?.refreshShellActions()
     try {
-      const res = await invoke<{ title: string; formats: FormatView[] }>('formats', ref)
+      const res = await invoke<{
+        title: string
+        formats: FormatView[]
+        subtitles?: SubtitleView[]
+      }>('formats', ref)
       if (this.state.formatsLoading !== ref) return
+      const sorted = sortFormats(res.formats)
+      const best: FormatView = {
+        formatId: '',
+        ext: 'mp4',
+        resolution: this.t.t('formats.best'),
+        filesize: null,
+        note: this.t.t('formats.bestNote'),
+        best: true,
+      }
       this.store.setState({
         formatsLoading: null,
-        formats: { ref, title: res.title || row.title, list: sortFormats(res.formats) },
+        formats: {
+          ref,
+          title: res.title || row.title || this.selectedTab?.title || row.file,
+          list: sorted.length ? [best, ...sorted] : [],
+          subtitles: res.subtitles ?? [],
+        },
         formatIndex: 0,
+        marks: NO_MARKS,
       })
     } catch (err) {
       if (this.state.formatsLoading === ref) this.store.setState({ formatsLoading: null })
@@ -245,7 +344,16 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     window.core?.shell?.refreshShellActions()
   }
 
-  async download(ref: MediaRef, opts: { formatId?: string; audioOnly?: boolean }): Promise<void> {
+  async download(
+    ref: MediaRef,
+    opts: {
+      formatId?: string
+      audioOnly?: boolean
+      subtitleLangs?: string[]
+      pageSubtitles?: string[]
+      partLabels?: Record<string, string>
+    }
+  ): Promise<void> {
     const row = this.state.tabs
       .find((t) => t.id === ref.tabId)
       ?.rows.find((r) => r.id === ref.mediaId)
@@ -254,8 +362,9 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     this.store.setState({ starting: { ...this.state.starting, [rowKey(ref)]: true } })
     try {
       await invoke<{ jobId: string }>('download', { ...ref, ...opts, audioTrack })
-      window.UI?.toast?.(this.t.t('toast.started'), { type: 'success' })
       if (this.state.formats) this.closeFormats()
+      // Progress lives in Download Manager: go there.
+      window.core?.shell?.openTool?.(DOWNLOAD_MANAGER_ID)
       void this.load()
     } catch (err) {
       const starting = { ...this.state.starting }
@@ -268,8 +377,48 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
   async downloadSelectedFormat(): Promise<void> {
     const f = this.state.formats
     const format = this.selectedFormat
-    if (!f || !format) return
-    await this.download(f.ref, { formatId: format.formatId })
+    if (!f || (!format && !this.selectedSubtitle)) return
+    const marks = this.state.marks
+    // Marked formats win; else the format under the cursor; else (best, or a
+    // subtitle under the cursor) yt-dlp's default.
+    const formatId = mergedFormatId(marks) ?? (format && !format.best ? format.formatId : undefined)
+    const { langs, page } = splitSubtitleMarks(marks.subtitles)
+    await this.download(f.ref, {
+      ...(formatId ? { formatId } : {}),
+      ...(langs.length ? { subtitleLangs: langs } : {}),
+      ...(page.length ? { pageSubtitles: page } : {}),
+      ...(this.hasMarks ? { partLabels: this.partLabels() } : {}),
+    })
+  }
+
+  /** Names of the marked formats and yt-dlp subtitles, for Download Manager's part rows. */
+  private partLabels(): Record<string, string> {
+    const f = this.state.formats
+    const marks = this.state.marks
+    const labels: Record<string, string> = {}
+    if (!f) return labels
+    for (const id of [marks.video, ...marks.audio]) {
+      const format = f.list.find((x) => x.formatId === id)
+      if (id && format) labels[id] = format.note || format.resolution || id
+    }
+    for (const sub of f.subtitles) {
+      if (sub.source === 'ytdlp' && marks.subtitles.includes(sub.key)) labels[sub.lang] = sub.name
+    }
+    return labels
+  }
+
+  /** Space in the format list: mark one video, any audios and subtitles to merge. */
+  toggleSelectedMark(): void {
+    const f = this.state.formats
+    if (!f) return
+    const format = this.selectedFormat
+    const subtitle = this.selectedSubtitle
+    if (subtitle) {
+      this.store.setState({ marks: toggleSubtitle(this.state.marks, subtitle.key) })
+    } else if (format && !format.best) {
+      this.store.setState({ marks: toggleMark(this.state.marks, format, f.list) })
+    } else return
+    window.core?.shell?.refreshShellActions()
   }
 
   async downloadAudioOnly(): Promise<void> {
@@ -416,9 +565,10 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
       {
         id: 'beaver-download-format',
         key: 'Enter',
-        label: t('actions.downloadFormat'),
+        label: this.hasMarks ? t('actions.downloadMarked') : t('actions.downloadFormat'),
         hint: '↵',
-        activeOn: () => picking() && this.selectedFormat !== null,
+        activeOn: () =>
+          picking() && (this.selectedFormat !== null || this.selectedSubtitle !== null),
         handler: () => void this.downloadSelectedFormat(),
       },
       {
@@ -436,6 +586,19 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         hint: '↵',
         activeOn: () => listing() && this.state.focus === 'tabs' && this.selectedTab !== null,
         handler: () => this.setFocus('media'),
+      },
+      {
+        id: 'beaver-mark',
+        key: ' ',
+        label: t('actions.mark'),
+        hint: 'Space',
+        // Space keeps typing into the omnibar while something is typed.
+        activeOn: () =>
+          picking() &&
+          !this.state.query &&
+          (this.selectedSubtitle !== null ||
+            (this.selectedFormat !== null && !this.selectedFormat.best)),
+        handler: () => this.toggleSelectedMark(),
       },
       {
         id: 'beaver-back',

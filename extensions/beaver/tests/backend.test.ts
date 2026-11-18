@@ -1,4 +1,4 @@
-// cspell:words TOPSECRET HEADERSECRET
+// cspell:words TOPSECRET HEADERSECRET WEBVTT
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { type CoreContext, type DeeplinkPayload } from '@nuxyorg/extension-sdk'
 import { createMockCore, type MockIpcHandler } from '@nuxyorg/extension-sdk/testing'
@@ -374,9 +374,182 @@ describe('beaver backend', () => {
       })
     })
 
+    it('a marked video+audio format merges in yt-dlp, without the separate audio', async () => {
+      await handlers.download({ tabId: 412, mediaId: '412:7', formatId: '137+140', audioTrack: 0 })
+      const payload = vi.mocked(core.extensions.invoke).mock.calls.at(-1)![2] as Record<
+        string,
+        unknown
+      >
+      expect(payload).toMatchObject({ formatId: '137+140', audioOnly: false })
+      expect(payload.audioUrl).toBeUndefined()
+    })
+
+    it('subtitles go to yt-dlp to embed, without the separate audio', async () => {
+      await handlers.download({ tabId: 412, mediaId: '412:7', subtitleLangs: ['tr', 'en'] })
+      const payload = vi.mocked(core.extensions.invoke).mock.calls.at(-1)![2] as Record<
+        string,
+        unknown
+      >
+      expect(payload.subtitleLangs).toEqual(['tr', 'en'])
+      expect(payload.audioUrl).toBeUndefined()
+    })
+
+    it('formats lists yt-dlp subtitles, then the subtitle files of the page', async () => {
+      await deeplink(
+        'media',
+        mediaPacket({}, { id: '412:9', kind: 'subtitle', url: 'https://cdn.example.com/tr.srt' })
+      )
+      vi.mocked(core.extensions.invoke).mockResolvedValueOnce({
+        title: 'T',
+        formats: [],
+        subtitles: [
+          { lang: 'tr', name: 'Turkish', ext: 'vtt', url: 'https://subs.example.net/tr.vtt' },
+        ],
+      } as never)
+      const res = (await handlers.formats({ tabId: 412, mediaId: '412:7' })) as {
+        subtitles: unknown[]
+      }
+      expect(JSON.stringify(res)).not.toContain('subs.example.net')
+      expect(res.subtitles).toEqual([
+        { key: 'ytdlp:tr', lang: 'tr', name: 'Turkish', ext: 'vtt', source: 'ytdlp' },
+        { key: 'page:412:9', lang: '', name: 'tr.srt', ext: 'srt', source: 'page' },
+      ])
+      expect(JSON.stringify(res)).not.toContain('cdn.example.com')
+    })
+
+    it('page subtitles go to downloadMedia as URLs, with the part labels', async () => {
+      await deeplink(
+        'media',
+        mediaPacket({}, { id: '412:9', kind: 'subtitle', url: 'https://cdn.example.com/tr.srt' })
+      )
+      await handlers.download({
+        tabId: 412,
+        mediaId: '412:7',
+        pageSubtitles: ['412:9', 'gone'],
+        partLabels: { '140': 'Turkish' },
+      })
+      const payload = vi.mocked(core.extensions.invoke).mock.calls.at(-1)![2] as Record<
+        string,
+        unknown
+      >
+      expect(payload.subtitleUrls).toEqual([
+        { url: 'https://cdn.example.com/tr.srt', name: 'tr.srt' },
+      ])
+      expect(payload.partLabels).toEqual({ '140': 'Turkish' })
+    })
+
     it('remove drops a row', async () => {
       const res = (await handlers.remove({ tabId: 412, mediaId: '412:7' })) as ListResult
       expect(res.tabs[0].rows).toHaveLength(0)
+    })
+  })
+
+  describe('preview', () => {
+    const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    let fetchMock: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+      fetchMock = vi.fn(async (url: string) =>
+        url.endsWith('.vtt') ? new Response('WEBVTT') : new Response(PNG)
+      )
+      vi.stubGlobal('fetch', fetchMock)
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('fetches a cover thumbnail once, with the page context, and caches it', async () => {
+      await deeplink('media', mediaPacket({}, { coverUrl: 'https://img.example.net/c.png' }))
+      const ref = { tabId: 412, mediaId: '412:7' }
+      const first = (await handlers.preview(ref)) as { type: string; data: string }
+      expect(first.type).toBe('thumbnail')
+      expect(first.data).toMatch(/^data:image\/png;base64,/)
+      await handlers.preview(ref)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(url).toBe('https://img.example.net/c.png')
+      // Another host: no cookie, no media headers.
+      expect(JSON.stringify(init.headers)).not.toContain('TOPSECRET')
+      expect(JSON.stringify(init.headers)).not.toContain('HEADERSECRET')
+    })
+
+    it('fetches subtitle text from the media URL', async () => {
+      await deeplink(
+        'media',
+        mediaPacket({}, { kind: 'subtitle', url: 'https://cdn.example.com/en.vtt' })
+      )
+      expect(await handlers.preview({ tabId: 412, mediaId: '412:7' })).toEqual({
+        type: 'text',
+        data: 'WEBVTT',
+        truncated: false,
+      })
+    })
+
+    it('returns null for media without a preview', async () => {
+      await deeplink('media', mediaPacket())
+      expect(await handlers.preview({ tabId: 412, mediaId: '412:7' })).toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('forwards a fetched cover to Download Manager as the thumbnail', async () => {
+      await deeplink('media', mediaPacket({}, { coverUrl: 'https://img.example.net/c.png' }))
+      const ref = { tabId: 412, mediaId: '412:7' }
+      await handlers.preview(ref)
+      await handlers.download(ref)
+      const payload = vi.mocked(core.extensions.invoke).mock.calls.at(-1)![2] as Record<
+        string,
+        unknown
+      >
+      expect(payload.thumbnail).toMatch(/^data:image\/png;base64,/)
+    })
+  })
+
+  describe('subtitlePreview (format list)', () => {
+    let fetchMock: ReturnType<typeof vi.fn>
+    const ref = { tabId: 412, mediaId: '412:7' }
+
+    beforeEach(async () => {
+      fetchMock = vi.fn(async (url: string) => new Response(`WEBVTT\n\n${url}`))
+      vi.stubGlobal('fetch', fetchMock)
+      await deeplink('media', mediaPacket())
+      await deeplink(
+        'media',
+        mediaPacket({}, { id: '412:9', kind: 'subtitle', url: 'https://cdn.example.com/tr.srt' })
+      )
+      vi.mocked(core.extensions.invoke).mockResolvedValueOnce({
+        title: 'T',
+        formats: [],
+        subtitles: [
+          { lang: 'en', name: 'English', ext: 'vtt', url: 'https://cdn.example.com/en.vtt' },
+        ],
+      } as never)
+      await handlers.formats(ref)
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('previews a yt-dlp subtitle by language, with the media context', async () => {
+      const res = (await handlers.subtitlePreview({ ...ref, key: 'ytdlp:en' })) as { data: string }
+      expect(res.data).toBe('WEBVTT\n\nhttps://cdn.example.com/en.vtt')
+      const init = fetchMock.mock.calls[0][1] as RequestInit
+      // Same host as the media: its cookie goes along.
+      expect(JSON.stringify(init.headers)).toContain('TOPSECRET')
+    })
+
+    it('previews a page subtitle file', async () => {
+      const res = (await handlers.subtitlePreview({ ...ref, key: 'page:412:9' })) as {
+        data: string
+      }
+      expect(res.data).toBe('WEBVTT\n\nhttps://cdn.example.com/tr.srt')
+    })
+
+    it('unknown keys give null', async () => {
+      expect(await handlers.subtitlePreview({ ...ref, key: 'ytdlp:zz' })).toBeNull()
+      expect(await handlers.subtitlePreview({ ...ref, key: 'page:nope' })).toBeNull()
+      expect(await handlers.subtitlePreview({ ...ref, key: 'other' })).toBeNull()
     })
   })
 })
