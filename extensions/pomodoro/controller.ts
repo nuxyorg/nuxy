@@ -1,7 +1,7 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { formatDuration, logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import type { Durations, PomodoroState, StateResult } from './types.ts'
+import type { Durations, HistoryEntry, PomodoroState, StateResult } from './types.ts'
 import { progress, remaining } from './utils/timer.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 
@@ -25,6 +25,13 @@ export function formatClock(ms: number): string {
   const s = total % 60
   const pad = (n: number) => String(n).padStart(2, '0')
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+}
+
+/** Local `HH:mm`. */
+function clockTime(at: number): string {
+  const d = new Date(at)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export class PomodoroController extends BaseExtensionController<PomodoroViewState> {
@@ -98,6 +105,31 @@ export class PomodoroController extends BaseExtensionController<PomodoroViewStat
   get focusToday(): string {
     const ms = this.state.timer?.today.focusMs ?? 0
     return ms > 0 ? formatDuration(ms, this.locale) : '0'
+  }
+
+  /** Exact length, `1m 5s` / `25m` / `40s` (locale units). */
+  private elapsed(ms: number): string {
+    const t = this.t.t
+    const total = Math.round(ms / 1000)
+    const m = Math.floor(total / 60)
+    const s = total % 60
+    if (m === 0) return t('history.seconds', { s })
+    return s === 0 ? t('history.minutes', { m }) : t('history.minutesSeconds', { m, s })
+  }
+
+  /** `state.history` as properties-panel rows, newest first. */
+  get historyRows(): Array<{ label: string; value: string }> {
+    const t = this.t.t
+    const history: HistoryEntry[] = this.state.timer?.history ?? []
+    return history.map((h) => {
+      const parts = [this.elapsed(h.ms)]
+      if (h.skipped) parts.push(t('history.skipped'))
+      if (h.task) parts.push(h.task)
+      return {
+        label: `${clockTime(h.endedAt)} · ${t(`phase.${h.phase}`)}`,
+        value: parts.join(' · '),
+      }
+    })
   }
 
   /** Something to reset: a session in progress, a break, or a partial round. */

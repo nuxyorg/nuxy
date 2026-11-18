@@ -86,7 +86,7 @@ export class NuxyToolPomodoroElement extends LitElement implements NuxyToolEleme
             >`
     return html`
       <div
-        style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);height:100%;padding:var(--space-4)"
+        style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);height:100%;padding:var(--space-4)"
       >
         <nuxy-text size="sm" variant="muted">${t(`phase.${s.phase}`)}</nuxy-text>
         <nuxy-circular-progress
@@ -126,6 +126,7 @@ export class NuxyToolPomodoroElement extends LitElement implements NuxyToolEleme
         value: t('detail.lengthsValue', { work: d.work, short: d.shortBreak, long: d.longBreak }),
       })
     }
+    const history = c.historyRows
     return html`
       <nuxy-card-body>
         <nuxy-properties-panel
@@ -136,6 +137,14 @@ export class NuxyToolPomodoroElement extends LitElement implements NuxyToolEleme
       ${s.status === 'idle' && !preview
         ? html`<nuxy-card-body>
             <nuxy-text size="sm" variant="muted">${t('detail.hint')}</nuxy-text>
+          </nuxy-card-body>`
+        : nothing}
+      ${history.length
+        ? html`<nuxy-card-body>
+            <nuxy-properties-panel
+              title=${t('history.title')}
+              rows=${JSON.stringify(history)}
+            ></nuxy-properties-panel>
           </nuxy-card-body>`
         : nothing}
     `

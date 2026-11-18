@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   DEFAULT_DURATIONS,
+  HISTORY_LIMIT,
   complete,
   dayKey,
   initialState,
@@ -124,5 +125,58 @@ describe('pomodoro timer', () => {
     expect(rollDay(s, NOW).today.completed).toBe(1)
     expect(rollDay(s, tomorrow).today).toEqual({ date: '2026-11-16', completed: 0, focusMs: 0 })
     expect(dayKey(tomorrow)).toBe('2026-11-16')
+  })
+
+  it('starts with an empty history', () => {
+    expect(initialState(d, NOW).history).toEqual([])
+  })
+
+  it('records each ended session newest first with its real length', () => {
+    let s = start(initialState(d, NOW), NOW, { task: 'write' })
+    s = complete(s, d, NOW + 25 * MIN, false).state
+    expect(s.history).toEqual([
+      { phase: 'work', task: 'write', ms: 25 * MIN, endedAt: NOW + 25 * MIN, skipped: false },
+    ])
+    const t = NOW + 30 * MIN
+    s = skip(start(s, t), d, t + 90_000).state
+    expect(s.history[0]).toEqual({
+      phase: 'shortBreak',
+      task: 'write',
+      ms: 90_000,
+      endedAt: t + 90_000,
+      skipped: true,
+    })
+    expect(s.history).toHaveLength(2)
+  })
+
+  it('counts paused time out of the recorded length', () => {
+    let s = start(initialState(d, NOW), NOW)
+    s = pause(s, NOW + 5 * MIN)
+    s = resume(s, NOW + 20 * MIN)
+    const end = skip(s, d, NOW + 22 * MIN)
+    expect(end.state.history[0].ms).toBe(7 * MIN)
+  })
+
+  it('does not record a session skipped before it ran', () => {
+    const s = skip(initialState(d, NOW), d, NOW).state
+    expect(s.history).toEqual([])
+  })
+
+  it('reset records a session that had run', () => {
+    const s = reset(start(initialState(d, NOW), NOW), d, NOW + 2 * MIN)
+    expect(s.history).toEqual([
+      { phase: 'work', task: '', ms: 2 * MIN, endedAt: NOW + 2 * MIN, skipped: true },
+    ])
+    expect(reset(initialState(d, NOW), d, NOW).history).toEqual([])
+  })
+
+  it('keeps only the latest entries', () => {
+    let s = initialState(d, NOW)
+    for (let i = 0; i < HISTORY_LIMIT + 5; i++) {
+      const t = NOW + i * MIN
+      s = skip(start(s, t), d, t + 1000).state
+    }
+    expect(s.history).toHaveLength(HISTORY_LIMIT)
+    expect(s.history[0].endedAt).toBe(NOW + (HISTORY_LIMIT + 4) * MIN + 1000)
   })
 })

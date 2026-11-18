@@ -135,4 +135,24 @@ describe('PomodoroController', () => {
     await vi.advanceTimersByTimeAsync(RELOAD_MS)
     expect(calls.filter((x) => x.channel === 'state').length).toBeGreaterThan(before)
   })
+
+  it('formats history rows newest first with exact lengths', async () => {
+    const at = new Date(2026, 10, 15, 9, 5).getTime()
+    server = {
+      ...server,
+      history: [
+        { phase: 'shortBreak', task: '', ms: 65_000, endedAt: at, skipped: true },
+        { phase: 'work', task: 'write', ms: 25 * MIN, endedAt: at - MIN, skipped: false },
+      ],
+    }
+    await c.load()
+    expect(c.historyRows).toEqual([
+      { label: '09:05 · Short break', value: '1m 5s · skipped' },
+      { label: '09:04 · Focus', value: '25m · write' },
+    ])
+  })
+
+  it('has no history rows for a fresh timer', () => {
+    expect(c.historyRows).toEqual([])
+  })
 })

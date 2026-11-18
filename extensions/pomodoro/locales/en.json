@@ -38,6 +38,13 @@
     "lengthsValue": "{work} / {short} / {long} min",
     "hint": "Type a task in the search bar to label the next session. Lengths are in Settings."
   },
+  "history": {
+    "title": "History",
+    "seconds": "{s}s",
+    "minutes": "{m}m",
+    "minutesSeconds": "{m}m {s}s",
+    "skipped": "skipped"
+  },
   "actions": {
     "start": "Start focus",
     "startBreak": "Start break",

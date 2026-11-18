@@ -1,6 +1,17 @@
-import type { DayStats, Durations, Phase, PomodoroState, SessionEnd } from '../types.ts'
+import type {
+  DayStats,
+  Durations,
+  HistoryEntry,
+  Phase,
+  PomodoroState,
+  SessionEnd,
+} from '../types.ts'
 
 const MIN = 60_000
+/** Ended sessions kept in `state.history`. */
+export const HISTORY_LIMIT = 50
+/** Sessions shorter than this (e.g. skipped before starting) are not recorded. */
+const MIN_RECORDED_MS = 1000
 
 export const DEFAULT_DURATIONS: Durations = {
   work: 25,
@@ -35,7 +46,17 @@ export function initialState(d: Durations, now: number): PomodoroState {
     completed: 0,
     task: '',
     today: emptyDay(now),
+    history: [],
   }
+}
+
+/** Prepends the session `s` as it stands at `now`, if it actually ran. */
+function record(s: PomodoroState, now: number, skipped: boolean): HistoryEntry[] {
+  const history = s.history ?? []
+  const ms = s.durationMs - remaining(s, now)
+  if (ms < MIN_RECORDED_MS) return history
+  const entry: HistoryEntry = { phase: s.phase, task: s.task, ms, endedAt: now, skipped }
+  return [entry, ...history].slice(0, HISTORY_LIMIT)
 }
 
 /** Starts the day's totals over once the local date changes. */
@@ -119,6 +140,7 @@ function advance(
     durationMs: ms,
     completed,
     today,
+    history: record(s, now, !counted),
   }
   return {
     finished,
@@ -143,5 +165,10 @@ export function skip(s: PomodoroState, d: Durations, now: number): SessionEnd {
 /** Back to an idle focus session; the task and today's totals stay. */
 export function reset(s: PomodoroState, d: Durations, now: number): PomodoroState {
   const base = rollDay(s, now)
-  return { ...initialState(d, now), task: base.task, today: base.today }
+  return {
+    ...initialState(d, now),
+    task: base.task,
+    today: base.today,
+    history: record(s, now, true),
+  }
 }

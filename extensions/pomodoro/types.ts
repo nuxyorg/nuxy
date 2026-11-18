@@ -16,6 +16,17 @@ export interface DayStats {
   focusMs: number
 }
 
+/** One ended session (`state.history`, newest first). */
+export interface HistoryEntry {
+  phase: Phase
+  task: string
+  /** Time actually run, pauses excluded. */
+  ms: number
+  endedAt: number
+  /** Skipped or reset before the end. */
+  skipped: boolean
+}
+
 /** The whole timer (`state.json`). Times are epoch ms. */
 export interface PomodoroState {
   phase: Phase
@@ -30,6 +41,8 @@ export interface PomodoroState {
   completed: number
   task: string
   today: DayStats
+  /** Recently ended sessions, newest first (capped). */
+  history: HistoryEntry[]
 }
 
 export interface SessionEnd {

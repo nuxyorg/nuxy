@@ -38,6 +38,13 @@
     "lengthsValue": "{work} / {short} / {long} dk",
     "hint": "Sonraki oturumu etiketlemek için arama çubuğuna bir görev yaz. Süreler Ayarlar'da."
   },
+  "history": {
+    "title": "Geçmiş",
+    "seconds": "{s} sn",
+    "minutes": "{m} dk",
+    "minutesSeconds": "{m} dk {s} sn",
+    "skipped": "atlandı"
+  },
   "actions": {
     "start": "Odaklanmaya başla",
     "startBreak": "Molaya başla",

@@ -35,6 +35,13 @@
     "lengthsValue": "{work} / {short} / {long} 分",
     "hint": "検索バーにタスクを入力すると次のセッションに名前を付けられます。長さは設定で変更できます。"
   },
+  "history": {
+    "title": "履歴",
+    "seconds": "{s}秒",
+    "minutes": "{m}分",
+    "minutesSeconds": "{m}分{s}秒",
+    "skipped": "スキップ"
+  },
   "actions": {
     "start": "集中を開始",
     "startBreak": "休憩を開始",

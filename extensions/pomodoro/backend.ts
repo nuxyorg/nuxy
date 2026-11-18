@@ -221,7 +221,9 @@ export function register(core: CoreContext): void {
     const d = await durations()
     try {
       const data = await core.storage.read<PomodoroState>(STORAGE_FILE)
-      state = isState(data) ? rollDay(data, Date.now()) : initialState(d, Date.now())
+      state = isState(data)
+        ? rollDay({ ...data, history: Array.isArray(data.history) ? data.history : [] }, Date.now())
+        : initialState(d, Date.now())
     } catch (err) {
       core.logger.error('pomodoro: failed to load', err)
       state = initialState(d, Date.now())
