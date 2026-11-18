@@ -42,7 +42,7 @@ export class NuxyProgressBarElement extends LitElement {
       display: flex;
       justify-content: space-between;
       font-size: var(--font-xs);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-progress__track {
