@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "name": "Agent Usage"
+  },
+  "search": {
+    "placeholder": "AI agent usage"
+  },
+  "loading": "Reading usage…",
+  "plan": "Plan",
+  "actions": {
+    "navigate": "Navigate",
+    "refresh": "Refresh"
+  },
+  "window": {
+    "session": "5-hour session",
+    "weekly": "Weekly",
+    "weeklyModel": "Weekly · {model}",
+    "monthly": "30 days",
+    "other": "{hours}-hour window",
+    "resetsIn": "resets in {time}"
+  },
+  "status": {
+    "live": "Limits are live",
+    "snapshot": "Limits as of {time} ago, from the last session",
+    "noLimits": "This agent has no plan limits",
+    "noSnapshot": "No limits recorded yet"
+  },
+  "today": {
+    "title": "Today",
+    "tokens": "{count} tokens today",
+    "none": "No usage today",
+    "input": "Input",
+    "output": "Output",
+    "cacheRead": "Cache read",
+    "cacheWrite": "Cache write",
+    "cost": "Cost"
+  },
+  "error": {
+    "notLoggedIn": "Not signed in",
+    "tokenExpired": "Sign-in expired — run the agent once to renew it",
+    "requestFailed": "Could not reach the usage service",
+    "unreadable": "Could not read the usage data (is sqlite3 installed?)",
+    "load": "Could not read agent usage"
+  },
+  "empty": {
+    "title": "No agents found",
+    "message": "Claude Code, Codex and OpenCode were not found in your home folder."
+  }
+}

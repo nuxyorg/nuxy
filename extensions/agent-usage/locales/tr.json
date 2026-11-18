@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "name": "Ajan Kullanımı"
+  },
+  "search": {
+    "placeholder": "Yapay zekâ ajanı kullanımı"
+  },
+  "loading": "Kullanım okunuyor…",
+  "plan": "Plan",
+  "actions": {
+    "navigate": "Gezin",
+    "refresh": "Yenile"
+  },
+  "window": {
+    "session": "5 saatlik oturum",
+    "weekly": "Haftalık",
+    "weeklyModel": "Haftalık · {model}",
+    "monthly": "30 gün",
+    "other": "{hours} saatlik pencere",
+    "resetsIn": "{time} sonra sıfırlanır"
+  },
+  "status": {
+    "live": "Limitler canlı",
+    "snapshot": "Limitler {time} önceki son oturumdan",
+    "noLimits": "Bu ajanın plan limiti yok",
+    "noSnapshot": "Henüz kayıtlı limit yok"
+  },
+  "today": {
+    "title": "Bugün",
+    "tokens": "Bugün {count} token",
+    "none": "Bugün kullanım yok",
+    "input": "Girdi",
+    "output": "Çıktı",
+    "cacheRead": "Önbellek okuma",
+    "cacheWrite": "Önbellek yazma",
+    "cost": "Maliyet"
+  },
+  "error": {
+    "notLoggedIn": "Oturum açılmamış",
+    "tokenExpired": "Oturumun süresi dolmuş — yenilemek için ajanı bir kez çalıştır",
+    "requestFailed": "Kullanım servisine ulaşılamadı",
+    "unreadable": "Kullanım verisi okunamadı (sqlite3 kurulu mu?)",
+    "load": "Ajan kullanımı okunamadı"
+  },
+  "empty": {
+    "title": "Ajan bulunamadı",
+    "message": "Ana klasörünüzde Claude Code, Codex veya OpenCode bulunamadı."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "name": "エージェント使用量"
+  },
+  "search": {
+    "placeholder": "AI エージェントの使用量"
+  },
+  "loading": "使用量を読み込み中…",
+  "plan": "プラン",
+  "actions": {
+    "navigate": "移動",
+    "refresh": "更新"
+  },
+  "window": {
+    "session": "5 時間セッション",
+    "weekly": "週間",
+    "weeklyModel": "週間 · {model}",
+    "monthly": "30 日間",
+    "other": "{hours} 時間枠",
+    "resetsIn": "{time} 後にリセット"
+  },
+  "status": {
+    "live": "リアルタイムの制限",
+    "snapshot": "{time} 前の最後のセッション時点の制限",
+    "noLimits": "このエージェントにはプラン制限がありません",
+    "noSnapshot": "記録された制限はまだありません"
+  },
+  "today": {
+    "title": "今日",
+    "tokens": "今日 {count} トークン",
+    "none": "今日の使用はありません",
+    "input": "入力",
+    "output": "出力",
+    "cacheRead": "キャッシュ読み取り",
+    "cacheWrite": "キャッシュ書き込み",
+    "cost": "コスト"
+  },
+  "error": {
+    "notLoggedIn": "サインインしていません",
+    "tokenExpired": "サインインの有効期限切れ — エージェントを一度実行して更新してください",
+    "requestFailed": "使用量サービスに接続できません",
+    "unreadable": "使用量データを読み取れません（sqlite3 はインストールされていますか？）",
+    "load": "エージェントの使用量を読み取れません"
+  },
+  "empty": {
+    "title": "エージェントが見つかりません",
+    "message": "ホームフォルダーに Claude Code、Codex、OpenCode が見つかりませんでした。"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "com.nuxy.agent-usage",
+  "name": "Agent Usage",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "ai",
+  "icon": "gauge",
+  "description": "Plan limits and today's token usage of the AI coding agents on this computer (Claude Code, Codex, OpenCode).",
+  "permissions": ["fs", "network", "shell"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "behavior": {
+    "onComplete": "stay"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-agent-usage"
+  }
+}
