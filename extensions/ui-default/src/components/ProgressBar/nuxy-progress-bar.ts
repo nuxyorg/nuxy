@@ -2,6 +2,32 @@ import { LitElement, html, css, nothing, customElement, property } from '@nuxyor
 import type { TemplateResult } from '@nuxyorg/core'
 import { parseNum } from '../../utils/parse.ts'
 
+interface Segment {
+  value: number
+  /** null = size unknown (indeterminate). */
+  max: number | null
+}
+
+/** `segments` attribute: a JSON array of `{ value, max }`; anything else means no segments. */
+function parseSegments(raw: string | null | undefined): Segment[] | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed) || parsed.length === 0) return null
+    return parsed.map((s: { value?: unknown; max?: unknown }) => ({
+      value: typeof s?.value === 'number' ? s.value : 0,
+      max: typeof s?.max === 'number' && s.max > 0 ? s.max : null,
+    }))
+  } catch {
+    return null
+  }
+}
+
+/** Fill of one segment in percent (0 for an indeterminate one). */
+function segmentPct(s: Segment): number {
+  return s.max === null ? 0 : Math.min(100, Math.max(0, (s.value / s.max) * 100))
+}
+
 @customElement('nuxy-progress-bar')
 export class NuxyProgressBarElement extends LitElement {
   static styles = css`
@@ -44,6 +70,17 @@ export class NuxyProgressBarElement extends LitElement {
       transition: width 0.3s ease;
     }
 
+    .nuxy-progress__segments {
+      display: flex;
+      gap: 2px;
+      width: 100%;
+    }
+
+    .nuxy-progress__segment {
+      flex: 1;
+      min-width: 0;
+    }
+
     .nuxy-progress__fill--indeterminate {
       width: 40% !important;
       animation: nuxy-progress-indeterminate 1.4s ease infinite;
@@ -69,6 +106,13 @@ export class NuxyProgressBarElement extends LitElement {
   declare label: string
   @property({ attribute: 'show-value', type: Boolean })
   declare showValue: boolean
+  /** JSON `[{ value, max }]`: one equal-width section per part, each filled on its own. */
+  @property({ type: String })
+  declare segments: string
+
+  private get parsedSegments(): Segment[] | null {
+    return parseSegments(this.segments ?? this.getAttribute('segments'))
+  }
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -78,6 +122,12 @@ export class NuxyProgressBarElement extends LitElement {
   }
 
   updated(): void {
+    const segments = this.parsedSegments
+    if (segments) {
+      const total = segments.reduce((sum, s) => sum + segmentPct(s), 0) / segments.length
+      this.setAttribute('aria-valuenow', String(Math.round(total)))
+      return
+    }
     const indeterminate = !this.hasAttribute('value') && this.value === undefined
     const max = this.max
     const rawValue = this.value ?? 0
@@ -106,6 +156,29 @@ export class NuxyProgressBarElement extends LitElement {
     ]
       .filter(Boolean)
       .join(' ')
+
+    const segments = this.parsedSegments
+    if (segments) {
+      return html`
+        ${label ? html`<div class="nuxy-progress__header"><span>${label}</span></div>` : nothing}
+        <div class="nuxy-progress__segments">
+          ${segments.map(
+            (s) => html`
+              <div
+                class=${`nuxy-progress__track nuxy-progress__track--${size} nuxy-progress__segment`}
+              >
+                <div
+                  class=${s.max === null
+                    ? 'nuxy-progress__fill nuxy-progress__fill--indeterminate'
+                    : 'nuxy-progress__fill'}
+                  style=${s.max === null ? '' : `width:${segmentPct(s)}%`}
+                ></div>
+              </div>
+            `
+          )}
+        </div>
+      `
+    }
 
     return html`
       ${showHeader
