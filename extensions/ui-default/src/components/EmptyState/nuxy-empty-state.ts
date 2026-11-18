@@ -24,6 +24,7 @@ export class NuxyEmptyStateElement extends LitElement {
     }
 
     .nuxy-empty-state__title {
+      text-wrap: balance;
       font-size: var(--font-lg);
       margin: 0 0 var(--space-3);
       font-weight: 600;
@@ -31,10 +32,12 @@ export class NuxyEmptyStateElement extends LitElement {
     }
 
     .nuxy-empty-state__message {
+      max-width: 60ch;
+      text-wrap: balance;
       font-size: var(--font-md);
       color: var(--empty-state-text, var(--syntax-keyword));
       font-weight: 500;
-      margin: 0 0 var(--space-3);
+      margin: 0 auto var(--space-3);
     }
 
     :host([page]) .nuxy-empty-state__message {
@@ -43,6 +46,7 @@ export class NuxyEmptyStateElement extends LitElement {
     }
 
     .nuxy-empty-state__hint {
+      text-wrap: balance;
       font-size: var(--font-sm);
       color: var(--empty-state-hint, var(--syntax-keyword));
       opacity: var(--empty-state-hint-opacity, 0.6);
