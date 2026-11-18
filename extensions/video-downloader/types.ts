@@ -12,12 +12,22 @@ export interface VideoFormat {
   tbr?: number | null
 }
 
+/** A subtitle yt-dlp can download (`subtitleLangs` of `downloadMedia` takes `lang`). */
+export interface SubtitleTrack {
+  lang: string
+  name: string
+  ext: string
+  /** For the calling backend (e.g. a preview); not meant for a frontend. */
+  url?: string
+}
+
 export interface VideoMetadata {
   title: string
   thumbnail: string | null
   duration: number | null
   uploader: string | null
   formats: VideoFormat[]
+  subtitles: SubtitleTrack[]
 }
 
 export interface VideoMetaPayload {
@@ -49,8 +59,16 @@ export interface DownloadMediaPayload {
   audioUrl?: string
   audioOnly?: boolean
   formatId?: string
+  /** Subtitle languages from `getFormats` to embed; the output becomes mkv. */
+  subtitleLangs?: string[]
+  /** Subtitle files found on the page (not in the stream), muxed in with ffmpeg; output mkv. */
+  subtitleUrls?: Array<{ url: string; lang?: string; name?: string }>
+  /** Part names for Download Manager, by format id or subtitle language (e.g. "Turkish"). */
+  partLabels?: Record<string, string>
   /** Base name (title); sanitized, never overwrites an existing file. */
   fileName?: string
+  /** Shown in Download Manager: an image data URL (≤ ~500 KB) or an http(s) URL. */
+  thumbnail?: string
   referer?: string
   origin?: string
   userAgent?: string
@@ -63,7 +81,14 @@ export interface DownloadMediaPayload {
 /** Public `getFormats` payload: the URL plus optional request context (same rules as `downloadMedia`). */
 export type GetFormatsContextPayload = Omit<
   DownloadMediaPayload,
-  'audioUrl' | 'audioOnly' | 'formatId' | 'fileName'
+  | 'audioUrl'
+  | 'audioOnly'
+  | 'formatId'
+  | 'fileName'
+  | 'thumbnail'
+  | 'subtitleLangs'
+  | 'subtitleUrls'
+  | 'partLabels'
 >
 
 export interface JobIdPayload {

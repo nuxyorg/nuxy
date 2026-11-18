@@ -64,5 +64,10 @@
       "placeholder": "-4 --no-playlist",
       "description": "Additional command-line flags passed to yt-dlp on every download (e.g. -4 to force IPv4). Quote values that contain spaces."
     }
+  },
+  "parts": {
+    "video": "video",
+    "audio": "audio",
+    "subtitle": "subtitle"
   }
 }

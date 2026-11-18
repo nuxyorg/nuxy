@@ -5,6 +5,7 @@ import type {
   GetFormatsPayload,
   JobIdPayload,
   VideoFormat,
+  SubtitleTrack,
   VideoMetadata,
 } from './types.ts'
 import { isHttpUrl, isVideoUrl } from './utils/video-url.ts'
@@ -251,6 +252,7 @@ export function register(core: CoreContext): void {
         title?: string
         thumbnail?: string
         thumbnails?: Array<{ url: string }>
+        subtitles?: Record<string, Array<{ ext?: string; name?: string; url?: string }> | undefined>
         duration?: number
         uploader?: string
         channel?: string
@@ -301,7 +303,21 @@ export function register(core: CoreContext): void {
         })
       )
 
-      return { title, thumbnail, duration, uploader, formats }
+      const subtitles: SubtitleTrack[] = Object.entries(data.subtitles ?? {}).flatMap(
+        ([lang, list]) =>
+          Array.isArray(list) && list.length > 0 && lang !== 'live_chat'
+            ? [
+                {
+                  lang,
+                  name: list[0]?.name || lang,
+                  ext: list[0]?.ext ?? '',
+                  ...(typeof list[0]?.url === 'string' ? { url: list[0].url } : {}),
+                },
+              ]
+            : []
+      )
+
+      return { title, thumbnail, duration, uploader, formats, subtitles }
     },
     { expose: 'public' }
   )

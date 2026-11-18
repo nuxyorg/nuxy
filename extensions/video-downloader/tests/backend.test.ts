@@ -242,6 +242,10 @@ describe('video-downloader backend', () => {
               format_note: 'HD',
             },
           ],
+          subtitles: {
+            tr: [{ ext: 'vtt', url: 'https://x/tr.m3u8', name: 'Turkish' }],
+            en: [{ ext: 'vtt', url: 'https://x/en.m3u8' }],
+          },
         }),
         code: 0,
       })
@@ -249,9 +253,15 @@ describe('video-downloader backend', () => {
       const result = (await handlers.getFormats({ url: 'https://example.com/video' })) as {
         title: string
         formats: unknown[]
+        subtitles: unknown[]
       }
       expect(result.title).toBe('Test Video Title')
       expect(result.formats).toHaveLength(1)
+      // The URL is for the calling backend (e.g. Beaver's preview), never for a frontend.
+      expect(result.subtitles).toEqual([
+        { lang: 'tr', name: 'Turkish', ext: 'vtt', url: 'https://x/tr.m3u8' },
+        { lang: 'en', name: 'en', ext: 'vtt', url: 'https://x/en.m3u8' },
+      ])
     })
 
     it('throws a helpful error when yt-dlp is not installed (ENOENT)', async () => {

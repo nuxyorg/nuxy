@@ -64,5 +64,10 @@
       "placeholder": "-4 --no-playlist",
       "description": "Her indirmede yt-dlp'ye iletilen ek komut satırı bayrakları (ör. IPv4 için -4). Boşluk içeren değerleri tırnak içine alın."
     }
+  },
+  "parts": {
+    "video": "video",
+    "audio": "ses",
+    "subtitle": "altyazı"
   }
 }

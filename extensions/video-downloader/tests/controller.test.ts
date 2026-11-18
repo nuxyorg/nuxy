@@ -35,6 +35,7 @@ import enLocale from '../locales/en.json'
 const enTranslations = flattenTranslations(enLocale)
 
 const sampleMetadata: VideoMetadata = {
+  subtitles: [],
   title: 'Test Video',
   thumbnail: null,
   duration: 120,

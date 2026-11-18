@@ -64,5 +64,10 @@
       "placeholder": "-4 --no-playlist",
       "description": "すべてのダウンロードで yt-dlp に渡す追加のコマンドライン引数（例: IPv4 を強制する -4）。スペースを含む値は引用符で囲んでください。"
     }
+  },
+  "parts": {
+    "video": "動画",
+    "audio": "音声",
+    "subtitle": "字幕"
   }
 }

@@ -1,4 +1,4 @@
-// cspell:words xexec
+// cspell:words xexec muxing matroska Türkçe
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { type CoreContext } from '@nuxyorg/extension-sdk'
 import { createMockCore, type MockIpcHandler } from '@nuxyorg/extension-sdk/testing'
@@ -59,6 +59,7 @@ describe('downloadMedia / getFormats with request context', () => {
         fileExists: vi.fn().mockResolvedValue(true),
         rm: vi.fn().mockResolvedValue(undefined),
         rmdir: vi.fn().mockResolvedValue(undefined),
+        rename: vi.fn().mockResolvedValue(undefined),
       },
       shell: {
         exec: vi.fn().mockImplementation(async (cmd: string, args: string[]) => {
@@ -159,6 +160,15 @@ describe('downloadMedia / getFormats with request context', () => {
       DM,
       'registerExternal',
       expect.objectContaining({ extensionId: EXT_ID, jobId, fileName: 'Clip' })
+    )
+  })
+
+  it('hands the thumbnail to Download Manager', async () => {
+    await handlers.downloadMedia({ ...full, thumbnail: 'data:image/jpeg;base64,/9j/AA==' })
+    expect(core.extensions.invoke).toHaveBeenCalledWith(
+      DM,
+      'registerExternal',
+      expect.objectContaining({ thumbnail: 'data:image/jpeg;base64,/9j/AA==' })
     )
   })
 
@@ -316,6 +326,204 @@ describe('downloadMedia / getFormats with request context', () => {
   it('sanitizes the file name (no traversal)', async () => {
     await handlers.downloadMedia({ url: 'https://a.example/v.m3u8', fileName: '../../etc/x' })
     expect(spawned[0].args).toContain('/home/test/Downloads/_.._etc_x.%(ext)s')
+  })
+
+  describe('linked parts in Download Manager', () => {
+    const MiB = 1024 * 1024
+    const dm = (channel: string) =>
+      vi
+        .mocked(core.extensions.invoke)
+        .mock.calls.filter((c) => c[0] === DM && c[1] === channel)
+        .map((c) => c[2] as Record<string, unknown>)
+    const lastOutputUpdate = (jobId: string) =>
+      dm('updateExternal')
+        .filter((u) => u.jobId === jobId)
+        .at(-1)
+
+    it('a single file registers no parts', async () => {
+      await handlers.downloadMedia({ url: 'https://a.example/v.mp4', fileName: 'Clip' })
+      spawned[0].handle.data('[download] Destination: /home/test/Downloads/Clip.mp4\n')
+      spawned[0].handle.close(0)
+      await flush()
+      expect(dm('registerExternal')).toHaveLength(1)
+      expect(dm('registerExternal')[0]).toMatchObject({ role: 'output', fileName: 'Clip' })
+      expect(dm('removeExternal')).toEqual([])
+    })
+
+    it('several files: one output plus a part each, progress per part, parts removed once merged', async () => {
+      const { jobId } = (await handlers.downloadMedia({
+        url: 'https://a.example/v.m3u8',
+        fileName: 'Clip',
+        formatId: '137+140+251',
+        subtitleLangs: ['tr'],
+        partLabels: { '140': 'Turkish', tr: 'Türkçe' },
+      })) as { jobId: string }
+      expect(dm('registerExternal')[0]).toMatchObject({
+        jobId,
+        groupId: jobId,
+        role: 'output',
+        fileName: 'Clip.mkv',
+      })
+      const h = spawned[0].handle
+      h.data('[info] Writing video subtitles to: /home/test/Downloads/Clip.tr.vtt\n')
+      h.data('[download] Destination: /home/test/Downloads/Clip.f137.mp4\n')
+      h.data('[download]  50.0% of 10.00MiB at 1.00MiB/s ETA 00:05\n')
+      h.data('[download] 100.0% of 10.00MiB at 1.00MiB/s ETA 00:00\n')
+      h.data('[download] Destination: /home/test/Downloads/Clip.f140.m4a\n')
+      h.data('[download]  50.0% of 2.00MiB at 1.00MiB/s ETA 00:01\n')
+      await flush()
+
+      const parts = dm('registerExternal').slice(1)
+      expect(parts).toEqual([
+        expect.objectContaining({
+          jobId: `${jobId}:p1`,
+          groupId: jobId,
+          role: 'part',
+          label: 'parts.subtitle · Türkçe',
+          filePath: '/home/test/Downloads/Clip.tr.vtt',
+        }),
+        expect.objectContaining({ jobId: `${jobId}:p2`, label: 'parts.video · 137' }),
+        expect.objectContaining({ jobId: `${jobId}:p3`, label: 'parts.audio · Turkish' }),
+      ])
+      // The video part finished when the audio one started.
+      expect(dm('updateExternal')).toContainEqual(
+        expect.objectContaining({ jobId: `${jobId}:p2`, status: 'completed' })
+      )
+      expect(lastOutputUpdate(`${jobId}:p3`)).toMatchObject({
+        bytesDownloaded: 1 * MiB,
+        totalBytes: 2 * MiB,
+      })
+      // The output adds the parts up instead of restarting at 0 for each.
+      expect(lastOutputUpdate(jobId)).toMatchObject({
+        bytesDownloaded: 11 * MiB,
+        totalBytes: 12 * MiB,
+      })
+
+      h.data('[Merger] Merging formats into "/home/test/Downloads/Clip.mkv"\n')
+      await flush()
+      expect(lastOutputUpdate(jobId)).toMatchObject({ phase: 'merging' })
+      h.close(0)
+      await flush()
+      expect(dm('removeExternal').map((r) => r.jobId)).toEqual([
+        `${jobId}:p1`,
+        `${jobId}:p2`,
+        `${jobId}:p3`,
+      ])
+      expect(lastOutputUpdate(jobId)).toMatchObject({
+        status: 'completed',
+        phase: null,
+        filePath: '/home/test/Downloads/Clip.mkv',
+      })
+    })
+
+    it('a failed job removes its parts too', async () => {
+      const { jobId } = (await handlers.downloadMedia({
+        url: 'https://a.example/v.m3u8',
+        formatId: '1+2',
+      })) as { jobId: string }
+      const h = spawned[0].handle
+      h.data('[download] Destination: /home/test/Downloads/v.f1.mp4\n')
+      h.data('[download] Destination: /home/test/Downloads/v.f2.m4a\n')
+      h.close(1)
+      await flush()
+      expect(dm('removeExternal').map((r) => r.jobId)).toEqual([`${jobId}:p1`, `${jobId}:p2`])
+      expect(lastOutputUpdate(jobId)).toMatchObject({ status: 'failed' })
+    })
+
+    it('cancel removes the parts', async () => {
+      const { jobId } = (await handlers.downloadMedia({
+        url: 'https://a.example/v.m3u8',
+        formatId: '1+2',
+      })) as { jobId: string }
+      const h = spawned[0].handle
+      h.data('[download] Destination: /home/test/Downloads/v.f1.mp4\n')
+      h.data('[download] Destination: /home/test/Downloads/v.f2.m4a\n')
+      await flush()
+      await handlers.cancel({ jobId })
+      await flush()
+      expect(dm('removeExternal').map((r) => r.jobId)).toEqual([`${jobId}:p1`, `${jobId}:p2`])
+    })
+
+    it('page subtitles: downloaded after the video, muxed in with ffmpeg; a failed one is skipped', async () => {
+      const { jobId } = (await handlers.downloadMedia({
+        url: 'https://a.example/v.mp4',
+        fileName: 'Clip',
+        subtitleUrls: [
+          { url: 'https://a.example/tr.srt', lang: 'tr', name: 'Türkçe' },
+          { url: 'https://a.example/broken.vtt' },
+          { url: 'https://a.example/en.vtt', lang: 'en' },
+        ],
+      })) as { jobId: string }
+      spawned[0].handle.data('[download] Destination: /home/test/Downloads/Clip.mkv\n')
+      spawned[0].handle.close(0)
+      await flush()
+      spawned[1].handle.data('[download] Destination: /home/test/Downloads/Clip.s0.srt\n')
+      spawned[1].handle.close(0)
+      await flush()
+      spawned[2].handle.close(1) // broken
+      await flush()
+      spawned[3].handle.data('[download] Destination: /home/test/Downloads/Clip.s2.vtt\n')
+      spawned[3].handle.close(0)
+      await flush()
+
+      const mux = spawned[4]
+      expect(mux.bin).toBe('/usr/bin/ffmpeg')
+      expect(mux.args).toEqual([
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        '/home/test/Downloads/Clip.mkv',
+        '-i',
+        '/home/test/Downloads/Clip.s0.srt',
+        '-i',
+        '/home/test/Downloads/Clip.s2.vtt',
+        '-map',
+        '0:v',
+        '-map',
+        '0:a?',
+        '-map',
+        '1:0',
+        '-map',
+        '2:0',
+        '-map',
+        '0:s?',
+        '-c',
+        'copy',
+        '-metadata:s:s:0',
+        'language=tr',
+        '-metadata:s:s:0',
+        'title=Türkçe',
+        '-metadata:s:s:1',
+        'language=en',
+        '-f',
+        'matroska',
+        '/home/test/Downloads/Clip.mkv.muxing',
+      ])
+      expect(lastOutputUpdate(jobId)).toMatchObject({ phase: 'merging' })
+      mux.handle.close(0)
+      await flush()
+      expect(core.fs.rename).toHaveBeenCalledWith(
+        '/home/test/Downloads/Clip.mkv.muxing',
+        '/home/test/Downloads/Clip.mkv'
+      )
+      expect(removed()).toEqual(
+        expect.arrayContaining([
+          '/home/test/Downloads/Clip.s0.srt',
+          '/home/test/Downloads/Clip.s2.vtt',
+        ])
+      )
+      expect(
+        dm('registerExternal')
+          .slice(1)
+          .map((p) => p.label)
+      ).toEqual(['parts.video', 'parts.subtitle · Türkçe', 'parts.subtitle · en'])
+      expect(lastOutputUpdate(jobId)).toMatchObject({
+        status: 'completed',
+        filePath: '/home/test/Downloads/Clip.mkv',
+      })
+    })
   })
 
   describe('getFormats with context', () => {

@@ -1,7 +1,7 @@
 {
   "id": "com.nuxy.video-downloader",
   "name": "Video Downloader",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "tool",
   "category": "media",
   "providerGroup": "actions",

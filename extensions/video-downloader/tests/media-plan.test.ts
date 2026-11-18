@@ -1,9 +1,11 @@
-// cspell:words xexec
+// cspell:words xexec multistreams muxing matroska Türkçe
 import { describe, it, expect } from 'vitest'
 import {
   buildConfigFile,
   buildCookiesFile,
   buildMediaSteps,
+  outputContainer,
+  partKind,
   outputBaseName,
   sanitizeBaseName,
   validateMediaPayload,
@@ -55,8 +57,59 @@ describe('validateMediaPayload', () => {
     ['newline in cookies', { url: 'https://a/b', cookies: 'a=b\nc', cookieDomain: 'a' }],
     ['non-string formatId', { url: 'https://a/b', formatId: 5 }],
     ['option-looking formatId', { url: 'https://a/b', formatId: '--exec' }],
+    ['non-image data thumbnail', { url: 'https://a/b', thumbnail: 'data:text/html;base64,PGI+' }],
+    ['non-array subtitleLangs', { url: 'https://a/b', subtitleLangs: 'en' }],
+    ['comma in a subtitle lang', { url: 'https://a/b', subtitleLangs: ['en,tr'] }],
+    ['empty subtitle lang', { url: 'https://a/b', subtitleLangs: [''] }],
+    ['newline in a subtitle lang', { url: 'https://a/b', subtitleLangs: ['en\n'] }],
+    ['too many subtitle langs', { url: 'https://a/b', subtitleLangs: Array(51).fill('en') }],
+    ['non-array subtitleUrls', { url: 'https://a/b', subtitleUrls: 'https://a/s.vtt' }],
+    ['file subtitle url', { url: 'https://a/b', subtitleUrls: [{ url: 'file:///etc/passwd' }] }],
+    [
+      'newline in a subtitle name',
+      { url: 'https://a/b', subtitleUrls: [{ url: 'https://a/s.vtt', name: 'a\nb' }] },
+    ],
+    [
+      'too many subtitle urls',
+      { url: 'https://a/b', subtitleUrls: Array(21).fill({ url: 'https://a/s.vtt' }) },
+    ],
+    ['non-object partLabels', { url: 'https://a/b', partLabels: 'x' }],
+    ['newline in a part label', { url: 'https://a/b', partLabels: { '140': 'a\nb' } }],
+    ['file thumbnail', { url: 'https://a/b', thumbnail: 'file:///etc/passwd' }],
+    [
+      'huge thumbnail',
+      { url: 'https://a/b', thumbnail: `data:image/png;base64,${'A'.repeat(800_000)}` },
+    ],
   ])('rejects %s', (_label, payload) => {
     expect(validateMediaPayload(payload).ok).toBe(false)
+  })
+
+  it('keeps page subtitle URLs and part labels', () => {
+    const r = validateMediaPayload({
+      url: 'https://a/b',
+      subtitleUrls: [
+        { url: 'https://a/tr.srt', lang: 'tr', name: 'Türkçe' },
+        { url: 'https://a/x.vtt' },
+      ],
+      partLabels: { '140': 'Turkish', tr: 'Türkçe' },
+    })
+    expect(r.ok && r.value.subtitleUrls).toEqual([
+      { url: 'https://a/tr.srt', lang: 'tr', name: 'Türkçe' },
+      { url: 'https://a/x.vtt' },
+    ])
+    expect(r.ok && r.value.partLabels).toEqual({ '140': 'Turkish', tr: 'Türkçe' })
+  })
+
+  it('keeps subtitle languages', () => {
+    const r = validateMediaPayload({ url: 'https://a/b', subtitleLangs: ['en', 'pt-BR'] })
+    expect(r.ok && r.value.subtitleLangs).toEqual(['en', 'pt-BR'])
+  })
+
+  it('keeps an image data URL or http(s) thumbnail', () => {
+    for (const thumbnail of ['data:image/jpeg;base64,/9j/AA==', 'https://img.example.com/t.jpg']) {
+      const r = validateMediaPayload({ url: 'https://a/b', thumbnail })
+      expect(r.ok && r.value.thumbnail).toBe(thumbnail)
+    }
   })
 
   it('drops headers that must not be forwarded', () => {
@@ -183,6 +236,101 @@ describe('buildMediaSteps', () => {
   it('uses the chosen format id', () => {
     const [step] = buildMediaSteps({ url: 'https://a/v', formatId: '137+140' }, ctx)
     expect(argsOf(step)[argsOf(step).indexOf('-f') + 1]).toBe('137+140')
+  })
+
+  it('several audio formats: --audio-multistreams, merged into mkv', () => {
+    const [step] = buildMediaSteps({ url: 'https://a/v', formatId: 'v1+a1+a2' }, ctx)
+    const args = argsOf(step)
+    expect(args).toContain('--audio-multistreams')
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mkv')
+  })
+
+  it('subtitles: written and embedded, merged into mkv, langs escaped and exact', () => {
+    const [step] = buildMediaSteps(
+      { url: 'https://a/v', formatId: 'v1+a1', subtitleLangs: ['en', 'pt-BR', 'zh.Hans'] },
+      ctx
+    )
+    const args = argsOf(step)
+    expect(args).toContain('--embed-subs')
+    // --write-subs would also keep the .vtt files next to the video after embedding.
+    expect(args).not.toContain('--write-subs')
+    expect(args).toContain('--sub-langs=en,pt\\-BR,zh\\.Hans')
+    expect(args).not.toContain('--audio-multistreams')
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mkv')
+    expect(args.slice(-2)).toEqual(['--', 'https://a/v'])
+  })
+
+  it('one video and one audio stay mp4 without subtitle options', () => {
+    const args = argsOf(buildMediaSteps({ url: 'https://a/v', formatId: '137+140' }, ctx)[0])
+    expect(args[args.indexOf('--merge-output-format') + 1]).toBe('mp4')
+    expect(args).not.toContain('--embed-subs')
+  })
+
+  it('page subtitles: one download per URL, then an ffmpeg mux step, mkv output', () => {
+    const steps = buildMediaSteps(
+      {
+        url: 'https://a/v',
+        subtitleUrls: [
+          { url: 'https://a/tr.srt', lang: 'tr', name: 'Türkçe' },
+          { url: 'https://a/x.vtt' },
+        ],
+      },
+      ctx
+    )
+    expect(steps.map((s) => s.kind)).toEqual(['download', 'download', 'download', 'mux-subs'])
+    const main = argsOf(steps[0])
+    expect(main[main.indexOf('--merge-output-format') + 1]).toBe('mkv')
+    expect(steps[1]).toMatchObject({ role: 'subtitle', index: 0 })
+    expect(argsOf(steps[1])).toContain('/home/u/Downloads/Clip.s0.%(ext)s')
+    expect(argsOf(steps[1]).slice(-2)).toEqual(['--', 'https://a/tr.srt'])
+    expect(argsOf(steps[1])).toContain('--cookies')
+    expect(steps[3]).toEqual({
+      kind: 'mux-subs',
+      subtitles: [{ lang: 'tr', name: 'Türkçe' }, {}],
+    })
+  })
+
+  it('separate audio with page subtitles merges into mkv before muxing the subtitles', () => {
+    const steps = buildMediaSteps(
+      { url: 'https://a/v', audioUrl: 'https://a/a', subtitleUrls: [{ url: 'https://a/s.vtt' }] },
+      ctx
+    )
+    expect(steps.map((s) => s.kind)).toEqual([
+      'download',
+      'download',
+      'merge',
+      'download',
+      'mux-subs',
+    ])
+    expect((steps[2] as { output: string }).output).toBe('/home/u/Downloads/Clip.mkv')
+  })
+
+  it('outputContainer: mkv for several audios or any subtitle, else mp4', () => {
+    expect(outputContainer({ url: 'https://a' })).toBe('mp4')
+    expect(outputContainer({ url: 'https://a', formatId: '1+2' })).toBe('mp4')
+    expect(outputContainer({ url: 'https://a', formatId: '1+2+3' })).toBe('mkv')
+    expect(outputContainer({ url: 'https://a', subtitleLangs: ['en'] })).toBe('mkv')
+    expect(outputContainer({ url: 'https://a', subtitleUrls: [{ url: 'https://a/s' }] })).toBe(
+      'mkv'
+    )
+    expect(outputContainer({ url: 'https://a', audioUrl: 'https://a/a' })).toBe('mp4')
+  })
+
+  it('partKind: subtitle by extension, else video for the first format and audio after it', () => {
+    const req = { url: 'https://a', formatId: '137+140+251' }
+    expect(partKind('/d/Clip.f137.mp4', req, 0)).toEqual({ kind: 'video', key: '137' })
+    expect(partKind('/d/Clip.f251.webm', req, 2)).toEqual({ kind: 'audio', key: '251' })
+    expect(partKind('/d/Clip.tr.vtt', req, 0)).toEqual({ kind: 'subtitle', key: 'tr' })
+    expect(partKind('/d/Clip.s1.srt', req, 0)).toEqual({ kind: 'subtitle', key: 's1' })
+    // Unknown ids (yt-dlp's default selection): by order.
+    expect(partKind('/d/Clip.f399.mp4', { url: 'https://a' }, 0)).toEqual({
+      kind: 'video',
+      key: '399',
+    })
+    expect(partKind('/d/Clip.f140.m4a', { url: 'https://a' }, 1)).toEqual({
+      kind: 'audio',
+      key: '140',
+    })
   })
 
   it('audio only: ba/b, no merge format, _audio name', () => {
