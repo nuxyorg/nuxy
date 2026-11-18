@@ -45,6 +45,36 @@ describe('WindowController', () => {
     expect(ctrl.isDraggingState).toBe(false)
   })
 
+  it('snaps the first placement instead of sliding in from 0,0', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const ctrl = new WindowController(makeHost())
+    ctrl.animatePosition({ x: 560, y: 240 })
+    expect(ctrl.position).toEqual({ x: 560, y: 240 })
+    // Later moves still animate.
+    ctrl.animatePosition({ x: 600, y: 240 })
+    expect(ctrl.position).toEqual({ x: 560, y: 240 })
+    vi.unstubAllGlobals()
+  })
+
+  it('snaps when the viewport size changed since the last placement', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    const ctrl = new WindowController(makeHost())
+    ctrl.animatePosition({ x: 100, y: 100 })
+    const prevW = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevW + 1000 })
+    try {
+      ctrl.animatePosition({ x: 900, y: 300 })
+      expect(ctrl.position).toEqual({ x: 900, y: 300 })
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevW })
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('setPosition updates position and calls requestUpdate', () => {
     const host = makeHost()
     const ctrl = new WindowController(host)

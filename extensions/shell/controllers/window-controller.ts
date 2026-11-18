@@ -66,6 +66,8 @@ export class WindowController implements ReactiveController {
 
   // Position spring
   private _posSpring: { x: Spring1D; y: Spring1D } | null = null
+  /** Viewport size at the last placement; null until the first one. */
+  private _placedViewport: { w: number; h: number } | null = null
 
   // Shared rAF handle
   private _rafHandle: number | null = null
@@ -166,6 +168,14 @@ export class WindowController implements ReactiveController {
   }
 
   animatePosition(pos: Position): void {
+    // The first placement (position is still the 0,0 placeholder) and placements after
+    // the viewport resized (e.g. the window just became fullscreen or moved displays)
+    // have no meaningful start point: animating would slide in from the top-left.
+    const vp = this._placedViewport
+    if (!vp || vp.w !== window.innerWidth || vp.h !== window.innerHeight) {
+      this.setPosition(pos)
+      return
+    }
     const startX = this._posSpring?.x.value ?? this._position.x
     const startY = this._posSpring?.y.value ?? this._position.y
     const velX = this._posSpring?.x.velocity ?? 0
@@ -267,6 +277,7 @@ export class WindowController implements ReactiveController {
   setPosition(pos: Position): void {
     this._posSpring = null
     this._position = pos
+    this._placedViewport = { w: window.innerWidth, h: window.innerHeight }
     this.host.requestUpdate()
   }
 
