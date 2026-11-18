@@ -21,7 +21,8 @@
     "paused": "一時停止",
     "completed": "完了",
     "failed": "失敗",
-    "cancelled": "キャンセル済み"
+    "cancelled": "キャンセル済み",
+    "merging": "結合中…"
   },
   "progress": {
     "transferred": "転送済み",
@@ -37,7 +38,10 @@
   "item": {
     "selectPromptMulti": "選択するにはアイテムをチェックしてください",
     "selectedCount": "{count}件選択中",
-    "multiSelectHint": "Ctrl+Kを開いて選択項目を削除"
+    "multiSelectHint": "Ctrl+Kを開いて選択項目を削除",
+    "parts": {
+      "other": "{done}/{count} パート"
+    }
   },
   "actions": {
     "navigate": "移動",
@@ -53,6 +57,9 @@
     "exitSelectMultiple": "選択を終了",
     "removeSelected": "選択項目を削除",
     "holdDeleteToRemove": "長押しで削除",
+    "holdDeleteGroup": {
+      "other": "長押しでリンクされた {count} 件のダウンロードを削除"
+    },
     "confirmPending": {
       "one": "ダウンロード",
       "other": "{count} 件をダウンロード"

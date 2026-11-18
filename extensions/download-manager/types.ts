@@ -19,6 +19,18 @@ export interface DownloadSource {
   jobId: string
 }
 
+/**
+ * Linked downloads: one `output` (the file that stays) and the `part`s its
+ * owner downloads and merges into it. Parts are removed by the owner once
+ * merged; removing any item of a group removes the whole group.
+ */
+export interface DownloadGroupInfo {
+  id: string
+  role: 'output' | 'part'
+  /** Part description, e.g. "audio · Turkish". */
+  label?: string
+}
+
 export interface DownloadItem {
   id: string
   url: string
@@ -33,6 +45,9 @@ export interface DownloadItem {
   updatedAt: string
   source?: DownloadSource
   thumbnail: string | null
+  group?: DownloadGroupInfo
+  /** Set by the owner while it merges the parts (status stays `downloading`). */
+  phase?: 'merging' | null
 }
 
 export interface AddDownloadPayload {
@@ -52,6 +67,10 @@ export interface RegisterExternalPayload {
   filePath?: string | null
   totalBytes?: number | null
   thumbnail?: string | null
+  /** Links this item to others of the same owner (see {@link DownloadGroupInfo}). */
+  groupId?: string
+  role?: 'output' | 'part'
+  label?: string
 }
 
 export interface UpdateExternalPayload {
@@ -63,6 +82,7 @@ export interface UpdateExternalPayload {
   speedBps?: number
   error?: string | null
   filePath?: string | null
+  phase?: 'merging' | null
 }
 
 export interface RemoveExternalPayload {
@@ -80,6 +100,7 @@ export interface IpcChannels extends IpcChannelMap {
   registerExternal: { input: RegisterExternalPayload; output: DownloadItem }
   updateExternal: { input: UpdateExternalPayload; output: void }
   removeExternal: { input: RemoveExternalPayload; output: void }
+  removeGroup: { input: DownloadIdPayload; output: void }
 }
 
 /** A download opened by a deeplink, waiting for the user to confirm it in the tool. */

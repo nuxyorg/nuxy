@@ -21,7 +21,8 @@
     "paused": "Paused",
     "completed": "Completed",
     "failed": "Failed",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "merging": "Merging…"
   },
   "progress": {
     "transferred": "Transferred",
@@ -37,7 +38,11 @@
   "item": {
     "selectPromptMulti": "Check items to select them",
     "selectedCount": "{count} selected",
-    "multiSelectHint": "Open Ctrl+K to delete selected"
+    "multiSelectHint": "Open Ctrl+K to delete selected",
+    "parts": {
+      "one": "{done}/{count} part",
+      "other": "{done}/{count} parts"
+    }
   },
   "actions": {
     "navigate": "Navigate",
@@ -53,6 +58,10 @@
     "exitSelectMultiple": "Exit Selection",
     "removeSelected": "Delete Selected",
     "holdDeleteToRemove": "Hold to delete",
+    "holdDeleteGroup": {
+      "one": "Hold Del to remove {count} linked download",
+      "other": "Hold Del to remove {count} linked downloads"
+    },
     "confirmPending": {
       "one": "Download",
       "other": "Download {count} files"

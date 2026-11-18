@@ -41,8 +41,16 @@ export function groupDownloadsByDate(
     older: [],
   }
 
+  // Parts sit in the bucket of their output (they follow it in `items`).
+  const outputDate = new Map(
+    items.filter((i) => i.group?.role === 'output').map((i) => [i.group!.id, i.createdAt])
+  )
   for (const item of items) {
-    const created = startOfDay(new Date(item.createdAt))
+    const date =
+      item.group?.role === 'part'
+        ? (outputDate.get(item.group.id) ?? item.createdAt)
+        : item.createdAt
+    const created = startOfDay(new Date(date))
     if (created.getTime() === today.getTime()) buckets.today.push(item)
     else if (created.getTime() === yesterday.getTime()) buckets.yesterday.push(item)
     else if (created.getTime() > weekAgo.getTime()) buckets.lastWeek.push(item)

@@ -662,3 +662,57 @@ describe('DownloadManagerController keyboard actions', () => {
     controller.disconnect()
   })
 })
+
+describe('DownloadManagerController linked downloads', () => {
+  const group = (id: string, role: 'output' | 'part', at: string) =>
+    makeItem({ id, fileName: id, group: { id: 'g', role }, createdAt: at, updatedAt: at })
+  const linked = () => [
+    group('out', 'output', '2024-01-01T00:00:00.000Z'),
+    group('p1', 'part', '2024-01-01T00:00:01.000Z'),
+    group('p2', 'part', '2024-01-01T00:00:02.000Z'),
+    makeItem({ id: 'solo', status: 'completed', createdAt: '2023-01-01T00:00:00.000Z' }),
+  ]
+
+  it('lists parts right after their output', () => {
+    mockInvoke((channel) => (channel === 'list' ? [] : null))
+    const controller = new DownloadManagerController(() => {})
+    controller.store.setState({ items: linked() })
+    expect(controller.filteredItems.map((i) => i.id)).toEqual(['out', 'p1', 'p2', 'solo'])
+  })
+
+  it('Delete on any item of a group warns about the whole group and removes it at once', async () => {
+    const calls: Array<[string, unknown]> = []
+    mockInvoke((channel, payload) => {
+      calls.push([channel, payload])
+      return channel === 'list' ? [] : null
+    })
+    const controller = new DownloadManagerController(() => {})
+    controller.store.setState({ items: linked(), selectedIndex: 2 })
+    await vi.waitFor(() => expect(controller.t.t('actions.cancel')).not.toBe(''))
+    const del = flattenShellActions(controller.getKeyActions()).find((a) => a.id === 'dm-remove')!
+    expect(del.label).toBe('Hold Del to remove 3 linked downloads')
+    expect(del.holdCancelToast).toBe('Hold Del to remove 3 linked downloads')
+    await controller.handleRemove()
+    expect(calls.filter(([c]) => c !== 'list')).toEqual([['removeGroup', { id: 'p2' }]])
+  })
+
+  it('bulk remove removes each checked group once', async () => {
+    const calls: Array<[string, unknown]> = []
+    mockInvoke((channel, payload) => {
+      calls.push([channel, payload])
+      return channel === 'list' ? [] : null
+    })
+    const controller = new DownloadManagerController(() => {})
+    controller.store.setState({
+      items: linked(),
+      selectedIndex: 0,
+      multiSelectMode: true,
+      checkedIds: new Set(['p1', 'out', 'solo']),
+    })
+    await controller.handleRemoveSelected()
+    expect(calls.filter(([c]) => c !== 'list')).toEqual([
+      ['removeGroup', { id: 'out' }],
+      ['remove', { id: 'solo' }],
+    ])
+  })
+})
