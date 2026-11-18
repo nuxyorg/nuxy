@@ -17,6 +17,8 @@
     "weeklyModel": "週間 · {model}",
     "monthly": "30 日間",
     "other": "{hours} 時間枠",
+    "percent": "{percent}%",
+    "used": "{percent}% 使用",
     "resetsIn": "{time} 後にリセット"
   },
   "status": {

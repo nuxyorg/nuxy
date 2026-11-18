@@ -17,6 +17,8 @@
     "weeklyModel": "Weekly · {model}",
     "monthly": "30 days",
     "other": "{hours}-hour window",
+    "percent": "{percent}%",
+    "used": "{percent}% used",
     "resetsIn": "resets in {time}"
   },
   "status": {

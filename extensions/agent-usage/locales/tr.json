@@ -17,6 +17,8 @@
     "weeklyModel": "Haftalık · {model}",
     "monthly": "30 gün",
     "other": "{hours} saatlik pencere",
+    "percent": "%{percent}",
+    "used": "%{percent} kullanıldı",
     "resetsIn": "{time} sonra sıfırlanır"
   },
   "status": {

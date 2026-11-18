@@ -8,19 +8,15 @@ import {
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { AgentUsageController } from './controller.ts'
-import type { AgentUsage, UsageWindow } from './types.ts'
-import {
-  agentMeta,
-  agentName,
-  resetText,
-  statusText,
-  todayRows,
-  windowLabel,
-} from './utils/view.ts'
+import type { AgentUsage } from './types.ts'
+import { agentMeta, agentName, planName, statusText, todayRows, windowTitle } from './utils/view.ts'
 
 /** Purely structural layout; spacing comes from theme tokens. */
 const COLUMN =
-  'display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);min-width:0'
+  'display:flex;flex-direction:column;gap:var(--space-3);padding-block:var(--space-2);min-width:0'
+/** Same inset as nuxy-properties-panel, so the bars line up with the rows below. */
+const INSET =
+  'display:flex;flex-direction:column;gap:var(--space-4);padding-inline:var(--space-4);min-width:0'
 
 @customElement('nuxy-tool-agent-usage')
 export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolElement {
@@ -107,16 +103,26 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
       <div style=${COLUMN}>
         <nuxy-section-header
           label=${agentName(agent.id)}
-          description=${agent.plan ? `${t('plan')}: ${agent.plan}` : ''}
+          description=${agent.plan ? `${t('plan')}: ${planName(agent.plan)}` : ''}
         ></nuxy-section-header>
-        ${agent.error
-          ? html`<nuxy-callout variant="warning">${t(`error.${agent.error}`)}</nuxy-callout>`
-          : nothing}
-        ${c.state.failed
-          ? html`<nuxy-callout variant="error">${t('error.load')}</nuxy-callout>`
-          : nothing}
-        ${agent.windows.map((w) => this.renderWindow(w, now))}
-        ${status ? html`<nuxy-list-item-meta>${status}</nuxy-list-item-meta>` : nothing}
+        <div style=${INSET}>
+          ${agent.error
+            ? html`<nuxy-callout variant="warning">${t(`error.${agent.error}`)}</nuxy-callout>`
+            : nothing}
+          ${c.state.failed
+            ? html`<nuxy-callout variant="error">${t('error.load')}</nuxy-callout>`
+            : nothing}
+          ${agent.windows.map(
+            (w) => html`
+              <nuxy-progress-bar
+                label=${windowTitle(w, now, t)}
+                .value=${w.usedPercent}
+                max="100"
+              ></nuxy-progress-bar>
+            `
+          )}
+          ${status ? html`<nuxy-list-item-meta>${status}</nuxy-list-item-meta>` : nothing}
+        </div>
         <nuxy-properties-panel
           title=${t('today.title')}
           rows=${JSON.stringify(
@@ -124,19 +130,6 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
           )}
         ></nuxy-properties-panel>
       </div>
-    `
-  }
-
-  private renderWindow(w: UsageWindow, now: number): TemplateResult {
-    const t = this.controller!.t.t
-    const reset = resetText(w, now, t)
-    return html`
-      <nuxy-progress-bar
-        label=${reset ? `${windowLabel(w, t)} · ${reset}` : windowLabel(w, t)}
-        .value=${w.usedPercent}
-        max="100"
-        show-value
-      ></nuxy-progress-bar>
     `
   }
 }

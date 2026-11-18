@@ -7,6 +7,8 @@ import {
   agentMeta,
   todayRows,
   statusText,
+  windowTitle,
+  planName,
 } from '../utils/view.ts'
 import type { AgentUsage, UsageWindow } from '../types.ts'
 
@@ -69,6 +71,24 @@ describe('resetText', () => {
   })
 })
 
+describe('windowTitle', () => {
+  it('joins the name, the used share and the countdown', () => {
+    expect(windowTitle(win({ usedPercent: 69.6, resetsAt: 61_000 }), 1_000, t)).toBe(
+      'window.session · window.used(percent=70) · window.resetsIn(time=1m)'
+    )
+    expect(windowTitle(win({ usedPercent: 3 }), 1_000, t)).toBe(
+      'window.session · window.used(percent=3)'
+    )
+  })
+})
+
+describe('planName', () => {
+  it('capitalizes the plan as the agents report it in lower case', () => {
+    expect(planName('pro')).toBe('Pro')
+    expect(planName(null)).toBe('')
+  })
+})
+
 describe('peakWindow', () => {
   it('is the fullest window', () => {
     const a = agent({
@@ -82,7 +102,7 @@ describe('peakWindow', () => {
 describe('agentMeta', () => {
   it('shows the plan and the fullest window', () => {
     const a = agent({ windows: [win({ usedPercent: 42.4 })] })
-    expect(agentMeta(a, t)).toBe('Pro · window.session 42%')
+    expect(agentMeta(a, t)).toBe('Pro · window.session window.percent(percent=42)')
   })
 
   it('falls back to today’s tokens, then to the error', () => {
