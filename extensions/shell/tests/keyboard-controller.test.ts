@@ -74,6 +74,30 @@ describe('KeyboardController', () => {
     expect(returnToShell).not.toHaveBeenCalled()
   })
 
+  it('leaves Escape to the command palette while it is open (submenu back-navigation)', () => {
+    controller.destroy()
+    const closeCommandPalette = vi.fn()
+    controller = new KeyboardController({
+      isCommandPaletteOpen: () => true,
+      isToolActive: () => true,
+      toggleCommandPalette: vi.fn(),
+      closeCommandPalette,
+      returnToShell,
+      clearQueryAndEsc: vi.fn(),
+      setHoldProgress,
+      getHoldMs,
+      hasCommandPaletteActions: vi.fn(() => true),
+      hasActiveToolSettings: vi.fn(() => false),
+      openActiveToolSettings: vi.fn(),
+    })
+    controller.bind()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    expect(closeCommandPalette).not.toHaveBeenCalled()
+    expect(returnToShell).not.toHaveBeenCalled()
+  })
+
   it('returns to shell on a single Escape when no action matches', () => {
     keyActions = []
 

@@ -410,7 +410,8 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
     const active = hasToken(this.state.query, token, TOOL_TOKEN_SPEC)
     return {
       id,
-      label: `${active ? '✓ ' : ''}${label} · ${token}`,
+      label: `${label} · ${token}`,
+      checked: active,
       showInMenu: true,
       handler: () => this.setOmniBar(applyToken(this.state.query, token, TOOL_TOKEN_SPEC)),
     }

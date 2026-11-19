@@ -452,7 +452,8 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     const active = hasToken(this.listQuery, token)
     return {
       id,
-      label: `${active ? '✓ ' : ''}${label} · ${token}`,
+      label: `${label} · ${token}`,
+      checked: active,
       showInMenu: true,
       handler: () => this.setOmniBar(applyToken(this.listQuery, token)),
     }

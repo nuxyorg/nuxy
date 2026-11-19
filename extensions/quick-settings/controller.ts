@@ -476,7 +476,8 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
             const on = hasToken(query, token, QS_TOKEN_SPEC)
             return {
               id: `qs-section-${section}`,
-              label: `${on ? '✓ ' : ''}${t(`sections.${section}`)} · ${token}`,
+              label: `${t(`sections.${section}`)} · ${token}`,
+              checked: on,
               showInMenu: true,
               handler: () => this.setOmniBar(applyToken(query, token, QS_TOKEN_SPEC)),
             }

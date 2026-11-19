@@ -1,6 +1,7 @@
 import type { QueryAttachment } from '@nuxyorg/core'
 import type { Tool, ListItem, ProviderState, Provider, UsageStats } from '../types.ts'
 import { buildHomeSections, toolListItem, type HomeOptions } from './home-sections.ts'
+import { searchKey } from './search-key.ts'
 import { ATTACH_PATH_ITEM_ID, acceptsAttachments, imagePathFromQuery } from './attachments.ts'
 
 /** Omnibar attachment state for `buildOmnibarSections`. */
@@ -50,10 +51,9 @@ function filterTools(
   const toolItems: ListItem[] = tools.map(toolListItem)
 
   if (savedQuery.trim().length > 0) {
+    const needle = searchKey(savedQuery)
     const filtered = toolItems.filter(
-      (item) =>
-        item.title.toLowerCase().includes(savedQuery.toLowerCase()) ||
-        item.id.toLowerCase().includes(savedQuery.toLowerCase())
+      (item) => searchKey(item.title).includes(needle) || searchKey(item.id).includes(needle)
     )
     const lq = savedQuery.trim().toLowerCase()
     if (home) {

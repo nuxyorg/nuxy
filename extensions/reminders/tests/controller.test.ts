@@ -122,7 +122,7 @@ describe('RemindersController', () => {
     action(c, 'reminders-show-done').handler!()
     expect(omni()).toHaveBeenLastCalledWith({ type: 'set', value: '@done' })
     c.setQuery('@done')
-    expect(action(c, 'reminders-show-done').label.startsWith('✓')).toBe(true)
+    expect(action(c, 'reminders-show-done').checked).toBe(true)
   })
 
   it('Enter creates the typed reminder and keeps filter tokens', async () => {

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { groupCommandPaletteActions } from '../utils/command-palette-sections.ts'
+import {
+  groupCommandPaletteActions,
+  filterCommandPaletteSections,
+} from '../utils/command-palette-sections.ts'
 import type { ShellAction } from '@nuxyorg/core'
 
 function action(id: string, label: string, section?: string): ShellAction {
@@ -41,5 +44,15 @@ describe('groupCommandPaletteActions', () => {
 
   it('returns an empty array for empty input', () => {
     expect(groupCommandPaletteActions([])).toEqual([])
+  })
+})
+
+describe('filterCommandPaletteSections', () => {
+  it('matches a dotted capital İ with a lowercase i', () => {
+    const actions = [action('a', 'İndir'), action('b', 'Kopyala')]
+    const ids = filterCommandPaletteSections(actions, 'indir').flatMap((s) =>
+      s.actions.map((a) => a.id)
+    )
+    expect(ids).toEqual(['a'])
   })
 })

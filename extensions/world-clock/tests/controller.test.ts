@@ -174,7 +174,7 @@ describe('WorldClockController', () => {
     expect(names()).toEqual(['Istanbul', 'New York', 'Tokyo'])
     const sort = c.getKeyActions().find((a) => a.id === 'world-clock-sort')!
     const byName = sort.children!.find((a) => a.id === 'world-clock-sort-name')!
-    expect(byName.label.startsWith('✓')).toBe(false)
+    expect(byName.checked).toBe(false)
     byName.handler!()
     expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith({
       type: 'set',

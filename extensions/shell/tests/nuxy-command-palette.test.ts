@@ -10,6 +10,14 @@ function press(el: HTMLElement, key: string): void {
   window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
 }
 
+function panels(palette: NuxyCommandPaletteElement): HTMLElement[] {
+  return [...palette.shadowRoot!.querySelectorAll<HTMLElement>('.nuxy-command-palette__panel')]
+}
+
+function topPanel(palette: NuxyCommandPaletteElement): HTMLElement {
+  return panels(palette).at(-1)!
+}
+
 describe('nuxy-command-palette submenu navigation', () => {
   let parent: HTMLDivElement
   let palette: NuxyCommandPaletteElement
@@ -119,5 +127,115 @@ describe('nuxy-command-palette submenu navigation', () => {
     expect(backButton.querySelector('nuxy-icon')?.getAttribute('name')).toBe('arrow-left')
     expect(backButton.textContent?.trim()).toBe('')
     expect(backButton.getAttribute('aria-label')).toBe('commandPalette.back')
+  })
+
+  it('renders submenu parents with a chevron-right icon instead of a text glyph', async () => {
+    const items = palette.shadowRoot!.querySelectorAll('nuxy-list-item')
+    const beta = items[1]
+    expect(beta.querySelector('nuxy-icon')?.getAttribute('name')).toBe('chevron-right')
+    expect(beta.textContent).not.toMatch(/[›>]/)
+  })
+
+  it('renders checked actions with a check icon instead of a text prefix', async () => {
+    palette.actions = [
+      { id: 'on', label: 'On', checked: true, handler: vi.fn() },
+      { id: 'off', label: 'Off', checked: false, handler: vi.fn() },
+    ]
+    await palette.updateComplete
+    const [on, off] = palette.shadowRoot!.querySelectorAll('nuxy-list-item')
+    expect(on.querySelector('nuxy-icon[name="check"]')).not.toBeNull()
+    expect(off.querySelector('nuxy-icon[name="check"]')).toBeNull()
+    expect(on.textContent).not.toContain('✓')
+  })
+
+  it('separates breadcrumb segments with chevron icons instead of a text glyph', async () => {
+    palette.actions = [
+      {
+        id: 'p',
+        label: 'Parent',
+        children: [{ id: 'q', label: 'Child', children: [{ id: 'r', label: 'Leaf' }] }],
+      },
+    ]
+    await palette.updateComplete
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+    const path = topPanel(palette).querySelector('.nuxy-command-palette__breadcrumb-path')!
+    expect(path.textContent).toContain('Parent')
+    expect(path.textContent).toContain('Child')
+    expect(path.textContent).not.toContain('›')
+    expect(path.querySelectorAll('nuxy-icon[name="chevron-right"]')).toHaveLength(1)
+  })
+
+  it('does not render the (empty) breadcrumb row at the root menu', async () => {
+    expect(palette.shadowRoot!.querySelector('.nuxy-command-palette__breadcrumb')).toBeNull()
+    press(palette, 'ArrowDown')
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+    expect(palette.shadowRoot!.querySelector('.nuxy-command-palette__breadcrumb')).not.toBeNull()
+  })
+
+  it('opens a submenu as a separate panel stacked over the parent, offset by depth', async () => {
+    press(palette, 'ArrowDown') // "Beta"
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+
+    const [root, sub] = panels(palette)
+    expect(panels(palette)).toHaveLength(2)
+    expect(root.classList.contains('nuxy-command-palette__panel--behind')).toBe(true)
+    expect(sub.classList.contains('nuxy-command-palette__panel--behind')).toBe(false)
+    expect(sub.style.getPropertyValue('--nuxy-command-palette-depth')).toBe('1')
+    expect(sub.textContent).toContain('Beta One')
+    expect(sub.textContent).not.toContain('Gamma')
+    // The parent keeps showing its own list with "Beta" still highlighted.
+    expect(root.querySelector('nuxy-list')?.getAttribute('active-index')).toBe('1')
+    expect(root.textContent).toContain('Gamma')
+  })
+
+  it('keeps the parent list element and its highlight untouched across open/back (no slide)', async () => {
+    press(palette, 'ArrowDown') // "Beta"
+    await palette.updateComplete
+    const rootList = panels(palette)[0].querySelector('nuxy-list')!
+
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+    expect(panels(palette)[0].querySelector('nuxy-list')).toBe(rootList)
+    expect(rootList.getAttribute('active-index')).toBe('1')
+
+    press(palette, 'ArrowDown') // "Beta Two" in the submenu
+    press(palette, 'Escape')
+    await palette.updateComplete
+
+    expect(panels(palette)).toHaveLength(1)
+    expect(panels(palette)[0].querySelector('nuxy-list')).toBe(rootList)
+    expect(rootList.getAttribute('active-index')).toBe('1')
+  })
+
+  it('restores the parent filter query when going back', async () => {
+    const input = () =>
+      topPanel(palette).querySelector('.nuxy-command-palette__input') as HTMLInputElement
+    input().value = 'be'
+    input().dispatchEvent(new Event('input'))
+    await palette.updateComplete
+    press(palette, 'ArrowRight') // "Beta" is the only match
+    await palette.updateComplete
+    expect(input().value).toBe('')
+
+    press(palette, 'Escape')
+    await palette.updateComplete
+    expect(input().value).toBe('be')
+    expect(topPanel(palette).textContent).not.toContain('Gamma')
+  })
+
+  it('clicking a parent panel goes back to that level', async () => {
+    press(palette, 'ArrowDown')
+    press(palette, 'ArrowRight')
+    await palette.updateComplete
+
+    panels(palette)[0].click()
+    await palette.updateComplete
+
+    expect(panels(palette)).toHaveLength(1)
   })
 })

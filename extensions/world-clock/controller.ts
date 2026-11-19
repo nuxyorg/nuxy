@@ -482,7 +482,8 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         const active = hasToken(this.state.query, token)
         return {
           id: `world-clock-sort-${sort}`,
-          label: `${active ? '✓ ' : ''}${t(`menu.sorts.${sort}`)} · ${token}`,
+          label: `${t(`menu.sorts.${sort}`)} · ${token}`,
+          checked: active,
           showInMenu: true,
           handler: () => this.setOmniBar(applyToken(this.state.query, token)),
         }

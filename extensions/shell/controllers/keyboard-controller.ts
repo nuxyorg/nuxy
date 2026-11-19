@@ -97,10 +97,9 @@ export class KeyboardController {
       }
 
       if (e.key === 'Escape') {
-        if (showCommandPalette) {
-          this.callbacks.closeCommandPalette()
-          return
-        }
+        // The palette owns Escape while open: in a submenu it goes back one
+        // level, at the root it closes itself via its onClose callback.
+        if (showCommandPalette) return
         if (isToolActive) {
           const actions = flattenShellActions(window.core?.shell?.getShellActionsGetter()?.() ?? [])
           if (actions.length > 0) {

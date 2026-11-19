@@ -444,8 +444,8 @@ describe('PackagesController', () => {
 
     it('marks active filters', async () => {
       await query('@aur')
-      expect(menu(controller, 'packages-filter-aur')!.label).toMatch(/^✓ /)
-      expect(menu(controller, 'packages-filter-deps')!.label).not.toMatch(/^✓ /)
+      expect(menu(controller, 'packages-filter-aur')!.checked).toBe(true)
+      expect(menu(controller, 'packages-filter-deps')!.checked).toBe(false)
     })
 
     it('lists categories, groups and repos from installed packages', async () => {

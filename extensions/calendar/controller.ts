@@ -858,7 +858,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     const active = hasToken(query, token, TOKEN_SPEC)
     return {
       id,
-      label: `${active ? '✓ ' : ''}${label} · ${token}`,
+      label: `${label} · ${token}`,
+      checked: active,
       showInMenu: true,
       handler: () =>
         this.setOmniBar(

@@ -1,4 +1,5 @@
 import type { ShellAction } from '@nuxyorg/core'
+import { searchKey } from './search-key.ts'
 
 export interface CommandPaletteSection {
   id: string
@@ -30,14 +31,14 @@ export function filterCommandPaletteSections(
   actions: ShellAction[],
   query: string
 ): CommandPaletteSection[] {
-  const q = query.trim().toLowerCase()
+  const q = searchKey(query.trim())
   const sections = groupCommandPaletteActions(actions)
   if (!q) return sections
 
   return sections
     .map((section) => ({
       ...section,
-      actions: section.actions.filter((action) => action.label.toLowerCase().includes(q)),
+      actions: section.actions.filter((action) => searchKey(action.label).includes(q)),
     }))
     .filter((section) => section.actions.length > 0)
 }

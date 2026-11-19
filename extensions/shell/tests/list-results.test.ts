@@ -25,6 +25,20 @@ describe('buildListResults', () => {
     expect(result[0].id).toBe('t1')
   })
 
+  it('matches a dotted capital İ with a lowercase i (Turkish titles)', () => {
+    const tools = [makeTool('t1', 'İndirme Yöneticisi'), makeTool('t2', 'Notlar')]
+    expect(buildListResults(tools, 'indirme', {}, []).map((r) => r.id)).toEqual(['t1'])
+    expect(buildListResults(tools, 'İndirme', {}, []).map((r) => r.id)).toEqual(['t1'])
+  })
+
+  it('matches Turkish letters case- and diacritic-insensitively', () => {
+    const tools = [makeTool('t1', 'Işık Ayarları'), makeTool('t2', 'Install Packages')]
+    expect(buildListResults(tools, 'isik', {}, []).map((r) => r.id)).toEqual(['t1'])
+    expect(buildListResults(tools, 'IŞIK', {}, []).map((r) => r.id)).toEqual(['t1'])
+    expect(buildListResults(tools, 'install', {}, []).map((r) => r.id)).toEqual(['t2'])
+    expect(buildListResults(tools, 'yöneticisi', {}, [])).toHaveLength(0)
+  })
+
   it('filters tools by id when query matches id', () => {
     const tools = [makeTool('com.nuxy.clip', 'Clipboard'), makeTool('com.nuxy.calc', 'Calc')]
     const result = buildListResults(tools, 'clip', {}, [])

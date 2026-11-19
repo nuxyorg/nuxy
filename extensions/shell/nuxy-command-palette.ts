@@ -2,8 +2,10 @@ import {
   LitElement,
   html,
   css,
+  nothing,
   customElement,
   state,
+  query,
   ref,
   type TemplateResult,
   type ShellAction,
@@ -15,6 +17,7 @@ import {
   flattenCommandPaletteSections,
 } from './utils/command-palette-sections.ts'
 import { formatShortcut } from './utils/shortcut-display.ts'
+import { computeCommandPaletteRect } from './utils/command-palette-rect.ts'
 
 const MAX_DEPTH = 10
 
@@ -40,14 +43,77 @@ export class NuxyCommandPaletteElement extends LitElement {
     }
 
     .nuxy-command-palette {
+      position: relative;
+      box-sizing: border-box;
       width: 100%;
       max-width: 350px;
+      animation: slide-up 150ms ease-out;
+    }
+
+    .nuxy-command-palette__panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      max-height: var(--nuxy-command-palette-max-height, none);
       background-color: var(--bg-base);
       border: 1px solid var(--syntax-comment);
       border-radius: var(--radius-xl);
       box-shadow: 0 20px 40px -10px var(--shadow-dark, rgba(0, 0, 0, 0.5));
       overflow: hidden;
-      animation: slide-up 150ms ease-out;
+    }
+
+    /* A submenu is its own panel laid over its parent, shifted right per depth so
+       the parent stays visible on the left. Anchored to the same bottom edge. */
+    .nuxy-command-palette__panel + .nuxy-command-palette__panel {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      left: calc(var(--nuxy-command-palette-depth, 0) * var(--nuxy-command-palette-indent, 24px));
+      /* Runs once when the submenu panel is inserted; becoming a parent later
+         (class change) does not restart it. */
+      animation: submenu-in 160ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes submenu-in {
+      from {
+        opacity: 0;
+        transform: translateX(-12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes dim-in {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nuxy-command-palette,
+      .nuxy-command-palette__panel,
+      .nuxy-command-palette__panel--behind::after {
+        animation: none !important;
+      }
+    }
+
+    .nuxy-command-palette__panel--behind {
+      cursor: pointer;
+    }
+
+    .nuxy-command-palette__panel--behind::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-color: color-mix(in srgb, var(--bg-base) 55%, transparent);
+      pointer-events: none;
+      animation: dim-in 160ms ease-out;
     }
 
     @keyframes slide-up {
@@ -76,10 +142,17 @@ export class NuxyCommandPaletteElement extends LitElement {
     }
 
     .nuxy-command-palette__input::placeholder {
-      color: var(--syntax-keyword);
+      color: var(--text-muted, var(--syntax-keyword));
+    }
+
+    .nuxy-command-palette__breadcrumb,
+    .nuxy-command-palette__input-wrapper {
+      flex-shrink: 0;
     }
 
     .nuxy-command-palette__list {
+      flex: 1 1 auto;
+      min-height: 0;
       max-height: var(--nuxy-command-palette-list-max-height, 300px);
       overflow-y: auto;
       padding: 0;
@@ -87,7 +160,7 @@ export class NuxyCommandPaletteElement extends LitElement {
 
     .nuxy-command-palette__empty {
       padding: 12px 16px;
-      color: var(--syntax-comment);
+      color: var(--text-muted, var(--syntax-keyword));
     }
 
     .nuxy-command-palette__divider {
@@ -98,13 +171,25 @@ export class NuxyCommandPaletteElement extends LitElement {
     }
 
     .nuxy-command-palette__submenu-arrow {
-      font-size: var(--font-lg);
-      color: var(--syntax-comment);
-      line-height: 1;
+      color: var(--text-muted, var(--syntax-keyword));
+    }
+
+    .nuxy-command-palette__check {
+      color: var(--control-accent, var(--syntax-function));
+    }
+
+    .nuxy-command-palette__breadcrumb-path {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nuxy-command-palette__breadcrumb-sep {
+      color: var(--text-muted, var(--syntax-keyword));
     }
 
     nuxy-list-item[active] .nuxy-command-palette__submenu-arrow {
-      color: var(--syntax-function);
+      color: var(--control-accent, var(--syntax-function));
     }
 
     .nuxy-command-palette__breadcrumb {
@@ -119,7 +204,7 @@ export class NuxyCommandPaletteElement extends LitElement {
     .nuxy-command-palette__back {
       background: none;
       border: none;
-      color: var(--syntax-comment);
+      color: var(--text-secondary, var(--syntax-variable));
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -138,7 +223,7 @@ export class NuxyCommandPaletteElement extends LitElement {
 
     .nuxy-command-palette__breadcrumb-path {
       font-size: var(--font-sm);
-      color: var(--syntax-keyword);
+      color: var(--text-secondary, var(--syntax-variable));
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -154,7 +239,9 @@ export class NuxyCommandPaletteElement extends LitElement {
   @state()
   declare private _pathLabels: string[]
 
+  /** Selected index / filter query of each parent level, restored on the way back. */
   private _selectedIndexStack: number[] = []
+  private _queryStack: string[] = []
 
   private _actions: ShellAction[] = []
   private _container: HTMLElement | null = null
@@ -163,12 +250,15 @@ export class NuxyCommandPaletteElement extends LitElement {
   private _onClose: (() => void) | null = null
 
   private _panelEl: HTMLDivElement | null = null
-  private _inputEl: HTMLInputElement | null = null
   private _keyHandler: ((e: KeyboardEvent) => void) | null = null
 
   get nativeInput(): HTMLInputElement | null {
-    return this._inputEl ?? null
+    return this._inputEl
   }
+
+  /** The input of the top (interactive) panel. */
+  @query('.nuxy-command-palette__panel--top .nuxy-command-palette__input')
+  declare private _inputEl: HTMLInputElement | null
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -195,9 +285,6 @@ export class NuxyCommandPaletteElement extends LitElement {
       this._focusInput()
     }
     this._updatePosition()
-    if (this._inputEl) {
-      this._inputEl.placeholder = this._translate('commandPalette.searchPlaceholder')
-    }
   }
 
   private _focusInput(): void {
@@ -246,9 +333,9 @@ export class NuxyCommandPaletteElement extends LitElement {
     this._menuStack = [this._actions]
     this._pathLabels = []
     this._selectedIndexStack = []
+    this._queryStack = []
     this._query = ''
     this._selectedIndex = 0
-    if (this._inputEl) this._inputEl.value = ''
   }
 
   private _currentLevel(): ShellAction[] {
@@ -264,25 +351,29 @@ export class NuxyCommandPaletteElement extends LitElement {
   }
 
   private _goBack(): void {
-    if (this._menuStack.length > 1) {
-      this._menuStack = this._menuStack.slice(0, -1)
-      this._pathLabels = this._pathLabels.slice(0, -1)
-      this._query = ''
-      this._selectedIndex = this._selectedIndexStack.pop() ?? 0
-      if (this._inputEl) this._inputEl.value = ''
-    } else {
-      this._close()
-    }
+    if (this._menuStack.length > 1) this._popTo(this._menuStack.length - 2)
+    else this._close()
+  }
+
+  /** Closes every submenu above `depth`, restoring that level's selection and filter. */
+  private _popTo(depth: number): void {
+    if (depth < 0 || depth >= this._menuStack.length - 1) return
+    this._menuStack = this._menuStack.slice(0, depth + 1)
+    this._pathLabels = this._pathLabels.slice(0, depth)
+    this._query = this._queryStack[depth] ?? ''
+    this._selectedIndex = this._selectedIndexStack[depth] ?? 0
+    this._queryStack = this._queryStack.slice(0, depth)
+    this._selectedIndexStack = this._selectedIndexStack.slice(0, depth)
   }
 
   private _openSubmenu(action: ShellAction): void {
     if (!action.children || this._menuStack.length >= MAX_DEPTH) return
     this._selectedIndexStack = [...this._selectedIndexStack, this._selectedIndex]
+    this._queryStack = [...this._queryStack, this._query]
     this._menuStack = [...this._menuStack, action.children]
     this._pathLabels = [...this._pathLabels, action.label]
     this._query = ''
     this._selectedIndex = 0
-    if (this._inputEl) this._inputEl.value = ''
   }
 
   private _executeAction(action: ShellAction): void {
@@ -303,21 +394,19 @@ export class NuxyCommandPaletteElement extends LitElement {
 
     const zoom = getZoom()
     const cssWindowHeight = window.innerHeight / zoom
-    const winWidth = this._container.offsetWidth
-    const winHeight = this._container.offsetHeight
-
-    const gap = 8
-
-    let left = this._position.x + winWidth - 350 - gap
-    if (left < 12) left = 12
-
-    let bottom = cssWindowHeight - (this._position.y + winHeight) + gap
-    if (bottom < 12) bottom = 12
+    const { left, bottom, width, maxHeight } = computeCommandPaletteRect({
+      x: this._position.x,
+      y: this._position.y,
+      winWidth: this._container.offsetWidth,
+      winHeight: this._container.offsetHeight,
+      viewportHeight: cssWindowHeight,
+    })
 
     this._panelEl.style.position = 'absolute'
     this._panelEl.style.bottom = `${bottom}px`
     this._panelEl.style.left = `${left}px`
-    this._panelEl.style.width = '350px'
+    this._panelEl.style.width = `${width}px`
+    this._panelEl.style.setProperty('--nuxy-command-palette-max-height', `${maxHeight}px`)
     this._panelEl.style.margin = '0'
   }
 
@@ -356,9 +445,10 @@ export class NuxyCommandPaletteElement extends LitElement {
     this._selectedIndex = 0
   }
 
-  private _renderList(): TemplateResult {
-    const sections = this._filteredSections()
-    const filtered = this._filteredActions()
+  private _renderList(depth: number, query: string, selectedIndex: number): TemplateResult {
+    const sections = filterCommandPaletteSections(this._menuStack[depth] ?? [], query)
+    const filtered = flattenCommandPaletteSections(sections)
+    const isTop = depth === this._menuStack.length - 1
 
     if (filtered.length === 0) {
       return html`
@@ -371,7 +461,7 @@ export class NuxyCommandPaletteElement extends LitElement {
     let actionIndex = 0
 
     return html`
-      <nuxy-list active-index=${this._selectedIndex}>
+      <nuxy-list active-index=${selectedIndex}>
         ${sections.flatMap((section, sectionIdx) => {
           const nodes: TemplateResult[] = []
           if (sectionIdx > 0) {
@@ -381,15 +471,30 @@ export class NuxyCommandPaletteElement extends LitElement {
             const idx = actionIndex++
             nodes.push(html`
               <nuxy-list-item
-                ?active=${idx === this._selectedIndex}
-                @click=${() => this._executeAction(action)}
+                ?active=${idx === selectedIndex}
+                @click=${() => {
+                  if (isTop) this._executeAction(action)
+                }}
               >
                 <nuxy-list-item-body>
                   <nuxy-list-item-text>${action.label}</nuxy-list-item-text>
                 </nuxy-list-item-body>
                 <nuxy-list-item-actions>
+                  ${action.checked
+                    ? html`<nuxy-icon
+                        class="nuxy-command-palette__check"
+                        name="check"
+                        size="16"
+                        opacity="1"
+                      ></nuxy-icon>`
+                    : nothing}
                   ${action.children
-                    ? html`<span class="nuxy-command-palette__submenu-arrow">›</span>`
+                    ? html`<nuxy-icon
+                        class="nuxy-command-palette__submenu-arrow"
+                        name="chevron-right"
+                        size="16"
+                        opacity="1"
+                      ></nuxy-icon>`
                     : (formatShortcut(action) ?? []).map(
                         (k) => html`<nuxy-kbd .keys=${k}></nuxy-kbd>`
                       )}
@@ -403,9 +508,73 @@ export class NuxyCommandPaletteElement extends LitElement {
     `
   }
 
-  render(): TemplateResult {
-    const showBreadcrumb = this._pathLabels.length > 0
+  /**
+   * One panel per menu level. Parents stay rendered (same elements, frozen selection)
+   * underneath, so opening or leaving a submenu never slides a highlight around.
+   */
+  private _renderPanel(depth: number): TemplateResult {
+    const isTop = depth === this._menuStack.length - 1
+    const query = isTop ? this._query : (this._queryStack[depth] ?? '')
+    const selectedIndex = isTop ? this._selectedIndex : (this._selectedIndexStack[depth] ?? 0)
+    const labels = this._pathLabels.slice(0, depth)
+    const tabindex = isTop ? '0' : '-1'
 
+    return html`
+      <div
+        class="nuxy-command-palette__panel ${isTop
+          ? 'nuxy-command-palette__panel--top'
+          : 'nuxy-command-palette__panel--behind'}"
+        style="--nuxy-command-palette-depth: ${depth}"
+        aria-hidden=${isTop ? 'false' : 'true'}
+        @click=${() => this._popTo(depth)}
+      >
+        ${labels.length
+          ? html`<div class="nuxy-command-palette__breadcrumb">
+              <button
+                type="button"
+                class="nuxy-command-palette__back"
+                tabindex=${tabindex}
+                aria-label=${this._translate('commandPalette.back')}
+                @click=${(e: MouseEvent) => {
+                  e.stopPropagation()
+                  this._popTo(depth - 1)
+                }}
+              >
+                <nuxy-icon name="arrow-left" size="16"></nuxy-icon>
+              </button>
+              <span class="nuxy-command-palette__breadcrumb-path"
+                >${labels.map(
+                  (label, i) =>
+                    html`${i > 0
+                        ? html`<nuxy-icon
+                            class="nuxy-command-palette__breadcrumb-sep"
+                            name="chevron-right"
+                            size="12"
+                          ></nuxy-icon>`
+                        : nothing}<span>${label}</span>`
+                )}</span
+              >
+            </div>`
+          : nothing}
+        <div class="nuxy-command-palette__input-wrapper">
+          <input
+            class="nuxy-command-palette__input"
+            spellcheck="false"
+            tabindex=${tabindex}
+            ?readonly=${!isTop}
+            placeholder=${this._translate('commandPalette.searchPlaceholder')}
+            .value=${query}
+            @input=${this._onInputInput}
+          />
+        </div>
+        <div class="nuxy-command-palette__list">
+          ${this._renderList(depth, query, selectedIndex)}
+        </div>
+      </div>
+    `
+  }
+
+  render(): TemplateResult {
     return html`
       <div
         class="nuxy-command-palette-backdrop"
@@ -422,32 +591,7 @@ export class NuxyCommandPaletteElement extends LitElement {
             this._panelEl = el as HTMLDivElement | null
           })}
         >
-          <div class="nuxy-command-palette__breadcrumb" ?hidden=${!showBreadcrumb}>
-            <button
-              type="button"
-              class="nuxy-command-palette__back"
-              aria-label=${this._translate('commandPalette.back')}
-              @click=${() => this._goBack()}
-            >
-              <nuxy-icon name="arrow-left" size="16"></nuxy-icon>
-            </button>
-            <span class="nuxy-command-palette__breadcrumb-path"
-              >${this._pathLabels.join(' › ')}</span
-            >
-          </div>
-          <div class="nuxy-command-palette__input-wrapper">
-            <input
-              class="nuxy-command-palette__input"
-              autofocus
-              spellcheck="false"
-              .value=${this._query}
-              @input=${this._onInputInput}
-              ${ref((el) => {
-                this._inputEl = el as HTMLInputElement | null
-              })}
-            />
-          </div>
-          <div class="nuxy-command-palette__list">${this._renderList()}</div>
+          ${this._menuStack.map((_, depth) => this._renderPanel(depth))}
         </div>
       </div>
     `

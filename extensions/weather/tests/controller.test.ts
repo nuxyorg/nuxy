@@ -313,7 +313,7 @@ describe('WeatherController', () => {
     expect(c.units).toBe('c')
     await query('@units:f')
     expect(c.units).toBe('f')
-    expect(menu(c, 'weather-units-f')?.label).toMatch(/^✓ /)
+    expect(menu(c, 'weather-units-f')?.checked).toBe(true)
     menu(c, 'weather-units-c')!.handler!()
     expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith({
       type: 'set',

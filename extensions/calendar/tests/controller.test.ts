@@ -468,7 +468,7 @@ describe('CalendarController', () => {
     it('Ctrl+K View menu toggles the token', () => {
       menu(c, 'calendar-view-agenda')!.handler!()
       expect(lastOmnibar()).toBe('@view:agenda')
-      expect(menu(c, 'calendar-view-month')!.label.startsWith('✓')).toBe(true)
+      expect(menu(c, 'calendar-view-month')!.checked).toBe(true)
     })
   })
 

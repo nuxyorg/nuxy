@@ -649,7 +649,8 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     const active = hasToken(this.state.query, token)
     return {
       id,
-      label: `${active ? '✓ ' : ''}${label} · ${token}`,
+      label: `${label} · ${token}`,
+      checked: active,
       showInMenu: true,
       handler: () => this.setOmniBar(applyToken(this.state.query, token)),
     }
