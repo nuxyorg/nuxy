@@ -136,6 +136,42 @@ describe('download-manager backend', () => {
     expect(items).toEqual([])
   })
 
+  describe('previewClip handler', () => {
+    it('has no clip for an unknown download', async () => {
+      expect(await handlers.previewClip({ id: 'missing' })).toBeNull()
+    })
+
+    it('has no clip for a download that is still running', async () => {
+      const item = (await handlers.add({ url: 'https://example.com/movie.mp4' })) as DownloadItem
+      expect(await handlers.previewClip({ id: item.id })).toBeNull()
+    })
+  })
+
+  describe('clip cleanup', () => {
+    it('deletes the preview clip of a removed download', async () => {
+      const item = (await handlers.add({ url: 'https://example.com/movie.mp4' })) as DownloadItem
+      await handlers.remove({ id: item.id })
+      expect(core.fs.rm).toHaveBeenCalledWith(`/home/user/.cache/nuxy/ext/test/${item.id}.mp4`)
+    })
+
+    it('deletes the preview clip of a download removed with its group', async () => {
+      const item = (await handlers.add({ url: 'https://example.com/movie.mp4' })) as DownloadItem
+      await handlers.removeGroup({ id: item.id })
+      expect(core.fs.rm).toHaveBeenCalledWith(`/home/user/.cache/nuxy/ext/test/${item.id}.mp4`)
+    })
+  })
+
+  it('deletes the preview clip of an external download its owner removes', async () => {
+    const item = (await handlers.registerExternal({
+      extensionId: VIDEO_DL_ID,
+      jobId: 'job-clip',
+      url: 'https://youtube.com/watch?v=abc',
+      fileName: 'My Video.mp4',
+    })) as DownloadItem
+    await handlers.removeExternal({ extensionId: VIDEO_DL_ID, jobId: 'job-clip' })
+    expect(core.fs.rm).toHaveBeenCalledWith(`/home/user/.cache/nuxy/ext/test/${item.id}.mp4`)
+  })
+
   describe('openFile handler', () => {
     it('opens the saved file when it exists on disk', async () => {
       const item = (await handlers.add({ url: 'https://example.com/file.iso' })) as DownloadItem

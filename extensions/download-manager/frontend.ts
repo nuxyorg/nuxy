@@ -12,7 +12,7 @@ import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { DownloadManagerController } from './controller.ts'
 import { formatSpeed } from './utils/format.ts'
-import { detailRows, progressPercent, progressText } from './utils/details.ts'
+import { detailRows, progressPercent, progressText, showsProgressBar } from './utils/details.ts'
 import { groupDownloadsByDate } from './utils/group-by-date.ts'
 import { groupSegments } from './utils/linked.ts'
 import type { DownloadItem, DownloadStatus } from './types.ts'
@@ -84,20 +84,85 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       margin-top: var(--space-1);
     }
 
+    /* Preview on top takes the free height; header and properties keep their size. */
     .nuxy-dm-details {
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
-      padding-block: var(--space-2);
+      gap: var(--space-4);
+      flex: 1;
+      min-height: 0;
       min-width: 0;
+      padding-block: var(--space-2);
+      overflow: hidden;
     }
 
-    .nuxy-dm-details-inset {
+    .nuxy-dm-details-preview {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-inline: var(--space-4);
+      border-radius: var(--radius-lg);
+      background: var(--surface-overlay);
+      overflow: hidden;
+    }
+
+    .nuxy-dm-details-preview img,
+    .nuxy-dm-details-preview video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* No thumbnail: no preview area, the file icon sits in the header. */
+    .nuxy-dm-details-spacer {
+      flex: 1 1 auto;
+    }
+
+    .nuxy-dm-details-header {
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
       padding-inline: var(--space-4);
       min-width: 0;
+    }
+
+    .nuxy-dm-details-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+
+    .nuxy-dm-details-title-text {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .nuxy-dm-details-name {
+      color: var(--text-primary);
+      font-size: var(--font-lg);
+      font-weight: var(--font-semibold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nuxy-dm-details-status {
+      color: var(--text-muted);
+      font-size: var(--font-xs);
+    }
+
+    .nuxy-dm-details-props {
+      flex-shrink: 0;
+      max-height: 50%;
+      overflow-y: auto;
     }
   `
 
@@ -264,7 +329,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
             </nuxy-list>
           </div>
           <div slot="right" style=${this.panelStyle()}>
-            ${this.renderDetails(filteredItems[Math.max(0, selectedIndex)] ?? null, t)}
+            ${this.renderDetails(this.controller?.detailsItem ?? null, t)}
           </div>
         </nuxy-two-panel>
       </div>
@@ -292,7 +357,47 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     `
   }
 
-  /** Right panel: thumbnail, live progress and every fact about the selected download. */
+  /** Thumbnails and clips that failed to load; the details panel falls back past them. */
+  private failedMedia = new Set<string>()
+
+  private markFailed(url: string): void {
+    this.failedMedia.add(url)
+    this.requestUpdate()
+  }
+
+  /** Silent looping preview clip, else the thumbnail, else nothing (no preview area). */
+  private renderPreviewMedia(item: DownloadItem): TemplateResult | typeof nothing {
+    const thumbnail =
+      item.thumbnail && !this.failedMedia.has(item.thumbnail) ? item.thumbnail : null
+    const clip = this.controller?.clipUrl(item) ?? null
+    if (clip && !this.failedMedia.has(clip)) {
+      return html`<video
+        src=${clip}
+        poster=${thumbnail ?? nothing}
+        muted
+        .muted=${true}
+        autoplay
+        loop
+        playsinline
+        disablepictureinpicture
+        @error=${() => this.markFailed(clip)}
+      ></video>`
+    }
+    if (thumbnail) {
+      return html`<img
+        src=${thumbnail}
+        alt=""
+        referrerpolicy="no-referrer"
+        @error=${() => this.markFailed(thumbnail)}
+      />`
+    }
+    return nothing
+  }
+
+  /**
+   * Right panel, top to bottom: the preview clip or thumbnail filling the free height, the
+   * name, status and live progress, then the remaining facts.
+   */
   private renderDetails(
     item: DownloadItem | null,
     t: TranslateFn
@@ -303,21 +408,26 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(iso)
       )
-    const active = item.status === 'downloading' || item.status === 'paused'
     const pct = progressPercent(item)
-    const merging = item.phase === 'merging' && item.status === 'downloading'
+    const media = this.renderPreviewMedia(item)
     return html`
       <div class="nuxy-dm-details">
-        <div class="nuxy-dm-details-inset">
-          <nuxy-media-preview
-            .thumbnail=${item.thumbnail ?? ''}
-            .title=${item.fileName}
-            .uploader=${this.statusLabel(item.status, t)}
-            placeholder-icon=${fileIcon(item.fileName)}
-            layout="vertical"
-            size="lg"
-          ></nuxy-media-preview>
-          ${active && !merging
+        ${media === nothing
+          ? html`<div class="nuxy-dm-details-spacer"></div>`
+          : html`<div class="nuxy-dm-details-preview">${media}</div>`}
+        <div class="nuxy-dm-details-header">
+          <div class="nuxy-dm-details-title">
+            ${media !== nothing
+              ? nothing
+              : html`<nuxy-item-leading size="md">
+                  <nuxy-icon name=${fileIcon(item.fileName)}></nuxy-icon>
+                </nuxy-item-leading>`}
+            <div class="nuxy-dm-details-title-text">
+              <span class="nuxy-dm-details-name" title=${item.fileName}>${item.fileName}</span>
+              <span class="nuxy-dm-details-status">${this.statusLabel(item.status, t)}</span>
+            </div>
+          </div>
+          ${showsProgressBar(item)
             ? html`<nuxy-progress-bar
                 label=${item.status === 'downloading'
                   ? `${progressText(item)} · ${formatSpeed(item.speedBps)}`
@@ -332,6 +442,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
             : nothing}
         </div>
         <nuxy-properties-panel
+          class="nuxy-dm-details-props"
           title=${t('details.title')}
           rows=${JSON.stringify(detailRows(item, t, formatDate))}
         ></nuxy-properties-panel>
@@ -411,7 +522,9 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
             ? html`
                 <nuxy-progress-bar
                   class="nuxy-dm-progress"
-                  segments=${JSON.stringify(segments)}
+                  segments=${JSON.stringify(
+                    segments.map((s) => ({ ...s, color: '--control-accent' }))
+                  )}
                   size="sm"
                 ></nuxy-progress-bar>
               `

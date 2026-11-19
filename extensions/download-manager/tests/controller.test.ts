@@ -718,3 +718,98 @@ describe('DownloadManagerController linked downloads', () => {
     ])
   })
 })
+
+describe('DownloadManagerController preview clips', () => {
+  const video = (id: string, status: DownloadItem['status'] = 'completed'): DownloadItem =>
+    makeItem({ id, status, fileName: `${id}.mp4`, filePath: `/d/${id}.mp4` })
+
+  let clipCalls: string[]
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    ;(window.core!.ipc!.invoke as ReturnType<typeof vi.fn>).mockReset()
+    clipCalls = []
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function setup(items: DownloadItem[]): DownloadManagerController {
+    mockInvoke((channel, payload) => {
+      if (channel === 'list') return items
+      if (channel === 'previewClip') {
+        const { id } = payload as { id: string }
+        clipCalls.push(id)
+        return `nuxy-ext://cache/x/${id}.mp4`
+      }
+      return null
+    })
+    const controller = new DownloadManagerController(() => {})
+    controller.connect()
+    return controller
+  }
+
+  it('loads the clip of the selected finished video once the selection settles', async () => {
+    const controller = setup([video('a'), video('b')])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(clipCalls).toEqual([])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(clipCalls).toEqual(['a'])
+    expect(controller.clipUrl(controller.filteredItems[0])).toBe('nuxy-ext://cache/x/a.mp4')
+    controller.disconnect()
+  })
+
+  it('skips the items passed over while moving through the list', async () => {
+    const controller = setup([video('a'), video('b'), video('c')])
+    await vi.advanceTimersByTimeAsync(0)
+    controller.setSelectedIndex(1)
+    await vi.advanceTimersByTimeAsync(100)
+    controller.setSelectedIndex(2)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(clipCalls).toEqual(['c'])
+    controller.disconnect()
+  })
+
+  it('asks for a clip only once per download', async () => {
+    const controller = setup([video('a')])
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(clipCalls).toEqual(['a'])
+    controller.disconnect()
+  })
+
+  it('does not ask for running downloads or other files', async () => {
+    const controller = setup([
+      video('a', 'downloading'),
+      makeItem({ id: 'iso', status: 'completed' }),
+    ])
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.setSelectedIndex(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(clipCalls).toEqual([])
+    controller.disconnect()
+  })
+
+  it('asks for a video whose name has no extension but whose path does', async () => {
+    setup([
+      makeItem({ id: 'yt', status: 'completed', fileName: 'Title', filePath: '/d/Title.webm' }),
+    ])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(clipCalls).toEqual(['yt'])
+  })
+
+  it('asks once a selected download finishes', async () => {
+    const items = [video('a', 'downloading')]
+    const controller = setup(items)
+    await vi.advanceTimersByTimeAsync(1000)
+    items[0] = video('a')
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(clipCalls).toEqual(['a'])
+    controller.disconnect()
+  })
+
+  it('has no clip url before the clip loaded', () => {
+    const controller = new DownloadManagerController(() => {})
+    expect(controller.clipUrl(video('a'))).toBeNull()
+  })
+})

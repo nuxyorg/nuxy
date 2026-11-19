@@ -1,5 +1,5 @@
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
-import { formatBytes, formatSpeed } from './format.ts'
+import { formatBytes } from './format.ts'
 import type { DownloadItem } from '../types.ts'
 
 export interface DetailRow {
@@ -19,13 +19,22 @@ export function progressPercent(item: DownloadItem): number | null {
   return Math.min(100, Math.round((item.bytesDownloaded / item.totalBytes) * 100))
 }
 
-/** Every fact about a download, for the details panel. */
+/** True while the details header shows a live progress bar (bytes, percent and speed). */
+export function showsProgressBar(item: DownloadItem): boolean {
+  const active = item.status === 'downloading' || item.status === 'paused'
+  return active && !(item.phase === 'merging' && item.status === 'downloading')
+}
+
+/**
+ * The facts about a download that the details header does not already show:
+ * the status is always in the header, bytes and speed are in its progress bar.
+ */
 export function detailRows(
   item: DownloadItem,
   t: TranslateFn,
   formatDate: (iso: string) => string
 ): DetailRow[] {
-  const rows: DetailRow[] = [{ label: t('details.status'), value: t(`status.${item.status}`) }]
+  const rows: DetailRow[] = []
   if (item.filePath) rows.push({ label: t('details.location'), value: item.filePath })
 
   if (item.status === 'completed') {
@@ -33,22 +42,22 @@ export function detailRows(
       label: t('details.size'),
       value: formatBytes(item.totalBytes ?? item.bytesDownloaded),
     })
-  } else {
+  } else if (!showsProgressBar(item)) {
     const pct = progressPercent(item)
     rows.push({
       label: t('details.downloaded'),
       value: pct === null ? progressText(item) : `${progressText(item)} (${pct}%)`,
     })
   }
-  if (item.status === 'downloading') {
-    rows.push({ label: t('details.speed'), value: formatSpeed(item.speedBps) })
-  }
 
   rows.push({ label: t('details.started'), value: formatDate(item.createdAt) })
   if (item.status === 'completed') {
     rows.push({ label: t('details.finished'), value: formatDate(item.updatedAt) })
   }
-  if (item.error) rows.push({ label: t('details.error'), value: item.error })
+  // A failed download's error is in the header callout.
+  if (item.error && item.status !== 'failed') {
+    rows.push({ label: t('details.error'), value: item.error })
+  }
   if (item.source) rows.push({ label: t('details.addedBy'), value: item.source.extensionId })
   rows.push({ label: t('details.source'), value: item.url })
   return rows

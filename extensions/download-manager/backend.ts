@@ -11,6 +11,7 @@ import type {
 } from './types.ts'
 import { candidateFileName } from './utils/unique-name.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
+import { createClipService } from './utils/clip-service.ts'
 
 const QUEUE_FILE = 'queue.json'
 const LIVE = new Set<DownloadStatus>(['queued', 'downloading', 'paused'])
@@ -77,6 +78,7 @@ export function register(core: CoreContext): void {
   core.registry.registerProvider({ name: 'download-manager' })
 
   const items = new Map<string, DownloadItem>()
+  const clips = createClipService(core, 'com.nuxy.download-manager')
   const active = new Map<string, ActiveDownload>()
 
   function touch(id: string, patch: Partial<DownloadItem>): void {
@@ -436,6 +438,7 @@ export function register(core: CoreContext): void {
       const item = findBySource(extensionId, jobId)
       if (!item) return
       items.delete(item.id)
+      void clips.remove(item.id)
       persist()
     },
     { expose: 'public' }
@@ -447,6 +450,7 @@ export function register(core: CoreContext): void {
     if (!item) return
     if (!item.group) {
       items.delete(item.id)
+      void clips.remove(item.id)
       persist()
       return
     }
@@ -462,7 +466,10 @@ export function register(core: CoreContext): void {
         core.logger.warn('Cancelling a linked download failed', String(err))
       }
     }
-    for (const m of members) items.delete(m.id)
+    for (const m of members) {
+      items.delete(m.id)
+      void clips.remove(m.id)
+    }
     persist()
   })
 
@@ -470,7 +477,14 @@ export function register(core: CoreContext): void {
     const { id } = payload as DownloadIdPayload
     stopPolling(id)
     items.delete(id)
+    void clips.remove(id)
     persist()
+  })
+
+  /** Url of the silent preview clip of a finished video download, or null. */
+  core.ipc.handle('previewClip', async (payload: unknown): Promise<string | null> => {
+    const item = items.get((payload as DownloadIdPayload).id)
+    return item ? clips.get(item) : null
   })
 
   core.ipc.handle('openFile', async (payload: unknown): Promise<void> => {

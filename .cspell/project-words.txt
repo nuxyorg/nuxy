@@ -113,3 +113,11 @@ pdfinfo
 poppler
 singlefile
 forceable
+ffprobe
+movflags
+faststart
+setsar
+libx
+veryfast
+playsinline
+disablepictureinpicture

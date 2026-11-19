@@ -50,15 +50,36 @@ describe('progressPercent', () => {
 })
 
 describe('detailRows', () => {
-  it('lists status, location, progress, speed, start time and source of an active download', () => {
+  it('leaves status, progress and speed of an active download to the header and progress bar', () => {
     expect(detailRows(item(), t, date)).toEqual([
-      { label: 'details.status', value: 'status.downloading' },
       { label: 'details.location', value: '/home/user/Downloads/file.iso' },
-      { label: 'details.downloaded', value: '1.1 GB / 2.4 GB (46%)' },
-      { label: 'details.speed', value: '5.0 MB/s' },
       { label: 'details.started', value: 'D(2026-11-18T10:00:00.000Z)' },
       { label: 'details.source', value: 'https://example.com/file.iso' },
     ])
+  })
+
+  it('omits progress of a paused download (the progress bar shows it)', () => {
+    const rows = detailRows(item({ status: 'paused', speedBps: 0 }), t, date)
+    expect(rows.find((r) => r.label === 'details.downloaded')).toBeUndefined()
+    expect(rows.find((r) => r.label === 'details.speed')).toBeUndefined()
+  })
+
+  it('keeps the downloaded amount while merging, when no progress bar is shown', () => {
+    const rows = detailRows(item({ phase: 'merging' }), t, date)
+    expect(rows).toContainEqual({ label: 'details.downloaded', value: '1.1 GB / 2.4 GB (46%)' })
+    expect(rows.find((r) => r.label === 'details.speed')).toBeUndefined()
+  })
+
+  it('keeps the downloaded amount of a failed download', () => {
+    const rows = detailRows(item({ status: 'failed', speedBps: 0 }), t, date)
+    expect(rows).toContainEqual({ label: 'details.downloaded', value: '1.1 GB / 2.4 GB (46%)' })
+  })
+
+  it('never repeats the status shown in the header', () => {
+    for (const status of ['downloading', 'paused', 'completed', 'failed'] as const) {
+      const rows = detailRows(item({ status }), t, date)
+      expect(rows.find((r) => r.label === 'details.status')).toBeUndefined()
+    }
   })
 
   it('shows size and finish time of a completed download, without speed', () => {
@@ -76,9 +97,9 @@ describe('detailRows', () => {
     expect(rows.find((r) => r.label === 'details.downloaded')).toBeUndefined()
   })
 
-  it('includes the error of a failed download', () => {
+  it('leaves the error of a failed download to the header callout', () => {
     const rows = detailRows(item({ status: 'failed', error: 'HTTP 404' }), t, date)
-    expect(rows).toContainEqual({ label: 'details.error', value: 'HTTP 404' })
+    expect(rows.find((r) => r.label === 'details.error')).toBeUndefined()
   })
 
   it('names the owning extension of an external download', () => {

@@ -6,10 +6,13 @@ import { invoke } from './utils/ipc.ts'
 import { parseAddDeeplink } from './utils/parse-deeplink.ts'
 import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
 import { orderLinked } from './utils/linked.ts'
+import { isVideoItem } from './utils/preview-clip.ts'
 import type { DownloadItem, PendingDownload } from './types.ts'
 
 const EXT_ID = 'com.nuxy.download-manager'
 const POLL_INTERVAL_MS = 1000
+/** A preview clip is requested once the selection rests this long (cutting one runs ffmpeg). */
+const CLIP_SETTLE_MS = 400
 
 export interface DownloadManagerState {
   items: DownloadItem[]
@@ -19,11 +22,16 @@ export interface DownloadManagerState {
   checkedIds: Set<string>
   /** Downloads opened by a deeplink, waiting for Enter (confirm) or Delete (discard). */
   pending: PendingDownload[]
+  /** Preview clip urls by download id; null when the download has none. */
+  clips: Record<string, string | null>
 }
 
 export class DownloadManagerController extends BaseExtensionController<DownloadManagerState> {
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private lastAppliedDeeplinkPath: string | null = null
+  private clipTimer: ReturnType<typeof setTimeout> | null = null
+  private clipTargetId: string | null = null
+  private requestedClips = new Set<string>()
 
   constructor(onUpdate: () => void) {
     super(
@@ -35,6 +43,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         multiSelectMode: false,
         checkedIds: new Set(),
         pending: [],
+        clips: {},
       },
       onUpdate
     )
@@ -52,6 +61,45 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     if (query === this.state.query) return
     this.store.setState({ query, selectedIndex: -1 })
     window.core?.shell?.refreshShellActions()
+    this.scheduleClip()
+  }
+
+  /** The item the details panel shows (the first one while nothing is selected). */
+  get detailsItem(): DownloadItem | null {
+    return this.filteredItems[Math.max(0, this.state.selectedIndex)] ?? null
+  }
+
+  /** Url of the item's loaded preview clip, or null. */
+  clipUrl(item: DownloadItem): string | null {
+    return this.state.clips[item.id] ?? null
+  }
+
+  /** Requests the details item's preview clip after the selection settles. */
+  private scheduleClip(): void {
+    const item = this.detailsItem
+    const wanted =
+      item && item.status === 'completed' && isVideoItem(item) && !this.requestedClips.has(item.id)
+        ? item.id
+        : null
+    if (wanted !== null && wanted === this.clipTargetId && this.clipTimer !== null) return
+    if (this.clipTimer !== null) clearTimeout(this.clipTimer)
+    this.clipTimer = null
+    this.clipTargetId = wanted
+    if (wanted === null) return
+    this.clipTimer = setTimeout(() => {
+      this.clipTimer = null
+      this.clipTargetId = null
+      void this.loadClip(wanted)
+    }, CLIP_SETTLE_MS)
+  }
+
+  private async loadClip(id: string): Promise<void> {
+    this.requestedClips.add(id)
+    const url = await invoke<string | null>('previewClip', { id }).catch((err) => {
+      logCaughtError(EXT_ID, err, 'previewClip')
+      return null
+    })
+    this.store.setState({ clips: { ...this.state.clips, [id]: url } })
   }
 
   connect(): void {
@@ -65,6 +113,11 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     if (this.pollTimer !== null) {
       clearInterval(this.pollTimer)
       this.pollTimer = null
+    }
+    if (this.clipTimer !== null) {
+      clearTimeout(this.clipTimer)
+      this.clipTimer = null
+      this.clipTargetId = null
     }
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
@@ -81,6 +134,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const next = typeof index === 'function' ? index(prev) : index
     this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
+    this.scheduleClip()
   }
 
   toggleCheck(id: string): void {
@@ -158,6 +212,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     }
     this.store.setState(next)
     window.core?.shell?.refreshShellActions()
+    this.scheduleClip()
   }
 
   async addUrl(url: string, fileName?: string): Promise<DownloadItem> {
