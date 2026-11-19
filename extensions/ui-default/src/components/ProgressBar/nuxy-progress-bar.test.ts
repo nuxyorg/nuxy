@@ -54,3 +54,39 @@ describe('nuxy-progress-bar', () => {
     )
   })
 })
+
+describe('nuxy-progress-bar segment colors', () => {
+  const fills = (el: NuxyProgressBarElement) =>
+    [...el.shadowRoot!.querySelectorAll('.nuxy-progress__segment .nuxy-progress__fill')].map((f) =>
+      (f as HTMLElement).style.getPropertyValue('--segment-color')
+    )
+
+  it('gives each segment a distinct color from the theme palette by default', async () => {
+    const segments = JSON.stringify([
+      { value: 1, max: 2 },
+      { value: 1, max: 2 },
+      { value: 1, max: 2 },
+    ])
+    const el = await mount(html`<nuxy-progress-bar segments=${segments}></nuxy-progress-bar>`)
+    const colors = fills(el)
+    expect(colors).toHaveLength(3)
+    expect(new Set(colors).size).toBe(3)
+    expect(colors[0]).toBe('var(--control-accent)')
+    for (const c of colors) expect(c).toMatch(/^var\(--[a-z-]+\)$/)
+  })
+
+  it('accepts a color per segment (a token name or a CSS color)', async () => {
+    const segments = JSON.stringify([
+      { value: 1, max: 2, color: '--syntax-green' },
+      { value: 1, max: 2, color: '#ff0000' },
+    ])
+    const el = await mount(html`<nuxy-progress-bar segments=${segments}></nuxy-progress-bar>`)
+    expect(fills(el)).toEqual(['var(--syntax-green)', '#ff0000'])
+  })
+
+  it('ignores a color that could inject other CSS', async () => {
+    const segments = JSON.stringify([{ value: 1, max: 2, color: 'red; width: 100%' }])
+    const el = await mount(html`<nuxy-progress-bar segments=${segments}></nuxy-progress-bar>`)
+    expect(fills(el)).toEqual(['var(--control-accent)'])
+  })
+})

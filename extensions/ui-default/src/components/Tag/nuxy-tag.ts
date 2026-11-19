@@ -1,6 +1,14 @@
 import { LitElement, html, css, nothing, customElement, property } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 
+/**
+ * Small label chip. `variant` picks a color (`accent` follows the theme).
+ *
+ * `removable` shows a × that dispatches `nuxy-tag-remove` on click. The ×
+ * is a mouse affordance only: Nuxy is keyboard-first, so the host tool must
+ * also bind a key action that removes the focused/selected tag (for example
+ * `Backspace` or `Delete` via `useToolKeyActions`) and show it in the status bar.
+ */
 @customElement('nuxy-tag')
 export class NuxyTagElement extends LitElement {
   static styles = css`
@@ -37,7 +45,7 @@ export class NuxyTagElement extends LitElement {
     }
 
     .nuxy-tag__remove:hover {
-      color: var(--syntax-variable);
+      color: var(--text-primary);
     }
 
     .nuxy-tag__label {
@@ -93,7 +101,7 @@ export class NuxyTagElement extends LitElement {
             aria-label="Remove"
             @click=${this.onRemoveClick}
           >
-            <nuxy-icon name="Close" size="10" opacity="1"></nuxy-icon>
+            <nuxy-icon name="close" size="12" opacity="1"></nuxy-icon>
           </button>`
         : nothing}
     `

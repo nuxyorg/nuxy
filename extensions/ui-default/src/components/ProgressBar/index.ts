@@ -5,6 +5,7 @@ export interface ProgressBarProps {
   label?: string
   showValue?: boolean
   /** JSON `[{ value, max }]`: one section per part (e.g. a merged download's streams). */
+  /** JSON `[{ value, max, color? }]`, see nuxy-progress-bar. */
   segments?: string
   className?: string
 }

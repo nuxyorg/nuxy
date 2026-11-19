@@ -44,15 +44,32 @@ export class NuxyPosterCardElement extends LitElement {
       display: block;
     }
 
+    /* No cover art: icon + title centered in the same 2:3 box. */
     .placeholder {
-      padding: var(--space-2);
-      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      width: 100%;
+      height: 100%;
+      padding: var(--space-3);
+      box-sizing: border-box;
+      background: var(--surface-inset);
       color: var(--text-muted);
-      font-size: var(--font-xs);
+    }
+
+    .placeholder__title {
+      max-width: 100%;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: var(--font-sm);
+      line-height: 1.3;
       overflow: hidden;
+      overflow-wrap: anywhere;
       display: -webkit-box;
-      -webkit-line-clamp: 4;
-      line-clamp: 4;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
       -webkit-box-orient: vertical;
     }
 
@@ -103,7 +120,10 @@ export class NuxyPosterCardElement extends LitElement {
       <div class="poster">
         ${this.poster
           ? html`<img src=${this.poster} alt="" loading="lazy" />`
-          : html`<span class="placeholder">${title}</span>`}
+          : html`<div class="placeholder">
+              <nuxy-icon name="video" size="28" opacity="0.6"></nuxy-icon>
+              <span class="placeholder__title">${title}</span>
+            </div>`}
         ${this.favorite
           ? html`<span class="star"><nuxy-icon name="star" size="14"></nuxy-icon></span>`
           : nothing}

@@ -93,4 +93,46 @@ describe('nuxy-kbd', () => {
     // Cleanup
     document.documentElement.removeAttribute('data-kbd-scheme')
   })
+
+  it.each([
+    ['ArrowUp', 'arrow-up'],
+    ['ArrowDown', 'arrow-down'],
+    ['ArrowLeft', 'arrow-left'],
+    ['ArrowRight', 'arrow-right'],
+  ])('renders %s as the %s icon', async (keys, icon) => {
+    const host = document.createElement('nuxy-kbd') as NuxyKbdElement
+    host.keys = keys
+    parent.appendChild(host)
+    await host.updateComplete
+    expect(host.shadowRoot?.querySelector('nuxy-icon')?.getAttribute('name')).toBe(icon)
+    expect(host.shadowRoot?.textContent?.trim()).toBe('')
+  })
+
+  it.each([
+    ['ctrl', 'Ctrl'],
+    ['control', 'Ctrl'],
+    ['CTRL', 'Ctrl'],
+    ['shift', 'Shift'],
+    ['alt', 'Alt'],
+    ['enter', 'Enter'],
+    ['escape', 'Escape'],
+    ['esc', 'Esc'],
+    ['space', 'Space'],
+    ['tab', 'Tab'],
+    ['k', 'K'],
+  ])('normalizes the label %s to %s', async (keys, label) => {
+    const host = document.createElement('nuxy-kbd') as NuxyKbdElement
+    host.keys = keys
+    parent.appendChild(host)
+    await host.updateComplete
+    expect(host.shadowRoot?.textContent?.trim()).toBe(label)
+  })
+
+  it('leaves labels it does not know as written', async () => {
+    const host = document.createElement('nuxy-kbd') as NuxyKbdElement
+    host.keys = 'hold Esc'
+    parent.appendChild(host)
+    await host.updateComplete
+    expect(host.shadowRoot?.textContent?.trim()).toBe('hold Esc')
+  })
 })

@@ -34,11 +34,24 @@ describe('nuxy-poster-card', () => {
     expect(img?.getAttribute('src')).toBe('https://img/p.jpg')
   })
 
-  it('falls back to a text placeholder when no poster is set', async () => {
+  it('falls back to a placeholder (icon + title) when no poster is set', async () => {
     const el = await mount(html`<nuxy-poster-card title="No Art"></nuxy-poster-card>`)
     const root = el.shadowRoot!
     expect(root.querySelector('img')).toBeNull()
-    expect(root.querySelector('.placeholder')?.textContent?.trim()).toBe('No Art')
+    const placeholder = root.querySelector('.poster .placeholder')
+    expect(placeholder?.querySelector('nuxy-icon')?.getAttribute('name')).toBe('video')
+    expect(placeholder?.querySelector('.placeholder__title')?.textContent?.trim()).toBe('No Art')
+  })
+
+  it('keeps the placeholder in the 2:3 poster box and readable', () => {
+    const cssText = String(
+      (customElements.get('nuxy-poster-card') as unknown as { styles: { cssText: string } }).styles
+        .cssText
+    )
+    expect(cssText).toMatch(/\.poster\s*\{[^}]*aspect-ratio:\s*2 \/ 3/)
+    const title = cssText.match(/\.placeholder__title\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(title).toMatch(/font-size:\s*var\(--font-sm\)/)
+    expect(title).toMatch(/color:\s*var\(--text-secondary\)/)
   })
 
   it('shows the favorite star only when favorite is set', async () => {

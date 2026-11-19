@@ -20,8 +20,8 @@ export class NuxyCodeBlockElement extends LitElement {
       align-items: center;
       justify-content: space-between;
       padding: var(--space-2) var(--space-4);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
     }
 
     .nuxy-code-block__lang {
@@ -33,6 +33,7 @@ export class NuxyCodeBlockElement extends LitElement {
 
     .nuxy-code-block__copy {
       flex-shrink: 0;
+      align-self: center;
     }
 
     .nuxy-code-block__pre {

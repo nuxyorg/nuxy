@@ -30,8 +30,12 @@ const CHECK_ICON: TemplateResult = html`<svg
 @customElement('nuxy-copy-button')
 export class NuxyCopyButtonElement extends LitElement {
   static styles = css`
+    /* Compact: never stretched by a column flex or grid parent. */
     :host {
-      display: contents;
+      display: inline-flex;
+      width: fit-content;
+      align-self: flex-start;
+      justify-self: start;
     }
 
     button {

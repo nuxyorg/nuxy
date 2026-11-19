@@ -18,6 +18,45 @@ const KEY_ICON_NAMES: Record<string, string> = {
   '⇥': 'kbd-tab',
 }
 
+/** Whole-key names (KeyboardEvent.key style) drawn as an icon. */
+const NAMED_KEY_ICONS: Record<string, string> = {
+  ArrowUp: 'arrow-up',
+  ArrowDown: 'arrow-down',
+  ArrowLeft: 'arrow-left',
+  ArrowRight: 'arrow-right',
+}
+
+/** Canonical casing for key names, so `ctrl`, `Ctrl` and `CTRL` all read `Ctrl`. */
+const KEY_LABELS: Record<string, string> = {
+  ctrl: 'Ctrl',
+  control: 'Ctrl',
+  shift: 'Shift',
+  alt: 'Alt',
+  option: 'Option',
+  meta: 'Meta',
+  cmd: 'Cmd',
+  enter: 'Enter',
+  return: 'Enter',
+  escape: 'Escape',
+  esc: 'Esc',
+  tab: 'Tab',
+  space: 'Space',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  del: 'Del',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+}
+
+/** `ctrl` → `Ctrl`, `k` → `K`; anything else is shown as written. */
+export function normalizeKeyLabel(keys: string): string {
+  const known = KEY_LABELS[keys.toLowerCase()]
+  if (known) return known
+  return /^[a-z]$/.test(keys) ? keys.toUpperCase() : keys
+}
+
 @customElement('nuxy-kbd')
 export class NuxyKbdElement extends LitElement {
   static styles = css`
@@ -151,7 +190,7 @@ export class NuxyKbdElement extends LitElement {
       )
     }
 
-    const wholeIconName = this._getIconName(keys)
+    const wholeIconName = NAMED_KEY_ICONS[keys] ?? this._getIconName(keys)
     if (wholeIconName) {
       return this._wrapContent(
         html`<span class="nuxy-kbd-icon"
@@ -160,10 +199,11 @@ export class NuxyKbdElement extends LitElement {
       )
     }
 
+    const label = normalizeKeyLabel(keys)
     return this._wrapContent(
       html`${repeat(
-        [...keys],
-        (_ch, index) => `${keys}:${index}`,
+        [...label],
+        (_ch, index) => `${label}:${index}`,
         (ch) => this._renderKey(ch)
       )}`
     )

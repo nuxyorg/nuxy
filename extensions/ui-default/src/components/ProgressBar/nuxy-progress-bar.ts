@@ -6,17 +6,42 @@ interface Segment {
   value: number
   /** null = size unknown (indeterminate). */
   max: number | null
+  /** CSS color for the fill; null = next color from SEGMENT_PALETTE. */
+  color: string | null
 }
 
-/** `segments` attribute: a JSON array of `{ value, max }`; anything else means no segments. */
+/** Default segment colors, cycled: theme tokens, so every theme stays consistent. */
+const SEGMENT_PALETTE = [
+  'var(--control-accent)',
+  'var(--syntax-function)',
+  'var(--syntax-constant)',
+  'var(--syntax-tag)',
+  'var(--syntax-string)',
+  'var(--syntax-green)',
+]
+
+/**
+ * A segment `color`: a token name such as `--syntax-green` (wrapped in var()), or a plain CSS color
+ * (`#hex`, `rgb(…)`, a name). Anything that could close the declaration is dropped.
+ */
+function segmentColor(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const c = raw.trim()
+  if (/^--[\w-]+$/.test(c)) return `var(${c})`
+  if (/^[#\w(),.%\s-]+$/.test(c)) return c
+  return null
+}
+
+/** `segments` attribute: a JSON array of `{ value, max, color? }`; anything else means no segments. */
 function parseSegments(raw: string | null | undefined): Segment[] | null {
   if (!raw) return null
   try {
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed) || parsed.length === 0) return null
-    return parsed.map((s: { value?: unknown; max?: unknown }) => ({
+    return parsed.map((s: { value?: unknown; max?: unknown; color?: unknown }) => ({
       value: typeof s?.value === 'number' ? s.value : 0,
       max: typeof s?.max === 'number' && s.max > 0 ? s.max : null,
+      color: segmentColor(s?.color),
     }))
   } catch {
     return null
@@ -48,7 +73,7 @@ export class NuxyProgressBarElement extends LitElement {
     .nuxy-progress__track {
       width: 100%;
       height: 6px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--surface-inset);
       border-radius: var(--radius-xl);
       overflow: hidden;
     }
@@ -81,6 +106,10 @@ export class NuxyProgressBarElement extends LitElement {
       min-width: 0;
     }
 
+    .nuxy-progress__segment .nuxy-progress__fill {
+      background: var(--segment-color, var(--control-accent));
+    }
+
     .nuxy-progress__fill--indeterminate {
       width: 40% !important;
       animation: nuxy-progress-indeterminate 1.4s ease infinite;
@@ -106,7 +135,10 @@ export class NuxyProgressBarElement extends LitElement {
   declare label: string
   @property({ attribute: 'show-value', type: Boolean })
   declare showValue: boolean
-  /** JSON `[{ value, max }]`: one equal-width section per part, each filled on its own. */
+  /**
+   * JSON `[{ value, max, color? }]`: one equal-width section per part, each filled on
+   * its own. Each part gets its own color (`color`, else the next theme palette color).
+   */
   @property({ type: String })
   declare segments: string
 
@@ -163,7 +195,7 @@ export class NuxyProgressBarElement extends LitElement {
         ${label ? html`<div class="nuxy-progress__header"><span>${label}</span></div>` : nothing}
         <div class="nuxy-progress__segments">
           ${segments.map(
-            (s) => html`
+            (s, i) => html`
               <div
                 class=${`nuxy-progress__track nuxy-progress__track--${size} nuxy-progress__segment`}
               >
@@ -171,7 +203,9 @@ export class NuxyProgressBarElement extends LitElement {
                   class=${s.max === null
                     ? 'nuxy-progress__fill nuxy-progress__fill--indeterminate'
                     : 'nuxy-progress__fill'}
-                  style=${s.max === null ? '' : `width:${segmentPct(s)}%`}
+                  style=${`--segment-color:${s.color ?? SEGMENT_PALETTE[i % SEGMENT_PALETTE.length]};${
+                    s.max === null ? '' : `width:${segmentPct(s)}%`
+                  }`}
                 ></div>
               </div>
             `
