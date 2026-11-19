@@ -188,6 +188,12 @@ export class NuxyStatElement extends LitElement {
       gap: var(--space-1);
     }
 
+    .nuxy-stat__change {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
     .nuxy-stat__help--up {
       color: var(--syntax-green);
     }
@@ -232,8 +238,14 @@ export class NuxyStatElement extends LitElement {
                 .join(' ')}
             >
               ${change !== undefined
-                ? html`<span
-                    >${(isUp ? '↑' : isDown ? '↓' : '') + ' ' + Math.abs(change) + '%'}</span
+                ? html`<span class="nuxy-stat__change"
+                    >${isUp || isDown
+                      ? html`<nuxy-icon
+                          name=${isUp ? 'arrow-up' : 'arrow-down'}
+                          size="12"
+                          opacity="1"
+                        ></nuxy-icon>`
+                      : nothing}${Math.abs(change)}%</span
                   >`
                 : nothing}
               ${helpText ? html`<span>${helpText}</span>` : nothing}

@@ -144,7 +144,9 @@ export class NuxyCompareCardElement extends LitElement {
         <div class="nuxy-compare-panel__text">${meta.left.text}</div>
         <div class="nuxy-compare-panel__badge">${meta.left.badge}</div>
       </div>
-      <div class="nuxy-compare-arrow">→</div>
+      <div class="nuxy-compare-arrow">
+        <nuxy-icon name="arrow-right" size="16" opacity="1"></nuxy-icon>
+      </div>
       <div class="nuxy-compare-panel">
         <div class="nuxy-compare-panel__text nuxy-compare-panel__text--highlight">
           ${meta.right.text}

@@ -294,21 +294,21 @@ export class NuxyMarkdownEditorElement extends LitElement {
         </button>
         <div class="nuxy-md-editor__divider"></div>
         <button class="nuxy-md-editor__btn" title="Link (Ctrl+L)" @click=${this._onLinkClick}>
-          🔗
+          <nuxy-icon name="link" size="14" opacity="1"></nuxy-icon>
         </button>
         <button
           class="nuxy-md-editor__btn"
           title="Unordered list (Ctrl+U)"
           @click=${() => this._prependLine('-')}
         >
-          • —
+          <nuxy-icon name="list" size="14" opacity="1"></nuxy-icon>
         </button>
         <button
           class="nuxy-md-editor__btn"
           title="Ordered list (Ctrl+O)"
           @click=${() => this._prependLine('1.')}
         >
-          1.
+          <nuxy-icon name="list-ordered" size="14" opacity="1"></nuxy-icon>
         </button>
         <div class="nuxy-md-editor__divider"></div>
         <button
@@ -316,14 +316,14 @@ export class NuxyMarkdownEditorElement extends LitElement {
           title="Table (Ctrl+T)"
           @click=${() => this._insertTemplate('| A | B |\n| --- | --- |\n| a | b |')}
         >
-          ⊞
+          <nuxy-icon name="grid" size="14" opacity="1"></nuxy-icon>
         </button>
         <button
           class="nuxy-md-editor__btn"
           title="Horizontal rule"
           @click=${() => this._insertTemplate('---')}
         >
-          —
+          <nuxy-icon name="minus" size="14" opacity="1"></nuxy-icon>
         </button>
       </div>
       <textarea

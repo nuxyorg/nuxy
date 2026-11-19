@@ -48,8 +48,8 @@ export class NuxyConversionCardElement extends LitElement {
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
+      display: flex;
       color: var(--text-muted);
-      font-size: var(--font-lg);
       pointer-events: none;
       z-index: 1;
     }
@@ -62,7 +62,9 @@ export class NuxyConversionCardElement extends LitElement {
         <div class="nuxy-conversion-card__panel nuxy-conversion-card__panel--from">
           <slot name="from"></slot>
         </div>
-        <div class="nuxy-conversion-card__arrow">→</div>
+        <div class="nuxy-conversion-card__arrow">
+          <nuxy-icon name="arrow-right" size="16" opacity="1"></nuxy-icon>
+        </div>
         <div class="nuxy-conversion-card__panel nuxy-conversion-card__panel--to">
           <slot name="to"></slot>
         </div>

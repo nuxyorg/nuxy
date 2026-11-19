@@ -70,7 +70,11 @@ export class NuxySelectOptionElement extends LitElement {
         @mouseenter=${this.handleMouseEnter}
       >
         <span class="nuxy-select-box__option-label">${this.label}</span>
-        ${this.selected ? html`<span class="nuxy-select-box__option-check">✓</span>` : nothing}
+        ${this.selected
+          ? html`<span class="nuxy-select-box__option-check"
+              ><nuxy-icon name="check" size="14" opacity="1"></nuxy-icon
+            ></span>`
+          : nothing}
       </div>
     `
   }

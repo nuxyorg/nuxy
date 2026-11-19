@@ -40,6 +40,8 @@ The pack ships 65 icons covering common UI actions and extension categories:
 | `calendar`      | Calendar grid                        |
 | `check`         | Checkmark                            |
 | `chevron-down`  | Chevron down                         |
+| `chevron-left`  | Chevron left                         |
+| `chevron-right` | Chevron right                        |
 | `chevron-up`    | Chevron up                           |
 | `circle`        | Empty circle outline                 |
 | `clipboard`     | Clipboard with document              |
@@ -67,6 +69,8 @@ The pack ships 65 icons covering common UI actions and extension categories:
 | `kbd-shift`     | Shift key icon                       |
 | `kbd-tab`       | Tab key icon                         |
 | `link`          | Chain link                           |
+| `list`          | Bulleted list                        |
+| `list-ordered`  | Numbered list                        |
 | `location-pin`  | Map pin / location marker            |
 | `lock`          | Locked padlock                       |
 | `mic`           | Microphone                           |

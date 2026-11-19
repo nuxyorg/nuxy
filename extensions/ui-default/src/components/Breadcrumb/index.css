@@ -34,6 +34,8 @@
 }
 
 .nuxy-breadcrumb__sep {
+  display: inline-flex;
+  align-items: center;
   color: var(--muted-text, var(--syntax-comment));
   padding: 0 var(--space-1);
   user-select: none;

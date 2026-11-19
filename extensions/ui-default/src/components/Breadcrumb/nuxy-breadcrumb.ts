@@ -71,6 +71,8 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     .nuxy-breadcrumb__sep {
+      display: inline-flex;
+      align-items: center;
       color: var(--muted-text, var(--syntax-comment));
       padding: 0 var(--space-1);
       user-select: none;
@@ -80,6 +82,7 @@ export class NuxyBreadcrumbElement extends LitElement {
 
   @property({ type: String })
   declare items: string
+  /** Optional text separator; defaults to a chevron-right icon. */
   @property({ type: String })
   declare separator: string
   @property({ type: Number, attribute: 'focus-index' })
@@ -93,7 +96,10 @@ export class NuxyBreadcrumbElement extends LitElement {
     const isFocused = this.chromeActive && !isLast && idx === this.focusIndex
     const sep =
       idx > 0
-        ? html`<span class="nuxy-breadcrumb__sep" aria-hidden="true">${this.separator}</span>`
+        ? html`<span class="nuxy-breadcrumb__sep" aria-hidden="true"
+            >${this.separator ||
+            html`<nuxy-icon name="chevron-right" size="12" opacity="1"></nuxy-icon>`}</span
+          >`
         : nothing
 
     let content: TemplateResult

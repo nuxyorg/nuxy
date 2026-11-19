@@ -139,7 +139,7 @@ export class NuxyNumberInputElement extends LitElement {
         ?disabled=${decDisabled}
         @click=${() => this.adjust(-step)}
       >
-        −
+        <nuxy-icon name="minus" size="14" opacity="1"></nuxy-icon>
       </button>
       <input
         type="number"
@@ -159,7 +159,7 @@ export class NuxyNumberInputElement extends LitElement {
         ?disabled=${incDisabled}
         @click=${() => this.adjust(step)}
       >
-        +
+        <nuxy-icon name="plus" size="14" opacity="1"></nuxy-icon>
       </button>
     `
   }

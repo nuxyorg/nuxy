@@ -303,7 +303,6 @@ export class NuxyToolStremioElement extends LitElement implements NuxyToolElemen
     return html`
       <nuxy-breadcrumb
         items=${JSON.stringify(items)}
-        separator="›"
         focus-index=${c.state.breadcrumbFocusIndex}
         ?chrome-active=${c.state.chromeFocus === 'breadcrumb'}
         @nuxy-breadcrumb-navigate=${this.onBreadcrumbNavigate}

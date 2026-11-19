@@ -59,9 +59,9 @@ export class NuxySelectBoxElement extends LitElement {
     }
 
     .nuxy-select-box__chevron {
+      display: inline-flex;
+      align-items: center;
       opacity: 0.4;
-      font-size: 9px;
-      line-height: 1;
       flex-shrink: 0;
       transition:
         transform 150ms,

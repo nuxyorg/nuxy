@@ -50,8 +50,8 @@ export class NuxySelectTriggerElement extends LitElement {
           class=${['nuxy-select-box__chevron', this.open ? 'nuxy-select-box__chevron--open' : '']
             .filter(Boolean)
             .join(' ')}
-          >▾</span
-        >
+          ><nuxy-icon name="chevron-down" size="12" opacity="1"></nuxy-icon
+        ></span>
       </button>
     `
   }
