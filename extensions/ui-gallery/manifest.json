@@ -1,0 +1,18 @@
+{
+  "id": "com.nuxy.ui-gallery",
+  "name": "UI Gallery",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "developer",
+  "icon": "grid",
+  "permissions": [],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-ui-gallery"
+  }
+}

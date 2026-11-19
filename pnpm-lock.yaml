@@ -455,6 +455,16 @@ importers:
         specifier: ^4.4.5
         version: 4.5.14(@types/node@25.8.0)
 
+  extensions/ui-gallery:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+    devDependencies:
+      '@nuxyorg/ext-devserver':
+        specifier: workspace:*
+        version: link:../../packages/ext-devserver
+
   extensions/weather:
     dependencies:
       '@nuxyorg/extension-sdk':
