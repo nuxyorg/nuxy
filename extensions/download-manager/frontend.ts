@@ -11,12 +11,46 @@ import {
 import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { DownloadManagerController } from './controller.ts'
-import { formatBytes, formatSpeed } from './utils/format.ts'
+import { formatSpeed } from './utils/format.ts'
+import { detailRows, progressPercent, progressText } from './utils/details.ts'
 import { groupDownloadsByDate } from './utils/group-by-date.ts'
 import { groupSegments } from './utils/linked.ts'
 import type { DownloadItem, DownloadStatus } from './types.ts'
 
 const TAG = 'nuxy-tool-download-manager'
+
+const ICON_BY_EXT: Record<string, string> = {
+  mp4: 'video',
+  mkv: 'video',
+  webm: 'video',
+  mov: 'video',
+  avi: 'video',
+  mp3: 'music',
+  flac: 'music',
+  ogg: 'music',
+  opus: 'music',
+  m4a: 'music',
+  wav: 'music',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  svg: 'image',
+  zip: 'archive',
+  rar: 'archive',
+  '7z': 'archive',
+  tar: 'archive',
+  gz: 'archive',
+  xz: 'archive',
+  iso: 'archive',
+}
+
+/** Placeholder icon for a file without a thumbnail, by extension. */
+function fileIcon(fileName: string): string {
+  const ext = fileName.split('.').pop()?.toLowerCase() ?? ''
+  return ICON_BY_EXT[ext] ?? 'file'
+}
 
 @customElement(TAG)
 export class NuxyToolDownloadManagerElement extends LitElement implements NuxyToolElement {
@@ -48,6 +82,22 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
 
     .nuxy-dm-progress {
       margin-top: var(--space-1);
+    }
+
+    .nuxy-dm-details {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding-block: var(--space-2);
+      min-width: 0;
+    }
+
+    .nuxy-dm-details-inset {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding-inline: var(--space-4);
+      min-width: 0;
     }
   `
 
@@ -159,7 +209,9 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       'flex-direction:column',
       'flex:1',
       'min-height:0',
-      'overflow:auto',
+      'min-width:0',
+      'overflow-x:hidden',
+      'overflow-y:auto',
     ].join(';')
   }
 
@@ -189,27 +241,32 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
 
     return html`
       <div style=${this.wrapperStyle()}>
-        <div style=${this.panelStyle()}>
-          ${pending}
-          <nuxy-list active-index=${selectedIndex}>
-            ${groups.map(
-              (group) => html`
-                <nuxy-section-header label=${group.label}></nuxy-section-header>
-                ${group.items.map((item) => {
-                  const i = index++
-                  return this.renderItem(
-                    item,
-                    i,
-                    i === selectedIndex,
-                    t,
-                    multiSelectMode,
-                    checkedIds
-                  )
-                })}
-              `
-            )}
-          </nuxy-list>
-        </div>
+        ${pending}
+        <nuxy-two-panel min-scale="1/4" default-position="1/2">
+          <div slot="left" style=${this.panelStyle()}>
+            <nuxy-list active-index=${selectedIndex}>
+              ${groups.map(
+                (group) => html`
+                  <nuxy-section-header label=${group.label}></nuxy-section-header>
+                  ${group.items.map((item) => {
+                    const i = index++
+                    return this.renderItem(
+                      item,
+                      i,
+                      i === selectedIndex,
+                      t,
+                      multiSelectMode,
+                      checkedIds
+                    )
+                  })}
+                `
+              )}
+            </nuxy-list>
+          </div>
+          <div slot="right" style=${this.panelStyle()}>
+            ${this.renderDetails(filteredItems[Math.max(0, selectedIndex)] ?? null, t)}
+          </div>
+        </nuxy-two-panel>
       </div>
       ${this.renderFooterStatus()}
     `
@@ -232,6 +289,53 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
         )}
         <nuxy-text size="xs" variant="muted">${t('pending.hint')}</nuxy-text>
       </nuxy-alert>
+    `
+  }
+
+  /** Right panel: thumbnail, live progress and every fact about the selected download. */
+  private renderDetails(
+    item: DownloadItem | null,
+    t: TranslateFn
+  ): TemplateResult | typeof nothing {
+    if (!item) return nothing
+    const locale = this.controller?.t.locale || undefined
+    const formatDate = (iso: string): string =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(iso)
+      )
+    const active = item.status === 'downloading' || item.status === 'paused'
+    const pct = progressPercent(item)
+    const merging = item.phase === 'merging' && item.status === 'downloading'
+    return html`
+      <div class="nuxy-dm-details">
+        <div class="nuxy-dm-details-inset">
+          <nuxy-media-preview
+            .thumbnail=${item.thumbnail ?? ''}
+            .title=${item.fileName}
+            .uploader=${this.statusLabel(item.status, t)}
+            placeholder-icon=${fileIcon(item.fileName)}
+            layout="vertical"
+            size="lg"
+          ></nuxy-media-preview>
+          ${active && !merging
+            ? html`<nuxy-progress-bar
+                label=${item.status === 'downloading'
+                  ? `${progressText(item)} · ${formatSpeed(item.speedBps)}`
+                  : progressText(item)}
+                .value=${pct === null ? undefined : item.bytesDownloaded}
+                max=${item.totalBytes ?? 100}
+                ?show-value=${pct !== null}
+              ></nuxy-progress-bar>`
+            : nothing}
+          ${item.status === 'failed' && item.error
+            ? html`<nuxy-callout variant="error">${item.error}</nuxy-callout>`
+            : nothing}
+        </div>
+        <nuxy-properties-panel
+          title=${t('details.title')}
+          rows=${JSON.stringify(detailRows(item, t, formatDate))}
+        ></nuxy-properties-panel>
+      </div>
     `
   }
 
@@ -259,7 +363,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       item.phase === 'merging' && item.status === 'downloading'
         ? [t('status.merging'), partsText].filter(Boolean).join(' · ')
         : item.status === 'downloading'
-          ? `${this.statusLabel(item.status, t)} — ${[partsText, formatBytes(item.bytesDownloaded)]
+          ? `${this.statusLabel(item.status, t)} — ${[partsText, progressText(item)]
               .filter(Boolean)
               .join(' · ')} (${formatSpeed(item.speedBps)})`
           : item.status === 'failed' && item.error
@@ -318,6 +422,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
                     value=${knownSize ? item.bytesDownloaded : nothing}
                     max=${knownSize ? (item.totalBytes ?? 100) : 100}
                     size="sm"
+                    ?show-value=${knownSize}
                   ></nuxy-progress-bar>
                 `
               : nothing}

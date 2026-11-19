@@ -38,7 +38,7 @@
   "item": {
     "selectPromptMulti": "Seçmek için öğeleri işaretleyin",
     "selectedCount": "{count} seçildi",
-    "multiSelectHint": "Seçilenleri silmek için Ctrl+K'yı açın",
+    "multiSelectHint": "Seçilenleri listeden kaldırmak için Ctrl+K'yı açın",
     "parts": {
       "one": "{done}/{count} parça",
       "other": "{done}/{count} parça"
@@ -56,11 +56,11 @@
     "checkToggle": "İşaretle",
     "selectAll": "Tümünü Seç",
     "exitSelectMultiple": "Seçimden Çık",
-    "removeSelected": "Seçilenleri Sil",
-    "holdDeleteToRemove": "Silmek için basılı tut",
-    "holdDeleteGroup": {
-      "one": "Bağlı {count} indirmeyi kaldırmak için basılı tut",
-      "other": "Bağlı {count} indirmeyi kaldırmak için basılı tut"
+    "removeSelected": "Seçilenleri Listeden Kaldır",
+    "removeFromList": "Listeden Kaldır",
+    "removeGroupFromList": {
+      "one": "Bağlı {count} İndirmeyi Listeden Kaldır",
+      "other": "Bağlı {count} İndirmeyi Listeden Kaldır"
     },
     "confirmPending": {
       "one": "İndir",
@@ -90,5 +90,18 @@
       "other": "Bu {count} dosya indirilsin mi?"
     },
     "hint": "İndirme Yöneticisi bir bağlantıyla açıldı. Enter indirir, Delete vazgeçer."
+  },
+  "details": {
+    "title": "Ayrıntılar",
+    "status": "Durum",
+    "location": "Konum",
+    "downloaded": "İndirilen",
+    "size": "Boyut",
+    "speed": "Hız",
+    "started": "Başlangıç",
+    "finished": "Bitiş",
+    "error": "Hata",
+    "addedBy": "Ekleyen",
+    "source": "Kaynak"
   }
 }

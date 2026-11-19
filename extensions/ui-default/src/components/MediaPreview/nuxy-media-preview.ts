@@ -57,6 +57,13 @@ export class NuxyMediaPreviewElement extends LitElement {
       align-items: flex-start;
     }
 
+    /* flex-start would size the content to its max-content width, so a long
+       title overflows the host instead of truncating; stretch it to the host. */
+    :host([layout='vertical']) .nuxy-media-preview__content {
+      align-self: stretch;
+      width: 100%;
+    }
+
     .nuxy-media-preview__thumbnail-container {
       position: relative;
       border-radius: var(--radius-sm);
@@ -175,7 +182,7 @@ export class NuxyMediaPreviewElement extends LitElement {
     .nuxy-progress__fill {
       height: 100%;
       border-radius: var(--radius-xl);
-      background: var(--syntax-operator);
+      background: var(--control-accent, var(--syntax-operator));
       transition: width 0.3s ease;
     }
   `

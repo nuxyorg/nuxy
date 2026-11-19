@@ -38,7 +38,7 @@
   "item": {
     "selectPromptMulti": "選択するにはアイテムをチェックしてください",
     "selectedCount": "{count}件選択中",
-    "multiSelectHint": "Ctrl+Kを開いて選択項目を削除",
+    "multiSelectHint": "Ctrl+Kを開いて選択項目をリストから外す",
     "parts": {
       "other": "{done}/{count} パート"
     }
@@ -55,10 +55,10 @@
     "checkToggle": "チェック",
     "selectAll": "すべて選択",
     "exitSelectMultiple": "選択を終了",
-    "removeSelected": "選択項目を削除",
-    "holdDeleteToRemove": "長押しで削除",
-    "holdDeleteGroup": {
-      "other": "長押しでリンクされた {count} 件のダウンロードを削除"
+    "removeSelected": "選択項目をリストから外す",
+    "removeFromList": "リストから外す",
+    "removeGroupFromList": {
+      "other": "リンクされた {count} 件をリストから外す"
     },
     "confirmPending": {
       "one": "ダウンロード",
@@ -88,5 +88,18 @@
       "other": "この {count} 件のファイルをダウンロードしますか?"
     },
     "hint": "リンクからダウンロードマネージャーが開かれました。Enter でダウンロード、Delete で破棄します。"
+  },
+  "details": {
+    "title": "詳細",
+    "status": "状態",
+    "location": "保存先",
+    "downloaded": "ダウンロード済み",
+    "size": "サイズ",
+    "speed": "速度",
+    "started": "開始",
+    "finished": "完了",
+    "error": "エラー",
+    "addedBy": "追加元",
+    "source": "ソース"
   }
 }

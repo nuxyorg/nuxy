@@ -362,8 +362,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const linkedCount = selected?.group ? this.linkedWith(selected).length : 1
     const deleteLabel =
       linkedCount > 1
-        ? t('actions.holdDeleteGroup', { count: linkedCount }, linkedCount)
-        : t('actions.holdDeleteToRemove')
+        ? t('actions.removeGroupFromList', { count: linkedCount }, linkedCount)
+        : t('actions.removeFromList')
 
     const pendingCount = this.state.pending.length
 
@@ -422,7 +422,6 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         label: t('actions.removeSelected'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.removeSelected'),
         section: 'actions',
         showInMenu: multiSelectMode && checkedIds.size > 0,
         activeOn: () => multiSelectMode && checkedIds.size > 0,
@@ -501,7 +500,6 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         label: deleteLabel,
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: deleteLabel,
         activeOn: () => !multiSelectMode && selectedIndex >= 0 && selectedIndex < items.length,
         handler: () => void this.handleRemove(),
       },

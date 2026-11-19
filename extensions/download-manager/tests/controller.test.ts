@@ -427,7 +427,9 @@ describe('DownloadManagerController keyboard actions', () => {
     expect(shiftEnter?.showInMenu).toBe(true)
     expect(shiftEnter?.hint).toBeUndefined()
     expect(del?.trigger).toBe('hold')
-    expect(del?.holdCancelToast).toBe('Hold to delete')
+    expect(del?.label).toBe('Remove from List')
+    // The shell words the hold ("Hold [Del]") and the early-release toast.
+    expect(del?.holdCancelToast).toBeUndefined()
     controller.disconnect()
   })
 
@@ -690,8 +692,8 @@ describe('DownloadManagerController linked downloads', () => {
     controller.store.setState({ items: linked(), selectedIndex: 2 })
     await vi.waitFor(() => expect(controller.t.t('actions.cancel')).not.toBe(''))
     const del = flattenShellActions(controller.getKeyActions()).find((a) => a.id === 'dm-remove')!
-    expect(del.label).toBe('Hold Del to remove 3 linked downloads')
-    expect(del.holdCancelToast).toBe('Hold Del to remove 3 linked downloads')
+    expect(del.label).toBe('Remove 3 Linked Downloads from List')
+    expect(del.holdCancelToast).toBeUndefined()
     await controller.handleRemove()
     expect(calls.filter(([c]) => c !== 'list')).toEqual([['removeGroup', { id: 'p2' }]])
   })

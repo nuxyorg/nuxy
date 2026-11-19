@@ -38,7 +38,7 @@
   "item": {
     "selectPromptMulti": "Check items to select them",
     "selectedCount": "{count} selected",
-    "multiSelectHint": "Open Ctrl+K to delete selected",
+    "multiSelectHint": "Open Ctrl+K to remove selected from the list",
     "parts": {
       "one": "{done}/{count} part",
       "other": "{done}/{count} parts"
@@ -56,11 +56,11 @@
     "checkToggle": "Check",
     "selectAll": "Select All",
     "exitSelectMultiple": "Exit Selection",
-    "removeSelected": "Delete Selected",
-    "holdDeleteToRemove": "Hold to delete",
-    "holdDeleteGroup": {
-      "one": "Hold Del to remove {count} linked download",
-      "other": "Hold Del to remove {count} linked downloads"
+    "removeSelected": "Remove Selected from List",
+    "removeFromList": "Remove from List",
+    "removeGroupFromList": {
+      "one": "Remove {count} Linked Download from List",
+      "other": "Remove {count} Linked Downloads from List"
     },
     "confirmPending": {
       "one": "Download",
@@ -90,5 +90,18 @@
       "other": "Download these {count} files?"
     },
     "hint": "A link opened Download Manager. Enter downloads, Delete discards."
+  },
+  "details": {
+    "title": "Details",
+    "status": "Status",
+    "location": "Location",
+    "downloaded": "Downloaded",
+    "size": "Size",
+    "speed": "Speed",
+    "started": "Started",
+    "finished": "Finished",
+    "error": "Error",
+    "addedBy": "Added by",
+    "source": "Source"
   }
 }
