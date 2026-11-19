@@ -487,6 +487,14 @@ describe('CalendarController', () => {
   })
 
   describe('menus and errors', () => {
+    it('puts New event first in Ctrl+K', async () => {
+      const palette = c
+        .getKeyActions()
+        .filter((a) => a.showInMenu && (a.menuActiveOn ?? a.activeOn ?? (() => true))())
+      expect(palette.length).toBeGreaterThan(1)
+      expect(palette[0].id).toBe('calendar-new')
+    })
+
     it('offers range / calendar filters and move-to for writable targets', async () => {
       menu(c, 'calendar-range-week')!.handler!()
       expect(lastOmnibar()).toBe('@week')

@@ -874,13 +874,6 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     if (!inList) return []
     const menus: ShellAction[] = [
       {
-        id: 'calendar-new',
-        label: t('actions.newEvent'),
-        section: 'actions',
-        showInMenu: this.writableSources.length > 0,
-        handler: () => this.openCreateForm(),
-      },
-      {
         id: 'calendar-view',
         label: t('menu.view'),
         section: 'filters',
@@ -1201,7 +1194,16 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
       },
     ]
 
-    return [...formActions, ...confirmActions, ...listActions, ...this.menuActions()]
+    // New event leads the Ctrl+K palette: the palette keeps registration order.
+    const newEvent: ShellAction = {
+      id: 'calendar-new',
+      label: t('actions.newEvent'),
+      section: 'actions',
+      showInMenu: this.writableSources.length > 0,
+      activeOn: () => this.mode === 'list' || this.mode === 'error',
+      handler: () => this.openCreateForm(),
+    }
+    return [newEvent, ...formActions, ...confirmActions, ...listActions, ...this.menuActions()]
   }
 }
 
