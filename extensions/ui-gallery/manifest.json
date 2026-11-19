@@ -14,5 +14,9 @@
     "backend": "backend.ts",
     "frontend": "frontend.ts",
     "element": "nuxy-tool-ui-gallery"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
   }
 }

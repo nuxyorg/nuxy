@@ -15,7 +15,12 @@ describe('parseScreenshotArgs', () => {
       count: Infinity,
       menu: true,
       xvfb: true,
+      deprecated: false,
     })
+  })
+
+  it('--deprecated also captures deprecated components', () => {
+    expect(parseScreenshotArgs(['--deprecated'], { tmpdir: '/tmp' }).deprecated).toBe(true)
   })
 
   it('takes the theme as a positional argument or --theme', () => {
@@ -49,6 +54,7 @@ describe('parseScreenshotArgs', () => {
       count: 3,
       menu: false,
       xvfb: false,
+      deprecated: false,
     })
   })
 

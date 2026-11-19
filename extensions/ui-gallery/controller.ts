@@ -1,35 +1,58 @@
-import { createStore, type Store } from '@nuxyorg/extension-sdk'
+import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import type { ShellAction } from '@nuxyorg/core'
 import type { CatalogEntry, UiGalleryState } from './types.ts'
-import { CATALOG, CATEGORIES, filterCatalog } from './utils/catalog.ts'
+import {
+  CATALOG,
+  categoryKey,
+  filterCatalog,
+  groupCatalog,
+  visibleCatalog,
+  type CatalogGroup,
+} from './utils/catalog.ts'
 
 type ToastType = 'success' | 'error' | 'info' | 'warning'
 
+const EXT_ID = 'com.nuxy.ui-gallery'
 const LONG_MENU_SIZE = 30
 
-export class UiGalleryController {
-  readonly store: Store<UiGalleryState>
-
-  constructor(private onUpdate: () => void) {
-    this.store = createStore<UiGalleryState>({
-      query: '',
-      activeIndex: 0,
-      radio: 'a',
-      checks: { one: true, two: false, three: false },
-    })
-    this.store.subscribe(() => this.onUpdate())
+export class UiGalleryController extends BaseExtensionController<UiGalleryState> {
+  constructor(onUpdate: () => void) {
+    super(
+      EXT_ID,
+      {
+        query: '',
+        activeIndex: 0,
+        showDeprecated: false,
+        radio: 'a',
+        checks: { one: true, two: false, three: false },
+      },
+      onUpdate
+    )
   }
 
-  get state(): UiGalleryState {
-    return this.store.getState()
+  syncSearchPlaceholder(): void {
+    setToolSearchPlaceholder(this.t.t, 'search.placeholder')
   }
 
+  disconnect(): void {
+    this.t.destroy()
+  }
+
+  /** Visible entries: deprecated ones only with "Show deprecated", then the query. */
   get filtered(): CatalogEntry[] {
-    return filterCatalog(CATALOG, this.state.query)
+    return filterCatalog(visibleCatalog(CATALOG, this.state.showDeprecated), this.state.query)
+  }
+
+  get groups(): CatalogGroup[] {
+    return groupCatalog(this.filtered)
   }
 
   get active(): CatalogEntry | null {
     return this.filtered[this.state.activeIndex] ?? null
+  }
+
+  categoryLabel(category: string): string {
+    return this.t.t(`category.${categoryKey(category)}`)
   }
 
   setQuery(query: string): void {
@@ -50,6 +73,14 @@ export class UiGalleryController {
     this.setActiveIndex(this.state.activeIndex + delta)
   }
 
+  private toggleDeprecated(): void {
+    const activeId = this.active?.id
+    this.store.setState({ showDeprecated: !this.state.showDeprecated })
+    const kept = this.filtered.findIndex((e) => e.id === activeId)
+    this.store.setState({ activeIndex: Math.max(0, kept) })
+    this.refresh()
+  }
+
   private refresh(): void {
     window.core?.shell?.refreshShellActions()
   }
@@ -61,14 +92,15 @@ export class UiGalleryController {
   private jumpToCategory(category: string): void {
     this.store.setState({ query: '' })
     window.core?.shell?.controlOmniBar?.('clear')
-    this.setActiveIndex(CATALOG.findIndex((e) => e.category === category))
+    this.setActiveIndex(this.filtered.findIndex((e) => e.category === category))
   }
 
   getKeyActions(): ShellAction[] {
+    const t = this.t.t
     return [
       {
         key: 'ArrowUp',
-        label: 'Navigate',
+        label: t('actions.navigate'),
         hint: '↑↓',
         allowRepeat: true,
         handler: () => this.move(-1),
@@ -76,9 +108,18 @@ export class UiGalleryController {
       { key: 'ArrowDown', label: '', allowRepeat: true, handler: () => this.move(1) },
       {
         key: 'Enter',
-        label: 'Toast',
+        label: t('actions.toast'),
         hint: '↵',
-        handler: () => this.toast(`${this.active?.label ?? 'Nothing'} selected`, 'info'),
+        handler: () =>
+          this.active && this.toast(t('actions.selected', { label: this.active.label }), 'info'),
+      },
+      {
+        id: 'ui-gallery-show-deprecated',
+        label: t('menu.showDeprecated'),
+        section: 'view',
+        checked: this.state.showDeprecated,
+        showInMenu: true,
+        handler: () => this.toggleDeprecated(),
       },
       ...this.menuActions(),
     ]
@@ -86,104 +127,105 @@ export class UiGalleryController {
 
   /** Ctrl+K palette test menu: sections, checks, a long list and deep nesting. */
   private menuActions(): ShellAction[] {
+    const t = this.t.t
     const { radio, checks } = this.state
-    const radioItem = (id: 'a' | 'b' | 'c', label: string): ShellAction => ({
+    const radioItem = (id: 'a' | 'b' | 'c', labelKey: string): ShellAction => ({
       id: `ui-gallery-radio-${id}`,
-      label,
+      label: t(labelKey),
       checked: radio === id,
       showInMenu: true,
       handler: () => this.store.setState({ radio: id }),
     })
-    const checkItem = (id: string, label: string): ShellAction => ({
+    const checkItem = (id: string, labelKey: string): ShellAction => ({
       id: `ui-gallery-check-${id}`,
-      label,
+      label: t(labelKey),
       checked: Boolean(checks[id]),
       showInMenu: true,
       handler: () => this.store.setState({ checks: { ...checks, [id]: !checks[id] } }),
     })
     const toastItem = (
       type: ToastType,
-      label: string,
+      labelKey: string,
       id = `ui-gallery-toast-${type}`
     ): ShellAction => ({
       id,
-      label,
+      label: t(labelKey),
       section: 'toasts',
       showInMenu: true,
-      handler: () => this.toast(`${label} toast`, type),
+      handler: () => this.toast(t(labelKey), type),
     })
 
     return [
-      toastItem('success', 'Success toast'),
-      toastItem('error', 'Error toast'),
-      toastItem('info', 'Info toast'),
-      toastItem('warning', 'Warning toast'),
+      toastItem('success', 'menu.toastSuccess'),
+      toastItem('error', 'menu.toastError'),
+      toastItem('info', 'menu.toastInfo'),
+      toastItem('warning', 'menu.toastWarning'),
       {
         id: 'ui-gallery-jump',
-        label: 'Jump to category',
+        label: t('menu.jump'),
         section: 'navigate',
         showInMenu: true,
-        children: CATEGORIES.map((category) => ({
-          id: `ui-gallery-jump-${category}`,
-          label: category,
+        children: this.groups.map(({ category }) => ({
+          id: `ui-gallery-jump-${categoryKey(category)}`,
+          label: this.categoryLabel(category),
           showInMenu: true,
           handler: () => this.jumpToCategory(category),
         })),
       },
       {
         id: 'ui-gallery-nested',
-        label: 'Nested menu',
+        label: t('menu.nested'),
         section: 'menus',
         showInMenu: true,
         children: [
           {
             id: 'ui-gallery-nested-radio',
-            label: 'Level 2 · Radio',
+            label: t('menu.level2Radio'),
             showInMenu: true,
             children: [
-              radioItem('a', 'Option A'),
-              radioItem('b', 'Option B'),
-              radioItem('c', 'Option C'),
+              radioItem('a', 'menu.optionA'),
+              radioItem('b', 'menu.optionB'),
+              radioItem('c', 'menu.optionC'),
             ],
           },
           {
             id: 'ui-gallery-nested-deep',
-            label: 'Level 2 · Deeper',
+            label: t('menu.level2Deeper'),
             showInMenu: true,
             children: [
               {
                 id: 'ui-gallery-nested-l3',
-                label: 'Level 3',
+                label: t('menu.level3'),
                 showInMenu: true,
                 children: [
                   {
                     id: 'ui-gallery-nested-l4',
-                    label: 'Level 4',
+                    label: t('menu.level4'),
                     showInMenu: true,
                     children: [
-                      checkItem('one', 'Check one'),
-                      checkItem('two', 'Check two'),
-                      checkItem('three', 'Check three'),
+                      checkItem('one', 'menu.checkOne'),
+                      checkItem('two', 'menu.checkTwo'),
+                      checkItem('three', 'menu.checkThree'),
                     ],
                   },
-                  checkItem('l3', 'Level 3 check'),
+                  checkItem('l3', 'menu.level3Check'),
                 ],
               },
-              toastItem('info', 'Level 2 toast', 'ui-gallery-nested-toast'),
+              toastItem('info', 'menu.level2Toast', 'ui-gallery-nested-toast'),
             ],
           },
         ],
       },
       {
         id: 'ui-gallery-long',
-        label: 'Long submenu',
+        label: t('menu.long'),
         section: 'menus',
         showInMenu: true,
         children: Array.from({ length: LONG_MENU_SIZE }, (_, i) => ({
           id: `ui-gallery-long-${i + 1}`,
-          label: `Item ${i + 1}`,
+          label: t('menu.item', { n: i + 1 }),
           showInMenu: true,
-          handler: () => this.toast(`Item ${i + 1}`, 'info'),
+          handler: () => this.toast(t('menu.item', { n: i + 1 }), 'info'),
         })),
       },
     ]

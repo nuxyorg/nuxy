@@ -40,3 +40,28 @@ describe('ui-gallery deprecated flags', () => {
     }
   })
 })
+
+describe('groupCatalog', () => {
+  it('groups entries by category in catalog order, keeping entry order', async () => {
+    const { groupCatalog } = await import('../utils/catalog.ts')
+    const groups = groupCatalog(CATALOG)
+    expect(groups.map((g) => g.category)).toEqual([...new Set(CATALOG.map((e) => e.category))])
+    expect(groups.flatMap((g) => g.entries)).toEqual(CATALOG)
+  })
+
+  it('returns no empty groups', async () => {
+    const { groupCatalog } = await import('../utils/catalog.ts')
+    const groups = groupCatalog(filterCatalog(CATALOG, 'switch'))
+    expect(groups).toEqual([
+      { category: 'Inputs', entries: [expect.objectContaining({ tag: 'nuxy-switch' })] },
+    ])
+  })
+})
+
+describe('visibleCatalog', () => {
+  it('hides deprecated entries unless asked to show them', async () => {
+    const { visibleCatalog } = await import('../utils/catalog.ts')
+    expect(visibleCatalog(CATALOG, false).some((e) => e.deprecated)).toBe(false)
+    expect(visibleCatalog(CATALOG, true)).toEqual(CATALOG)
+  })
+})

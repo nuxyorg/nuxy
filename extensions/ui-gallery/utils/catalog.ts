@@ -127,3 +127,32 @@ export function filterCatalog(entries: CatalogEntry[], query: string): CatalogEn
       e.label.toLowerCase().includes(q) || e.tag.includes(q) || e.category.toLowerCase().includes(q)
   )
 }
+
+/** Locale key segment for a category: `Data display` → `dataDisplay`. */
+export function categoryKey(category: string): string {
+  return category
+    .split(/\s+/)
+    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join('')
+}
+
+export interface CatalogGroup {
+  category: string
+  entries: CatalogEntry[]
+}
+
+/** Consecutive entries of the same category, in catalog order. */
+export function groupCatalog(entries: CatalogEntry[]): CatalogGroup[] {
+  const groups: CatalogGroup[] = []
+  for (const e of entries) {
+    const last = groups.at(-1)
+    if (last?.category === e.category) last.entries.push(e)
+    else groups.push({ category: e.category, entries: [e] })
+  }
+  return groups
+}
+
+/** Deprecated entries are hidden unless `showDeprecated` is on. */
+export function visibleCatalog(entries: CatalogEntry[], showDeprecated: boolean): CatalogEntry[] {
+  return showDeprecated ? entries : entries.filter((e) => !e.deprecated)
+}

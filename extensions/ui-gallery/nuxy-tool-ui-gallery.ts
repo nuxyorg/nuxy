@@ -39,6 +39,7 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
   connectedCallback(): void {
     super.connectedCallback()
     this.controller = new UiGalleryController(() => this.requestUpdate())
+    this.controller.syncSearchPlaceholder()
     if (this._query) this.controller.setQuery(this._query)
     const KeyActionsController = (window.UI as Record<string, unknown> | undefined)
       ?.KeyActionsController as
@@ -54,6 +55,7 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.controller?.disconnect()
     this.controller = null
     this._keyActions = null
   }
@@ -61,9 +63,10 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
   render(): TemplateResult | typeof nothing {
     const c = this.controller
     if (!c) return nothing
-    const entries = c.filtered
+    const t = c.t.t
     const active = c.active
     const { activeIndex } = c.state
+    let index = 0
 
     return html`
       <style>
@@ -77,6 +80,16 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
           height: 100%;
           overflow-y: auto;
           box-sizing: border-box;
+        }
+        /* Captions sit flush with the examples and the heading above them. */
+        .ui-gallery__demo nuxy-section-header {
+          padding-left: 0;
+          padding-right: 0;
+        }
+        .ui-gallery__tag {
+          font-family: var(--font-mono, monospace);
+          font-size: var(--font-sm);
+          color: var(--text-secondary);
         }
         .ui-gallery__demo {
           display: flex;
@@ -104,42 +117,48 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
       </style>
       <nuxy-two-panel min-scale="1/4" default-position="1/3">
         <div slot="left" class="ui-gallery__pane">
-          ${entries.length
+          ${c.groups.length
             ? html`<nuxy-list active-index=${activeIndex}>
-                ${entries.map(
-                  (e, i) =>
-                    html`<nuxy-list-item
-                      ?active=${i === activeIndex}
-                      @click=${() => c.setActiveIndex(i)}
-                    >
-                      <nuxy-list-item-body>
-                        <nuxy-list-item-text>${e.label}</nuxy-list-item-text>
-                      </nuxy-list-item-body>
-                      <nuxy-list-item-meta
-                        >${e.deprecated
-                          ? html`<nuxy-text size="xs" variant="danger">Deprecated</nuxy-text>`
-                          : e.category}</nuxy-list-item-meta
+                ${c.groups.map(
+                  (group) => html`
+                    <nuxy-section-header
+                      label=${c.categoryLabel(group.category)}
+                    ></nuxy-section-header>
+                    ${group.entries.map((e) => {
+                      const i = index++
+                      return html`<nuxy-list-item
+                        ?active=${i === activeIndex}
+                        @click=${() => c.setActiveIndex(i)}
                       >
-                    </nuxy-list-item>`
+                        <nuxy-list-item-body>
+                          <nuxy-list-item-text>${e.label}</nuxy-list-item-text>
+                        </nuxy-list-item-body>
+                        ${e.deprecated
+                          ? html`<nuxy-list-item-meta
+                              ><nuxy-text size="xs" variant="danger"
+                                >${t('list.deprecated')}</nuxy-text
+                              ></nuxy-list-item-meta
+                            >`
+                          : nothing}
+                      </nuxy-list-item>`
+                    })}
+                  `
                 )}
               </nuxy-list>`
             : html`<nuxy-empty-state
-                title="No components"
-                message="Nothing matches the search."
+                title=${t('list.emptyTitle')}
+                message=${t('list.emptyMessage')}
               ></nuxy-empty-state>`}
         </div>
         <div slot="right" class="ui-gallery__pane">
           ${active
             ? html`<div class="ui-gallery__demo">
                 <nuxy-heading level="3">${active.label}</nuxy-heading>
-                <nuxy-text variant="muted" mono>&lt;${active.tag}&gt;</nuxy-text>
+                <code class="ui-gallery__tag">&lt;${active.tag}&gt;</code>
                 ${active.deprecated
-                  ? html`<nuxy-alert variant="warning"
-                      >Deprecated: unused and scheduled for removal. nuxy doctor rejects it outside
-                      ui-default.</nuxy-alert
-                    >`
+                  ? html`<nuxy-alert variant="warning">${t('detail.deprecated')}</nuxy-alert>`
                   : nothing}
-                ${renderDemo(active.id)}
+                ${renderDemo(active.id, t)}
               </div>`
             : nothing}
         </div>

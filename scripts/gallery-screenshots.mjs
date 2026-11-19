@@ -70,6 +70,8 @@ writeFileSync(
     blurAction: 'none',
     escAction: 'none',
     showOnStartup: true,
+    // Menu labels are typed to navigate Ctrl+K, so pin the UI language.
+    preferredLanguages: ['en'],
     ...(opts.theme ? { theme: opts.theme } : {}),
   })
 )
@@ -175,6 +177,20 @@ try {
     saved++
   }
 
+  const press = async (key, n = 1) => {
+    for (let j = 0; j < n; j++) {
+      await page.keyboard.press(key)
+      await pause(120)
+    }
+  }
+  if (opts.deprecated) {
+    await press('Control+k')
+    await page.keyboard.type('Show deprecated')
+    await pause(150)
+    await press('Enter')
+    await pause(400)
+  }
+
   const total = await inGallery("return el.querySelectorAll('nuxy-list-item').length")
   const count = Math.min(total ?? 0, opts.count)
   for (let i = 0; i < count; i++) {
@@ -187,12 +203,6 @@ try {
   }
 
   if (opts.menu) {
-    const press = async (key, n = 1) => {
-      for (let j = 0; j < n; j++) {
-        await page.keyboard.press(key)
-        await pause(120)
-      }
-    }
     // Type a row label to select it, then open its submenu.
     const enter = async (label) => {
       await page.keyboard.type(label)

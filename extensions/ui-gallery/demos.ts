@@ -1,4 +1,8 @@
 import { html, nothing, type TemplateResult } from '@nuxyorg/core'
+import type { TranslateFn } from '@nuxyorg/extension-sdk'
+
+/** Set by renderDemo for the current render; captions come from locales/. */
+let t: TranslateFn = (key) => key
 
 const json = (value: unknown): string => JSON.stringify(value)
 
@@ -25,13 +29,13 @@ const TONES = ['info', 'success', 'warning', 'danger'] as const
 export const DEMOS: Record<string, () => TemplateResult> = {
   text: () => html`
     ${ex(
-      'Sizes',
+      t('example.sizes'),
       html`${['xs', 'sm', 'md', 'lg', 'xl'].map(
         (s) => html`<nuxy-text size=${s}>Text ${s}</nuxy-text>`
       )}`
     )}
     ${ex(
-      'Variants',
+      t('example.variants'),
       html`${['default', 'muted', 'accent', 'success', 'danger'].map(
           (v) => html`<nuxy-text variant=${v}>${v}</nuxy-text>`
         )}
@@ -41,14 +45,14 @@ export const DEMOS: Record<string, () => TemplateResult> = {
   `,
   heading: () =>
     ex(
-      'Levels',
+      t('example.levels'),
       html`${[1, 2, 3, 4, 5, 6].map(
         (l) => html`<nuxy-heading level=${l}>Heading ${l}</nuxy-heading>`
       )}`
     ),
   label: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       row(
         html`<nuxy-label>Default</nuxy-label><nuxy-label required>Required</nuxy-label>
           <nuxy-label variant="success">Success</nuxy-label
@@ -57,17 +61,20 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   link: () =>
     ex(
-      'Links',
+      t('example.links'),
       row(
         html`<nuxy-link href="https://example.com">Internal</nuxy-link>
           <nuxy-link href="https://example.com" external>External</nuxy-link>`
       )
     ),
   code: () =>
-    ex('Inline', html`<nuxy-text>Run <nuxy-code>pnpm dev</nuxy-code> to start.</nuxy-text>`),
+    ex(
+      t('example.inline'),
+      html`<nuxy-text>Run <nuxy-code>pnpm dev</nuxy-code> to start.</nuxy-text>`
+    ),
   'code-block': () =>
     ex(
-      'TypeScript',
+      t('example.typescript'),
       html`<nuxy-code-block
         language="ts"
         show-copy="true"
@@ -75,12 +82,12 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       ></nuxy-code-block>`
     ),
   'markdown-text': () =>
-    ex('Rendered', html`<nuxy-markdown-text content=${SAMPLE_MD}></nuxy-markdown-text>`),
+    ex(t('example.rendered'), html`<nuxy-markdown-text content=${SAMPLE_MD}></nuxy-markdown-text>`),
   'shimmer-text': () =>
-    ex('Loop', html`<nuxy-shimmer-text text="Thinking about it…"></nuxy-shimmer-text>`),
+    ex(t('example.loop'), html`<nuxy-shimmer-text text="Thinking about it…"></nuxy-shimmer-text>`),
   kbd: () =>
     ex(
-      'Keys',
+      t('example.keys'),
       row(
         html`${['Enter', 'Escape', 'ctrl', 'shift', 'K', 'ArrowUp', 'Tab', 'Space'].map(
           (k) => html`<nuxy-kbd keys=${k}></nuxy-kbd>`
@@ -90,18 +97,18 @@ export const DEMOS: Record<string, () => TemplateResult> = {
 
   button: () => html`
     ${ex(
-      'Variants',
+      t('example.variants'),
       row(
         html`${['default', 'primary', 'success', 'danger'].map(
           (v) => html`<nuxy-button variant=${v}>${v}</nuxy-button>`
         )}`
       )
     )}
-    ${ex('Disabled', row(html`<nuxy-button disabled>Disabled</nuxy-button>`))}
+    ${ex(t('example.disabled'), row(html`<nuxy-button disabled>Disabled</nuxy-button>`))}
   `,
   'icon-button': () =>
     ex(
-      'Sizes and variants',
+      t('example.sizesAndVariants'),
       row(
         html`${['sm', 'md', 'lg'].map(
             (s) =>
@@ -117,12 +124,12 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'copy-button': () =>
     ex(
-      'Copy',
+      t('example.copy'),
       html`<nuxy-copy-button value="copied from the gallery" label="Copy"></nuxy-copy-button>`
     ),
   'dropdown-menu': () =>
     ex(
-      'Menu',
+      t('example.menu'),
       html`<nuxy-dropdown-menu>
         <nuxy-button slot="trigger">Open menu</nuxy-button>
         <div slot="menu">
@@ -136,21 +143,27 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
 
   input: () => html`
-    ${ex('Default', html`<nuxy-input placeholder="Type something"></nuxy-input>`)}
-    ${ex('With value', html`<nuxy-input value="Hello"></nuxy-input>`)}
-    ${ex('Disabled', html`<nuxy-input disabled value="Disabled"></nuxy-input>`)}
+    ${ex(t('example.default'), html`<nuxy-input placeholder="Type something"></nuxy-input>`)}
+    ${ex(t('example.withValue'), html`<nuxy-input value="Hello"></nuxy-input>`)}
+    ${ex(t('example.disabled'), html`<nuxy-input disabled value="Disabled"></nuxy-input>`)}
   `,
   'search-input': () =>
-    ex('Search', html`<nuxy-search-input placeholder="Search…"></nuxy-search-input>`),
+    ex(t('example.search'), html`<nuxy-search-input placeholder="Search…"></nuxy-search-input>`),
   textarea: () =>
-    ex('Textarea', html`<nuxy-textarea rows="4" placeholder="Multi-line"></nuxy-textarea>`),
+    ex(
+      t('example.textarea'),
+      html`<nuxy-textarea rows="4" placeholder="Multi-line"></nuxy-textarea>`
+    ),
   'number-input': () =>
-    ex('0–10, step 1', html`<nuxy-number-input min="0" max="10"></nuxy-number-input>`),
-  'pin-input': () => ex('PIN', html`<nuxy-pin-input></nuxy-pin-input>`),
-  'file-input': () => ex('File', html`<nuxy-file-input></nuxy-file-input>`),
+    ex(
+      t('example.range0To10'),
+      html`<nuxy-number-input min="0" max="10" value="4"></nuxy-number-input>`
+    ),
+  'pin-input': () => ex(t('example.pin'), html`<nuxy-pin-input></nuxy-pin-input>`),
+  'file-input': () => ex(t('example.file'), html`<nuxy-file-input></nuxy-file-input>`),
   checkbox: () =>
     ex(
-      'States',
+      t('example.states'),
       row(
         html`<nuxy-checkbox>Off</nuxy-checkbox><nuxy-checkbox checked>On</nuxy-checkbox>
           <nuxy-checkbox disabled>Disabled</nuxy-checkbox>`
@@ -158,7 +171,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   switch: () =>
     ex(
-      'States',
+      t('example.states'),
       row(
         html`<nuxy-switch></nuxy-switch><nuxy-switch checked></nuxy-switch>
           <nuxy-switch disabled></nuxy-switch><nuxy-switch checked disabled></nuxy-switch>`
@@ -166,7 +179,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'radio-group': () => html`
     ${ex(
-      'Vertical',
+      t('example.vertical'),
       html`<nuxy-radio-group
         name="g1"
         value="b"
@@ -178,7 +191,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       ></nuxy-radio-group>`
     )}
     ${ex(
-      'Horizontal',
+      t('example.horizontal'),
       html`<nuxy-radio-group
         name="g2"
         orientation="horizontal"
@@ -191,15 +204,18 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     )}
   `,
   slider: () => html`
-    ${ex('Value', html`<nuxy-slider min="0" max="100" .value=${40} show-value></nuxy-slider>`)}
     ${ex(
-      'Labels',
+      t('example.value'),
+      html`<nuxy-slider min="0" max="100" .value=${40} show-value></nuxy-slider>`
+    )}
+    ${ex(
+      t('example.labels'),
       html`<nuxy-slider min="0" max="10" step="1" .value=${3} show-labels></nuxy-slider>`
     )}
   `,
   'select-box': () =>
     ex(
-      'Closed',
+      t('example.closed'),
       html`<nuxy-select-box
         value="b"
         options=${json([
@@ -210,11 +226,11 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       ></nuxy-select-box>`
     ),
   'markdown-editor': () =>
-    ex('Editor', html`<nuxy-markdown-editor value=${SAMPLE_MD}></nuxy-markdown-editor>`),
+    ex(t('example.editor'), html`<nuxy-markdown-editor value=${SAMPLE_MD}></nuxy-markdown-editor>`),
 
   list: () =>
     ex(
-      'Active row 1',
+      t('example.activeRow1'),
       html`<nuxy-list active-index="1">
         ${['Inbox', 'Drafts', 'Sent', 'Archive'].map(
           (label, i) =>
@@ -222,17 +238,20 @@ export const DEMOS: Record<string, () => TemplateResult> = {
               <nuxy-item-leading><nuxy-icon name="file"></nuxy-icon></nuxy-item-leading>
               <nuxy-list-item-body>
                 <nuxy-list-item-text>${label}</nuxy-list-item-text>
-                <nuxy-list-item-text variant="muted">Secondary line</nuxy-list-item-text>
               </nuxy-list-item-body>
-              <nuxy-list-item-meta>${i * 3}</nuxy-list-item-meta>
-              <nuxy-list-item-actions><nuxy-kbd keys="Enter"></nuxy-kbd></nuxy-list-item-actions>
+              <nuxy-list-item-meta>${i * 3} items</nuxy-list-item-meta>
+              ${i === 1
+                ? html`<nuxy-list-item-actions
+                    ><nuxy-kbd keys="Enter"></nuxy-kbd
+                  ></nuxy-list-item-actions>`
+                : nothing}
             </nuxy-list-item>`
         )}
       </nuxy-list>`
     ),
   'priority-list': () =>
     ex(
-      'Items',
+      t('example.items'),
       html`<nuxy-priority-list
         active-index="0"
         items=${json([
@@ -244,7 +263,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   table: () =>
     ex(
-      'Rows',
+      t('example.rows'),
       html`<nuxy-table-container>
         ${[
           ['Name', 'Size', 'Kind'],
@@ -260,7 +279,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'properties-panel': () =>
     ex(
-      'Rows',
+      t('example.rows'),
       html`<nuxy-properties-panel
         title="Details"
         rows=${json([
@@ -272,7 +291,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   tag: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       row(
         html`<nuxy-tag>default</nuxy-tag>${['blue', 'green', 'orange', 'red'].map(
             (v) => html`<nuxy-tag variant=${v}>${v}</nuxy-tag>`
@@ -281,7 +300,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   avatar: () => html`
     ${ex(
-      'Sizes',
+      t('example.sizes'),
       row(
         html`${['xs', 'sm', 'md', 'lg', 'xl'].map(
           (s) => html`<nuxy-avatar name="Nuxy User" size=${s}></nuxy-avatar>`
@@ -289,14 +308,14 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       )
     )}
     ${ex(
-      'Status and square',
+      t('example.statusAndSquare'),
       row(
         html`<nuxy-avatar name="On Line" status="online"></nuxy-avatar>
           <nuxy-avatar name="Square" variant="square"></nuxy-avatar>`
       )
     )}
     ${ex(
-      'Group',
+      t('example.group'),
       html`<nuxy-avatar-group max="3">
         ${['Ada', 'Bob', 'Cem', 'Dan', 'Ece'].map(
           (n) => html`<nuxy-avatar name=${n}></nuxy-avatar>`
@@ -306,7 +325,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
   `,
   icon: () =>
     ex(
-      'Icons',
+      t('example.icons'),
       row(
         html`${[
           'search',
@@ -322,7 +341,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'item-leading': () =>
     ex(
-      'Leading',
+      t('example.leading'),
       row(
         html`<nuxy-item-leading><nuxy-icon name="file"></nuxy-icon></nuxy-item-leading>
           <nuxy-item-leading size="lg"><nuxy-icon name="folder"></nuxy-icon></nuxy-item-leading>`
@@ -330,15 +349,22 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'chat-message': () => html`
     ${ex(
-      'Message',
-      html`<nuxy-chat-message model="llama3" content=${SAMPLE_MD}></nuxy-chat-message>`
+      t('example.message'),
+      html`<nuxy-chat-message
+        sender="assistant"
+        model="llama3"
+        content=${SAMPLE_MD}
+      ></nuxy-chat-message>`
     )}
-    ${ex('Loading', html`<nuxy-chat-message model="llama3" loading></nuxy-chat-message>`)}
+    ${ex(
+      t('example.loading'),
+      html`<nuxy-chat-message sender="assistant" model="llama3" loading></nuxy-chat-message>`
+    )}
   `,
 
   card: () => html`
     ${ex(
-      'Static',
+      t('example.static'),
       html`<nuxy-card>
         <nuxy-card-header>Card header</nuxy-card-header>
         <nuxy-card-body>Card body content.</nuxy-card-body>
@@ -346,13 +372,13 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       </nuxy-card>`
     )}
     ${ex(
-      'Interactive',
+      t('example.interactive'),
       html`<nuxy-card interactive><nuxy-card-body>Hover me</nuxy-card-body></nuxy-card>`
     )}
   `,
   'result-card': () => html`
     ${ex(
-      'Result',
+      t('example.result'),
       html`<nuxy-result-card
         title="2 + 2"
         value="4"
@@ -360,12 +386,25 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         actionable
       ></nuxy-result-card>`
     )}
-    ${ex('Copied', html`<nuxy-result-card title="Copied" value="42" copied></nuxy-result-card>`)}
+    ${ex(
+      t('example.copied'),
+      html`<nuxy-result-card title="Copied" value="42" copied></nuxy-result-card>`
+    )}
   `,
-  'compare-card': () => ex('Compare', html`<nuxy-compare-card value="1.25"></nuxy-compare-card>`),
+  'compare-card': () =>
+    ex(
+      t('example.compare'),
+      html`<nuxy-compare-card
+        value="1.25"
+        .meta=${{
+          left: { text: '1 EUR', badge: 'EUR' },
+          right: { text: '1.25 USD', badge: 'USD' },
+        }}
+      ></nuxy-compare-card>`
+    ),
   'conversion-card': () =>
     ex(
-      'Conversion',
+      t('example.conversion'),
       html`<nuxy-conversion-card>
         <span slot="label">Currency</span>
         <span slot="from">100 USD</span>
@@ -374,15 +413,22 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'poster-card': () =>
     ex(
-      'Posters',
-      row(
-        html`<nuxy-poster-card title="A movie" subtitle="2024"></nuxy-poster-card>
-          <nuxy-poster-card title="Favorite" subtitle="2023" favorite active></nuxy-poster-card>`
-      )
+      t('example.posters'),
+      html`<nuxy-grid min-cell-width="120" gap="8" active-index="1">
+        <nuxy-grid-item
+          ><nuxy-poster-card title="A movie without cover art" subtitle="2024"></nuxy-poster-card
+        ></nuxy-grid-item>
+        <nuxy-grid-item active
+          ><nuxy-poster-card title="Favorite" subtitle="2023" favorite active></nuxy-poster-card
+        ></nuxy-grid-item>
+        <nuxy-grid-item
+          ><nuxy-poster-card title="Another one" subtitle="Series · 2022"></nuxy-poster-card
+        ></nuxy-grid-item>
+      </nuxy-grid>`
     ),
   'media-preview': () =>
     ex(
-      'Media',
+      t('example.media'),
       html`<nuxy-media-preview
         title="Some video title"
         uploader="Uploader"
@@ -394,32 +440,32 @@ export const DEMOS: Record<string, () => TemplateResult> = {
 
   alert: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       html`${TONES.map((v) => html`<nuxy-alert variant=${v}>${v} alert</nuxy-alert>`)}`
     ),
   banner: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       html`${['info', 'success', 'warning', 'error'].map(
         (v) => html`<nuxy-banner variant=${v} dismissible>${v} banner</nuxy-banner>`
       )}`
     ),
   callout: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       html`${['info', 'success', 'warning', 'error'].map(
         (v) => html`<nuxy-callout variant=${v} title=${v}>Callout body text.</nuxy-callout>`
       )}`
     ),
   'progress-bar': () => html`
     ${ex(
-      'Sizes',
+      t('example.sizes'),
       html`${['sm', 'md', 'lg'].map(
         (s) => html`<nuxy-progress-bar size=${s} value="60" max="100"></nuxy-progress-bar>`
       )}`
     )}
     ${ex(
-      'Label',
+      t('example.label'),
       html`<nuxy-progress-bar
         value="35"
         max="100"
@@ -427,18 +473,22 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         show-value
       ></nuxy-progress-bar>`
     )}
-    ${ex('Indeterminate', html`<nuxy-progress-bar></nuxy-progress-bar>`)}
+    ${ex(t('example.indeterminate'), html`<nuxy-progress-bar></nuxy-progress-bar>`)}
     ${ex(
-      'Segments',
+      t('example.segments'),
       html`<nuxy-progress-bar
         max="100"
-        segments=${json([{ value: 30 }, { value: 20 }, { value: 10 }])}
+        segments=${json([
+          { value: 100, max: 100 },
+          { value: 60, max: 100 },
+          { value: 20, max: 100 },
+        ])}
       ></nuxy-progress-bar>`
     )}
   `,
   'circular-progress': () =>
     ex(
-      'Values',
+      t('example.values'),
       row(
         html`${['0', '25', '60', '100'].map(
           (v) => html`<nuxy-circular-progress value=${v} show-label></nuxy-circular-progress>`
@@ -447,22 +497,25 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   spinner: () =>
     ex(
-      'Sizes',
+      t('example.sizes'),
       row(html`${['sm', 'md', 'lg'].map((s) => html`<nuxy-spinner size=${s}></nuxy-spinner>`)}`)
     ),
   skeleton: () =>
     ex(
-      'Variants',
+      t('example.variants'),
       html`<nuxy-skeleton variant="text" width="60%"></nuxy-skeleton>
         <nuxy-skeleton variant="text" width="80%"></nuxy-skeleton>
         <nuxy-skeleton variant="circle" width="40px" height="40px"></nuxy-skeleton>
         <nuxy-skeleton width="100%" height="64px"></nuxy-skeleton>`
     ),
   'loading-state': () =>
-    ex('Loading', html`<nuxy-loading-state message="Loading things…"></nuxy-loading-state>`),
+    ex(
+      t('example.loading'),
+      html`<nuxy-loading-state message="Loading things…"></nuxy-loading-state>`
+    ),
   'empty-state': () =>
     ex(
-      'Empty',
+      t('example.empty'),
       html`<nuxy-empty-state
         title="Nothing here"
         message="Try a different search."
@@ -471,7 +524,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'error-state': () =>
     ex(
-      'Error',
+      t('example.error'),
       html`<nuxy-error-state
         title="Something broke"
         message="The request failed."
@@ -480,7 +533,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   tooltip: () =>
     ex(
-      'Hover',
+      t('example.hover'),
       row(
         html`${['top', 'bottom', 'left', 'right'].map(
           (p) =>
@@ -493,7 +546,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
 
   tabs: () =>
     ex(
-      'Tabs',
+      t('example.tabs'),
       html`<nuxy-tabs
         active="b"
         items=${json([
@@ -505,7 +558,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'chip-bar': () => html`
     ${ex(
-      'Select mode',
+      t('example.selectMode'),
       html`<nuxy-chip-bar
         mode="select"
         value="b"
@@ -517,7 +570,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       ></nuxy-chip-bar>`
     )}
     ${ex(
-      'Focused (chrome active)',
+      t('example.focusedChromeActive'),
       html`<nuxy-chip-bar
         mode="action"
         focus-index="1"
@@ -531,19 +584,19 @@ export const DEMOS: Record<string, () => TemplateResult> = {
   `,
   breadcrumb: () =>
     ex(
-      'Path',
+      t('example.path'),
       html`<nuxy-breadcrumb
         items=${json([{ label: 'Home' }, { label: 'Settings' }, { label: 'Appearance' }])}
       ></nuxy-breadcrumb>`
     ),
   pagination: () =>
     ex(
-      'Page 4 of 20',
+      t('example.page4Of20'),
       html`<nuxy-pagination total="200" current="4" page-size="10"></nuxy-pagination>`
     ),
   stepper: () =>
     ex(
-      'Step 2',
+      t('example.step2'),
       html`<nuxy-stepper
         current="1"
         steps=${json([
@@ -556,7 +609,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
 
   'section-header': () =>
     ex(
-      'Header',
+      t('example.header'),
       html`<nuxy-section-header
         label="Section"
         description="Optional description"
@@ -564,7 +617,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   collapsible: () =>
     ex(
-      'Open and closed',
+      t('example.openAndClosed'),
       html`<nuxy-collapsible open>
           <span slot="trigger">Open section</span>
           <div slot="content">Visible content</div>
@@ -576,7 +629,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   accordion: () =>
     ex(
-      'Accordion',
+      t('example.accordion'),
       html`<nuxy-accordion>
         ${['One', 'Two', 'Three'].map(
           (l) =>
@@ -589,7 +642,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   grid: () =>
     ex(
-      'Cells',
+      t('example.cells'),
       html`<nuxy-grid min-cell-width="72" gap="8" active-index="2">
         ${Array.from(
           { length: 8 },
@@ -602,14 +655,14 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'scroll-area': () =>
     ex(
-      'Max height 120px',
+      t('example.maxHeight120px'),
       html`<nuxy-scroll-area max-height="120px">
         ${Array.from({ length: 20 }, (_, i) => html`<nuxy-text>Line ${i + 1}</nuxy-text>`)}
       </nuxy-scroll-area>`
     ),
   'wizard-section': () =>
     ex(
-      'Section',
+      t('example.section'),
       html`<nuxy-wizard-section title="Step title">
         <nuxy-icon slot="icon" name="settings"></nuxy-icon>
         <nuxy-text>Wizard section body.</nuxy-text>
@@ -617,7 +670,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'two-panel': () =>
     ex(
-      'Nested two panel',
+      t('example.nestedTwoPanel'),
       html`<div class="ui-gallery__fixed">
         <nuxy-two-panel min-scale="1/4" default-position="1/2">
           <div slot="left"><nuxy-text>Left</nuxy-text></div>
@@ -628,7 +681,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
 
   modal: () =>
     ex(
-      'Inline preview (closed)',
+      t('example.inlinePreviewClosed'),
       html`<nuxy-text variant="muted"
           >Modals render over the window; use the Ctrl+K toasts or other tools to test
           overlays.</nuxy-text
@@ -637,7 +690,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
   'alert-dialog': () =>
     ex(
-      'Inline preview (closed)',
+      t('example.inlinePreviewClosed'),
       html`<nuxy-alert-dialog
         title="Delete?"
         variant="danger"
@@ -648,6 +701,7 @@ export const DEMOS: Record<string, () => TemplateResult> = {
     ),
 }
 
-export function renderDemo(id: string): TemplateResult | typeof nothing {
+export function renderDemo(id: string, translate: TranslateFn): TemplateResult | typeof nothing {
+  t = translate
   return DEMOS[id]?.() ?? nothing
 }
