@@ -4,6 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { filterDoctorFiles, listRepoFiles } from './lib/doctor-files.mjs'
+import { checkDeprecated } from './lib/doctor-deprecated.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -21,15 +22,17 @@ const name = process.argv[2]
 
 // Explicit file lists (from git, so .gitignored build output such as
 // src/release/ is never scanned), filtered like the pre-commit hook.
-function runDoctor(prefix) {
+async function runDoctor(prefix) {
   const files = filterDoctorFiles(listRepoFiles(ROOT), prefix)
   if (files.length === 0) {
     console.log('  No files to check.')
     process.exit(0)
   }
+  // Deprecated ui-default components are rejected outright (see deprecated.ts).
+  const deprecatedHits = await checkDeprecated(files, ROOT)
   const args = ['exec', 'lit-analyzer', ...files]
   const proc = spawn('pnpm', args, { cwd: ROOT, stdio: 'inherit' })
-  proc.on('exit', (code) => process.exit(code ?? 0))
+  proc.on('exit', (code) => process.exit(code || (deprecatedHits ? 1 : 0)))
 }
 
 function listExtensions() {
@@ -40,10 +43,10 @@ function listExtensions() {
 
 if (!name) {
   console.log('\n  Nuxy Doctor — Full Workspace Scan\n')
-  runDoctor()
+  await runDoctor()
 } else if (NAMED_TARGETS[name]) {
   console.log(`\n  Nuxy Doctor — ${name}\n`)
-  runDoctor(NAMED_TARGETS[name])
+  await runDoctor(NAMED_TARGETS[name])
 } else {
   const extPath = path.join(EXTENSIONS_DIR, name)
 
@@ -58,5 +61,5 @@ if (!name) {
 
   const manifest = JSON.parse(fs.readFileSync(path.join(extPath, 'manifest.json'), 'utf8'))
   console.log(`\n  Nuxy Doctor — ${manifest.name} (${manifest.id})\n`)
-  runDoctor(path.relative(ROOT, extPath))
+  await runDoctor(path.relative(ROOT, extPath))
 }
