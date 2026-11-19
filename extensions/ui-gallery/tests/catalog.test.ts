@@ -31,3 +31,12 @@ describe('ui-gallery catalog', () => {
     expect(filterCatalog(CATALOG, 'zzz-nothing')).toEqual([])
   })
 })
+
+describe('ui-gallery deprecated flags', () => {
+  it('match the ui-default deprecation list', async () => {
+    const { DEPRECATED_TAGS } = await import('../../ui-default/src/deprecated.ts')
+    for (const e of CATALOG) {
+      expect(Boolean(e.deprecated), e.tag).toBe(DEPRECATED_TAGS.has(e.tag))
+    }
+  })
+})

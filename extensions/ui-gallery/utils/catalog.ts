@@ -1,10 +1,43 @@
 import type { CatalogEntry } from '../types.ts'
 
+/**
+ * Tags deprecated in ui-default. Mirrored here because an extension cannot import
+ * another's files; tests/catalog.test.ts keeps the two lists in sync.
+ */
+const DEPRECATED = new Set([
+  'nuxy-modal',
+  'nuxy-alert-dialog',
+  'nuxy-dropdown-menu',
+  'nuxy-tooltip',
+  'nuxy-button',
+  'nuxy-icon-button',
+  'nuxy-file-input',
+  'nuxy-radio-group',
+  'nuxy-pagination',
+  'nuxy-banner',
+  'nuxy-error-state',
+  'nuxy-tabs',
+  'nuxy-code',
+  'nuxy-search-input',
+  'nuxy-stepper',
+  'nuxy-wizard-section',
+  'nuxy-avatar',
+  'nuxy-table-container',
+  'nuxy-card',
+  'nuxy-conversion-card',
+  'nuxy-collapsible',
+  'nuxy-accordion',
+  'nuxy-textarea',
+  'nuxy-number-input',
+  'nuxy-pin-input',
+])
+
 const entry = (category: string, id: string, label: string, tag: string): CatalogEntry => ({
   id,
   label,
   category,
   tag,
+  ...(DEPRECATED.has(tag) ? { deprecated: true } : {}),
 })
 
 /** Every ui-kit element the gallery demos, grouped by category (list order). */

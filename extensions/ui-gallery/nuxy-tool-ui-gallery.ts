@@ -115,7 +115,11 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
                       <nuxy-list-item-body>
                         <nuxy-list-item-text>${e.label}</nuxy-list-item-text>
                       </nuxy-list-item-body>
-                      <nuxy-list-item-meta>${e.category}</nuxy-list-item-meta>
+                      <nuxy-list-item-meta
+                        >${e.deprecated
+                          ? html`<nuxy-text size="xs" variant="danger">Deprecated</nuxy-text>`
+                          : e.category}</nuxy-list-item-meta
+                      >
                     </nuxy-list-item>`
                 )}
               </nuxy-list>`
@@ -129,6 +133,12 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
             ? html`<div class="ui-gallery__demo">
                 <nuxy-heading level="3">${active.label}</nuxy-heading>
                 <nuxy-text variant="muted" mono>&lt;${active.tag}&gt;</nuxy-text>
+                ${active.deprecated
+                  ? html`<nuxy-alert variant="warning"
+                      >Deprecated: unused and scheduled for removal. nuxy doctor rejects it outside
+                      ui-default.</nuxy-alert
+                    >`
+                  : nothing}
                 ${renderDemo(active.id)}
               </div>`
             : nothing}

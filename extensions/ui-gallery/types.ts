@@ -5,6 +5,8 @@ export interface CatalogEntry {
   category: string
   /** Primary custom element shown by the demo. */
   tag: string
+  /** Deprecated in ui-default (mirrors extensions/ui-default/src/deprecated.ts). */
+  deprecated?: boolean
 }
 
 export interface UiGalleryState {
