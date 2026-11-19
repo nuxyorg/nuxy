@@ -38,10 +38,7 @@
     "stopRecording": "Kaydı durdur",
     "focusSearchExitEdit": "Aramaya odaklan / Düzenlemeyi çık",
     "navigate": "Gezin",
-    "holdDeleteNote": "Silmek için Del'i basılı tutun",
-    "holdEscToExit": "Çıkmak için Esc'i basılı tutun",
-    "holdEscHint": "Esc'i basılı tut",
-    "unsavedHoldEscToExit": "Kaydedilmedi — çıkmak için Esc'i basılı tutun"
+    "exitWithoutSaving": "Kaydetmeden Çık"
   },
   "provider": {
     "saveAsNote": "Not olarak kaydet",

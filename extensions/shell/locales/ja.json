@@ -28,6 +28,8 @@
     "pressToRun": "押して",
     "toRun": "実行",
     "toActions": "アクション",
+    "hold": "{key} 長押し",
+    "holdCancelled": "{key} を長押し：{action}",
     "toOpenTool": "ツールで開く"
   },
   "loading": "読み込み中…",

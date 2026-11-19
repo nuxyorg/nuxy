@@ -1148,7 +1148,6 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
           : t('actions.delete'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.deleteCancelled'),
         section: 'actions',
         showInMenu: deleteCount > 0 && this.mode === 'list',
         activeOn: () => canDelete(ks()),

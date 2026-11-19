@@ -9,7 +9,7 @@ import {
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { PowerController } from './controller.ts'
 import { POWER_ICONS } from './utils/icons.ts'
-import { requiresConfirm, type PowerAction } from './utils/commands.ts'
+import type { PowerAction } from './utils/commands.ts'
 
 @customElement('nuxy-tool-power')
 export class NuxyToolPowerElement extends LitElement implements NuxyToolElement {
@@ -83,9 +83,7 @@ export class NuxyToolPowerElement extends LitElement implements NuxyToolElement 
           <nuxy-list-item-meta>
             ${running
               ? html`<nuxy-shimmer-text size="xs" text=${c.label(action)}></nuxy-shimmer-text>`
-              : requiresConfirm(action)
-                ? `${t(`descriptions.${action}`)} · ${t('actions.holdToConfirm')}`
-                : t(`descriptions.${action}`)}
+              : t(`descriptions.${action}`)}
           </nuxy-list-item-meta>
         </nuxy-list-item-body>
       </nuxy-list-item>

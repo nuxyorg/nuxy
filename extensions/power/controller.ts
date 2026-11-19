@@ -106,10 +106,9 @@ export class PowerController extends BaseExtensionController<PowerState> {
       {
         id: 'power-run-confirm',
         key: 'Enter',
-        label: selected ? `${this.label(selected)} · ${t('actions.holdToConfirm')}` : '',
+        label: selected ? this.label(selected) : '',
         hint: '↵',
         trigger: 'hold',
-        holdCancelToast: t('actions.cancelled'),
         activeOn: () => !!selected && requiresConfirm(selected) && idle(),
         handler: () => (selected ? this.run(selected) : undefined),
       },

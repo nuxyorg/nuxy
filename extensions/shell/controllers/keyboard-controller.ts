@@ -19,6 +19,8 @@ export interface KeyboardControllerCallbacks {
   hasActiveToolSettings: () => boolean
   /** Opens the active tool's settings panel (Ctrl+.). */
   openActiveToolSettings: () => void
+  /** A hold action was released before it completed (the shell nudges the footer chip). */
+  onHoldReleasedEarly?: (action: ShellAction) => void
 }
 
 export class KeyboardController {
@@ -28,7 +30,6 @@ export class KeyboardController {
 
   bind(): void {
     let holdTimer: ReturnType<typeof setTimeout> | null = null
-    let holdCancelToastId: string | null = null
 
     const clearHold = () => {
       if (holdTimer !== null) {
@@ -51,10 +52,6 @@ export class KeyboardController {
 
     const startHold = (action: ShellAction, e: KeyboardEvent) => {
       if (holdTimer !== null) return
-      if (holdCancelToastId !== null) {
-        window.UI?.toastStore?.remove?.(holdCancelToastId)
-        holdCancelToastId = null
-      }
       const ms = this.callbacks.getHoldMs()
       this.callbacks.setHoldProgress({ ms, hint: action.hint ?? action.key ?? '' })
       holdTimer = setTimeout(() => {
@@ -190,11 +187,8 @@ export class KeyboardController {
         const actions = flattenShellActions(window.core?.shell?.getShellActionsGetter()?.() ?? [])
         const held = actions.find((a) => a.trigger === 'hold' && matchesAction(a, e))
         if (held) {
-          if (held.holdCancelToast) {
-            holdCancelToastId =
-              window.UI?.toast?.(held.holdCancelToast, { type: 'warning' }) ?? null
-          }
           clearHold()
+          this.callbacks.onHoldReleasedEarly?.(held)
         }
       }
     }

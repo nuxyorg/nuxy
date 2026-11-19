@@ -46,4 +46,22 @@ describe('nuxy-shimmer-text', () => {
     ).styles.cssText
     expect(styles).toMatch(/\.nuxy-shimmer-text--inherit\s*\{\s*font-size:\s*inherit/)
   })
+
+  it('once: a single sweep instead of a loop', async () => {
+    render(html`<nuxy-shimmer-text once text="Hold"></nuxy-shimmer-text>`, parent)
+    const el = parent.querySelector('nuxy-shimmer-text') as NuxyShimmerTextElement
+    await el.updateComplete
+
+    const label = el.shadowRoot?.querySelector('.nuxy-shimmer-text')
+    expect(label?.classList.contains('nuxy-shimmer-text--once')).toBe(true)
+  })
+
+  it('loops by default', async () => {
+    render(html`<nuxy-shimmer-text text="Loading"></nuxy-shimmer-text>`, parent)
+    const el = parent.querySelector('nuxy-shimmer-text') as NuxyShimmerTextElement
+    await el.updateComplete
+
+    const label = el.shadowRoot?.querySelector('.nuxy-shimmer-text')
+    expect(label?.classList.contains('nuxy-shimmer-text--once')).toBe(false)
+  })
 })

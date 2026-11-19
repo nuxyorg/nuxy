@@ -79,7 +79,6 @@
       "one": "{count} konumu kaldır",
       "other": "{count} konumu kaldır"
     },
-    "removeCancelled": "İptal edildi — kaldırmak için Delete'e basılı tutun",
     "moveUp": "Yukarı taşı",
     "moveDown": "Aşağı taşı",
     "reorder": "Sırala",

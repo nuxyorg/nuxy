@@ -581,7 +581,6 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
           deleteTarget?.kind === 'bluetooth' ? t('actions.removePairing') : t('actions.forget'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.holdCancelled'),
         section: 'actions',
         showInMenu: deleteTarget !== null,
         activeOn: () => listFocused && this.deleteTarget !== null && idle(),

@@ -38,10 +38,7 @@
     "stopRecording": "Stop recording",
     "focusSearchExitEdit": "Focus search / Exit edit",
     "navigate": "Navigate",
-    "holdDeleteNote": "Hold Del to delete",
-    "holdEscToExit": "Hold Esc to exit",
-    "holdEscHint": "hold Esc",
-    "unsavedHoldEscToExit": "Unsaved — hold Esc to exit"
+    "exitWithoutSaving": "Exit Without Saving"
   },
   "provider": {
     "saveAsNote": "Save as note",

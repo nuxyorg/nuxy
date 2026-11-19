@@ -11,9 +11,7 @@
     "restart": "再起動",
     "shutdown": "シャットダウン",
     "navigate": "移動",
-    "run": "実行",
-    "holdToConfirm": "長押しで確定",
-    "cancelled": "キャンセルしました — Enter を長押しして確定"
+    "run": "実行"
   },
   "descriptions": {
     "suspend": "コンピューターをスリープ状態にします",

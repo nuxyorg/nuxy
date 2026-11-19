@@ -76,8 +76,8 @@
     "reannounce": "Yeniden duyur",
     "copyMagnet": "Magnet bağlantısını kopyala",
     "copySavePath": "Kayıt yolunu kopyala",
-    "removeKeepData": "Kaldırmak için basılı tut (verileri sakla)",
-    "removeWithData": "Kaldırmak için basılı tut (verileri sil)",
+    "removeKeepData": "Kaldır (Verileri Sakla)",
+    "removeWithData": "Kaldır ve Verileri Sil",
     "confirmPending": {
       "one": "Torrenti ekle",
       "other": "{count} torrenti ekle"

@@ -112,7 +112,6 @@
     "selectAll": "Tümünü seç",
     "delete": "Sil",
     "deleteMany": { "one": "{count} etkinliği sil", "other": "{count} etkinliği sil" },
-    "deleteCancelled": "Silmek için Delete'e basılı tutun",
     "back": "Geri",
     "clearSelection": "Seçimi temizle",
     "install": "Paket Yöneticisi ile kur",

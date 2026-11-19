@@ -580,7 +580,6 @@ export class RemindersController extends BaseExtensionController<RemindersState>
           : t('actions.delete'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.deleteCancelled'),
         section: 'actions',
         showInMenu: !editing && deleteCount > 0,
         activeOn: () => onRows() && this.targets.length > 0,

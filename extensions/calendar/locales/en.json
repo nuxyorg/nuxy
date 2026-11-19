@@ -114,7 +114,6 @@
     "selectAll": "Select all",
     "delete": "Delete",
     "deleteMany": { "one": "Delete {count} event", "other": "Delete {count} events" },
-    "deleteCancelled": "Hold Delete to delete",
     "back": "Back",
     "clearSelection": "Clear selection",
     "install": "Install with Package Manager",

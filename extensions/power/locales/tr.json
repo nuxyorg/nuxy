@@ -11,9 +11,7 @@
     "restart": "Yeniden Başlat",
     "shutdown": "Bilgisayarı Kapat",
     "navigate": "Gezin",
-    "run": "Çalıştır",
-    "holdToConfirm": "Onaylamak için basılı tut",
-    "cancelled": "İptal edildi — onaylamak için Enter'a basılı tutun"
+    "run": "Çalıştır"
   },
   "descriptions": {
     "suspend": "Bilgisayarı uyku moduna al",

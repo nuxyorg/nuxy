@@ -243,7 +243,6 @@ export class PomodoroController extends BaseExtensionController<PomodoroViewStat
         label: t('actions.reset'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.resetCancelled'),
         section: 'actions',
         showInMenu: this.resettable,
         activeOn: () => this.resettable,

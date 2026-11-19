@@ -795,7 +795,6 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
           : t('actions.remove'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.removeCancelled'),
         section: 'actions',
         showInMenu: removeCount > 0,
         activeOn: () =>

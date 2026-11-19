@@ -32,6 +32,8 @@
     "pressToRun": "Press",
     "toRun": "to run",
     "toActions": "to actions",
+    "hold": "Hold {key}",
+    "holdCancelled": "Hold {key}: {action}",
     "toOpenTool": "to open in tool"
   },
   "loading": "Loading…",

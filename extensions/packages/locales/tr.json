@@ -36,8 +36,6 @@
       "one": "{count} paketi kaldır",
       "other": "{count} paketi kaldır"
     },
-    "holdToRemove": "Kaldırmak için basılı tut",
-    "removeCancelled": "İptal edildi — kaldırmak için Delete'e basılı tutun",
     "toggle": "Seç",
     "selectAll": "Tümünü seç",
     "clearSelection": "Seçimi temizle",

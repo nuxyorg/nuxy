@@ -7,6 +7,7 @@ import {
   query as queryDecorator,
   ref,
   createRef,
+  type TemplateResult,
 } from '@nuxyorg/core'
 import { ShellController } from './controller.ts'
 import { toInlineStyle } from './utils.ts'
@@ -23,13 +24,22 @@ import type { OmnibarSection } from './utils/list-results.ts'
 import { buildProviderCardGroups } from './utils/list-results.ts'
 import { syncToolAttachments } from './utils/attachments.ts'
 import { fitCount } from './utils/footer-overflow.ts'
+import { hintMatches, splitHoldTemplate } from './utils/hold-label.ts'
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
-  if (!holdProgress || action.trigger !== 'hold') return false
-  const actionHint = action.hint ?? action.key ?? ''
-  const normalize = (hint: string | string[]) =>
-    (Array.isArray(hint) ? hint.join('+') : hint).toLowerCase()
-  return normalize(actionHint) === normalize(holdProgress.hint)
+  return hintMatches(action, holdProgress?.hint ?? null)
+}
+
+/** "Hold" words of a hold chip; they shimmer after the key was released too early. */
+function renderHoldWords(words: string, nudged: boolean): TemplateResult {
+  return nudged
+    ? html`<nuxy-shimmer-text
+        class="nuxy-shortcut-action__hold"
+        size="inherit"
+        once
+        text=${words}
+      ></nuxy-shimmer-text>`
+    : html`<span class="nuxy-shortcut-action__hold">${words}</span>`
 }
 
 interface ResultItem {
@@ -257,6 +267,18 @@ export class NuxyShellViewElement extends LitElement {
 
     .nuxy-shell-footer .nuxy-shortcut-action {
       flex-shrink: 0;
+    }
+
+    /* "Hold" / "basılı tut" around the key of a hold action; the label stays primary. */
+    .nuxy-shell-footer .nuxy-shortcut-action__hold {
+      color: var(--text-muted);
+    }
+
+    /* The shimmering "Hold" sits on the same baseline as the footer text spans. */
+    .nuxy-shell-footer nuxy-shimmer-text.nuxy-shortcut-action__hold {
+      transform: translateY(var(--footer-text-offset, 0px));
+      /* Same muted color as the resting "Hold"; only the sweeping highlight shows. */
+      --nuxy-shimmer-base: var(--text-muted);
     }
 
     /* Theme token: vertical nudge for status-bar text (kbd boxes stay put), e.g.
@@ -720,9 +742,17 @@ export class NuxyShellViewElement extends LitElement {
   ) {
     const ctrl = this.controller
     if (!ctrl) return nothing
-    const { tools, activeTool, selectedIndex, navigableResults, extensionSummary, holdProgress } =
-      ctrl.state
+    const {
+      tools,
+      activeTool,
+      selectedIndex,
+      navigableResults,
+      extensionSummary,
+      holdProgress,
+      holdNudge,
+    } = ctrl.state
     const t = ctrl.t.t
+    const holdWords = splitHoldTemplate(t('footer.hold'))
 
     const hasFooterContent =
       footerPortal != null || (activeTool != null && keyActionHints.length > 0)
@@ -758,6 +788,9 @@ export class NuxyShellViewElement extends LitElement {
                           ?data-overflow=${i >= visibleCount}
                           @click=${clickable ? () => a.handler?.() : undefined}
                         >
+                          ${a.trigger === 'hold' && holdWords.before
+                            ? renderHoldWords(holdWords.before, hintMatches(a, holdNudge))
+                            : nothing}
                           ${(Array.isArray(a.hint) ? a.hint : a.hint ? [a.hint] : []).map(
                             (k) => html`
                               <nuxy-kbd
@@ -768,6 +801,9 @@ export class NuxyShellViewElement extends LitElement {
                               ></nuxy-kbd>
                             `
                           )}
+                          ${a.trigger === 'hold' && holdWords.after
+                            ? renderHoldWords(holdWords.after, hintMatches(a, holdNudge))
+                            : nothing}
                           <span>${a.label}</span>
                         </span>
                       `

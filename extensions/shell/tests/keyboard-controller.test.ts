@@ -129,8 +129,8 @@ describe('KeyboardController', () => {
     keyActions = [
       {
         key: 'Delete',
-        label: 'Hold Del to delete',
-        hint: 'hold Del',
+        label: 'Delete',
+        hint: 'Del',
         trigger: 'hold',
         handler: vi.fn(),
       },
@@ -138,7 +138,7 @@ describe('KeyboardController', () => {
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
     expect(getHoldMs).toHaveBeenCalled()
-    expect(setHoldProgress).toHaveBeenCalledWith({ ms: 400, hint: 'hold Del' })
+    expect(setHoldProgress).toHaveBeenCalledWith({ ms: 400, hint: 'Del' })
   })
 
   it('routes ArrowDown from the omnibar input to tool key actions', () => {
@@ -211,32 +211,43 @@ describe('KeyboardController', () => {
     })
   })
 
-  it('shows holdCancelToast only when a hold is released before completion', () => {
+  it('reports a hold released before completion, never one that completed', () => {
     const toast = vi.fn()
     window.UI = { toast } as never
+    const onHoldReleasedEarly = vi.fn()
+    controller.destroy()
+    controller = new KeyboardController({
+      isCommandPaletteOpen: () => false,
+      isToolActive: () => true,
+      toggleCommandPalette: vi.fn(),
+      closeCommandPalette: vi.fn(),
+      returnToShell,
+      clearQueryAndEsc: vi.fn(),
+      setHoldProgress,
+      getHoldMs,
+      hasCommandPaletteActions: vi.fn(() => false),
+      hasActiveToolSettings: vi.fn(() => false),
+      openActiveToolSettings: vi.fn(),
+      onHoldReleasedEarly,
+    })
+    controller.bind()
 
     keyActions = [
-      {
-        key: 'Delete',
-        label: 'Hold Del to delete',
-        hint: 'hold Del',
-        trigger: 'hold',
-        holdCancelToast: 'Hold Del to delete',
-        handler: vi.fn(),
-      },
+      { key: 'Delete', label: 'Remove from List', hint: 'Del', trigger: 'hold', handler: vi.fn() },
     ]
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Delete', bubbles: true }))
+    expect(onHoldReleasedEarly).toHaveBeenCalledWith(keyActions[0])
+    // The shell decides how to nudge (footer shimmer); the keyboard layer never toasts.
     expect(toast).not.toHaveBeenCalled()
 
-    document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Delete', bubbles: true }))
-    expect(toast).toHaveBeenCalledWith('Hold Del to delete', { type: 'warning' })
-
-    toast.mockClear()
+    onHoldReleasedEarly.mockClear()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
     vi.advanceTimersByTime(800)
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'Delete', bubbles: true }))
     expect(keyActions[0].handler).toHaveBeenCalled()
-    expect(toast).not.toHaveBeenCalled()
+    expect(onHoldReleasedEarly).not.toHaveBeenCalled()
   })
 
   it('opens active tool settings on Ctrl+. when the active tool has settings', () => {

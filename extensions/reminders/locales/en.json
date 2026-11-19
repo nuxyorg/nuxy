@@ -72,7 +72,6 @@
     "selectAll": "Select all",
     "delete": "Delete",
     "deleteMany": { "one": "Delete {count} reminder", "other": "Delete {count} reminders" },
-    "deleteCancelled": "Delete cancelled",
     "clearSelection": "Clear selection",
     "refresh": "Refresh"
   },

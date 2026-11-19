@@ -79,7 +79,6 @@
       "one": "Remove {count} location",
       "other": "Remove {count} locations"
     },
-    "removeCancelled": "Cancelled — hold Delete to remove",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "reorder": "Reorder",

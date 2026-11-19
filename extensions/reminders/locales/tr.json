@@ -80,7 +80,6 @@
     "selectAll": "Tümünü seç",
     "delete": "Sil",
     "deleteMany": { "one": "{count} hatırlatıcıyı sil", "other": "{count} hatırlatıcıyı sil" },
-    "deleteCancelled": "Silme iptal edildi",
     "clearSelection": "Seçimi temizle",
     "refresh": "Yenile"
   },

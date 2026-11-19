@@ -32,6 +32,8 @@
     "pressToRun": "Çalıştırmak için",
     "toRun": "tuşuna basın",
     "toActions": "işlemler için",
+    "hold": "{key} basılı tut",
+    "holdCancelled": "{key} tuşunu basılı tutun: {action}",
     "toOpenTool": "araçta açmak için"
   },
   "loading": "Yükleniyor…",

@@ -52,7 +52,6 @@
     "resume": "Devam et",
     "skip": "Oturumu atla",
     "skipBreak": "Molayı atla",
-    "reset": "Sıfırla",
-    "resetCancelled": "Sıfırlama iptal edildi"
+    "reset": "Sıfırla"
   }
 }

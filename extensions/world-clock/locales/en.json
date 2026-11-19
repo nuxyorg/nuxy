@@ -57,7 +57,6 @@
     "selectAll": "Select all",
     "remove": "Remove",
     "removeMany": { "one": "Remove {count} city", "other": "Remove {count} cities" },
-    "removeCancelled": "Release earlier: nothing removed",
     "clearSelection": "Clear selection",
     "reorder": "Move",
     "refresh": "Refresh",

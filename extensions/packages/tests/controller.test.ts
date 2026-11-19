@@ -390,7 +390,8 @@ describe('PackagesController', () => {
       await press(controller, 'ArrowUp')
       const del = action(controller, 'Delete')!
       expect(del.trigger).toBe('hold')
-      expect(del.holdCancelToast).toBeTruthy()
+      expect(del.label).not.toMatch(/hold/i)
+      expect(del.holdCancelToast).toBeUndefined()
     })
 
     it('waits for Delete to be released before opening the terminal', async () => {

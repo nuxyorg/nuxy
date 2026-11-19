@@ -44,6 +44,22 @@ export class NuxyShimmerTextElement extends LitElement {
       font-size: inherit;
     }
 
+    /* One sweep (a nudge): the highlight band (35–65% of a 200% wide gradient) enters
+       fully off the left edge (130%) and leaves fully off the right (-30%), so it never
+       starts or ends half lit. */
+    .nuxy-shimmer-text--once {
+      animation: nuxy-shimmer-text-once var(--nuxy-shimmer-once-ms, 1s) ease-in-out 1 both;
+    }
+
+    @keyframes nuxy-shimmer-text-once {
+      0% {
+        background-position: 130% 0;
+      }
+      100% {
+        background-position: -30% 0;
+      }
+    }
+
     @keyframes nuxy-shimmer-text {
       0% {
         background-position: 100% 0;
@@ -68,6 +84,10 @@ export class NuxyShimmerTextElement extends LitElement {
   @property({ type: String })
   declare text: string
 
+  /** Sweep the highlight across once instead of looping. */
+  @property({ type: Boolean })
+  declare once: boolean
+
   connectedCallback(): void {
     super.connectedCallback()
     if (!this.hasAttribute('role')) this.setAttribute('role', 'status')
@@ -80,7 +100,7 @@ export class NuxyShimmerTextElement extends LitElement {
 
   render(): TemplateResult {
     const size = this.size || 'xs'
-    const className = `nuxy-shimmer-text nuxy-shimmer-text--${size}`
+    const className = `nuxy-shimmer-text nuxy-shimmer-text--${size}${this.once ? ' nuxy-shimmer-text--once' : ''}`
 
     return html`<span class=${className}>${this.text ? this.text : html`<slot></slot>`}</span>`
   }

@@ -11,9 +11,7 @@
     "restart": "Restart",
     "shutdown": "Shut Down",
     "navigate": "Navigate",
-    "run": "Run",
-    "holdToConfirm": "Hold to confirm",
-    "cancelled": "Cancelled — hold Enter to confirm"
+    "run": "Run"
   },
   "descriptions": {
     "suspend": "Put the computer to sleep",

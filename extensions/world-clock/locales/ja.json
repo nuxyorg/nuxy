@@ -57,7 +57,6 @@
     "selectAll": "すべて選択",
     "remove": "削除",
     "removeMany": { "other": "{count} 都市を削除" },
-    "removeCancelled": "早く離したため削除しませんでした",
     "clearSelection": "選択を解除",
     "reorder": "移動",
     "refresh": "更新",

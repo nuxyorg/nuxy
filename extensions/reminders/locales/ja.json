@@ -72,7 +72,6 @@
     "selectAll": "すべて選択",
     "delete": "削除",
     "deleteMany": { "other": "{count}件を削除" },
-    "deleteCancelled": "削除をキャンセルしました",
     "clearSelection": "選択を解除",
     "refresh": "更新"
   },

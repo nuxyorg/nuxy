@@ -16,6 +16,7 @@ import { CommandPaletteController } from './controllers/command-palette-controll
 import { ToolController } from './controllers/tool-controller.ts'
 import { ProviderController } from './controllers/provider-controller.ts'
 import { WindowController } from './controllers/window-controller.ts'
+import { HoldNudge } from './utils/hold-label.ts'
 import { KeyboardController } from './controllers/keyboard-controller.ts'
 import { FocusController } from './controllers/focus-controller.ts'
 import { queryOmniBarInputFromDom } from './utils/focus.ts'
@@ -128,6 +129,8 @@ export interface ShellCoreState {
   settings: ShellConfig
   bridge: ShellBridgeSnapshot
   holdProgress: HoldProgress | null
+  /** Footer chip hint whose "Hold" words shimmer after a hold was released too early. */
+  holdNudge: string | string[] | null
   extensionSummary: ExtensionSummary | null
   /** Omnibar attachments (pasted/dropped images); see QueryController. */
   attachments: QueryAttachment[]
@@ -181,6 +184,7 @@ export class ShellController {
 
   private readonly _host: ReactiveControllerHost
   private readonly _keyboard: KeyboardController
+  private readonly _holdNudge: HoldNudge
   private readonly _focus: FocusController
   private readonly _init: InitController
   private readonly _sync: SyncController
@@ -277,6 +281,7 @@ export class ShellController {
       settings: DEFAULT_SETTINGS,
       bridge: EMPTY_SNAPSHOT,
       holdProgress: null,
+      holdNudge: null,
       extensionSummary: null,
       attachments: [],
       attachmentSelected: false,
@@ -296,6 +301,11 @@ export class ShellController {
     this.store.subscribe(() => this.onUpdate())
 
     // Wire up focused sub-controllers
+    this._holdNudge = new HoldNudge({
+      onChange: (hint) => this.store.setState({ holdNudge: hint }),
+      toast: (message) => window.UI?.toast?.(message, { type: 'warning' }),
+      t: this.t.t,
+    })
     this._keyboard = new KeyboardController({
       isCommandPaletteOpen: () => this.commandPalette.showCommandPalette,
       isToolActive: () => this.tools.activeTool !== null,
@@ -303,7 +313,10 @@ export class ShellController {
       closeCommandPalette: () => this.closeCommandPalette(),
       returnToShell: () => this.returnToShell(),
       clearQueryAndEsc: () => this.handleEscape(),
-      setHoldProgress: (progress) => this.store.setState({ holdProgress: progress }),
+      setHoldProgress: (progress) => {
+        if (progress) this._holdNudge.clear()
+        this.store.setState({ holdProgress: progress })
+      },
       getHoldMs: () => resolveHoldMs(this.store.getState().settings.holdMs),
       hasCommandPaletteActions: () => this.commandPaletteActions().length > 0,
       hasActiveToolSettings: () => this._activeToolSettingsDeeplink() !== null,
@@ -311,6 +324,7 @@ export class ShellController {
         const deeplink = this._activeToolSettingsDeeplink()
         if (deeplink) void window.core?.deeplink?.dispatch?.(deeplink)
       },
+      onHoldReleasedEarly: (action) => this._holdNudge.releasedEarly(action),
     })
 
     this._focus = new FocusController({
@@ -442,6 +456,7 @@ export class ShellController {
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this._keyboard.destroy()
+    this._holdNudge.clear()
     this._focus.destroy()
     this._init.destroy()
     this._sync.destroy()

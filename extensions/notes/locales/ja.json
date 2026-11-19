@@ -38,10 +38,7 @@
     "stopRecording": "録音を停止",
     "focusSearchExitEdit": "検索にフォーカス / 編集を終了",
     "navigate": "移動",
-    "holdDeleteNote": "削除するにはDelを長押し",
-    "holdEscToExit": "終了するにはEscを長押し",
-    "holdEscHint": "Escを長押し",
-    "unsavedHoldEscToExit": "未保存 — 終了するにはEscを長押し"
+    "exitWithoutSaving": "保存せずに終了"
   },
   "provider": {
     "saveAsNote": "ノートとして保存",

@@ -52,7 +52,6 @@
     "resume": "Resume",
     "skip": "Skip session",
     "skipBreak": "Skip break",
-    "reset": "Reset",
-    "resetCancelled": "Reset cancelled"
+    "reset": "Reset"
   }
 }

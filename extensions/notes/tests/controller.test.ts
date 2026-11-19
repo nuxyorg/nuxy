@@ -196,6 +196,7 @@ describe('NotesController delete key action', () => {
           key: string
           trigger?: string
           holdMs?: number
+          label?: string
           hint?: string
           holdCancelToast?: string
           activeOn?: () => boolean
@@ -219,7 +220,8 @@ describe('NotesController delete key action', () => {
     const deleteAction = getter!().find((a) => a.key === 'Delete')
     expect(deleteAction?.trigger).toBe('hold')
     expect(deleteAction?.hint).toBe('Del')
-    expect(deleteAction?.holdCancelToast).toBe('Hold Del to delete')
+    expect(deleteAction?.label).toBe('Delete Note')
+    expect(deleteAction?.holdCancelToast).toBeUndefined()
     expect(deleteAction?.activeOn?.()).toBe(true)
 
     controller.disconnect()

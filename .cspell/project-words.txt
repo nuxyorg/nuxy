@@ -3,6 +3,7 @@ alsa
 angrysearch
 aorus
 audiovideo
+basılı
 bestaudio
 bestvideo
 bitwarden

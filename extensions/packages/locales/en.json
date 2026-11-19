@@ -36,8 +36,6 @@
       "one": "Remove {count} package",
       "other": "Remove {count} packages"
     },
-    "holdToRemove": "Hold to remove",
-    "removeCancelled": "Cancelled — hold Delete to remove",
     "toggle": "Select",
     "selectAll": "Select all",
     "clearSelection": "Clear selection",

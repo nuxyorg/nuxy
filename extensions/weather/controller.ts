@@ -536,7 +536,6 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
           : t('actions.remove'),
         hint: 'Del',
         trigger: 'hold',
-        holdCancelToast: t('actions.removeCancelled'),
         section: 'actions',
         showInMenu: removeCount > 0,
         activeOn: () => (listFocused || checked.length > 0) && this.removeTargets.length > 0,

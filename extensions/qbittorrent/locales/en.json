@@ -81,8 +81,8 @@
     "copyMagnet": "Copy magnet link",
     "copySavePath": "Copy save path",
     "openFolder": "Open save folder",
-    "removeKeepData": "Hold to remove (keep data)",
-    "removeWithData": "Hold to remove (delete data)",
+    "removeKeepData": "Remove (Keep Data)",
+    "removeWithData": "Remove and Delete Data",
     "confirmPending": {
       "one": "Add torrent",
       "other": "Add {count} torrents"

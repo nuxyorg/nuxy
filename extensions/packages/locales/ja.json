@@ -36,8 +36,6 @@
       "one": "{count} 個のパッケージを削除",
       "other": "{count} 個のパッケージを削除"
     },
-    "holdToRemove": "長押しで削除",
-    "removeCancelled": "キャンセルしました — Delete を長押しして削除",
     "toggle": "選択",
     "selectAll": "すべて選択",
     "clearSelection": "選択を解除",
