@@ -421,6 +421,53 @@ describe('SettingsController extension-toggles rows', () => {
 
     controller.disconnect()
   })
+
+  it('Shift+↓ / Shift+↑ reorder the selected language and the selection follows it', async () => {
+    const base = ipcInvoke.getMockImplementation()!
+    ipcInvoke.mockImplementation(async (extId: string, channel: string, ...rest: unknown[]) => {
+      if (channel === 'getSettings') {
+        return { success: true, data: { preferredLanguages: ['tr', 'en'] } }
+      }
+      return base(extId, channel, ...rest)
+    })
+    const controller = new SettingsController(() => {})
+    controller.connect()
+    for (let i = 0; i < 6; i++) await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const rows = () => (controller as any).meta.allRows as Array<{ langCode?: string }>
+    const trIdx = rows().findIndex((r) => r.langCode === 'tr')
+    expect(trIdx).toBeGreaterThanOrEqual(0)
+    controller.store.setState({ focusedPanel: 'right', selectedRow: trIdx })
+
+    const shiftUp = () =>
+      findRegisteredAction((a) => a.key === 'ArrowUp' && (a.modifiers ?? []).join() === 'shift')
+    const shiftDown = () =>
+      findRegisteredAction((a) => a.key === 'ArrowDown' && (a.modifiers ?? []).join() === 'shift')
+
+    // Turkish is first: moving up does nothing.
+    shiftUp()!.handler!()
+    expect(controller.state.settings.preferredLanguages).toEqual(['tr', 'en'])
+
+    shiftDown()!.handler!()
+    expect(controller.state.settings.preferredLanguages).toEqual(['en', 'tr'])
+    expect(ipcInvoke).toHaveBeenCalledWith(
+      'com.nuxy.settings',
+      'saveSettings',
+      expect.objectContaining({ preferredLanguages: ['en', 'tr'] }),
+      { callerExtId: 'com.nuxy.settings' }
+    )
+    expect(rows()[controller.state.selectedRow].langCode).toBe('tr')
+
+    // Last row: moving down does nothing.
+    shiftDown()!.handler!()
+    expect(controller.state.settings.preferredLanguages).toEqual(['en', 'tr'])
+
+    shiftUp()!.handler!()
+    expect(controller.state.settings.preferredLanguages).toEqual(['tr', 'en'])
+    expect(rows()[controller.state.selectedRow].langCode).toBe('tr')
+
+    controller.disconnect()
+  })
 })
 
 describe('SettingsController priority-list rows', () => {

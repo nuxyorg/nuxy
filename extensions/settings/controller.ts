@@ -14,6 +14,7 @@ import {
 import type {
   AnyRow,
   ExtMemberToggleRow,
+  LanguageRemoveRow,
   NuxySettings,
   SelectOption,
   StateSnapshot,
@@ -498,16 +499,15 @@ export class SettingsController extends BaseExtensionController<SettingsControll
       },
     ]
 
-    const memberRow = this.reorderableMemberRow()
-    if (memberRow && !inSubMode) {
+    if (this.isReorderableRow() && !inSubMode) {
       list.push(
         pairedKeyAction({
           label: t('actions.reorderPriority'),
           hint: ['⇧', '↑↓'],
           modifiers: ['shift'],
           allowRepeat: true,
-          negative: () => this.moveMember(-1),
-          positive: () => this.moveMember(1),
+          negative: () => this.moveSelectedRow(-1),
+          positive: () => this.moveSelectedRow(1),
         })
       )
     }
@@ -567,10 +567,32 @@ export class SettingsController extends BaseExtensionController<SettingsControll
     return row
   }
 
-  /** Shift+↑↓ on a member row: move it within its field, keeping it selected. */
-  private moveMember(delta: -1 | 1): void {
+  /** Selected preferred-language row, or null. */
+  private languageRow(): LanguageRemoveRow | null {
+    const row = this.meta?.allRows[this.state.selectedRow]
+    if (!row || !('isLanguageRemove' in row) || !row.isLanguageRemove) return null
+    return row
+  }
+
+  /** Whether the selected row belongs to an ordered list that Shift+↑↓ can reorder. */
+  private isReorderableRow(): boolean {
+    return this.reorderableMemberRow() !== null || this.languageRow() !== null
+  }
+
+  /** Shift+↑↓: move the selected row within its list, keeping it selected. */
+  private moveSelectedRow(delta: -1 | 1): void {
+    const moved = this.moveLanguageRow(delta) || this.moveMemberRow(delta)
+    if (moved) this.store.setState({ selectedRow: this.state.selectedRow + delta })
+  }
+
+  private moveLanguageRow(delta: -1 | 1): boolean {
+    const row = this.languageRow()
+    return !!row && !!this.actions?.moveLanguage(row.langCode, delta)
+  }
+
+  private moveMemberRow(delta: -1 | 1): boolean {
     const row = this.reorderableMemberRow()
-    if (!row?.orderKey || !this.meta) return
+    if (!row?.orderKey || !this.meta) return false
     const memberIds = this.meta.allRows
       .filter(
         (r): r is ExtMemberToggleRow =>
@@ -580,10 +602,7 @@ export class SettingsController extends BaseExtensionController<SettingsControll
           r.fieldKey === row.fieldKey
       )
       .map((r) => r.memberId)
-    const selected = this.state.selectedRow
-    if (this.actions?.moveExtMember(row.extId, row.orderKey, memberIds, row.memberId, delta)) {
-      this.store.setState({ selectedRow: selected + delta })
-    }
+    return !!this.actions?.moveExtMember(row.extId, row.orderKey, memberIds, row.memberId, delta)
   }
 
   handleRowSelect(row: AnyRow, value: unknown): void {

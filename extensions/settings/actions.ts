@@ -2,7 +2,11 @@ import { applyUiFontSettings } from '@nuxyorg/extension-sdk'
 import { logCaughtError } from '@nuxyorg/core'
 import type { NuxySettings, AnyRow } from './types.ts'
 import { parseListFieldValue } from './utils/list-field.ts'
-import { swapPriorityListItems, resolvePriorityListOrder } from './utils/priority-list.ts'
+import {
+  moveListItem,
+  swapPriorityListItems,
+  resolvePriorityListOrder,
+} from './utils/priority-list.ts'
 
 const EXT_ID = 'com.nuxy.settings'
 
@@ -98,6 +102,15 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     )
   }
 
+  /** Moves `code` one step in the language priority order; false at either end. */
+  const moveLanguage = (code: string, delta: -1 | 1): boolean => {
+    const current = (ctx.getSettings().preferredLanguages || []).filter(Boolean)
+    const order = moveListItem(current, code, delta)
+    if (!order) return false
+    updateSetting('preferredLanguages', order)
+    return true
+  }
+
   const persistExtValues = (extId: string, next: Record<string, unknown>): void => {
     ctx.setActiveSelect(null)
     window.core?.events?.emit('extension-settings-updated', { extId, values: next })
@@ -135,11 +148,8 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     memberId: string,
     delta: -1 | 1
   ): boolean => {
-    const from = memberIds.indexOf(memberId)
-    const to = from + delta
-    if (from < 0 || to < 0 || to >= memberIds.length) return false
-    const order = [...memberIds]
-    ;[order[from], order[to]] = [order[to], order[from]]
+    const order = moveListItem(memberIds, memberId, delta)
+    if (!order) return false
     updateExtSetting(extId, orderKey, order)
     return true
   }
@@ -209,6 +219,7 @@ export function createSettingsActions(ctx: SettingsActionsContext) {
     updateSetting,
     addLanguage,
     removeLanguage,
+    moveLanguage,
     updateExtSetting,
     addListItem,
     moveExtMember,

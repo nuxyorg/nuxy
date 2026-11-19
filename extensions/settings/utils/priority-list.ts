@@ -54,3 +54,11 @@ export function swapPriorityListItems(order: string[], indexA: number, indexB: n
   ;[next[indexA], next[indexB]] = [next[indexB]!, next[indexA]!]
   return next
 }
+
+/** `order` with `item` moved one step by `delta`, or null when it cannot move. */
+export function moveListItem(order: string[], item: string, delta: -1 | 1): string[] | null {
+  const from = order.indexOf(item)
+  const to = from + delta
+  if (from < 0 || to < 0 || to >= order.length) return null
+  return swapPriorityListItems(order, from, to)
+}
