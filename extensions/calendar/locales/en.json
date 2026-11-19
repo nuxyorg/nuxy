@@ -121,7 +121,7 @@
     "newEvent": "New event",
     "moveTo": { "one": "Move to calendar…", "other": "Move {count} events to calendar…" },
     "openMap": "Open location in map",
-    "nextField": "Next field",
+    "field": "Field",
     "change": "Change",
     "toggleAllDay": "Toggle all day",
     "save": "Save",

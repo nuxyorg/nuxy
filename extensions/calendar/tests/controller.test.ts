@@ -360,6 +360,20 @@ describe('CalendarController', () => {
       expect(c.state.query).toBe('dent')
     })
 
+    it('↑↓ move between form fields too, wrapping like Tab', async () => {
+      menu(c, 'calendar-new')!.handler!()
+      await press(c, 'ArrowDown')
+      expect(c.formField).toBe('start')
+      await press(c, 'ArrowDown')
+      expect(c.formField).toBe('end')
+      await press(c, 'ArrowUp')
+      expect(c.formField).toBe('start')
+      await press(c, 'ArrowUp')
+      await press(c, 'ArrowUp')
+      expect(c.formField).toBe('description')
+      expect(c.state.form).not.toBeNull()
+    })
+
     it('toggles all-day with Space and cycles selects with ←→', async () => {
       menu(c, 'calendar-new')!.handler!()
       c.setQuery('Trip')

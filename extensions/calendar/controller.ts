@@ -961,11 +961,18 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
 
     const formActions: ShellAction[] = form
       ? [
+          pairedKeyAction({
+            id: 'calendar-form-field',
+            label: t('actions.field'),
+            allowRepeat: true,
+            activeOn: () => this.mode === 'form',
+            negative: () => this.focusField(prevField(this.state.form!.focus)),
+            positive: () => this.focusField(nextField(this.state.form!.focus)),
+          }),
           {
             id: 'calendar-form-next',
             key: 'Tab',
-            label: t('actions.nextField'),
-            hint: 'Tab',
+            label: '',
             allowRepeat: true,
             activeOn: () => this.mode === 'form',
             handler: () => this.focusField(nextField(this.state.form!.focus)),

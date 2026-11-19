@@ -113,7 +113,7 @@
     "newEvent": "新しい予定",
     "moveTo": { "other": "カレンダーに移動…" },
     "openMap": "場所を地図で開く",
-    "nextField": "次の項目",
+    "field": "項目",
     "change": "変更",
     "toggleAllDay": "終日の切り替え",
     "save": "保存",

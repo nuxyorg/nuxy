@@ -119,7 +119,7 @@
     "newEvent": "Yeni etkinlik",
     "moveTo": { "one": "Takvime taşı…", "other": "{count} etkinliği takvime taşı…" },
     "openMap": "Konumu haritada aç",
-    "nextField": "Sonraki alan",
+    "field": "Alan",
     "change": "Değiştir",
     "toggleAllDay": "Tüm gün aç/kapat",
     "save": "Kaydet",
