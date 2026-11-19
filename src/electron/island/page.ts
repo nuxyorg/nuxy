@@ -345,9 +345,13 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
       return
     }
     build(view)
+    // First show: the pill still sits at 0,0 with transitions off. Snap it onto
+    // the dot before transitions come back, or it slides in from the top-left.
+    if (pill.classList.contains('hidden')) pill.style.transition = 'none'
     pill.classList.remove('hidden', 'open')
     place(closedRect())
     void pill.offsetWidth
+    pill.style.transition = ''
     later(16, t, () => {
       pill.classList.add('open')
       fit()

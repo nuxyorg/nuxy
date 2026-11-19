@@ -49,6 +49,27 @@ describe('island page', () => {
     expect(pill.classList.contains('open')).toBe(true)
   })
 
+  it('first open jumps onto the dot without animating from the top-left corner', () => {
+    const { push } = loadPage()
+    const pill = document.getElementById('pill')!
+    const moves: { left: string; transition: string }[] = []
+    Object.defineProperty(pill.style, 'left', {
+      configurable: true,
+      get: () => pill.style.getPropertyValue('left'),
+      set: (v: string) => {
+        moves.push({ left: v, transition: pill.style.transition })
+        pill.style.setProperty('left', v)
+      },
+    })
+    push({ gen: 1, view: view(100) })
+    const first = moves[0]
+    expect(first.left).toBe('100px')
+    expect(first.transition).toBe('none')
+    vi.advanceTimersByTime(50)
+    expect(pill.style.transition).toBe('')
+    expect(pill.classList.contains('open')).toBe(true)
+  })
+
   it('sits on the dot while closed and reports when the close finished', () => {
     const { push, calls } = loadPage()
     push({ gen: 1, view: view(0) })
