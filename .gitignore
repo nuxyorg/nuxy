@@ -85,3 +85,7 @@ LOCAL_APPDATA_FONTCONFIG_CACHE/
 *.nuxyext
 # GNOME extension compiled schemas (packaging/gnome/install.sh)
 packaging/gnome/**/gschemas.compiled
+
+# local tool output
+graphify-out/
+website/docs/.vitepress/cache/
