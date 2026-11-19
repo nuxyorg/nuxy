@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { type CoreContext } from '@nuxyorg/extension-sdk'
 import { createMockCore, type MockIpcHandler } from '@nuxyorg/extension-sdk/testing'
-import { register } from '../backend.ts'
+import { register, INFO_TEMPLATE } from '../backend.ts'
 import type { VideoMetadata } from '../types.ts'
 
 const DOWNLOAD_MANAGER_ID = 'com.nuxy.download-manager'
@@ -176,7 +176,7 @@ describe('video-downloader backend', () => {
 
       expect(core.shell.exec).toHaveBeenCalledWith(
         '/usr/bin/yt-dlp',
-        ['-J', '--no-download', '--', 'https://youtube.com/watch?v=test'],
+        ['-O', INFO_TEMPLATE, '--no-download', '--', 'https://youtube.com/watch?v=test'],
         { maxBuffer: 10 * 1024 * 1024 }
       )
     })
@@ -194,7 +194,15 @@ describe('video-downloader backend', () => {
 
       expect(core.shell.exec).toHaveBeenCalledWith(
         '/usr/bin/yt-dlp',
-        ['-J', '--no-download', '-4', '--no-playlist', '--', 'https://youtube.com/watch?v=test'],
+        [
+          '-O',
+          INFO_TEMPLATE,
+          '--no-download',
+          '-4',
+          '--no-playlist',
+          '--',
+          'https://youtube.com/watch?v=test',
+        ],
         { maxBuffer: 10 * 1024 * 1024 }
       )
     })
@@ -297,6 +305,34 @@ describe('video-downloader backend', () => {
       const [message, detail] = err.message.split('\n')
       expect(message).toBe('errors.botCheck')
       expect(detail).toBe('[youtube] abc: Sign in to confirm you’re not a bot.')
+    })
+
+    it('prints only the fields it reads, never automatic_captions', () => {
+      // automatic_captions alone can exceed 10 MB (YouTube auto-translations), overflowing maxBuffer.
+      expect(INFO_TEMPLATE).toMatch(/^%\(\.\{[a-z_,]+\}\)j$/)
+      for (const field of [
+        'title',
+        'thumbnail',
+        'thumbnails',
+        'subtitles',
+        'duration',
+        'uploader',
+        'channel',
+        'formats',
+      ])
+        expect(INFO_TEMPLATE).toContain(field)
+      expect(INFO_TEMPLATE).not.toContain('automatic_captions')
+    })
+
+    it('treats several printed entries (a playlist) as having no formats', async () => {
+      vi.mocked(core.shell.exec).mockResolvedValueOnce({
+        stdout: `${JSON.stringify({ title: 'a', formats: [] })}\n${JSON.stringify({ title: 'b', formats: [] })}\n`,
+        code: 0,
+      })
+
+      await expect(handlers.getFormats({ url: 'https://example.com/list' })).rejects.toThrow(
+        'errors.noFormats'
+      )
     })
 
     it('throws a friendly error when yt-dlp returns null JSON', async () => {
@@ -445,6 +481,31 @@ describe('video-downloader backend', () => {
           jobId,
           status: 'downloading',
           totalBytes: 128.34 * 1024 * 1024,
+        })
+      )
+    })
+
+    it('reports progress of fragmented (HLS/DASH) downloads, whose size is an estimate (`of ~`)', async () => {
+      const { jobId } = (await handlers.download({
+        url: 'https://example.com/video',
+        formatId: 'hls-1080p',
+        resolution: '1080p',
+        metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+      })) as { jobId: string }
+
+      spawnHandle.emitData(
+        '[download]  50.0% of ~ 100.00MiB at    2.00MiB/s ETA 00:25 (frag 50/100)\n'
+      )
+
+      expect(core.extensions.invoke).toHaveBeenCalledWith(
+        DOWNLOAD_MANAGER_ID,
+        'updateExternal',
+        expect.objectContaining({
+          jobId,
+          status: 'downloading',
+          bytesDownloaded: 50 * 1024 * 1024,
+          totalBytes: 100 * 1024 * 1024,
+          speedBps: 2 * 1024 * 1024,
         })
       )
     })

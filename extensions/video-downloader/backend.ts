@@ -10,6 +10,7 @@ import type {
 } from './types.ts'
 import { isHttpUrl, isVideoUrl } from './utils/video-url.ts'
 import { classifyYtdlpError } from './utils/classify-error.ts'
+import { PROGRESS_RE } from './utils/progress.ts'
 import { assertJobControl } from './utils/job-control.ts'
 import { parseExtraArgs } from './utils/parse-args.ts'
 import { resolveThumbnailUrl } from './utils/fetch-thumbnail.ts'
@@ -17,10 +18,16 @@ import { validateMediaPayload, type MediaRequest } from './utils/media-plan.ts'
 import { MediaJobs, writeSecretFiles, type SecretFiles } from './media-jobs.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
+
+/**
+ * yt-dlp output template printing only the info fields `getFormats` reads. `-J` would also dump
+ * `automatic_captions`, which alone can exceed 10 MB (YouTube auto-translations) and overflow
+ * `maxBuffer`. Prints one JSON line per video, so a playlist yields several lines.
+ */
+export const INFO_TEMPLATE =
+  '%(.{title,thumbnail,thumbnails,subtitles,duration,uploader,channel,formats})j'
 const DOWNLOAD_MANAGER_ID = 'com.nuxy.download-manager'
 
-const PROGRESS_RE =
-  /\[download]\s+([\d.]+)%(?:\s+of\s+([\d.]+)(Ki|Mi|Gi)B)?(?:\s+at\s+([\d.]+)(Ki|Mi|Gi)B\/s)?/
 const DESTINATION_RE = /\[download] Destination:\s+(.+)/
 const ALREADY_DOWNLOADED_RE = /\[download]\s+(.+?)\s+has already been downloaded/
 const MERGED_RE = /\[(?:Merger|ffmpeg)] Merging formats into\s+"(.+?)"/
@@ -210,7 +217,15 @@ export function register(core: CoreContext): void {
 
       const extraArgs = await readExtraArgs(core)
       const secrets = hasRequestContext(req) ? await writeSecretFiles(core, req) : null
-      const execArgs = [...secretArgs(secrets), '-J', '--no-download', ...extraArgs, '--', req.url]
+      const execArgs = [
+        ...secretArgs(secrets),
+        '-O',
+        INFO_TEMPLATE,
+        '--no-download',
+        ...extraArgs,
+        '--',
+        req.url,
+      ]
 
       let stdout: string
       let stderr: string | undefined
@@ -237,9 +252,13 @@ export function register(core: CoreContext): void {
         throw new Error(detail ? `${message}\n${detail}` : message)
       }
 
+      const entries = stdout.split('\n').filter((l) => l.trim())
+      // Several entries: a playlist, which has no formats of its own.
+      if (entries.length > 1) throw new Error(core.i18n.t('errors.noFormats'))
+
       let parsed: unknown
       try {
-        parsed = JSON.parse(stdout)
+        parsed = JSON.parse(entries[0] ?? '')
       } catch {
         throw new Error(core.i18n.t('errors.fetchFailed'))
       }

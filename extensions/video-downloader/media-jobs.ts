@@ -14,13 +14,12 @@ import {
   type MediaStep,
 } from './utils/media-plan.ts'
 import { pickFreeBase } from './utils/unique-name.ts'
+import { PROGRESS_RE } from './utils/progress.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
 const DOWNLOAD_MANAGER_ID = 'com.nuxy.download-manager'
 const SECRET_MODE = 0o600
 
-const PROGRESS_RE =
-  /\[download]\s+([\d.]+)%(?:\s+of\s+~?\s*([\d.]+)(Ki|Mi|Gi)B)?(?:\s+at\s+([\d.]+)(Ki|Mi|Gi)B\/s)?/
 const DESTINATION_RE = /\[download] Destination:\s+(.+)/
 const ALREADY_DOWNLOADED_RE = /\[download]\s+(.+?)\s+has already been downloaded/
 const MERGED_RE = /\[(?:Merger|ffmpeg)] Merging formats into\s+"(.+?)"/

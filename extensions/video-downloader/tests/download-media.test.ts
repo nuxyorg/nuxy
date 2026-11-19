@@ -543,7 +543,7 @@ describe('downloadMedia / getFormats with request context', () => {
           `${TMP}/yt-dlp.conf`,
           '--cookies',
           `${TMP}/cookies.txt`,
-          '-J',
+          '-O',
         ])
       )
       expect(args.slice(-2)).toEqual(['--', full.url])
