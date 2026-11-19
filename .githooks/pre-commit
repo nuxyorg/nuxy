@@ -1,0 +1,8 @@
+#!/bin/sh
+# Tracked pre-commit hook (core.hooksPath is set by `pnpm install`).
+# Skip once with: git commit --no-verify
+if ! command -v node >/dev/null 2>&1; then
+  echo "nuxy doctor: node not found; skipping." >&2
+  exit 0
+fi
+exec node "$(git rev-parse --show-toplevel)/scripts/pre-commit.mjs"

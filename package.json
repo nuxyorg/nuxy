@@ -5,6 +5,7 @@
   "description": "",
   "scripts": {
     "preinstall": "npx only-allow pnpm",
+    "postinstall": "node scripts/install-git-hooks.mjs",
     "dev": "node scripts/dev.mjs",
     "build": "pnpm -C extensions/ui-default build && pnpm -C src build",
     "package": "pnpm -C src dist",
@@ -24,7 +25,9 @@
     "deadcode": "knip",
     "create-ext": "node scripts/create-ext.mjs",
     "dev-ext": "node scripts/dev-ext.mjs",
-    "doctor": "node scripts/doctor.mjs",
+    "nuxy-doctor": "node scripts/doctor.mjs",
+    "doctor": "pnpm run nuxy-doctor",
+    "gallery-screenshots": "node scripts/gallery-screenshots.mjs",
     "torrent-handler:install": "node scripts/install-torrent-handler.mjs",
     "deeplink-handler:install": "node scripts/install-deeplink-handler.mjs",
     "deeplink-handler:uninstall": "node scripts/uninstall-deeplink-handler.mjs",

@@ -12,7 +12,6 @@ const EXTENSIONS_DIR = path.resolve(ROOT, 'extensions')
 
 // Named non-extension targets (folder prefixes)
 const NAMED_TARGETS = {
-  ui: 'packages/ui',
   'ui-default': 'extensions/ui-default',
   'nuxy-desktop': 'src',
   src: 'src',
@@ -52,7 +51,7 @@ if (!name) {
 
   if (!fs.existsSync(path.join(extPath, 'manifest.json'))) {
     console.error(`\n  Unknown target: "${name}"`)
-    console.error('\n  Named targets: ui, ui-default, nuxy-desktop')
+    console.error('\n  Named targets: ui-default, src (alias nuxy-desktop)')
     console.error('\n  Available extensions:')
     for (const ext of listExtensions()) console.error(`    ${ext}`)
     console.error()

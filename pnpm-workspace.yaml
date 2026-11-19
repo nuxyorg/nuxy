@@ -8,3 +8,7 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: false
   usocket: true
+overrides:
+  # lit-analyzer pins vscode-css-languageservice 4.3.0, whose CSS data predates
+  # `text-wrap` and other modern properties (false no-invalid-css warnings).
+  'lit-analyzer>vscode-css-languageservice': 6.3.10

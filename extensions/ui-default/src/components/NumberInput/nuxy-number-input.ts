@@ -60,6 +60,7 @@ export class NuxyNumberInputElement extends LitElement {
       outline: none;
       padding: var(--space-1) 0;
       -moz-appearance: textfield;
+      appearance: textfield;
     }
 
     .nuxy-number-input__field::-webkit-outer-spin-button,
