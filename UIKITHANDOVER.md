@@ -4,6 +4,46 @@
 
 Plan for everything left after the UI Gallery review of 2026-11-19, split into tracks that can run in parallel without touching the same files. The visual review with screenshots of all 65 gallery components is in the Claude doc "UI Gallery görsel inceleme" (https://claude.ai/artifact/34ifCj3ek6UeVUobDUC4v2).
 
+## Status (2026-11-19, end of session)
+
+Tracks were done one after another on `feat/agent-usage`, without worktrees (at the maintainer's request), and each was committed on its own. Quality gates passed for every track: full suite 4804/4804, lint/typecheck clean, doctor 0 problems. `pnpm spellcheck` still reports the 24 issues that were already there before this work, in `extensions/shell/tests/*`, `shell/utils/search-key.ts` and `Breadcrumb/nuxy-breadcrumb.test.ts`. One test, the timing-dependent `beaver/tests/backend.test.ts`, failed once under full-suite load and passed in isolation.
+
+| Track                    | State                                                  | Commits                         |
+| ------------------------ | ------------------------------------------------------ | ------------------------------- |
+| E Tooling                | done                                                   | `efdf65d`, `5f7548f`, `3ae27d3` |
+| A Color tokens           | done                                                   | `523cc49`                       |
+| B Component fixes        | done                                                   | `72ce6ea`                       |
+| C Ctrl+K palette         | done                                                   | `0ef3c13`, `366252b`            |
+| D Gallery + Icon Browser | done                                                   | `c4a655a`                       |
+| F Typography             | done                                                   | `243db31`                       |
+| G Visual verification    | **not started** (only spot checks were done per track) | —                               |
+
+**Changelog:** not written yet. The integrator still has to write `docs/changelog/<date>.md` from the commit messages above.
+
+### What changed vs. the plan
+
+- **E:** The hook is `.githooks/pre-commit`, which runs `scripts/pre-commit.mjs`. `postinstall` (`scripts/install-git-hooks.mjs`) sets `core.hooksPath`, and it replaces a path that only names `.git/hooks`. `scripts/check-deprecated.mjs` was removed because the hook runs that check itself. `doctor` was renamed `nuxy-doctor`; `doctor` stays as an alias. The `text-wrap` warning was fixed with a `pnpm-workspace.yaml` override (lit-analyzer's `vscode-css-languageservice` 4.3.0 → 6.3.10). That version adds "also define the standard property" warnings, fixed in NumberInput and PosterCard. The `ui` named target (packages/ui) was removed. `gallery-screenshots` has `--deprecated`, `--count`, `--no-menu` and `--no-xvfb`, and it reports renderer and main-process errors. It pins the UI to English (`preferredLanguages: ['en']`), because it types menu labels.
+- **A:** Went further than the plan:
+  - Every live component now uses `--control-accent`. Only the Code syntax highlighting and Tag `variant="blue"` are allow-listed for `--syntax-operator`.
+  - Added Tag `variant="accent"`, used for the result card provider badge.
+  - The code block surface and border now use theme tokens.
+  - The shell omnibar accent falls back to `--control-accent`.
+  - The cursor theme test (`theme-scoped-tokens.test.ts`) was updated to the new fallbacks.
+  - New guard in `manifest-loader.test.ts`: no bundled extension may ship a Node built-in import. The loader rejected ui-default once because `styles/token-usage.ts` imported `path`.
+- **B:** Kbd normalizes key names (`ctrl` → `Ctrl`, `k` → `K`) through the exported `normalizeKeyLabel`. Progress segment `color` accepts `--token` or a CSS color (sanitized), and the default palette comes from theme tokens.
+- **C:** The palette receives the footer through a `footerEl` property set by a ref in `shell/frontend.ts`, with no `querySelector`.
+- **D:** The gallery and icon-browser controllers now extend `BaseExtensionController` (`this.t`). Demo sample content stays English, as fixture data; captions, chrome, the menu and categories are translated.
+- **F:** `body { font-size: var(--font-md) }` in base.css fixes the 16px inheritance everywhere. This also shrinks unsized text in tools from 16px to 14px: **check tools visually in G**. Added `--font-2xl`/`--font-3xl` and dropped the unused `--font-size-*`. A probe showed no live, non-deprecated component left at 16px except intentional `lg`/h4 and titles.
+
+### Left for G and follow-ups
+
+1. Run `pnpm gallery-screenshots <theme> --deprecated` for all five themes, check light and sakura especially, and spot-check real tools (stremio, settings, ollama) for the F size change.
+2. Open/hover states: select box open, chip bar focus.
+3. Update the review doc (link below): mark fixed findings and add new ones.
+4. **Dev watcher bug:** a CSS-only edit to `ui-default/src/styles/base.css` does not rebuild `frontend.js` in `pnpm dev`. Run `pnpm -C extensions/ui-default build` by hand. Separately, the dev sync reinstalls ui-default only when `frontend.js` changes (`scripts/lib/dev-extensions.mjs`).
+5. 46 `components/*/index.css` files are imported nowhere (dead CSS). The guards scan only live sources, so these were left untouched. Consider deleting them.
+6. Many hardcoded `rgba(255,255,255,…)` surfaces and borders remain, which are invisible on light themes (compare card, table, modal, …).
+
 **Already done (not in this plan):** UI Gallery extension (`extensions/ui-gallery`), stacked Ctrl+K submenus, palette and omnibar contrast, Escape handling in the palette, and the deprecation of 25 unused components (`extensions/ui-default/src/deprecated.ts`, runtime warning, `pnpm run doctor` check). See `docs/changelog/2026-11-19.md`.
 
 ## How to work
