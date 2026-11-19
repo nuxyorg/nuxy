@@ -114,10 +114,12 @@ export function listCard(cities: SavedCity[], ctx: CardContext): EvalItem {
 export function glanceItems(cities: SavedCity[], ctx: CardContext): EvalItem[] {
   const city = cities[0]
   if (!city) return []
+  const time = formatTime(ctx.now, city.tz, ctx.locale, ctx.hour12)
   return [
     {
       id: EXT_ID,
-      title: `${city.name} ${formatTime(ctx.now, city.tz, ctx.locale, ctx.hour12)}`,
+      title: `${city.name} ${time}`,
+      glanceShort: time,
       subtitle: `${city.tz} · ${diffLabel(ctx.now, city.tz, ctx.localTz, ctx.t)}`,
     },
   ]

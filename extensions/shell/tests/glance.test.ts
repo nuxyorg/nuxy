@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { collectGlance, GLANCE_TIMEOUT_MS } from '../utils/glance.ts'
+import {
+  collectGlance,
+  decideFooterCompact,
+  glanceChips,
+  GLANCE_TIMEOUT_MS,
+} from '../utils/glance.ts'
 import type { Provider } from '../types.ts'
 
 const provider = (id: string, glance = true): Provider =>
@@ -65,5 +70,63 @@ describe('collectGlance', () => {
     const invoke = vi.fn()
     expect(await collectGlance([], invoke)).toEqual([])
     expect(invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('glanceChips', () => {
+  const withIcon = (id: string, icon?: string): Provider =>
+    ({ id, manifest: { id, name: id, providerGlance: true, icon } }) as unknown as Provider
+
+  it('keeps the full text and uses the provider short form for the compact bar', () => {
+    const chips = glanceChips(
+      [{ id: 'w', title: 'Istanbul 21°', glanceShort: '21°', icon: 'sun', providerId: 'weather' }],
+      [withIcon('weather', 'cloud-sun')]
+    )
+    expect(chips).toEqual([{ text: 'Istanbul 21°', short: '21°', icon: 'sun' }])
+  })
+
+  it('falls back to the provider manifest icon and to the full title', () => {
+    const chips = glanceChips(
+      [{ id: 'c', title: 'Tokyo 03:12', providerId: 'clock' }],
+      [withIcon('clock', 'globe')]
+    )
+    expect(chips).toEqual([{ text: 'Tokyo 03:12', short: 'Tokyo 03:12', icon: 'globe' }])
+  })
+
+  it('ignores a blank short form and works without any icon', () => {
+    const chips = glanceChips([{ id: 'x', title: 'X', glanceShort: '  ', providerId: 'x' }], [])
+    expect(chips).toEqual([{ text: 'X', short: 'X', icon: undefined }])
+  })
+})
+
+describe('decideFooterCompact', () => {
+  const full = { compact: false, fit: null }
+
+  it('stays full while nothing is cut', () => {
+    expect(decideFooterCompact(full, { key: 'a', barWidth: 600, overflow: 0 })).toEqual(full)
+  })
+
+  it('goes compact when the texts are cut, remembering the width the full form needs', () => {
+    expect(decideFooterCompact(full, { key: 'a', barWidth: 400, overflow: 120 })).toEqual({
+      compact: true,
+      fit: { key: 'a', needed: 520 },
+    })
+  })
+
+  it('ignores sub-pixel overflow', () => {
+    expect(decideFooterCompact(full, { key: 'a', barWidth: 400, overflow: 0.5 }).compact).toBe(
+      false
+    )
+  })
+
+  it('stays compact until the bar is wide enough for the full form again', () => {
+    const compact = { compact: true, fit: { key: 'a', needed: 520 } }
+    expect(decideFooterCompact(compact, { key: 'a', barWidth: 500, overflow: 0 })).toEqual(compact)
+    expect(decideFooterCompact(compact, { key: 'a', barWidth: 520, overflow: 0 })).toEqual(full)
+  })
+
+  it('re-measures the full form when the texts change', () => {
+    const compact = { compact: true, fit: { key: 'a', needed: 520 } }
+    expect(decideFooterCompact(compact, { key: 'b', barWidth: 300, overflow: 0 })).toEqual(full)
   })
 })

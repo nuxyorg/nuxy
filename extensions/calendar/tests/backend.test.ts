@@ -261,6 +261,7 @@ describe('calendar backend', () => {
         expect.objectContaining({
           id: 'com.nuxy.calendar',
           title: 'glance.next {"time":"15:00","title":"Meeting"}',
+          glanceShort: '15:00',
           execute: { channel: 'open', payload: {} },
         }),
       ])

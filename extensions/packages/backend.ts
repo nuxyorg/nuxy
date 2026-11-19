@@ -202,6 +202,7 @@ export function register(core: CoreContext): void {
       {
         id: EXT_ID,
         title: t('glance.updates', { count }, count),
+        glanceShort: String(count),
         subtitle: t('glance.subtitle'),
         icon: UPDATE_ICONS.system,
         execute: { channel: 'openUpdates', payload: {} },

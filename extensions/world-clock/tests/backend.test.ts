@@ -137,7 +137,12 @@ describe('world-clock backend', () => {
       await handlers.list()
       const { items } = (await handlers.eval({ text: '', glance: true })) as EvalResult
       expect(items).toEqual([
-        { id: 'com.nuxy.world-clock', title: 'Tokyo 20:32', subtitle: 'Asia/Tokyo · +6 hours' },
+        {
+          id: 'com.nuxy.world-clock',
+          title: 'Tokyo 20:32',
+          glanceShort: '20:32',
+          subtitle: 'Asia/Tokyo · +6 hours',
+        },
       ])
     })
 

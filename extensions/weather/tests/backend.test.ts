@@ -315,6 +315,7 @@ describe('weather backend', () => {
         expect.objectContaining({
           id: 'com.nuxy.weather',
           title: 'Istanbul 12°',
+          glanceShort: '12°',
           subtitle: 'Overcast · H 14° / L 10°',
           icon: 'cloud',
         }),

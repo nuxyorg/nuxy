@@ -228,6 +228,7 @@ export function register(core: CoreContext): void {
         {
           id: EXT_ID,
           title: `${loc.name} ${formatTemp(current.temp, units)}`,
+          glanceShort: formatTemp(current.temp, units),
           subtitle: today
             ? t('glance.subtitle', {
                 desc,

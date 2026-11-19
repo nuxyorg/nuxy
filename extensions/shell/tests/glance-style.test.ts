@@ -9,6 +9,33 @@ describe('status bar glance', () => {
     expect(source).toContain('class="nuxy-shell-footer__summary nuxy-shell-footer__glance"')
   })
 
+  it('has a compact form: one icon + short value per source', () => {
+    expect(source).toContain('nuxy-shell-footer__glance-chip')
+    expect(source).toMatch(/chip\.icon[\s\S]{0,120}<nuxy-icon/)
+    expect(source).toContain('chip.short')
+  })
+
+  it('compact icons match the text: full color, text-weight stroke, sized in em', () => {
+    const icons = source.match(/<nuxy-icon[^>]*class="nuxy-shell-footer__icon"[^>]*>/g) ?? []
+    expect(icons).toHaveLength(2) // summary + glance chip
+    for (const tag of icons) {
+      expect(tag).toContain('opacity="1"')
+      expect(tag).toContain('stroke-width="2"')
+      expect(tag).toMatch(/size="[\d.]+em"/)
+    }
+  })
+
+  it('compact icons sit on the text baseline, centred on the digits (not the line box)', () => {
+    const start = source.indexOf('.nuxy-shell-footer__icon {')
+    expect(start).toBeGreaterThan(-1)
+    const rule = source.slice(start, source.indexOf('}', start))
+    expect(rule).toMatch(/vertical-align:\s*-[\d.]+em/)
+  })
+
+  it('the left summary also has a compact form (icon + count)', () => {
+    expect(source).toContain('nuxy-shell-footer__summary--compact')
+  })
+
   it('no longer has a selectable glance row in the list', () => {
     expect(source).not.toContain('.nuxy-shell-glance')
     expect(source).not.toContain('renderGlanceRow')
@@ -16,9 +43,11 @@ describe('status bar glance', () => {
 })
 
 describe('status bar summary text', () => {
-  it('both summary variants use the summary class', () => {
+  it('both summary variants ("N tools · M themes", "N extensions loaded") share one span', () => {
     const uses = source.split('class="nuxy-shell-footer__summary"').length - 1
-    expect(uses).toBe(2) // "N tools · M themes" and "N extensions loaded"
+    expect(uses).toBe(1)
+    expect(source).toContain("t('footer.extensionsLoaded'")
+    expect(source).toContain("t('footer.tools'")
   })
 
   it('does not trim the text box (it clipped descenders and digit tops)', () => {

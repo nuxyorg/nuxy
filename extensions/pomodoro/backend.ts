@@ -310,13 +310,15 @@ export function register(core: CoreContext): void {
 
   function glance(): ProviderItem[] {
     if (state.status === 'idle') return []
+    const left = formatRemaining(remaining(state, Date.now()), locale())
     return [
       {
         id: EXT_ID,
         title: t(state.status === 'running' ? 'glance.running' : 'glance.paused', {
           phase: phaseLabel(state.phase),
-          remaining: formatRemaining(remaining(state, Date.now()), locale()),
+          remaining: left,
         }),
+        glanceShort: left,
         subtitle: state.task || undefined,
       },
     ]

@@ -20,6 +20,8 @@ export interface OpenToolResult {
 export interface ProviderItem {
   id: string
   title: string
+  /** Short form of `title` for the compact status-bar glance (e.g. `21°`). */
+  glanceShort?: string
   subtitle?: string
   icon?: string
   execute?: { channel: string; payload: unknown }

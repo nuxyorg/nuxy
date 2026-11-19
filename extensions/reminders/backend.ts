@@ -300,14 +300,12 @@ export function register(core: CoreContext): void {
     const next = active[0]
     if (!next) return []
     const count = active.length
+    const time = formatDue(next.dueAt, Date.now(), locale())
     return [
       {
         id: EXT_ID,
-        title: t(
-          'glance.title',
-          { count, time: formatDue(next.dueAt, Date.now(), locale()) },
-          count
-        ),
+        title: t('glance.title', { count, time }, count),
+        glanceShort: time,
         subtitle: label(next),
       },
     ]

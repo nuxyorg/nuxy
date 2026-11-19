@@ -129,6 +129,8 @@ export interface EvalPayload {
 export interface EvalItem {
   id: string
   title: string
+  /** Short form of `title` for the compact status-bar glance (e.g. `21°`). */
+  glanceShort?: string
   subtitle?: string
   value?: string
   icon?: string

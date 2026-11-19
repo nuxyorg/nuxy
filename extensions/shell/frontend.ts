@@ -23,8 +23,9 @@ import { renderListRow } from './home-rows.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { buildProviderCardGroups } from './utils/list-results.ts'
 import { syncToolAttachments } from './utils/attachments.ts'
-import { fitCount } from './utils/footer-overflow.ts'
+import { fitChips } from './utils/footer-overflow.ts'
 import { hintMatches, splitHoldTemplate } from './utils/hold-label.ts'
+import { decideFooterCompact, type FooterCompactState } from './utils/glance.ts'
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
   return hintMatches(action, holdProgress?.hint ?? null)
@@ -242,6 +243,29 @@ export class NuxyShellViewElement extends LitElement {
       text-overflow: ellipsis;
     }
 
+    /* Compact form (bar too narrow for the texts): icon + short value per source. */
+    .nuxy-shell-footer__summary--compact,
+    .nuxy-shell-footer__glance-chip {
+      display: inline-block;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom on the baseline, then lowered so the icon centre meets the digits'
+       centre (half the cap height); flex centring used the line box instead. */
+    .nuxy-shell-footer__icon {
+      vertical-align: -0.2em;
+      margin-inline-end: 0.3em;
+    }
+
+    .nuxy-shell-footer nuxy-shortcut-hint:has(.nuxy-shell-footer__glance-chip) {
+      gap: var(--space-3);
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+
     .nuxy-shell-footer nuxy-shortcut-hint:has(.nuxy-shell-footer__glance) {
       flex-shrink: 1;
       min-width: 0;
@@ -321,6 +345,12 @@ export class NuxyShellViewElement extends LitElement {
   /** Left status-bar group; its chips are measured to move overflow into Ctrl+K. */
   private readonly _footerHintsRef = createRef<HTMLElement>()
   private _footerResizeObserver: ResizeObserver | null = null
+  /** Home status-bar texts (left summary, right glance); measured for the compact form. */
+  private readonly _footerSummaryRef = createRef<HTMLElement>()
+  private readonly _footerGlanceRef = createRef<HTMLElement>()
+  /** Identity of the home status-bar texts, so a change re-measures the full form. */
+  private _footerTextKey = ''
+  private _footerCompact: FooterCompactState = { compact: false, fit: null }
   /** Pending frame for the main-screen auto width (one measure per frame). */
   private _homeAutoSizeRaf: number | null = null
 
@@ -400,7 +430,10 @@ export class NuxyShellViewElement extends LitElement {
       return
     }
     if (!this._footerResizeObserver && typeof ResizeObserver !== 'undefined') {
-      this._footerResizeObserver = new ResizeObserver(() => this._measureFooter())
+      this._footerResizeObserver = new ResizeObserver(() => {
+        this._measureFooter()
+        this._measureFooterCompact()
+      })
       this._footerResizeObserver.observe(box)
     }
     const chips = Array.from(box.children).filter(
@@ -410,10 +443,38 @@ export class NuxyShellViewElement extends LitElement {
       ctrl.setFooterVisibleCount(null)
       return
     }
-    const left = box.getBoundingClientRect().left
-    const rights = chips.map((el) => el.getBoundingClientRect().right - left)
-    const fit = fitCount(rights, box.clientWidth)
+    const fit = fitChips(
+      box.getBoundingClientRect(),
+      chips.map((el) => el.getBoundingClientRect())
+    )
     ctrl.setFooterVisibleCount(fit >= chips.length ? null : fit)
+  }
+
+  /**
+   * Home status bar: when the summary / glance texts get cut, switch to the
+   * compact form (icon + short value per source) until the bar is wide enough
+   * for the full texts again (see `decideFooterCompact`).
+   */
+  private _measureFooterCompact(): void {
+    const bar = this._footerHintsRef.value?.parentElement
+    const texts = [this._footerSummaryRef.value, this._footerGlanceRef.value].filter(
+      (el): el is HTMLElement => el != null && el.isConnected
+    )
+    const shown = this._footerTextKey !== ''
+    const next =
+      !bar || !shown
+        ? { compact: false, fit: null }
+        : decideFooterCompact(this._footerCompact, {
+            key: this._footerTextKey,
+            barWidth: bar.clientWidth,
+            overflow: this._footerCompact.compact
+              ? 0
+              : texts.reduce((sum, el) => sum + Math.max(0, el.scrollWidth - el.clientWidth), 0),
+          })
+    if (next.compact === this._footerCompact.compact && next.fit === this._footerCompact.fit) return
+    const changed = next.compact !== this._footerCompact.compact
+    this._footerCompact = next
+    if (changed) this.requestUpdate()
   }
 
   protected updated(): void {
@@ -422,6 +483,7 @@ export class NuxyShellViewElement extends LitElement {
     const s = ctrl.state
 
     this._measureFooter()
+    this._measureFooterCompact()
     // Main screen auto width: re-fit after each render (results, glance, hints changed).
     if (!s.activeTool && this._homeAutoSizeRaf === null) {
       this._homeAutoSizeRaf = requestAnimationFrame(() => {
@@ -758,7 +820,45 @@ export class NuxyShellViewElement extends LitElement {
       footerPortal != null || (activeTool != null && keyActionHints.length > 0)
     const visibleCount = ctrl.footerVisibleCount ?? Infinity
     // Home info (updates, weather, clocks): right side, only while nothing is selected.
-    const glance = activeTool ? [] : ctrl.footerGlance
+    const glance = activeTool ? [] : ctrl.footerGlanceChips
+    const summaryParts = extensionSummary
+      ? [
+          extensionSummary.tools > 0
+            ? t('footer.tools', { count: extensionSummary.tools }, extensionSummary.tools)
+            : null,
+          extensionSummary.themes > 0
+            ? t('footer.themes', { count: extensionSummary.themes }, extensionSummary.themes)
+            : null,
+          extensionSummary.iconpacks > 0
+            ? t(
+                'footer.iconpacks',
+                { count: extensionSummary.iconpacks },
+                extensionSummary.iconpacks
+              )
+            : null,
+          extensionSummary.uikit > 0
+            ? t('footer.uikit', { count: extensionSummary.uikit }, extensionSummary.uikit)
+            : null,
+        ].filter(Boolean)
+      : []
+    const summaryCount = extensionSummary
+      ? extensionSummary.tools +
+        extensionSummary.themes +
+        extensionSummary.iconpacks +
+        extensionSummary.uikit
+      : tools.length + 1
+    const summaryText = extensionSummary
+      ? summaryParts.join(' · ')
+      : t('footer.extensionsLoaded', { count: tools.length + 1 })
+    const showSummary = !hasFooterContent
+    const showGlance =
+      glance.length > 0 &&
+      !(selectedIndex >= 0 && navigableResults.length > 0 && !activeTool) &&
+      toolActions.length === 0
+    this._footerTextKey = showSummary
+      ? [summaryText, ...(showGlance ? glance.map((c) => c.text) : [])].join('\n')
+      : ''
+    const compact = showSummary && this._footerCompact.compact
 
     return html`
       <nuxy-shortcut-bar>
@@ -810,45 +910,21 @@ export class NuxyShellViewElement extends LitElement {
                     })
                   : nothing}
               `
-            : extensionSummary
-              ? html`
-                  <span class="nuxy-shell-footer__summary">
-                    ${[
-                      extensionSummary.tools > 0
-                        ? t(
-                            'footer.tools',
-                            { count: extensionSummary.tools },
-                            extensionSummary.tools
-                          )
-                        : null,
-                      extensionSummary.themes > 0
-                        ? t(
-                            'footer.themes',
-                            { count: extensionSummary.themes },
-                            extensionSummary.themes
-                          )
-                        : null,
-                      extensionSummary.iconpacks > 0
-                        ? t(
-                            'footer.iconpacks',
-                            { count: extensionSummary.iconpacks },
-                            extensionSummary.iconpacks
-                          )
-                        : null,
-                      extensionSummary.uikit > 0
-                        ? t(
-                            'footer.uikit',
-                            { count: extensionSummary.uikit },
-                            extensionSummary.uikit
-                          )
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                `
-              : html`<span class="nuxy-shell-footer__summary"
-                  >${t('footer.extensionsLoaded', { count: tools.length + 1 })}</span
+            : compact
+              ? html`<span
+                  class="nuxy-shell-footer__summary nuxy-shell-footer__summary--compact"
+                  title=${summaryText}
+                  ><nuxy-icon
+                    name="grid"
+                    class="nuxy-shell-footer__icon"
+                    size="1.15em"
+                    stroke-width="2"
+                    opacity="1"
+                  ></nuxy-icon
+                  >${summaryCount}</span
+                >`
+              : html`<span class="nuxy-shell-footer__summary" ${ref(this._footerSummaryRef)}
+                  >${summaryText}</span
                 >`}
         </nuxy-shortcut-hint>
 
@@ -881,11 +957,28 @@ export class NuxyShellViewElement extends LitElement {
                   <nuxy-kbd keys="K"></nuxy-kbd>
                   <span>${t('footer.toActions')}</span>
                 `
-              : glance.length > 0
-                ? html`<span class="nuxy-shell-footer__summary nuxy-shell-footer__glance"
-                    >${glance.join(' · ')}</span
-                  >`
-                : nothing}
+              : !showGlance
+                ? nothing
+                : compact
+                  ? glance.map(
+                      (chip) =>
+                        html`<span class="nuxy-shell-footer__glance-chip" title=${chip.text}
+                          >${chip.icon
+                            ? html`<nuxy-icon
+                                name=${chip.icon}
+                                class="nuxy-shell-footer__icon"
+                                size="1.15em"
+                                stroke-width="2"
+                                opacity="1"
+                              ></nuxy-icon>`
+                            : nothing}<span>${chip.short}</span></span
+                        >`
+                    )
+                  : html`<span
+                      class="nuxy-shell-footer__summary nuxy-shell-footer__glance"
+                      ${ref(this._footerGlanceRef)}
+                      >${glance.map((c) => c.text).join(' · ')}</span
+                    >`}
         </nuxy-shortcut-hint>
       </nuxy-shortcut-bar>
     `

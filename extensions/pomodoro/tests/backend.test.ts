@@ -103,6 +103,7 @@ describe('pomodoro backend: registration & provider', () => {
     expect(res.items).toHaveLength(1)
     expect(res.items[0].title).toMatch(/^glance\.running.*"phase":"phase\.work"/)
     expect(res.items[0].subtitle).toBe('tez')
+    expect(res.items[0].glanceShort).toBe('25m')
   })
 })
 

@@ -219,14 +219,13 @@ export function register(core: CoreContext): void {
         const s = await upcoming()
         const next = nextEvent(s.events, Date.now())
         if (!next) return { items: [] }
+        const time = formatTime(next.startMs, locale())
         return {
           items: [
             {
               id: EXT_ID,
-              title: t('glance.next', {
-                time: formatTime(next.startMs, locale()),
-                title: next.summary,
-              }),
+              title: t('glance.next', { time, title: next.summary }),
+              glanceShort: time,
               subtitle: `${formatEventTime(next, locale(), dayLabels())} · ${next.calendarName}`,
               execute: { channel: 'open', payload: {} },
             },

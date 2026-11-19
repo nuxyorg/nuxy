@@ -55,7 +55,7 @@ import {
   type HomeSettings,
 } from './utils/home-prefs.ts'
 import { buildHomePaletteActions } from './utils/home-palette.ts'
-import { collectGlance } from './utils/glance.ts'
+import { collectGlance, glanceChips, type GlanceChip } from './utils/glance.ts'
 import type { IpcResult, QueryAttachment } from '@nuxyorg/core'
 import {
   ATTACHMENT_MAX_BYTES,
@@ -538,9 +538,14 @@ export class ShellController {
    * page while nothing is selected (it is info, never a selectable row).
    */
   get footerGlance(): string[] {
+    return this.footerGlanceChips.map((c) => c.text)
+  }
+
+  /** `footerGlance` with the icon + short value used by the compact status bar. */
+  get footerGlanceChips(): GlanceChip[] {
     if (!this._homeSettings.homeGlance || !this._isHome()) return []
     if (this.store.getState().selectedIndex >= 0) return []
-    return this._glanceSegments.map((s) => s.title)
+    return glanceChips(this._glanceSegments, this.providers.providers)
   }
 
   /** Loads pinned/hidden tools and the home settings from the shell backend. */

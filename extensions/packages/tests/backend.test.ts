@@ -612,6 +612,7 @@ error: No package owns /usr/share/applications/orphan.desktop
         expect.objectContaining({
           id: 'com.nuxy.packages',
           title: 'glance.updates(3)',
+          glanceShort: '3',
           execute: { channel: 'openUpdates', payload: {} },
         }),
       ])

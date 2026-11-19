@@ -1,10 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ShellAction } from '@nuxyorg/core'
-import { fitCount, overflowPaletteActions } from '../utils/footer-overflow.ts'
+import { fitChips, fitCount, overflowPaletteActions } from '../utils/footer-overflow.ts'
 
 describe('fitCount', () => {
   it('counts the leading chips whose right edge fits', () => {
     expect(fitCount([50, 120, 200, 260], 210)).toBe(3)
+  })
+
+  it('keeps a last chip that ends a subpixel past the rounded bar width', () => {
+    // getBoundingClientRect is fractional, clientWidth is rounded: 412.6 vs 412.
+    expect(fitCount([200, 412.6], 412)).toBe(2)
+  })
+
+  it('still drops a chip that is really cut', () => {
+    expect(fitCount([200, 414], 412)).toBe(1)
   })
 
   it('returns all chips when everything fits', () => {
@@ -61,5 +70,18 @@ describe('overflowPaletteActions', () => {
   it('gives id-less hints a stable id from their label', () => {
     const out = overflowPaletteActions([a({ label: 'Shown' }), a({ label: 'Run it' })], 1, [])
     expect(out[0].id).toBe('footer-overflow:Run it')
+  })
+})
+
+describe('fitChips', () => {
+  it('measures the bar and the chips in the same (zoomed) space', () => {
+    // At 150% zoom: rects are zoomed (bar 944px wide), clientWidth would be 630.
+    const bar = { left: 10, width: 944.4 }
+    const chips = [{ right: 148 }, { right: 310 }, { right: 458 }, { right: 733 }]
+    expect(fitChips(bar, chips)).toBe(4)
+  })
+
+  it('drops the chips past the bar edge', () => {
+    expect(fitChips({ left: 0, width: 300 }, [{ right: 200 }, { right: 420 }])).toBe(1)
   })
 })

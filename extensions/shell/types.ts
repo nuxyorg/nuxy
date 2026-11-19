@@ -42,6 +42,8 @@ export interface ShellConfig {
 export interface ListItem {
   id: string
   title: string
+  /** Short form of `title` for the compact status-bar glance (e.g. `21°`). */
+  glanceShort?: string
   subtitle?: string
   icon?: string
   isTool?: boolean

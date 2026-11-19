@@ -100,6 +100,8 @@ describe('reminders backend: registration & provider', () => {
     expect(res.items).toHaveLength(1)
     expect(res.items[0].title).toMatch(/^glance\.title.*"count":2/)
     expect(res.items[0].subtitle).toBe('çay')
+    expect(res.items[0].glanceShort).toBeTruthy()
+    expect(res.items[0].title).toContain(JSON.stringify(res.items[0].glanceShort).slice(1, -1))
   })
 })
 

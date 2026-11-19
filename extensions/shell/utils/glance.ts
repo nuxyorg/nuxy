@@ -52,3 +52,49 @@ export async function collectGlance(
   })
   return segments
 }
+
+/** One status-bar glance source: full text, plus the icon + short value of the compact bar. */
+export interface GlanceChip {
+  text: string
+  short: string
+  icon: string | undefined
+}
+
+/**
+ * Status-bar chips for the glance segments. The compact form uses the item's
+ * `glanceShort` (else the full title) and its `icon` (else the provider's
+ * manifest icon).
+ */
+export function glanceChips(segments: ListItem[], providers: Provider[]): GlanceChip[] {
+  const manifestIcon = new Map(providers.map((p) => [p.id, p.manifest?.icon]))
+  return segments.map((s) => ({
+    text: s.title,
+    short: s.glanceShort?.trim() || s.title,
+    icon: s.icon ?? (s.providerId ? manifestIcon.get(s.providerId) : undefined),
+  }))
+}
+
+export interface FooterCompactState {
+  compact: boolean
+  /** Bar width the full form needed when it last got cut, for the texts `key`. */
+  fit: { key: string; needed: number } | null
+}
+
+/**
+ * Whether the home status bar shows its compact form (icons + short values).
+ * In the full form `overflow` is how many px the texts are cut by; the bar
+ * goes compact and remembers the width the full form needs. In the compact
+ * form it goes back once the bar is that wide, or when the texts change (so
+ * the new full form gets measured).
+ */
+export function decideFooterCompact(
+  prev: FooterCompactState,
+  m: { key: string; barWidth: number; overflow: number }
+): FooterCompactState {
+  if (prev.compact) {
+    if (prev.fit?.key === m.key && m.barWidth < prev.fit.needed) return prev
+    return { compact: false, fit: null }
+  }
+  if (m.overflow > 1) return { compact: true, fit: { key: m.key, needed: m.barWidth + m.overflow } }
+  return prev.fit === null ? prev : { compact: false, fit: null }
+}
