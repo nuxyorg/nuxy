@@ -210,6 +210,7 @@ export async function register(core: CoreContext): Promise<void> {
         id: 'com.nuxy.notes',
         title: core.i18n.t('provider.saveAsNote'),
         subtitle: core.i18n.t('provider.saveSubtitle', { text }),
+        icon: 'notes',
         execute: {
           channel: 'notes:create_from_provider',
           payload: { text },

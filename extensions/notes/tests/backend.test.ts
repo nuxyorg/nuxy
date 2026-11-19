@@ -89,6 +89,17 @@ describe('notes backend', () => {
     expect(save.confidence).toBeLessThanOrEqual(0.2)
   })
 
+  it('shows the notes icon on the "save as note" action', async () => {
+    const register = await freshBackend()
+    const { core, handlers } = createCore()
+    await register(core)
+    const result = (await handlers.eval({ text: 'buy milk' })) as {
+      items: Array<{ icon?: string; execute?: unknown }>
+    }
+    const save = result.items.find((i) => i.execute)!
+    expect(save.icon).toBe('notes')
+  })
+
   it('exposes eval publicly, matching manifest.ipc.public', async () => {
     const register = await freshBackend()
     const { core, publicChannels } = createCore()
