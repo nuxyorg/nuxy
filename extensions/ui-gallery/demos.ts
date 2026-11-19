@@ -228,8 +228,8 @@ export const DEMOS: Record<string, () => TemplateResult> = {
   'markdown-editor': () =>
     ex(t('example.editor'), html`<nuxy-markdown-editor value=${SAMPLE_MD}></nuxy-markdown-editor>`),
 
-  list: () =>
-    ex(
+  list: () => html`
+    ${ex(
       t('example.activeRow1'),
       html`<nuxy-list active-index="1">
         ${['Inbox', 'Drafts', 'Sent', 'Archive'].map(
@@ -248,7 +248,28 @@ export const DEMOS: Record<string, () => TemplateResult> = {
             </nuxy-list-item>`
         )}
       </nuxy-list>`
-    ),
+    )}
+    ${ex(
+      t('example.growingRow'),
+      html`<nuxy-list active-index="1">
+        ${['Pending', 'Downloading', 'Done'].map(
+          (label, i) =>
+            html`<nuxy-list-item ?active=${i === 1}>
+              <nuxy-list-item-body>
+                <nuxy-list-item-text>${label}</nuxy-list-item-text>
+                <nuxy-list-item-meta>file-${i + 1}.zip</nuxy-list-item-meta>
+                ${i === 1
+                  ? html`<div class="ui-gallery__grow">
+                      <nuxy-progress-bar value="40" max="100" size="sm"></nuxy-progress-bar>
+                      <nuxy-text size="xs" variant="muted">12.4 MB / 31 MB · 2.1 MB/s</nuxy-text>
+                    </div>`
+                  : nothing}
+              </nuxy-list-item-body>
+            </nuxy-list-item>`
+        )}
+      </nuxy-list>`
+    )}
+  `,
   'priority-list': () =>
     ex(
       t('example.items'),

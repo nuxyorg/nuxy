@@ -109,6 +109,21 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
           align-items: center;
           gap: var(--space-2);
         }
+        /* Grows and shrinks in place (no DOM change): the list highlight must follow. */
+        .ui-gallery__grow {
+          overflow: hidden;
+          animation: ui-gallery-grow 3s ease-in-out infinite alternate;
+        }
+        @keyframes ui-gallery-grow {
+          0%,
+          30% {
+            max-height: 0;
+          }
+          70%,
+          100% {
+            max-height: 4rem;
+          }
+        }
         .ui-gallery__fixed {
           height: 120px;
           border: 1px solid var(--border-default);
