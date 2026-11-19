@@ -186,6 +186,30 @@ describe('download-manager backend', () => {
       await handlers.openFile({ id: item.id })
       expect(core.shell.open).toHaveBeenCalledWith('https://example.com/file.iso')
     })
+
+    it.each(['run.sh', 'evil.desktop', 'setup.AppImage', 'installer.exe', 'x.bat', 'tool.run'])(
+      'shows %s in its folder instead of running it',
+      async (name) => {
+        const item = (await handlers.add({ url: `https://example.com/${name}` })) as DownloadItem
+        vi.mocked(core.fs.fileExists).mockResolvedValue(true)
+        vi.mocked(core.fs.stat).mockResolvedValue({ isDir: true, size: 0, mtimeMs: 0 })
+        await handlers.openFile({ id: item.id })
+        expect(core.shell.open).toHaveBeenCalledTimes(1)
+        expect(core.shell.open).toHaveBeenCalledWith('/home/test/Downloads')
+      }
+    )
+
+    it('never hands a non-web source url to the system opener', async () => {
+      vi.mocked(core.fs.fileExists).mockResolvedValue(false)
+      const item = (await handlers.registerExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-x',
+        url: 'file:///home/test/evil.desktop',
+        fileName: 'x',
+      })) as DownloadItem
+      await expect(handlers.openFile({ id: item.id })).rejects.toThrow()
+      expect(core.shell.open).not.toHaveBeenCalled()
+    })
   })
 
   describe('openFolder handler', () => {
@@ -193,8 +217,26 @@ describe('download-manager backend', () => {
       const item = (await handlers.add({
         url: 'https://example.com/path/to/archive.tar.gz',
       })) as DownloadItem
+      vi.mocked(core.fs.stat).mockResolvedValue({ isDir: true, size: 0, mtimeMs: 0 })
       await handlers.openFolder({ id: item.id })
       expect(core.shell.open).toHaveBeenCalledWith('/home/test/Downloads')
+    })
+
+    it('does not open a "folder" that is really a file (e.g. a .desktop launcher)', async () => {
+      const item = (await handlers.registerExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-x',
+        url: 'https://example.com/v',
+        fileName: 'x',
+      })) as DownloadItem
+      await handlers.updateExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-x',
+        filePath: '/home/test/evil.desktop/x',
+      })
+      vi.mocked(core.fs.stat).mockResolvedValue({ isDir: false, size: 10, mtimeMs: 0 })
+      await expect(handlers.openFolder({ id: item.id })).rejects.toThrow()
+      expect(core.shell.open).not.toHaveBeenCalled()
     })
   })
 
@@ -514,6 +556,51 @@ describe('download-manager backend', () => {
       expect(updated?.filePath).toBe('/home/test/Downloads/My Video.mp4')
     })
 
+    it('saves progress-only updates at most once a second, keeping the latest', async () => {
+      await handlers.registerExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-1',
+        url: 'https://youtube.com/watch?v=abc',
+        fileName: 'My Video',
+      })
+      vi.mocked(core.storage.write).mockClear()
+
+      for (const bytes of [1000, 2000, 3000]) {
+        await handlers.updateExternal({
+          extensionId: VIDEO_DL_ID,
+          jobId: 'job-1',
+          status: 'downloading',
+          bytesDownloaded: bytes,
+        })
+      }
+      expect(core.storage.write).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(core.storage.write).toHaveBeenCalledTimes(1)
+      const saved = vi.mocked(core.storage.write).mock.calls[0][1] as DownloadItem[]
+      expect(saved.find((i) => i.source?.jobId === 'job-1')?.bytesDownloaded).toBe(3000)
+    })
+
+    it('saves a status change from updateExternal right away', async () => {
+      await handlers.registerExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-1',
+        url: 'https://youtube.com/watch?v=abc',
+        fileName: 'My Video',
+      })
+      vi.mocked(core.storage.write).mockClear()
+
+      await handlers.updateExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-1',
+        status: 'completed',
+      })
+
+      expect(core.storage.write).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(core.storage.write).toHaveBeenCalledTimes(1)
+    })
+
     it('updateExternal is a no-op for an unknown job', async () => {
       await expect(
         handlers.updateExternal({ extensionId: VIDEO_DL_ID, jobId: 'missing', bytesDownloaded: 1 })
@@ -565,6 +652,24 @@ describe('download-manager backend', () => {
       })
       const items = (await handlers.list()) as DownloadItem[]
       expect(items.find((i) => i.id === item.id)?.status).toBe('downloading')
+    })
+
+    it('marks the item failed with the reason when the owning extension cannot resume it', async () => {
+      const item = (await handlers.registerExternal({
+        extensionId: VIDEO_DL_ID,
+        jobId: 'job-1',
+        url: 'https://youtube.com/watch?v=abc',
+        fileName: 'My Video',
+      })) as DownloadItem
+      await handlers.pause({ id: item.id })
+      vi.mocked(core.extensions.invoke).mockRejectedValueOnce(new Error('Cannot resume'))
+
+      await handlers.resume({ id: item.id })
+
+      const items = (await handlers.list()) as DownloadItem[]
+      const after = items.find((i) => i.id === item.id)
+      expect(after?.status).toBe('failed')
+      expect(after?.error).toBe('Cannot resume')
     })
 
     it('cancel proxies to the owning extension and does not touch local fs', async () => {

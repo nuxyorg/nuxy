@@ -12,6 +12,7 @@ import type {
 import { candidateFileName } from './utils/unique-name.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 import { createClipService } from './utils/clip-service.ts'
+import { isExecutablePath } from './utils/executable.ts'
 
 const QUEUE_FILE = 'queue.json'
 const LIVE = new Set<DownloadStatus>(['queued', 'downloading', 'paused'])
@@ -23,6 +24,8 @@ function assertOwner(extensionId: string, context?: IpcInvokeContext): void {
   if (caller !== extensionId) throw new Error('Not authorized to change this download')
 }
 const POLL_INTERVAL_MS = 1000
+/** Longest a progress update waits before it is saved. */
+const PERSIST_THROTTLE_MS = 1000
 
 interface ActiveDownload {
   handle: SpawnHandle
@@ -87,8 +90,22 @@ export function register(core: CoreContext): void {
     items.set(id, { ...current, ...patch, updatedAt: new Date().toISOString() })
   }
 
+  let persistTimer: ReturnType<typeof setTimeout> | null = null
+
   function persist(): void {
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
     void core.storage.write(QUEUE_FILE, Array.from(items.values()))
+  }
+
+  /**
+   * Saves within `PERSIST_THROTTLE_MS`, batching what comes before. For progress
+   * updates, which arrive many times a second (HLS fragments); `list` reads memory.
+   */
+  function persistSoon(): void {
+    persistTimer ??= setTimeout(persist, PERSIST_THROTTLE_MS)
   }
 
   function groupItems(groupId: string, extensionId?: string): DownloadItem[] {
@@ -337,9 +354,20 @@ export function register(core: CoreContext): void {
     const id = item?.id ?? ''
     if (!item || (item.status !== 'paused' && item.status !== 'failed')) return
     if (item.source) {
-      await core.extensions.invoke(item.source.extensionId, 'resume', {
-        jobId: item.source.jobId,
-      })
+      try {
+        await core.extensions.invoke(item.source.extensionId, 'resume', {
+          jobId: item.source.jobId,
+        })
+      } catch (err) {
+        // Not left "downloading" at 0 B/s: say why it could not continue.
+        touch(id, {
+          status: 'failed',
+          speedBps: 0,
+          error: err instanceof Error ? err.message : String(err),
+        })
+        persist()
+        return
+      }
       touch(id, { status: 'downloading', error: null })
       persist()
       return
@@ -424,8 +452,12 @@ export function register(core: CoreContext): void {
       assertOwner(extensionId, context)
       const item = findBySource(extensionId, jobId)
       if (!item) return
+      // Progress alone is batched; a status change (done, failed, …) is saved at once.
+      const progressOnly =
+        (patch.status === undefined || patch.status === item.status) && patch.error === undefined
       touch(item.id, { ...patch, ...(filePath ? { filePath } : {}) })
-      persist()
+      if (progressOnly) persistSoon()
+      else persist()
     },
     { expose: 'public' }
   )
@@ -492,17 +524,28 @@ export function register(core: CoreContext): void {
     const item = items.get(id)
     if (!item) throw new Error('Download not found')
     if (await core.fs.fileExists(item.filePath)) {
-      await core.shell.open(item.filePath)
+      // A launcher, script or installer is shown, not run.
+      if (isExecutablePath(item.filePath)) await openDir(dirname(item.filePath))
+      else await core.shell.open(item.filePath)
       return
     }
+    // The url comes from the queue file: only a web page goes to the system opener.
+    if (!/^https?:\/\//i.test(item.url)) throw new Error('Not a web url')
     await core.shell.open(item.url)
   })
+
+  /** Opens `dir` in the file manager, only if it is a directory (`x.desktop/..` is not). */
+  async function openDir(dir: string): Promise<void> {
+    const stat = await core.fs.stat(dir).catch(() => null)
+    if (!stat?.isDir) throw new Error('Folder not found')
+    await core.shell.open(dir)
+  }
 
   core.ipc.handle('openFolder', async (payload: unknown): Promise<void> => {
     const { id } = payload as DownloadIdPayload
     const item = items.get(id)
     if (!item) throw new Error('Download not found')
-    await core.shell.open(dirname(item.filePath))
+    await openDir(dirname(item.filePath))
   })
 }
 
