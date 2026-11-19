@@ -170,6 +170,11 @@ function createServerCore(handlers: Record<string, (p?: unknown) => Promise<unkn
       rename: async () => {},
       homedir: () => os.homedir(),
       tmpdir: () => os.tmpdir(),
+      cacheDir: async () => {
+        const dir = path.join(os.tmpdir(), 'nuxy-devserver-cache')
+        await fs.promises.mkdir(dir, { recursive: true })
+        return dir
+      },
     },
     logger: { info: () => {}, warn: () => {}, error: () => {}, silly: () => {} },
     i18n: { locale: 'en', dir: 'ltr' as const, t: (key: string) => key },

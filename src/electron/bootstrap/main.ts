@@ -74,6 +74,8 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       bypassCSP: true,
       corsEnabled: true,
+      // <video>/<audio> need it to stream (range requests) from the scheme.
+      stream: true,
     },
   },
 ])

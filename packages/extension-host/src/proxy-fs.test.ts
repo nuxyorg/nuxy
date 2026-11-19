@@ -25,6 +25,14 @@ describe('buildFsApi', () => {
     expect(result).toBe('host-result')
   })
 
+  it('cacheDir checks permission and asks the host for the extension cache dir', async () => {
+    callHost.mockResolvedValue('/cache/nuxy/ext/com.x')
+    const result = await api.cacheDir()
+    expect(checkPermission).toHaveBeenCalledWith('fs', 'core.fs.cacheDir')
+    expect(callHost).toHaveBeenCalledWith('fs:cacheDir', undefined)
+    expect(result).toBe('/cache/nuxy/ext/com.x')
+  })
+
   it('readDir checks permission and maps dirent entries', async () => {
     vi.spyOn(fsPromises, 'readdir').mockResolvedValue([
       { name: 'a.txt', isDirectory: () => false },

@@ -71,5 +71,9 @@ export function buildFsApi(
       checkPermission('fs', 'core.fs.tmpdir')
       return os.tmpdir()
     },
+    cacheDir: () => {
+      checkPermission('fs', 'core.fs.cacheDir')
+      return callHost(HostChannel.FS_CACHE_DIR, undefined) as Promise<string>
+    },
   }
 }

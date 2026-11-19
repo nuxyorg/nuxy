@@ -9,6 +9,7 @@ import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
 import { getNowPlaying } from '../media/index.js'
 import { extensionDataDir } from './migrate-data.js'
+import { extensionCacheDir } from '../protocol/extension-cache.js'
 
 import { registerExtensionTheme } from '../themes/extension-themes.js'
 import { registerIconPack } from '../icons/registry.js'
@@ -120,6 +121,12 @@ export async function handleHostCall(
           return { error: 'FS_FILE_EXISTS: payload must be a path string' }
         }
         return { result: fs.existsSync(payload) }
+      }
+
+      case HostChannel.FS_CACHE_DIR: {
+        const dir = extensionCacheDir(extId)
+        await fsPromises.mkdir(dir, { recursive: true, mode: STORAGE_DIR_MODE })
+        return { result: dir }
       }
 
       case HostChannel.STORAGE_READ: {

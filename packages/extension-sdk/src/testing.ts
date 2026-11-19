@@ -160,6 +160,7 @@ export function createMockCore(overrides?: any): {
       stat: vi.fn(),
       homedir: vi.fn().mockReturnValue('/home/user'),
       tmpdir: vi.fn().mockReturnValue('/tmp'),
+      cacheDir: vi.fn().mockResolvedValue('/home/user/.cache/nuxy/ext/test'),
     },
     db: { open: vi.fn(), path: vi.fn((name: string) => `/home/user/.nxy/data/test/${name}.db`) },
     shell: { open: vi.fn(), exec: vi.fn(), spawn: vi.fn() },

@@ -9,6 +9,7 @@ import { bundleExtensionFrontend } from '../extensions/bundle-frontend.js'
 import { buildRuntimeVirtualModule } from './virtual-runtime-module.js'
 import { ATTACHMENT_PROTOCOL_HOST, resolveAttachmentFile } from '../attachments/store.js'
 import { pathToFileURL } from 'url'
+import { CACHE_PROTOCOL_HOST, cacheFileResponse, resolveCacheFile } from './extension-cache.js'
 
 const log = kernelLogger.child('Protocol')
 
@@ -35,6 +36,13 @@ export function registerProtocols() {
       const file = resolveAttachmentFile(filePath)
       if (!file) return new Response('Not Found', { status: 404 })
       return net.fetch(pathToFileURL(file).toString())
+    }
+
+    // nuxy-ext://cache/<ext-id>/<file> — media an extension generated in its cache dir.
+    if (extId === CACHE_PROTOCOL_HOST) {
+      const file = resolveCacheFile(filePath)
+      if (!file) return new Response('Not Found', { status: 404 })
+      return cacheFileResponse(file, request.headers.get('Range'))
     }
 
     const resolved = resolveExtensionFile(extId, filePath)

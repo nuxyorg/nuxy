@@ -11,6 +11,7 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
   [HostChannel.MEDIA_GET_NOW_PLAYING]: 'media',
 
   [HostChannel.FS_FILE_EXISTS]: 'fs',
+  [HostChannel.FS_CACHE_DIR]: 'fs',
 
   [HostChannel.NOTIFICATION_SHOW]: 'notifications',
   [HostChannel.NOTIFICATION_CLOSE]: 'notifications',

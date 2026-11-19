@@ -32,6 +32,7 @@ vi.mock('@nuxyorg/core', () => ({
     CLIPBOARD_WRITE_IMAGE: 'clipboard:writeImage',
     CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
     FS_FILE_EXISTS: 'fs:fileExists',
+    FS_CACHE_DIR: 'fs:cacheDir',
     STORAGE_READ: 'storage:read',
     STORAGE_WRITE: 'storage:write',
     MEDIA_GET_NOW_PLAYING: 'media:getNowPlaying',
@@ -101,6 +102,10 @@ vi.mock('../island/service.js', () => ({
   showIsland: vi.fn(() => ({ id: 'i-1', available: true })),
   dismissIsland: vi.fn(),
   setIslandStatus: vi.fn(),
+}))
+
+vi.mock('../protocol/extension-cache.js', () => ({
+  extensionCacheDir: vi.fn((id: string) => `/cache/nuxy/ext/${id}`),
 }))
 
 import { handleHostCall } from './host-handlers.js'
@@ -337,6 +342,16 @@ describe('handleHostCall', () => {
     vi.spyOn(fs, 'existsSync').mockReturnValue(false)
     const result = await handleHostCall('com.nuxy.test', 'fs:fileExists', '/some/path')
     expect(result).toEqual({ result: false })
+  })
+
+  it("fs:cacheDir creates and returns the caller's own cache directory", async () => {
+    const mkdir = vi.spyOn(fsPromises, 'mkdir').mockResolvedValue(undefined)
+    const result = await handleHostCall('com.nuxy.test', 'fs:cacheDir', undefined)
+    expect(result).toEqual({ result: '/cache/nuxy/ext/com.nuxy.test' })
+    expect(mkdir).toHaveBeenCalledWith('/cache/nuxy/ext/com.nuxy.test', {
+      recursive: true,
+      mode: 0o700,
+    })
   })
 
   it('fs:fileExists returns error when payload is not a string', async () => {
