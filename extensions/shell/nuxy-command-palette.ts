@@ -114,12 +114,6 @@ export class NuxyCommandPaletteElement extends LitElement {
       cursor: pointer;
     }
 
-    /* A parent behind a submenu is an empty strip: its edge and shadow show the
-       depth, its text never peeks out cut off. */
-    .nuxy-command-palette__panel--behind > * {
-      visibility: hidden;
-    }
-
     .nuxy-command-palette__panel--behind::after {
       content: '';
       position: absolute;

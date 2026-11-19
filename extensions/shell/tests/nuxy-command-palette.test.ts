@@ -279,7 +279,7 @@ describe('nuxy-command-palette deep menus', () => {
     }
   })
 
-  it('keeps one panel per level; every parent is an empty, inert strip', () => {
+  it('keeps one panel per level; every parent is an inert strip', () => {
     const all = panels(palette)
     expect(all).toHaveLength(5)
     const parents = all.slice(0, -1)
@@ -288,16 +288,6 @@ describe('nuxy-command-palette deep menus', () => {
       expect(p.hasAttribute('inert')).toBe(true)
     }
     expect(topPanel(palette).hasAttribute('inert')).toBe(false)
-  })
-
-  it('hides parent content with CSS so only the strip edge shows', () => {
-    const cssText = String(
-      (customElements.get('nuxy-command-palette') as unknown as { styles: { cssText: string } })
-        .styles.cssText
-    )
-    expect(cssText).toMatch(
-      /\.nuxy-command-palette__panel--behind\s*>\s*\*\s*\{[^}]*visibility:\s*hidden/
-    )
   })
 
   it('collapses a deep breadcrumb to … plus the last two labels', () => {
