@@ -8,7 +8,7 @@ export class NuxyShortcutHintElement extends LitElement {
       align-items: center;
       gap: var(--space-1);
       font-size: var(--shortcut-hint-size, var(--font-xs));
-      color: var(--shortcut-hint-text, var(--syntax-keyword));
+      color: var(--shortcut-hint-text, var(--text-muted));
     }
 
     ::slotted(.nuxy-shortcut-action) {

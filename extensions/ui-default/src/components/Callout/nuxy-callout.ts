@@ -7,7 +7,7 @@ const ICONS: Record<string, TemplateResult> = {
     height="16"
     viewBox="0 0 24 24"
     fill="none"
-    stroke="var(--syntax-operator)"
+    stroke="var(--control-accent)"
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
@@ -76,7 +76,7 @@ export class NuxyCalloutElement extends LitElement {
     }
 
     :host([variant='info']) {
-      border-left-color: var(--syntax-operator);
+      border-left-color: var(--control-accent);
       background: rgba(42, 192, 255, 0.05);
     }
 
@@ -109,7 +109,7 @@ export class NuxyCalloutElement extends LitElement {
     }
 
     .nuxy-callout__message {
-      color: var(--syntax-comment);
+      color: var(--text-secondary);
     }
   `
 

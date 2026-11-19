@@ -25,7 +25,7 @@ export class NuxyCollapsibleElement extends LitElement {
     }
 
     .nuxy-collapsible__trigger:hover {
-      color: var(--syntax-operator);
+      color: var(--control-accent);
     }
 
     .nuxy-collapsible__chevron {

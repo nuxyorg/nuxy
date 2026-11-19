@@ -31,7 +31,7 @@
 
 .nuxy-code-block__lang {
   font-size: var(--font-xs);
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   font-family: monospace;
   text-transform: lowercase;
 }
@@ -55,13 +55,13 @@
 
 /* Syntax highlight token colors */
 .nuxy-hl-keyword {
-  color: var(--syntax-keyword);
+  color: var(--text-secondary);
 }
 .nuxy-hl-string {
   color: var(--syntax-string);
 }
 .nuxy-hl-comment {
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   font-style: italic;
 }
 .nuxy-hl-number {

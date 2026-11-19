@@ -23,7 +23,7 @@ nuxy-table-cell {
 .nuxy-table__th {
   padding: var(--space-3) var(--space-4);
   font-weight: 600;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.01);
   font-size: var(--font-xs);
@@ -80,7 +80,7 @@ nuxy-table-cell {
 .nuxy-data-list__label {
   font-size: var(--font-sm);
   font-weight: 500;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
 }
 
 .nuxy-data-list__value {
@@ -101,7 +101,7 @@ nuxy-table-cell {
 
 .nuxy-stat__label {
   font-size: var(--font-xs);
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }

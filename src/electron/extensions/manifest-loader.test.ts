@@ -289,3 +289,23 @@ describe('verifyAndSecureExtension', () => {
     vi.useRealTimers()
   })
 })
+
+describe('bundled extensions pass the Node built-in import scan', () => {
+  // The loader rejects a whole extension when any shipped source imports a Node
+  // built-in (e.g. a test helper next to the code). Catch it here, not at runtime.
+  const extensionsDir = path.resolve(__dirname, '../../../extensions')
+  const bundled = fs
+    .readdirSync(extensionsDir)
+    .filter((d) => fs.existsSync(path.join(extensionsDir, d, 'manifest.json')))
+
+  it('finds the bundled extensions', () => {
+    expect(bundled).toContain('ui-default')
+  })
+
+  it.each(bundled)('%s', (dir) => {
+    const violations = scanDirectoryForNodeImports(path.join(extensionsDir, dir)).map(
+      (v) => `${path.relative(extensionsDir, v.file)}: ${v.imports.join(', ')}`
+    )
+    expect(violations).toEqual([])
+  })
+})

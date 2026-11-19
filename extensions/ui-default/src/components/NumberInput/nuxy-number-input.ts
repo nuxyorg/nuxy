@@ -17,7 +17,7 @@ export class NuxyNumberInputElement extends LitElement {
     }
 
     :host(:focus-within) {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
     }
 
     .nuxy-number-input__btn {

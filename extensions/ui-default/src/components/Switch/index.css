@@ -24,7 +24,7 @@
 }
 
 .nuxy-switch--checked .nuxy-switch__track {
-  background: var(--control-accent, var(--syntax-operator));
+  background: var(--control-accent);
 }
 
 .nuxy-switch__thumb {

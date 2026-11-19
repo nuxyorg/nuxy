@@ -44,7 +44,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     .nuxy-breadcrumb__link {
-      color: var(--muted-text, var(--syntax-comment));
+      color: var(--muted-text, var(--text-muted));
       text-decoration: none;
       cursor: pointer;
       transition: color 0.15s ease;
@@ -60,7 +60,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     }
 
     .nuxy-breadcrumb__link--focused {
-      box-shadow: 0 0 0 1px var(--syntax-operator);
+      box-shadow: 0 0 0 1px var(--control-accent);
       color: var(--syntax-variable);
     }
 
@@ -73,7 +73,7 @@ export class NuxyBreadcrumbElement extends LitElement {
     .nuxy-breadcrumb__sep {
       display: inline-flex;
       align-items: center;
-      color: var(--muted-text, var(--syntax-comment));
+      color: var(--muted-text, var(--text-muted));
       padding: 0 var(--space-1);
       user-select: none;
       opacity: 0.5;

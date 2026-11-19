@@ -61,7 +61,7 @@ export class NuxyStepperElement extends LitElement {
       justify-content: center;
       font-size: var(--font-sm);
       font-weight: 600;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       z-index: 1;
       transition:
         border-color 0.2s ease,
@@ -70,8 +70,8 @@ export class NuxyStepperElement extends LitElement {
     }
 
     .nuxy-step--active .nuxy-step__indicator {
-      border-color: var(--syntax-operator);
-      color: var(--syntax-operator);
+      border-color: var(--control-accent);
+      color: var(--control-accent);
     }
 
     .nuxy-step--completed .nuxy-step__indicator {
@@ -84,7 +84,7 @@ export class NuxyStepperElement extends LitElement {
       margin-left: var(--space-3);
       font-size: var(--font-sm);
       font-weight: 500;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       white-space: nowrap;
     }
 

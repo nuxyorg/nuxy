@@ -34,7 +34,7 @@ export class NuxyTabsElement extends LitElement {
     .nuxy-tabs__trigger {
       background: transparent;
       border: none;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: var(--font-md);
       font-family: inherit;
       font-weight: 500;
@@ -50,7 +50,7 @@ export class NuxyTabsElement extends LitElement {
     }
 
     .nuxy-tabs__trigger--active {
-      color: var(--syntax-operator);
+      color: var(--control-accent);
     }
 
     .nuxy-tabs__trigger--active::after {
@@ -60,7 +60,7 @@ export class NuxyTabsElement extends LitElement {
       left: 0;
       right: 0;
       height: 2px;
-      background: var(--syntax-operator);
+      background: var(--control-accent);
       border-radius: 1px;
     }
 

@@ -56,7 +56,7 @@ export class NuxyCompareCardElement extends LitElement {
 
     .nuxy-compare-panel__badge {
       font-size: 11px;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       margin-top: 4px;
     }
 
@@ -64,7 +64,7 @@ export class NuxyCompareCardElement extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: 18px;
       padding: 0 12px;
       user-select: none;

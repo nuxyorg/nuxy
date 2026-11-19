@@ -54,7 +54,7 @@ export class NuxyIconButtonElement extends LitElement {
 
     .nuxy-icon-button--ghost:hover:not(:disabled) {
       background: rgba(255, 255, 255, 0.05);
-      color: var(--syntax-operator);
+      color: var(--control-accent);
     }
 
     .nuxy-icon-button--danger:hover:not(:disabled) {
@@ -68,7 +68,7 @@ export class NuxyIconButtonElement extends LitElement {
     }
 
     .nuxy-icon-button:focus-visible {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
     }
   `
 

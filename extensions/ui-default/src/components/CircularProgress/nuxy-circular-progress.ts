@@ -20,7 +20,7 @@ export class NuxyCircularProgressElement extends LitElement {
     }
 
     .nuxy-circular-progress__fill {
-      stroke: var(--control-accent, var(--syntax-operator));
+      stroke: var(--control-accent);
       stroke-linecap: round;
       transition: stroke-dashoffset 0.3s ease;
     }

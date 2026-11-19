@@ -73,7 +73,7 @@
 .nuxy-modal__close {
   background: transparent;
   border: none;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   cursor: pointer;
   padding: var(--space-1);
   border-radius: var(--radius-sm);
@@ -118,5 +118,5 @@
   border-top-color: var(--syntax-constant);
 }
 .nuxy-alert-dialog--info {
-  border-top-color: var(--syntax-operator);
+  border-top-color: var(--control-accent);
 }

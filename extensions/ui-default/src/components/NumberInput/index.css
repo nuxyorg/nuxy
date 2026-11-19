@@ -10,7 +10,7 @@
 }
 
 .nuxy-number-input:focus-within {
-  border-color: var(--syntax-operator);
+  border-color: var(--control-accent);
 }
 
 .nuxy-number-input__btn {

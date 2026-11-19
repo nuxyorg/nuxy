@@ -9,7 +9,7 @@ export class NuxyLinkElement extends LitElement {
     }
 
     .nuxy-link {
-      color: var(--syntax-operator);
+      color: var(--control-accent);
       text-decoration: underline;
       text-decoration-color: transparent;
       text-underline-offset: 2px;
@@ -19,10 +19,10 @@ export class NuxyLinkElement extends LitElement {
         opacity 0.15s ease;
     }
     .nuxy-link:hover {
-      text-decoration-color: var(--syntax-operator);
+      text-decoration-color: var(--control-accent);
     }
     .nuxy-link--muted {
-      color: var(--muted-text, var(--syntax-comment));
+      color: var(--muted-text, var(--text-muted));
     }
     .nuxy-link--muted:hover {
       color: var(--syntax-variable);

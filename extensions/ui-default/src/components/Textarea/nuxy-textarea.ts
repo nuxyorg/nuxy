@@ -27,7 +27,7 @@ export class NuxyTextareaElement extends LitElement {
     }
 
     textarea:focus {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
     }
 
     textarea:disabled {
@@ -37,7 +37,7 @@ export class NuxyTextareaElement extends LitElement {
     }
 
     textarea::placeholder {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
   `
 

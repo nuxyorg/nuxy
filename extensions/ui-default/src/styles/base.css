@@ -9,6 +9,8 @@
   --syntax-deprecated: #b04dff;
   --syntax-keyword: #555555;
   --syntax-operator: #2ac0ff;
+  /* Accent for controls (focus, checked, active, links). Themes set their own. */
+  --control-accent: var(--syntax-operator);
   --syntax-tag: #ff00b0;
   --syntax-function: #00feca;
   --syntax-orange: #f9672b;

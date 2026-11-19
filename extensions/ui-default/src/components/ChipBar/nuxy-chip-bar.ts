@@ -64,7 +64,7 @@ export class NuxyChipBarElement extends LitElement {
     }
 
     .nuxy-chip-bar__chip--focused {
-      box-shadow: 0 0 0 1px var(--syntax-operator);
+      box-shadow: 0 0 0 1px var(--control-accent);
     }
   `
 

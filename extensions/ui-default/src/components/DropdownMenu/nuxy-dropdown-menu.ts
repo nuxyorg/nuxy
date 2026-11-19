@@ -134,7 +134,7 @@ export class NuxyDropdownItemElement extends LitElement {
     button:hover:not(:disabled),
     button:focus:not(:disabled) {
       background: rgba(255, 255, 255, 0.06);
-      color: var(--syntax-operator);
+      color: var(--control-accent);
     }
 
     button.nuxy-dropdown-item--danger {
@@ -206,7 +206,7 @@ export class NuxyDropdownHeaderElement extends LitElement {
     :host {
       display: block;
       font-size: var(--font-xs);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-weight: 600;
       padding: var(--space-1) var(--space-4);
       text-transform: uppercase;

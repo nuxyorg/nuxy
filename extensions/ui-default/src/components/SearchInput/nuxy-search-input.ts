@@ -17,11 +17,11 @@ export class NuxySearchInputElement extends LitElement {
     }
 
     :host(:focus-within) {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
     }
 
     .nuxy-search-input__icon {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       display: flex;
       align-items: center;
       flex-shrink: 0;
@@ -39,13 +39,13 @@ export class NuxySearchInputElement extends LitElement {
     }
 
     .nuxy-search-input__field::placeholder {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-search-input__clear {
       background: transparent;
       border: none;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       cursor: pointer;
       display: flex;
       align-items: center;

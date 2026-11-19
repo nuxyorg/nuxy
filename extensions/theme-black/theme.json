@@ -44,6 +44,7 @@
     "border-color": "rgba(255, 255, 255, 0.08)",
     "color-border": "rgba(255, 255, 255, 0.08)",
     "accent": "#818CF8",
+    "control-accent": "#818CF8",
     "accent-fg": "#fff",
     "accent-fg-muted": "rgba(255, 255, 255, 0.7)",
     "accent-subtle": "rgba(129, 140, 248, 0.1)",

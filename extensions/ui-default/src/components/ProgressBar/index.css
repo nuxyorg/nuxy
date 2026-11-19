@@ -33,7 +33,7 @@
 .nuxy-progress__fill {
   height: 100%;
   border-radius: var(--radius-xl);
-  background: var(--control-accent, var(--syntax-operator));
+  background: var(--control-accent);
   transition: width 0.3s ease;
 }
 
@@ -83,7 +83,7 @@
 }
 
 .nuxy-spinner__circle {
-  stroke: var(--syntax-operator);
+  stroke: var(--control-accent);
   stroke-linecap: round;
   stroke-dasharray: 50;
   stroke-dashoffset: 15;
@@ -141,7 +141,7 @@
 }
 
 .nuxy-callout--info {
-  border-left-color: var(--syntax-operator);
+  border-left-color: var(--control-accent);
   background: rgba(42, 192, 255, 0.05);
 }
 
@@ -177,5 +177,5 @@
 }
 
 .nuxy-callout__message {
-  color: var(--syntax-comment);
+  color: var(--text-secondary);
 }

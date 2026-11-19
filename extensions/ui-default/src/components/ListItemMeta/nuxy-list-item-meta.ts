@@ -13,7 +13,7 @@ export class NuxyListItemMetaElement extends LitElement {
 
     .nuxy-list-item-meta__text {
       font-size: var(--font-xs);
-      color: var(--muted-text, var(--syntax-keyword));
+      color: var(--muted-text, var(--text-muted));
       display: block;
       min-width: 0;
       white-space: nowrap;

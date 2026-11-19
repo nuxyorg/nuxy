@@ -46,4 +46,12 @@ describe('nuxy-result-card', () => {
     await card.updateComplete
     expect(card.shadowRoot?.querySelector('nuxy-icon')?.getAttribute('name')).toBe('weather-sun')
   })
+
+  it('shows the provider name as an accent tag (theme accent, not cyan)', async () => {
+    card.providerName = 'Calculator'
+    await card.updateComplete
+    const tag = card.shadowRoot?.querySelector('nuxy-tag')
+    expect(tag?.textContent).toBe('Calculator')
+    expect(tag?.getAttribute('variant')).toBe('accent')
+  })
 })

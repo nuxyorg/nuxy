@@ -45,10 +45,8 @@ export class NuxySpinnerElement extends LitElement {
     }
 
     .nuxy-spinner__circle {
-      stroke: var(--syntax-operator);
+      stroke: var(--control-accent);
       stroke-linecap: round;
-      stroke-dasharray: 50;
-      stroke-dashoffset: 15;
     }
   `
 
@@ -82,8 +80,7 @@ export class NuxySpinnerElement extends LitElement {
           cy=${px / 2}
           r=${r}
           stroke-width=${strokeWidth}
-          stroke-dasharray=${circumference}
-          stroke-dashoffset=${circumference * 0.25}
+          stroke-dasharray="${circumference * 0.7} ${circumference}"
         />
       </svg>
     `

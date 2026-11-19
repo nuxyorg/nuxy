@@ -28,7 +28,7 @@ export class NuxyTagElement extends LitElement {
       border: none;
       padding: 0;
       margin: 0;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -47,6 +47,11 @@ export class NuxyTagElement extends LitElement {
     }
 
     /* Color variants */
+    :host([variant='accent']) {
+      background: color-mix(in srgb, var(--control-accent) 12%, transparent);
+      border-color: color-mix(in srgb, var(--control-accent) 25%, transparent);
+      color: var(--control-accent);
+    }
     :host([variant='blue']) {
       background: rgba(42, 192, 255, 0.12);
       border-color: rgba(42, 192, 255, 0.25);

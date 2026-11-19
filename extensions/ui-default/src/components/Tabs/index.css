@@ -17,7 +17,7 @@
 .nuxy-tabs__trigger {
   background: transparent;
   border: none;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   font-size: var(--font-md);
   font-family: inherit;
   font-weight: 500;
@@ -33,7 +33,7 @@
 }
 
 .nuxy-tabs__trigger--active {
-  color: var(--syntax-operator);
+  color: var(--control-accent);
 }
 
 .nuxy-tabs__trigger--active::after {
@@ -43,7 +43,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--syntax-operator);
+  background: var(--control-accent);
   border-radius: 1px;
 }
 
@@ -92,8 +92,8 @@
 }
 
 .nuxy-pagination__btn--active {
-  background: var(--syntax-operator) !important;
-  border-color: var(--syntax-operator) !important;
+  background: var(--control-accent) !important;
+  border-color: var(--control-accent) !important;
   color: #000 !important;
   font-weight: 600;
 }
@@ -109,7 +109,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   font-size: var(--font-sm);
 }
 
@@ -142,7 +142,7 @@
   justify-content: center;
   font-size: var(--font-sm);
   font-weight: 600;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   z-index: 1;
   transition:
     border-color 0.2s ease,
@@ -151,8 +151,8 @@
 }
 
 .nuxy-step--active .nuxy-step__indicator {
-  border-color: var(--syntax-operator);
-  color: var(--syntax-operator);
+  border-color: var(--control-accent);
+  color: var(--control-accent);
 }
 
 .nuxy-step--completed .nuxy-step__indicator {
@@ -165,7 +165,7 @@
   margin-left: var(--space-3);
   font-size: var(--font-sm);
   font-weight: 500;
-  color: var(--syntax-comment);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 

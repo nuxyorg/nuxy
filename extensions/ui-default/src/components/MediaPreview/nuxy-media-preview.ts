@@ -182,7 +182,7 @@ export class NuxyMediaPreviewElement extends LitElement {
     .nuxy-progress__fill {
       height: 100%;
       border-radius: var(--radius-xl);
-      background: var(--control-accent, var(--syntax-operator));
+      background: var(--control-accent);
       transition: width 0.3s ease;
     }
   `

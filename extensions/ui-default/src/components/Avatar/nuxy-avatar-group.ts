@@ -28,7 +28,7 @@ export class NuxyAvatarGroupElement extends LitElement {
       justify-content: center;
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.1);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: var(--font-xs);
       font-weight: 600;
       border: 2px solid var(--bg-base);

@@ -33,7 +33,7 @@ export class NuxyErrorStateElement extends LitElement {
 
     .nuxy-error-state__message {
       font-size: var(--font-sm);
-      color: var(--syntax-comment);
+      color: var(--text-secondary);
       margin: 0;
       line-height: 1.5;
     }

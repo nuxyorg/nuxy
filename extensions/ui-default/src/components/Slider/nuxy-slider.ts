@@ -42,7 +42,7 @@ export class NuxySliderElement extends LitElement {
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: var(--syntax-operator);
+      background: var(--control-accent);
       cursor: pointer;
       margin-top: -6px;
       transition: transform 0.15s ease;
@@ -62,7 +62,7 @@ export class NuxySliderElement extends LitElement {
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: var(--syntax-operator);
+      background: var(--control-accent);
       border: none;
       cursor: pointer;
     }
@@ -71,12 +71,12 @@ export class NuxySliderElement extends LitElement {
       display: flex;
       justify-content: space-between;
       font-size: var(--font-xs);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-slider__value {
       font-size: var(--font-sm);
-      color: var(--syntax-operator);
+      color: var(--control-accent);
       font-variant-numeric: tabular-nums;
     }
 

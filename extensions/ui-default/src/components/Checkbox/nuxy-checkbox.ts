@@ -29,7 +29,7 @@ export class NuxyCheckboxElement extends LitElement {
     .nuxy-checkbox__box {
       width: 16px;
       height: 16px;
-      border: 1.5px solid var(--syntax-comment);
+      border: 1.5px solid var(--text-muted);
       border-radius: var(--radius-sm);
       background: transparent;
       display: flex;
@@ -42,8 +42,8 @@ export class NuxyCheckboxElement extends LitElement {
     }
 
     :host([checked]) .nuxy-checkbox__box {
-      border-color: var(--control-accent, var(--syntax-operator));
-      background: var(--control-accent, var(--syntax-operator));
+      border-color: var(--control-accent);
+      background: var(--control-accent);
     }
 
     .nuxy-checkbox__checkmark {

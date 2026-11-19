@@ -35,7 +35,7 @@ export class NuxyHelperTextElement extends LitElement {
     :host {
       display: block;
       font-size: var(--font-sm);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       margin-top: var(--space-1);
       line-height: 1.4;
     }

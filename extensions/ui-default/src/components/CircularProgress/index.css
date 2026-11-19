@@ -15,7 +15,7 @@
 }
 
 .nuxy-circular-progress__fill {
-  stroke: var(--control-accent, var(--syntax-operator));
+  stroke: var(--control-accent);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.3s ease;
 }
@@ -69,7 +69,7 @@
 
 .nuxy-error-state__message {
   font-size: var(--font-sm);
-  color: var(--syntax-comment);
+  color: var(--text-secondary);
   margin: 0;
   line-height: 1.5;
 }
@@ -89,7 +89,7 @@
 
 .nuxy-banner--info {
   background: rgba(42, 192, 255, 0.15);
-  color: var(--syntax-operator);
+  color: var(--control-accent);
 }
 .nuxy-banner--warning {
   background: rgba(255, 170, 1, 0.12);

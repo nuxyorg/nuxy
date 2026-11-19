@@ -26,7 +26,7 @@ export class NuxyCardElement extends LitElement {
     }
 
     :host([interactive]:hover) {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
       background-color: rgba(255, 255, 255, 0.01);
     }
   `

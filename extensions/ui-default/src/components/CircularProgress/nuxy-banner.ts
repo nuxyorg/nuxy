@@ -19,7 +19,7 @@ export class NuxyBannerElement extends LitElement {
 
     :host([variant='info']) {
       background: rgba(42, 192, 255, 0.15);
-      color: var(--syntax-operator);
+      color: var(--control-accent);
     }
     :host([variant='warning']) {
       background: rgba(255, 170, 1, 0.12);

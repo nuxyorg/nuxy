@@ -29,8 +29,8 @@
 }
 
 .nuxy-checkbox--checked .nuxy-checkbox__box {
-  border-color: var(--control-accent, var(--syntax-operator));
-  background: var(--control-accent, var(--syntax-operator));
+  border-color: var(--control-accent);
+  background: var(--control-accent);
 }
 
 .nuxy-checkbox__checkmark {

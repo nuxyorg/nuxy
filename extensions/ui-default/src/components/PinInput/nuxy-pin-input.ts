@@ -23,11 +23,11 @@ export class NuxyPinInputElement extends LitElement {
       color: var(--syntax-variable);
       outline: none;
       transition: border-color 0.15s ease;
-      caret-color: var(--syntax-operator);
+      caret-color: var(--control-accent);
     }
 
     .nuxy-pin-input__cell:focus {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
     }
 
     .nuxy-pin-input__cell--filled {
@@ -39,7 +39,7 @@ export class NuxyPinInputElement extends LitElement {
     }
 
     .nuxy-pin-input__sep {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: var(--font-lg);
       padding: 0 var(--space-1);
     }

@@ -57,7 +57,7 @@ export class NuxyResultCardElement extends LitElement {
 
     .nuxy-result-card__title {
       font-size: var(--font-sm);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       margin-top: 2px;
     }
 
@@ -154,7 +154,7 @@ export class NuxyResultCardElement extends LitElement {
         </div>
       </div>
       ${this.providerName
-        ? html`<nuxy-tag variant="blue">${this.providerName}</nuxy-tag>`
+        ? html`<nuxy-tag variant="accent">${this.providerName}</nuxy-tag>`
         : nothing}
       <div class="nuxy-result-card__copied ${this.copied ? 'nuxy-result-card__copied--show' : ''}">
         Copied!

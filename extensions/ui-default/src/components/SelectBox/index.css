@@ -35,7 +35,7 @@
 }
 
 .nuxy-select-box__search::placeholder {
-  color: var(--syntax-keyword);
+  color: var(--text-muted);
   opacity: 1;
 }
 
@@ -69,7 +69,7 @@
 .nuxy-select-box__no-results {
   padding: var(--space-3) var(--space-4);
   font-size: var(--font-sm);
-  color: var(--syntax-keyword);
+  color: var(--text-muted);
 }
 
 .nuxy-select-box__option {
@@ -91,7 +91,7 @@
 }
 
 .nuxy-select-box__option-check {
-  color: var(--syntax-operator);
+  color: var(--control-accent);
   font-size: var(--font-xs);
   flex-shrink: 0;
   opacity: 0.9;

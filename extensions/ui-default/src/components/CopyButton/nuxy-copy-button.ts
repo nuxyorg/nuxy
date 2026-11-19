@@ -42,7 +42,7 @@ export class NuxyCopyButtonElement extends LitElement {
       background: transparent;
       border: 1px solid var(--syntax-comment);
       border-radius: var(--radius-md);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: var(--font-sm);
       cursor: pointer;
       transition:
@@ -52,8 +52,8 @@ export class NuxyCopyButtonElement extends LitElement {
     }
 
     button:hover {
-      border-color: var(--syntax-operator);
-      color: var(--syntax-operator);
+      border-color: var(--control-accent);
+      color: var(--control-accent);
     }
 
     button.nuxy-copy-button--copied {

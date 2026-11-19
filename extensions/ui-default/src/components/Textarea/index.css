@@ -17,7 +17,7 @@
 }
 
 .nuxy-textarea:focus {
-  border-color: var(--syntax-operator);
+  border-color: var(--control-accent);
 }
 
 .nuxy-textarea:disabled {
@@ -27,5 +27,5 @@
 }
 
 .nuxy-textarea::placeholder {
-  color: var(--syntax-comment);
+  color: var(--text-muted);
 }

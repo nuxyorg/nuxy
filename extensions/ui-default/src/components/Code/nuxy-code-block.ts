@@ -9,8 +9,8 @@ export class NuxyCodeBlockElement extends LitElement {
     :host {
       display: block;
       position: relative;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       overflow: hidden;
     }
@@ -26,7 +26,7 @@ export class NuxyCodeBlockElement extends LitElement {
 
     .nuxy-code-block__lang {
       font-size: var(--font-xs);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-family: monospace;
       text-transform: lowercase;
     }
@@ -50,13 +50,13 @@ export class NuxyCodeBlockElement extends LitElement {
 
     /* Syntax highlight token colors */
     .nuxy-hl-keyword {
-      color: var(--syntax-keyword);
+      color: var(--text-secondary);
     }
     .nuxy-hl-string {
       color: var(--syntax-string);
     }
     .nuxy-hl-comment {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-style: italic;
     }
     .nuxy-hl-number {

@@ -62,7 +62,7 @@ export class NuxyFileInputElement extends LitElement {
 
     .nuxy-file-input__zone:hover,
     .nuxy-file-input__zone--dragover {
-      border-color: var(--syntax-operator);
+      border-color: var(--control-accent);
       background: rgba(42, 192, 255, 0.04);
     }
 
@@ -81,7 +81,7 @@ export class NuxyFileInputElement extends LitElement {
     }
 
     .nuxy-file-input__icon {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-file-input__label {
@@ -91,7 +91,7 @@ export class NuxyFileInputElement extends LitElement {
 
     .nuxy-file-input__hint {
       font-size: var(--font-sm);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-file-input__files {
@@ -120,14 +120,14 @@ export class NuxyFileInputElement extends LitElement {
     }
 
     .nuxy-file-input__file-size {
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       flex-shrink: 0;
     }
 
     .nuxy-file-input__remove {
       background: transparent;
       border: none;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       cursor: pointer;
       padding: 0;
       display: flex;

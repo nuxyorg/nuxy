@@ -78,13 +78,13 @@ export class NuxyButtonElement extends LitElement {
     }
 
     .nuxy-button--primary {
-      background-color: color-mix(in srgb, var(--syntax-operator) 20%, transparent);
-      border-color: color-mix(in srgb, var(--syntax-operator) 40%, transparent);
-      color: var(--syntax-operator);
+      background-color: color-mix(in srgb, var(--control-accent) 20%, transparent);
+      border-color: color-mix(in srgb, var(--control-accent) 40%, transparent);
+      color: var(--control-accent);
     }
 
     .nuxy-button--primary:hover {
-      background-color: color-mix(in srgb, var(--syntax-operator) 30%, transparent);
+      background-color: color-mix(in srgb, var(--control-accent) 30%, transparent);
     }
   `
 

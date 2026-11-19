@@ -72,7 +72,7 @@ export class NuxyShimmerTextElement extends LitElement {
     @media (prefers-reduced-motion: reduce) {
       .nuxy-shimmer-text {
         animation: none;
-        color: var(--syntax-keyword);
+        color: var(--text-muted);
         background: none;
       }
     }

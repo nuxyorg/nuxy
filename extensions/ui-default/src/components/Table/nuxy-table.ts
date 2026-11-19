@@ -119,7 +119,7 @@ export class NuxyDataListElement extends LitElement {
     .nuxy-data-list__label {
       font-size: var(--font-sm);
       font-weight: 500;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
     }
 
     .nuxy-data-list__value {
@@ -170,7 +170,7 @@ export class NuxyStatElement extends LitElement {
 
     .nuxy-stat__label {
       font-size: var(--font-xs);
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }

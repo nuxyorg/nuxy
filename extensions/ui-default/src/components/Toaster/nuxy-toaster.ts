@@ -75,7 +75,7 @@ export class NuxyToasterElement extends LitElement {
     }
 
     .nuxy-toast-message {
-      color: var(--syntax-keyword);
+      color: var(--text-secondary);
     }
 
     .nuxy-toast--compact .nuxy-toast-message {
@@ -88,7 +88,7 @@ export class NuxyToasterElement extends LitElement {
       flex-shrink: 0;
       background: transparent;
       border: none;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       cursor: pointer;
       padding: 0;
       line-height: 0;

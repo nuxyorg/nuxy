@@ -85,8 +85,8 @@ export class NuxyPaginationElement extends LitElement {
     }
 
     .nuxy-pagination__btn--active {
-      background: var(--syntax-operator) !important;
-      border-color: var(--syntax-operator) !important;
+      background: var(--control-accent) !important;
+      border-color: var(--control-accent) !important;
       color: #000 !important;
       font-weight: 600;
     }
@@ -102,7 +102,7 @@ export class NuxyPaginationElement extends LitElement {
       justify-content: center;
       width: 32px;
       height: 32px;
-      color: var(--syntax-comment);
+      color: var(--text-muted);
       font-size: var(--font-sm);
     }
   `

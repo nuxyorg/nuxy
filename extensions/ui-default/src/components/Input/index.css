@@ -17,11 +17,11 @@
 }
 
 .nuxy-input::placeholder {
-  color: color-mix(in srgb, var(--syntax-keyword) 60%, transparent);
+  color: var(--text-muted);
 }
 
 .nuxy-input:focus-visible {
-  box-shadow: 0 0 0 1px var(--syntax-operator);
+  box-shadow: 0 0 0 1px var(--control-accent);
 }
 
 .nuxy-input:disabled {

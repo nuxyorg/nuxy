@@ -42,7 +42,7 @@ export class NuxySelectBoxElement extends LitElement {
       border: none;
       font-family: inherit;
       font-size: inherit;
-      color: var(--syntax-keyword);
+      color: var(--text-secondary);
       cursor: pointer;
       white-space: nowrap;
       outline: none;

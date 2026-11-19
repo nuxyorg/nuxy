@@ -44,7 +44,7 @@
 .nuxy-toast-close {
   background: transparent;
   border: none;
-  color: var(--syntax-keyword);
+  color: var(--text-muted);
   cursor: pointer;
   padding: var(--space-0);
   border-radius: var(--radius-sm);
@@ -63,13 +63,13 @@
 
 .nuxy-toast-message {
   font-size: var(--font-body);
-  color: var(--syntax-keyword);
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
 /* Type variations */
 .nuxy-toast--info {
-  border-left: 3px solid var(--syntax-operator);
+  border-left: 3px solid var(--control-accent);
 }
 .nuxy-toast--success {
   border-left: 3px solid var(--syntax-green);

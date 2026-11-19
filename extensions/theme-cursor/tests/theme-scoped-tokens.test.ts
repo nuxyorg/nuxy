@@ -1,7 +1,8 @@
 /**
  * The Cursor-feel design tweaks must only apply when the cursor theme is active.
  * Every tweak reads an optional theme token whose fallback is the pre-tweak value,
- * and only theme-cursor defines those tokens.
+ * and only theme-cursor defines those tokens. (control-accent is not one of them:
+ * every bundled theme sets it to its own accent, see ui-default token-usage.test.ts.)
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -58,12 +59,12 @@ const EXPECTED: Record<string, string[]> = {
       'Checkbox/index.css',
       'RadioGroup/nuxy-radio-group.ts',
       'RadioGroup/index.css',
-    ].map((f) => [UI + f, ['var(--control-accent, var(--syntax-operator))']])
+    ].map((f) => [UI + f, ['var(--control-accent)']])
   ),
   ...Object.fromEntries(
     ['Text/nuxy-text.ts', 'Text/index.css', 'Link/nuxy-link.ts'].map((f) => [
       UI + f,
-      ['color: var(--muted-text, var(--syntax-comment))'],
+      ['color: var(--muted-text, var(--text-muted))'],
     ])
   ),
   ...Object.fromEntries(
@@ -71,22 +72,22 @@ const EXPECTED: Record<string, string[]> = {
       UI + f,
       [
         // link ("Home") and separator
-        'color: var(--muted-text, var(--syntax-comment));\n',
+        'color: var(--muted-text, var(--text-muted));\n',
       ],
     ])
   ),
   ...Object.fromEntries(
     ['ListItemMeta/nuxy-list-item-meta.ts', 'ListItemMeta/index.css'].map((f) => [
       UI + f,
-      ['color: var(--muted-text, var(--syntax-keyword))'],
+      ['color: var(--muted-text, var(--text-muted))'],
     ])
   ),
   ...Object.fromEntries(
     ['EmptyState/nuxy-empty-state.ts', 'EmptyState/index.css'].map((f) => [
       UI + f,
       [
-        'color: var(--empty-state-text, var(--syntax-keyword))',
-        'color: var(--empty-state-hint, var(--syntax-keyword))',
+        'color: var(--empty-state-text, var(--text-secondary))',
+        'color: var(--empty-state-hint, var(--text-muted))',
         'opacity: var(--empty-state-hint-opacity, 0.6)',
       ],
     ])
@@ -96,7 +97,7 @@ const EXPECTED: Record<string, string[]> = {
       UI + f,
       [
         'font-size: var(--shortcut-hint-size, var(--font-xs))',
-        'color: var(--shortcut-hint-text, var(--syntax-keyword))',
+        'color: var(--shortcut-hint-text, var(--text-muted))',
       ],
     ])
   ),
@@ -112,7 +113,6 @@ const THEME_TOKENS = [
   'highlight-bg',
   'highlight-border',
   'panel-divider',
-  'control-accent',
   'muted-text',
   'empty-state-text',
   'empty-state-hint',
