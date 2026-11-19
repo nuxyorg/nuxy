@@ -20,6 +20,13 @@ import { formatShortcut } from './utils/shortcut-display.ts'
 import { computeCommandPaletteRect } from './utils/command-palette-rect.ts'
 
 const MAX_DEPTH = 10
+/** Breadcrumb labels kept before the rest collapse to `…`. */
+const BREADCRUMB_KEEP = 2
+
+/** `[a, b, c, d]` → `['…', c, d]`: the last levels stay whole instead of being cut mid-word. */
+function collapseBreadcrumb(labels: string[]): string[] {
+  return labels.length > BREADCRUMB_KEEP ? ['…', ...labels.slice(-BREADCRUMB_KEEP)] : labels
+}
 
 function getZoom(): number {
   const z = document.documentElement.style.zoom
@@ -105,6 +112,12 @@ export class NuxyCommandPaletteElement extends LitElement {
 
     .nuxy-command-palette__panel--behind {
       cursor: pointer;
+    }
+
+    /* A parent behind a submenu is an empty strip: its edge and shadow show the
+       depth, its text never peeks out cut off. */
+    .nuxy-command-palette__panel--behind > * {
+      visibility: hidden;
     }
 
     .nuxy-command-palette__panel--behind::after {
@@ -400,6 +413,8 @@ export class NuxyCommandPaletteElement extends LitElement {
       winWidth: this._container.offsetWidth,
       winHeight: this._container.offsetHeight,
       viewportHeight: cssWindowHeight,
+      footerHeight:
+        this._container.querySelector<HTMLElement>('.nuxy-shell-footer')?.offsetHeight ?? 0,
     })
 
     this._panelEl.style.position = 'absolute'
@@ -526,6 +541,7 @@ export class NuxyCommandPaletteElement extends LitElement {
           : 'nuxy-command-palette__panel--behind'}"
         style="--nuxy-command-palette-depth: ${depth}"
         aria-hidden=${isTop ? 'false' : 'true'}
+        ?inert=${!isTop}
         @click=${() => this._popTo(depth)}
       >
         ${labels.length
@@ -542,8 +558,8 @@ export class NuxyCommandPaletteElement extends LitElement {
               >
                 <nuxy-icon name="arrow-left" size="16"></nuxy-icon>
               </button>
-              <span class="nuxy-command-palette__breadcrumb-path"
-                >${labels.map(
+              <span class="nuxy-command-palette__breadcrumb-path" title=${labels.join(' › ')}
+                >${collapseBreadcrumb(labels).map(
                   (label, i) =>
                     html`${i > 0
                         ? html`<nuxy-icon

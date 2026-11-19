@@ -35,4 +35,21 @@ describe('computeCommandPaletteRect', () => {
     expect(r.width).toBeGreaterThanOrEqual(0)
     expect(r.maxHeight).toBeGreaterThanOrEqual(0)
   })
+
+  it('sits above the status bar when given the footer height', () => {
+    const r = computeCommandPaletteRect({
+      ...base,
+      winWidth: 600,
+      winHeight: 500,
+      footerHeight: 32,
+    })
+    expect(r.bottom).toBe(1000 - (50 + 500) + 32 + 8)
+    expect(r.maxHeight).toBe(500 - 32 - 16)
+  })
+
+  it('treats a missing footer height as 0', () => {
+    const a = computeCommandPaletteRect({ ...base, winWidth: 600, winHeight: 500 })
+    const b = computeCommandPaletteRect({ ...base, winWidth: 600, winHeight: 500, footerHeight: 0 })
+    expect(a).toEqual(b)
+  })
 })

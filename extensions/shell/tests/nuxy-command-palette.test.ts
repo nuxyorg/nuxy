@@ -239,3 +239,80 @@ describe('nuxy-command-palette submenu navigation', () => {
     expect(panels(palette)).toHaveLength(1)
   })
 })
+
+describe('nuxy-command-palette deep menus', () => {
+  let palette: NuxyCommandPaletteElement
+
+  const leaf = (id: string) => ({ id, label: id, handler: vi.fn() })
+  const deep: ShellAction[] = [
+    {
+      id: 'l1',
+      label: 'Nested menu',
+      children: [
+        {
+          id: 'l2',
+          label: 'Level 2 · Deeper',
+          children: [
+            {
+              id: 'l3',
+              label: 'Level 3',
+              children: [{ id: 'l4', label: 'Level 4', children: [leaf('x')] }],
+            },
+          ],
+        },
+      ],
+    },
+  ]
+
+  beforeEach(async () => {
+    const parent = document.createElement('div')
+    document.body.replaceChildren(parent)
+    render(html`<nuxy-command-palette></nuxy-command-palette>`, parent)
+    palette = parent.querySelector('nuxy-command-palette') as NuxyCommandPaletteElement
+    await palette.updateComplete
+    palette.translateFn = (k: string) => k
+    palette.actions = deep
+    await palette.updateComplete
+    for (let i = 0; i < 4; i++) {
+      press(palette, 'ArrowRight')
+      await palette.updateComplete
+    }
+  })
+
+  it('keeps one panel per level; every parent is an empty, inert strip', () => {
+    const all = panels(palette)
+    expect(all).toHaveLength(5)
+    const parents = all.slice(0, -1)
+    for (const p of parents) {
+      expect(p.classList.contains('nuxy-command-palette__panel--behind')).toBe(true)
+      expect(p.hasAttribute('inert')).toBe(true)
+    }
+    expect(topPanel(palette).hasAttribute('inert')).toBe(false)
+  })
+
+  it('hides parent content with CSS so only the strip edge shows', () => {
+    const cssText = String(
+      (customElements.get('nuxy-command-palette') as unknown as { styles: { cssText: string } })
+        .styles.cssText
+    )
+    expect(cssText).toMatch(
+      /\.nuxy-command-palette__panel--behind\s*>\s*\*\s*\{[^}]*visibility:\s*hidden/
+    )
+  })
+
+  it('collapses a deep breadcrumb to … plus the last two labels', () => {
+    const path = topPanel(palette).querySelector('.nuxy-command-palette__breadcrumb-path')!
+    const parts = [...path.querySelectorAll(':scope > span')].map((s) => s.textContent?.trim())
+    expect(parts).toEqual(['…', 'Level 3', 'Level 4'])
+    expect(path.getAttribute('title')).toBe('Nested menu › Level 2 · Deeper › Level 3 › Level 4')
+  })
+
+  it('keeps a short breadcrumb whole', async () => {
+    press(palette, 'Escape')
+    press(palette, 'Escape')
+    await palette.updateComplete
+    const path = topPanel(palette).querySelector('.nuxy-command-palette__breadcrumb-path')!
+    const parts = [...path.querySelectorAll(':scope > span')].map((s) => s.textContent?.trim())
+    expect(parts).toEqual(['Nested menu', 'Level 2 · Deeper'])
+  })
+})
