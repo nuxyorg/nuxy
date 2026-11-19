@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, html } from 'lit'
 import './nuxy-priority-list.ts'
 import type { NuxyPriorityListElement } from './nuxy-priority-list.ts'
+import {
+  installFakeResizeObserver,
+  triggerResize,
+  type FakeResizeObserver,
+} from '../../hooks/fake-resize-observer.test-util.ts'
 
 describe('nuxy-priority-list', () => {
   let parent: HTMLDivElement
@@ -177,5 +182,62 @@ describe('nuxy-priority-list', () => {
       (el) => el.textContent
     )
     expect(labels).toEqual(['Alpha', 'Beta'])
+  })
+})
+
+describe('nuxy-priority-list indicator follows size changes', () => {
+  const originalResizeObserver = globalThis.ResizeObserver
+  let observers: FakeResizeObserver[] = []
+
+  beforeEach(() => {
+    observers = installFakeResizeObserver()
+    document.body.replaceChildren()
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver
+  })
+
+  it('grows with the active row when its label wraps', async () => {
+    const host = document.createElement('nuxy-priority-list') as NuxyPriorityListElement
+    host.items = JSON.stringify([
+      { value: 'a', label: 'First' },
+      { value: 'b', label: 'Second' },
+    ])
+    host.editing = true
+    host.activeIndex = 1
+    document.body.appendChild(host)
+    await host.updateComplete
+    Object.defineProperty(host, 'offsetHeight', { value: 60, configurable: true })
+    const items = [
+      ...host.shadowRoot!.querySelectorAll('.nuxy-priority-list__item'),
+    ] as HTMLElement[]
+    const setSize = (el: HTMLElement, top: number, height: number) => {
+      Object.defineProperty(el, 'offsetTop', { value: top, configurable: true })
+      Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true })
+    }
+    items.forEach((item, index) => setSize(item, index * 28, 24))
+    await new Promise((r) => requestAnimationFrame(r))
+    await new Promise((r) => requestAnimationFrame(r))
+
+    expect(observers.some((o) => o.observed.has(items[1]!))).toBe(true)
+
+    setSize(items[0]!, 0, 44)
+    setSize(items[1]!, 48, 44)
+    triggerResize(observers)
+
+    const indicator = host.shadowRoot!.querySelector('.indicator') as HTMLElement
+    expect(indicator.style.transform).toBe('translateY(48px)')
+    expect(indicator.style.height).toBe('44px')
+  })
+
+  it('stops observing once disconnected', async () => {
+    const host = document.createElement('nuxy-priority-list') as NuxyPriorityListElement
+    host.items = JSON.stringify([{ value: 'a', label: 'First' }])
+    document.body.appendChild(host)
+    await host.updateComplete
+    host.remove()
+    expect(observers.length).toBeGreaterThan(0)
+    expect(observers.every((o) => o.disconnected)).toBe(true)
   })
 })

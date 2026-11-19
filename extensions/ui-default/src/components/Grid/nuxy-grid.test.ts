@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { render, html } from '@nuxyorg/core'
 import './nuxy-grid.ts'
 import type { NuxyGridElement, NuxyGridItemElement } from './nuxy-grid.ts'
+import {
+  installFakeResizeObserver,
+  triggerResize,
+  type FakeResizeObserver,
+} from '../../hooks/fake-resize-observer.test-util.ts'
 
 async function mockGridItemOffsets(
   items: NuxyGridItemElement[],
@@ -146,5 +151,54 @@ describe('nuxy-grid indicator', () => {
 
     const indicator = grid.shadowRoot?.querySelector('.indicator') as HTMLElement | null
     expect(indicator!.classList.contains('visible')).toBe(false)
+  })
+})
+
+describe('nuxy-grid indicator follows size changes', () => {
+  const originalResizeObserver = globalThis.ResizeObserver
+  let observers: FakeResizeObserver[] = []
+
+  beforeEach(() => {
+    observers = installFakeResizeObserver()
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver
+  })
+
+  it('grows with the active cell when its content gets taller', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    render(
+      html`
+        <nuxy-grid cols="2" active-index="1">
+          <nuxy-grid-item>A</nuxy-grid-item>
+          <nuxy-grid-item>B</nuxy-grid-item>
+        </nuxy-grid>
+      `,
+      container
+    )
+    const grid = container.querySelector('nuxy-grid') as NuxyGridElement
+    Object.defineProperty(grid, 'offsetHeight', { value: 40, configurable: true })
+    const items = Array.from(grid.querySelectorAll('nuxy-grid-item')) as NuxyGridItemElement[]
+    const layout = (h: number) => (index: number) => ({
+      left: index * 40,
+      top: 0,
+      width: 40,
+      height: h,
+    })
+    await mockGridItemOffsets(items, layout(40))
+    await grid.updateComplete
+    await new Promise((r) => requestAnimationFrame(r))
+    await new Promise((r) => requestAnimationFrame(r))
+
+    const activeBtn = items[1].shadowRoot!.querySelector('.nuxy-grid-item') as HTMLElement
+    expect(observers.some((o) => o.observed.has(activeBtn))).toBe(true)
+
+    await mockGridItemOffsets(items, layout(64))
+    triggerResize(observers)
+
+    const indicator = grid.shadowRoot!.querySelector('.indicator') as HTMLElement
+    expect(indicator.style.height).toBe('64px')
   })
 })

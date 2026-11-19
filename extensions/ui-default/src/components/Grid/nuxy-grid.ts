@@ -7,7 +7,10 @@ import {
   createListIndicatorState,
   findListIndicatorElement,
   resolveGridIndicatorTarget,
+  trackIndicatorResize,
   updateGridIndicatorElement,
+  type IndicatorResizeTracker,
+  type IndicatorUpdateOptions,
   type ListIndicatorState,
 } from '../../hooks/list-indicator'
 
@@ -66,6 +69,7 @@ export class NuxyGridElement extends LitElement {
   private _visibilityObserver: IntersectionObserver | null = null
   private _resizeObserver: ResizeObserver | null = null
   private _childObserver: MutationObserver | null = null
+  private _resizeTracker: IndicatorResizeTracker | null = null
   private _observersAttached = false
   private _computedCols = 1
   private _keyActions: KeyActionsController | null = null
@@ -75,9 +79,13 @@ export class NuxyGridElement extends LitElement {
     if (!Number.isFinite(this.activeIndex)) this.activeIndex = -1
     this.sync()
     if (this.keyboardNav) this._attachKeyActions()
+    // Re-attached after a move in the DOM; the first attach waits for firstUpdated.
+    if (this.hasUpdated) this._attachObservers()
   }
 
   disconnectedCallback(): void {
+    this._resizeTracker?.disconnect()
+    this._resizeTracker = null
     this._visibilityObserver?.disconnect()
     this._visibilityObserver = null
     this._resizeObserver?.disconnect()
@@ -137,6 +145,12 @@ export class NuxyGridElement extends LitElement {
     )
     this._visibilityObserver.observe(this)
 
+    // A cell that grows in place (or pushes the active one down) is only a size change.
+    this._resizeTracker = trackIndicatorResize(this, () => {
+      if (this.activeIndex >= 0) this._updateIndicator({ resize: true })
+    })
+    this._syncResizeTargets()
+
     if (this.minCellWidth > 0) {
       this._resizeObserver = new ResizeObserver(() => this._measureCols())
       this._resizeObserver.observe(this)
@@ -174,6 +188,21 @@ export class NuxyGridElement extends LitElement {
     } else if (changedProperties.has('cols')) {
       requestAnimationFrame(() => this._updateIndicator())
     }
+  }
+
+  /** Cells render their button in their own update; wait a frame so it exists. */
+  private _syncResizeTargets(): void {
+    requestAnimationFrame(() => {
+      this._resizeTracker?.sync(
+        this._gridItems()
+          .map((item) => resolveGridIndicatorTarget(item))
+          .filter((el): el is HTMLElement => el !== null)
+      )
+    })
+  }
+
+  private _onSlotChange = (): void => {
+    this._syncResizeTargets()
   }
 
   private _effectiveCols(): number {
@@ -222,7 +251,7 @@ export class NuxyGridElement extends LitElement {
     this.style.gap = `${this.gap}px`
   }
 
-  private _updateIndicator(): void {
+  private _updateIndicator(options: IndicatorUpdateOptions = {}): void {
     if (this.offsetHeight === 0) return
     const index = this.activeIndex
     const item = Number.isInteger(index) && index >= 0 ? (this._gridItems()[index] ?? null) : null
@@ -230,7 +259,12 @@ export class NuxyGridElement extends LitElement {
     if (target && target.offsetHeight === 0) return
     const indicator = findListIndicatorElement(this)
     if (!indicator) return
-    this._indicatorState = updateGridIndicatorElement(indicator, target, this._indicatorState)
+    this._indicatorState = updateGridIndicatorElement(
+      indicator,
+      target,
+      this._indicatorState,
+      options
+    )
   }
 
   private _slot: HTMLSlotElement | null = null
@@ -247,7 +281,7 @@ export class NuxyGridElement extends LitElement {
 
   render() {
     return html`<div class="indicator"></div>
-      <slot ${ref(this._onSlotRef)}></slot>`
+      <slot ${ref(this._onSlotRef)} @slotchange=${this._onSlotChange}></slot>`
   }
 }
 

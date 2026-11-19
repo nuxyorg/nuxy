@@ -4,7 +4,10 @@ import {
   createListIndicatorState,
   findListIndicatorElement,
   resolveActiveItem,
+  trackIndicatorResize,
   updateListIndicatorElement,
+  type IndicatorResizeTracker,
+  type IndicatorUpdateOptions,
   type ListIndicatorState,
 } from '../../hooks/list-indicator'
 
@@ -32,13 +35,22 @@ export class NuxyListElement extends LitElement {
   private _indicatorState: ListIndicatorState = createListIndicatorState()
   private _visibilityObserver: IntersectionObserver | null = null
   private _childObserver: MutationObserver | null = null
+  private _resizeTracker: IndicatorResizeTracker | null = null
   private _observersAttached = false
+
+  connectedCallback(): void {
+    super.connectedCallback()
+    // Re-attached after a move in the DOM; the first attach waits for firstUpdated.
+    if (this.hasUpdated) this._attachObservers()
+  }
 
   disconnectedCallback(): void {
     this._visibilityObserver?.disconnect()
     this._visibilityObserver = null
     this._childObserver?.disconnect()
     this._childObserver = null
+    this._resizeTracker?.disconnect()
+    this._resizeTracker = null
     this._observersAttached = false
     super.disconnectedCallback()
   }
@@ -61,13 +73,27 @@ export class NuxyListElement extends LitElement {
     )
     this._visibilityObserver.observe(this)
 
+    // Rows that grow in place (wrapped text, a loaded image, a progress bar) and
+    // rows above the active one only show up as size changes.
+    this._resizeTracker = trackIndicatorResize(this, () => {
+      if (this.activeIndex >= 0) this._updateIndicator({ resize: true })
+    })
+    this._resizeTracker.sync(this._items())
+
     this._childObserver = new MutationObserver(() => {
       this._syncCurrent()
+      this._resizeTracker?.sync(this._items())
       if (this.activeIndex >= 0) {
         requestAnimationFrame(() => this._updateIndicator())
       }
     })
     this._childObserver.observe(this, { childList: true, subtree: true })
+  }
+
+  /** Same rows `resolveActiveItem` indexes into (light DOM, may sit inside wrappers). */
+  private _items(): HTMLElement[] {
+    // eslint-disable-next-line no-restricted-syntax
+    return Array.from(this.querySelectorAll<HTMLElement>('nuxy-list-item'))
   }
 
   static styles = css`
@@ -161,13 +187,18 @@ export class NuxyListElement extends LitElement {
     }
   }
 
-  private _updateIndicator(): void {
+  private _updateIndicator(options: IndicatorUpdateOptions = {}): void {
     if (this.offsetHeight === 0) return
     const target = resolveActiveItem(this, this.activeIndex, 'nuxy-list-item')
     if (target && target.offsetHeight === 0) return
     const indicator = findListIndicatorElement(this)
     if (!indicator) return
-    this._indicatorState = updateListIndicatorElement(indicator, target, this._indicatorState)
+    this._indicatorState = updateListIndicatorElement(
+      indicator,
+      target,
+      this._indicatorState,
+      options
+    )
   }
 
   render() {

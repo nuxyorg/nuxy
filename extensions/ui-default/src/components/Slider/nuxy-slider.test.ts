@@ -57,4 +57,22 @@ describe('nuxy-slider', () => {
     await d.updateComplete
     expect(input(d).value).toBe('3')
   })
+
+  it('exposes the filled fraction as --nuxy-slider-fill for the active track', async () => {
+    expect(input(el).style.getPropertyValue('--nuxy-slider-fill')).toBe('26.6667%')
+    el.value = 150
+    await el.updateComplete
+    expect(input(el).style.getPropertyValue('--nuxy-slider-fill')).toBe('100%')
+    el.value = -5
+    await el.updateComplete
+    expect(input(el).style.getPropertyValue('--nuxy-slider-fill')).toBe('0%')
+  })
+
+  it('uses 0..100 defaults when min/max are missing', async () => {
+    const d = document.createElement('nuxy-slider') as NuxySliderElement
+    d.setAttribute('value', '25')
+    document.body.appendChild(d)
+    await d.updateComplete
+    expect(input(d).style.getPropertyValue('--nuxy-slider-fill')).toBe('25%')
+  })
 })

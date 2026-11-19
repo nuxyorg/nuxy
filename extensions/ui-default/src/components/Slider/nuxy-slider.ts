@@ -33,7 +33,11 @@ export class NuxySliderElement extends LitElement {
     .nuxy-slider__input::-webkit-slider-runnable-track {
       height: 4px;
       border-radius: var(--radius-xs);
-      background: var(--syntax-comment);
+      background: linear-gradient(
+        to right,
+        var(--control-accent) 0 var(--nuxy-slider-fill, 0%),
+        var(--syntax-comment) var(--nuxy-slider-fill, 0%) 100%
+      );
     }
 
     .nuxy-slider__input::-webkit-slider-thumb {
@@ -55,7 +59,11 @@ export class NuxySliderElement extends LitElement {
     .nuxy-slider__input::-moz-range-track {
       height: 4px;
       border-radius: var(--radius-xs);
-      background: var(--syntax-comment);
+      background: linear-gradient(
+        to right,
+        var(--control-accent) 0 var(--nuxy-slider-fill, 0%),
+        var(--syntax-comment) var(--nuxy-slider-fill, 0%) 100%
+      );
     }
 
     .nuxy-slider__input::-moz-range-thumb {
@@ -65,6 +73,12 @@ export class NuxySliderElement extends LitElement {
       background: var(--control-accent);
       border: none;
       cursor: pointer;
+    }
+
+    .nuxy-slider__input::-moz-range-progress {
+      height: 4px;
+      border-radius: var(--radius-xs);
+      background: var(--control-accent);
     }
 
     .nuxy-slider__labels {
@@ -123,6 +137,15 @@ export class NuxySliderElement extends LitElement {
     return value
   }
 
+  /** Filled share of the track (0–100%), drives the accent-coloured left side. */
+  private fillPercent(current: number): string {
+    const min = typeof this.min === 'number' && Number.isFinite(this.min) ? this.min : 0
+    const max = typeof this.max === 'number' && Number.isFinite(this.max) ? this.max : 100
+    if (max <= min) return '0%'
+    const ratio = Math.min(1, Math.max(0, (current - min) / (max - min)))
+    return `${Number((ratio * 100).toFixed(4))}%`
+  }
+
   private onInput(e: Event): void {
     if (this.disabled) return
     const input = e.target as HTMLInputElement
@@ -151,6 +174,7 @@ export class NuxySliderElement extends LitElement {
         <input
           type="range"
           class="nuxy-slider__input"
+          style=${`--nuxy-slider-fill: ${this.fillPercent(current)}`}
           min=${min ?? nothing}
           max=${max ?? nothing}
           step=${step ?? nothing}

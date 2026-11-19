@@ -4,7 +4,10 @@ import {
   createListIndicatorState,
   computeListIndicatorPosition,
   findListIndicatorElement,
+  INDICATOR_SLIDE_MS,
+  trackIndicatorResize,
   updateListIndicatorElement,
+  type IndicatorResizeTracker,
   type ListIndicatorState,
 } from '../../hooks/list-indicator'
 import {
@@ -132,6 +135,32 @@ export class NuxyPriorityListElement extends LitElement {
   private _itemRefs = new Map<string, (el: Element | undefined) => void>()
   /** Item values in the order of the last render, i.e. the current DOM order. */
   private _renderedValues: string[] = []
+  private _resizeTracker: IndicatorResizeTracker | null = null
+
+  connectedCallback(): void {
+    super.connectedCallback()
+    // A row whose label wraps (narrower window) only shows up as a size change.
+    this._resizeTracker = trackIndicatorResize(this, () => this._followResize())
+    if (this.hasUpdated) this._resizeTracker.sync(this._renderedItems())
+  }
+
+  disconnectedCallback(): void {
+    this._resizeTracker?.disconnect()
+    this._resizeTracker = null
+    super.disconnectedCallback()
+  }
+
+  /** Re-measure in place (no slide-from-previous-row) when layout changes size. */
+  private _followResize(): void {
+    if (this.offsetHeight === 0) return
+    const target = this._resolveActiveItem()
+    if (!target || target.offsetHeight === 0) return
+    const indicator = findListIndicatorElement(this)
+    if (!indicator) return
+    this._indicatorState = updateListIndicatorElement(indicator, target, this._indicatorState, {
+      resize: true,
+    })
+  }
 
   private _itemRef(value: string): (el: Element | undefined) => void {
     let fn = this._itemRefs.get(value)
@@ -169,6 +198,7 @@ export class NuxyPriorityListElement extends LitElement {
   }
 
   protected updated(changedProperties: Map<string, unknown>): void {
+    this._resizeTracker?.sync(this._renderedItems())
     const indexChanged = changedProperties.has('activeIndex')
     const editingChanged = changedProperties.has('editing')
     const itemsChanged = changedProperties.has('items')
@@ -246,7 +276,10 @@ export class NuxyPriorityListElement extends LitElement {
         indicator.style.transition = ''
         indicator.style.transform = transform
         indicator.style.height = height
-        this._indicatorState = { wasHidden: false }
+        this._indicatorState = {
+          wasHidden: false,
+          slidingUntil: performance.now() + INDICATOR_SLIDE_MS,
+        }
         this._prevIndicatorTop = null
         return
       }

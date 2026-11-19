@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import {
+  trackIndicatorResize,
   computeListIndicatorPosition,
   computeGridIndicatorPosition,
   createListIndicatorState,
@@ -13,6 +14,10 @@ import {
   updateListIndicatorElement,
   updateGridIndicatorElement,
 } from './list-indicator.ts'
+import {
+  installFakeResizeObserver,
+  type FakeResizeObserver,
+} from './fake-resize-observer.test-util.ts'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -61,6 +66,64 @@ describe('list-indicator', () => {
     expect(indicator.style.transform).toBe('translateY(12px)')
     expect(indicator.style.height).toBe('20px')
     expect(next.wasHidden).toBe(false)
+  })
+
+  /** Records the inline transition at the forced reflow that commits a snap. */
+  const watchSnap = (indicator: HTMLElement) => {
+    const snaps: string[] = []
+    Object.defineProperty(indicator, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        snaps.push(`${indicator.style.transition}|${indicator.style.height}`)
+        return 0
+      },
+    })
+    return snaps
+  }
+
+  const sizedTarget = (top: number, height: number) => {
+    const target = document.createElement('div')
+    Object.defineProperty(target, 'offsetTop', { value: top })
+    Object.defineProperty(target, 'offsetHeight', { value: height })
+    return target
+  }
+
+  it('follows a resize without a transition (each resize would restart it and lag)', () => {
+    const indicator = document.createElement('div')
+    const snaps = watchSnap(indicator)
+
+    updateListIndicatorElement(
+      indicator,
+      sizedTarget(0, 44),
+      { wasHidden: false },
+      { resize: true }
+    )
+
+    expect(snaps).toEqual(['none|44px'])
+    expect(indicator.style.transition).toBe('')
+  })
+
+  it('keeps animating a resize that lands while a navigation slide is running', () => {
+    const indicator = document.createElement('div')
+    const state = updateListIndicatorElement(indicator, sizedTarget(0, 30), { wasHidden: false })
+    const snaps = watchSnap(indicator)
+
+    updateListIndicatorElement(indicator, sizedTarget(30, 44), state, { resize: true })
+
+    expect(snaps).toEqual([])
+    expect(indicator.style.height).toBe('44px')
+  })
+
+  it('grid indicator follows a resize without a transition', () => {
+    const indicator = document.createElement('div')
+    const snaps = watchSnap(indicator)
+    const target = sizedTarget(0, 64)
+    Object.defineProperty(target, 'offsetLeft', { value: 0 })
+    Object.defineProperty(target, 'offsetWidth', { value: 40 })
+
+    updateGridIndicatorElement(indicator, target, { wasHidden: false }, { resize: true })
+
+    expect(snaps).toEqual(['none|64px'])
   })
 
   it('hides and resets the indicator when target is null', () => {
@@ -159,5 +222,50 @@ describe('grid indicator', () => {
     shadow.appendChild(btn)
 
     expect(resolveGridIndicatorTarget(host)).toBe(btn)
+  })
+})
+
+describe('trackIndicatorResize', () => {
+  const originalResizeObserver = globalThis.ResizeObserver
+  let observers: FakeResizeObserver[] = []
+
+  beforeEach(() => {
+    observers = installFakeResizeObserver()
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver
+  })
+
+  it('observes the host and the given targets, and follows target changes', () => {
+    const host = document.createElement('div')
+    const [a, b, c] = [0, 1, 2].map(() => document.createElement('div'))
+    const tracker = trackIndicatorResize(host, () => {})
+
+    tracker.sync([a, b])
+    expect([...observers[0].observed]).toEqual([host, a, b])
+
+    tracker.sync([b, c])
+    expect([...observers[0].observed]).toEqual([host, b, c])
+  })
+
+  it('calls onResize when an observed element changes size', () => {
+    const onResize = vi.fn()
+    trackIndicatorResize(document.createElement('div'), onResize)
+    observers[0].callback([], {} as ResizeObserver)
+    expect(onResize).toHaveBeenCalledTimes(1)
+  })
+
+  it('disconnects the observer', () => {
+    const tracker = trackIndicatorResize(document.createElement('div'), () => {})
+    tracker.disconnect()
+    expect(observers[0].disconnected).toBe(true)
+  })
+
+  it('is a no-op without ResizeObserver', () => {
+    globalThis.ResizeObserver = undefined as unknown as typeof ResizeObserver
+    const tracker = trackIndicatorResize(document.createElement('div'), () => {})
+    expect(() => tracker.sync([document.createElement('div')])).not.toThrow()
+    expect(() => tracker.disconnect()).not.toThrow()
   })
 })

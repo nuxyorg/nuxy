@@ -1,10 +1,15 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { render, html } from '@nuxyorg/core'
 import './nuxy-list.ts'
 import '../ListItem/nuxy-list-item.ts'
 import type { NuxyListElement } from './nuxy-list.ts'
+import {
+  installFakeResizeObserver,
+  triggerResize,
+  type FakeResizeObserver,
+} from '../../hooks/fake-resize-observer.test-util.ts'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -115,6 +120,127 @@ describe('nuxy-list indicator', () => {
 
     expect(list.uniformItems).toBe(true)
     expect(list.hasAttribute('uniform-items')).toBe(true)
+  })
+})
+
+describe('nuxy-list indicator follows size changes', () => {
+  const originalResizeObserver = globalThis.ResizeObserver
+  let observers: FakeResizeObserver[] = []
+
+  beforeEach(() => {
+    observers = installFakeResizeObserver()
+  })
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver
+  })
+
+  const setSize = (el: HTMLElement, top: number, height: number) => {
+    Object.defineProperty(el, 'offsetTop', { value: top, configurable: true })
+    Object.defineProperty(el, 'offsetHeight', { value: height, configurable: true })
+  }
+
+  const setup = async (activeIndex: number) => {
+    const list = document.createElement('nuxy-list') as NuxyListElement
+    list.activeIndex = activeIndex
+    const items = ['One', 'Two', 'Three'].map((label) => {
+      const item = document.createElement('nuxy-list-item')
+      item.textContent = label
+      list.appendChild(item)
+      return item
+    })
+    document.body.appendChild(list)
+    Object.defineProperty(list, 'offsetHeight', { value: 90, configurable: true })
+    items.forEach((item, index) => setSize(item, index * 30, 30))
+    await list.updateComplete
+    await new Promise((r) => requestAnimationFrame(r))
+    const indicator = list.shadowRoot!.querySelector('.indicator') as HTMLElement
+    return { list, items, indicator }
+  }
+
+  it('grows with the active row when its content gets taller (no DOM insertion)', async () => {
+    const { items, indicator } = await setup(1)
+    expect(indicator.style.height).toBe('30px')
+
+    // e.g. the meta text wraps to a second line, or a lazy image finishes loading
+    setSize(items[1], 30, 52)
+    setSize(items[2], 82, 30)
+    triggerResize(observers)
+
+    expect(indicator.style.height).toBe('52px')
+    expect(indicator.style.transform).toBe('translateY(30px)')
+  })
+
+  it('moves when a row above the active one grows', async () => {
+    const { items, indicator } = await setup(2)
+    expect(indicator.style.transform).toBe('translateY(60px)')
+
+    setSize(items[0], 0, 50)
+    setSize(items[1], 50, 30)
+    setSize(items[2], 80, 30)
+    triggerResize(observers)
+
+    expect(indicator.style.transform).toBe('translateY(80px)')
+  })
+
+  it('follows a growing row without restarting the transition every frame', async () => {
+    const { items, indicator } = await setup(1)
+    const snaps: string[] = []
+    Object.defineProperty(indicator, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        snaps.push(indicator.style.transition)
+        return 0
+      },
+    })
+    // Let the initial show's slide window run out.
+    await new Promise((r) => setTimeout(r, 200))
+
+    setSize(items[1], 30, 40)
+    triggerResize(observers)
+    setSize(items[1], 30, 50)
+    triggerResize(observers)
+
+    expect(snaps).toEqual(['none', 'none'])
+    expect(indicator.style.height).toBe('50px')
+  })
+
+  it('does not cut a keyboard slide short when the new row resizes', async () => {
+    const { list, items, indicator } = await setup(0)
+    await new Promise((r) => setTimeout(r, 200))
+
+    list.activeIndex = 1
+    await list.updateComplete
+    await new Promise((r) => requestAnimationFrame(r))
+
+    const snaps: string[] = []
+    Object.defineProperty(indicator, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        snaps.push(indicator.style.transition)
+        return 0
+      },
+    })
+    setSize(items[1], 30, 44)
+    triggerResize(observers)
+
+    expect(snaps).toEqual([])
+    expect(indicator.style.height).toBe('44px')
+  })
+
+  it('observes rows added after the first render', async () => {
+    const { list } = await setup(0)
+    const added = document.createElement('nuxy-list-item')
+    list.appendChild(added)
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(observers.some((o) => o.observed.has(added))).toBe(true)
+  })
+
+  it('stops observing once disconnected', async () => {
+    const { list } = await setup(0)
+    list.remove()
+    expect(observers.every((o) => o.disconnected)).toBe(true)
   })
 })
 
