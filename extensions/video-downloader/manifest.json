@@ -7,7 +7,7 @@
   "providerGroup": "actions",
   "providerGroupLabel": "Tool actions",
   "icon": "video",
-  "permissions": ["shell", "fs"],
+  "permissions": ["shell", "fs", "storage"],
   "capabilities": {
     "callable": true,
     "caller": true

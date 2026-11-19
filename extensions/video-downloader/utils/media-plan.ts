@@ -38,7 +38,7 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; error: string 
 
 const HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
 const DOMAIN_RE = /^(?=.{1,253}$)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/
-const FORMAT_ID_RE = /^[A-Za-z0-9_.+\-/*[\]<>=!?:,]+$/
+export const FORMAT_ID_RE = /^[A-Za-z0-9_.+\-/*[\]<>=!?:,]+$/
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f]/
 /** Never forwarded: set by yt-dlp itself, browser-internal, or our own legacy markers. */

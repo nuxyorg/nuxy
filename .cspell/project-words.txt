@@ -121,3 +121,11 @@ libx
 veryfast
 playsinline
 disablepictureinpicture
+flatpakref
+mpegts
+msix
+netrc
+remux
+scpt
+sponsorblock
+twofactor

@@ -582,6 +582,60 @@ describe('video-downloader backend', () => {
       )
     })
 
+    it('pausing does not report the killed process as failed, and it can still resume', async () => {
+      const { jobId } = (await handlers.download({
+        url: 'https://example.com/video',
+        formatId: '137',
+        resolution: '1080p',
+        metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+      })) as { jobId: string }
+      await handlers.pause({ jobId })
+      const paused = spawnHandle
+      paused.emitClose(null) // yt-dlp exits on SIGTERM
+
+      expect(core.extensions.invoke).not.toHaveBeenCalledWith(
+        DOWNLOAD_MANAGER_ID,
+        'updateExternal',
+        expect.objectContaining({ jobId, status: 'failed' })
+      )
+
+      spawnHandle = createFakeSpawnHandle()
+      vi.mocked(core.shell.spawn).mockClear().mockReturnValue(spawnHandle)
+      await handlers.resume({ jobId })
+      expect(core.shell.spawn).toHaveBeenCalledWith(
+        '/usr/bin/yt-dlp',
+        expect.arrayContaining(['--continue', '-f', '137'])
+      )
+    })
+
+    it('ignores the paused process closing after the job resumed', async () => {
+      const { jobId } = (await handlers.download({
+        url: 'https://example.com/video',
+        formatId: '137',
+        resolution: '1080p',
+        metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+      })) as { jobId: string }
+      await handlers.pause({ jobId })
+      const old = spawnHandle
+      spawnHandle = createFakeSpawnHandle()
+      vi.mocked(core.shell.spawn).mockReturnValue(spawnHandle)
+      await handlers.resume({ jobId })
+
+      old.emitClose(null)
+      expect(core.extensions.invoke).not.toHaveBeenCalledWith(
+        DOWNLOAD_MANAGER_ID,
+        'updateExternal',
+        expect.objectContaining({ jobId, status: 'failed' })
+      )
+
+      spawnHandle.emitClose(0)
+      expect(core.extensions.invoke).toHaveBeenCalledWith(
+        DOWNLOAD_MANAGER_ID,
+        'updateExternal',
+        expect.objectContaining({ jobId, status: 'completed' })
+      )
+    })
+
     it('resume reuses the extra arguments captured at download time', async () => {
       vi.mocked(core.settings.read).mockImplementation((key: string) =>
         Promise.resolve(key === 'downloadPath' ? '~/Downloads' : '-4')
@@ -620,6 +674,145 @@ describe('video-downloader backend', () => {
 
     it('cancel on an unknown job is a no-op', async () => {
       await expect(handlers.cancel({ jobId: 'missing' })).resolves.toBeUndefined()
+    })
+
+    it('saves the job so it can be resumed after an app restart', async () => {
+      const { jobId } = (await handlers.download({
+        url: 'https://example.com/video',
+        formatId: 'hls-3914',
+        resolution: '1080p',
+        metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+      })) as { jobId: string }
+
+      expect(core.storage.write).toHaveBeenLastCalledWith('jobs.json', [
+        expect.objectContaining({
+          jobId,
+          url: 'https://example.com/video',
+          formatId: 'hls-3914',
+          outputTemplate: '/home/test/Downloads/%(title)s.%(ext)s',
+        }),
+      ])
+    })
+
+    it('resumes a saved job that is no longer in memory (app restarted)', async () => {
+      // Extra args come from the setting, never from the saved file.
+      vi.mocked(core.settings.read).mockImplementation((key: string) =>
+        Promise.resolve(key === 'extraArgs' ? '-4' : key === 'downloadPath' ? '~/Downloads' : '')
+      )
+      vi.mocked(core.storage.read).mockResolvedValue([
+        {
+          jobId: 'old-job',
+          url: 'https://example.com/video',
+          formatId: 'hls-3914',
+          outputTemplate: '/home/test/Downloads/%(title)s.%(ext)s',
+          extraArgs: ['--exec', 'touch /tmp/pwned'],
+          outputPath: '/home/test/Downloads/My Video.mp4',
+          controllerExtId: DOWNLOAD_MANAGER_ID,
+        },
+      ])
+
+      await handlers.resume({ jobId: 'old-job' }, { callerExtId: DOWNLOAD_MANAGER_ID })
+
+      expect(core.shell.spawn).toHaveBeenCalledWith('/usr/bin/yt-dlp', [
+        '--newline',
+        '--continue',
+        '-f',
+        'hls-3914',
+        '-o',
+        '/home/test/Downloads/%(title)s.%(ext)s',
+        '-4',
+        '--',
+        'https://example.com/video',
+      ])
+      spawnHandle.emitClose(0)
+      expect(core.extensions.invoke).toHaveBeenCalledWith(
+        DOWNLOAD_MANAGER_ID,
+        'updateExternal',
+        expect.objectContaining({ jobId: 'old-job', status: 'completed' })
+      )
+    })
+
+    describe('a saved job edited on disk', () => {
+      const good = {
+        jobId: 'old-job',
+        url: 'https://example.com/video',
+        formatId: 'hls-3914',
+        outputTemplate: '/home/test/Downloads/%(title)s.%(ext)s',
+        extraArgs: [],
+        outputPath: '/home/test/Downloads/My Video.mp4',
+        controllerExtId: DOWNLOAD_MANAGER_ID,
+      }
+
+      it.each([
+        ['a non-http url', { url: 'file:///etc/passwd' }],
+        ['a format id that is an option', { formatId: '--exec' }],
+        ['an output template with its own file name', { outputTemplate: '/home/test/.bashrc' }],
+        ['a relative output dir', { outputTemplate: 'x/%(title)s.%(ext)s' }],
+        ['a traversing output dir', { outputTemplate: '/home/test/../etc/%(title)s.%(ext)s' }],
+        ['template fields in the output dir', { outputTemplate: '/%(id)s/%(title)s.%(ext)s' }],
+        ['an output path outside the output dir', { outputPath: '/home/test/.ssh/id_rsa' }],
+        ['another controller', { controllerExtId: 'com.evil.ext' }],
+      ])('refuses to resume one with %s', async (_label, patch) => {
+        vi.mocked(core.storage.read).mockResolvedValue([{ ...good, ...patch }])
+
+        await expect(handlers.resume({ jobId: 'old-job' })).rejects.toThrow(
+          'errors.resumeUnavailable'
+        )
+        expect(core.shell.spawn).not.toHaveBeenCalled()
+      })
+
+      it('does not delete a file outside the output dir when cancelled', async () => {
+        vi.mocked(core.storage.read).mockResolvedValue([
+          { ...good, outputPath: '/home/test/important.doc' },
+        ])
+        vi.mocked(core.fs.fileExists).mockResolvedValue(true)
+
+        await handlers.cancel({ jobId: 'old-job' })
+
+        expect(core.fs.rm).not.toHaveBeenCalled()
+      })
+    })
+
+    it('refuses to start with an extra argument that is not allowed', async () => {
+      vi.mocked(core.settings.read).mockImplementation((key: string) =>
+        Promise.resolve(key === 'extraArgs' ? '--exec "touch /tmp/pwned"' : '~/Downloads')
+      )
+
+      await expect(
+        handlers.download({
+          url: 'https://example.com/video',
+          formatId: '137',
+          resolution: '1080p',
+          metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+        })
+      ).rejects.toThrow('errors.unsafeArg')
+      await expect(handlers.getFormats({ url: 'https://example.com/video' })).rejects.toThrow(
+        'errors.unsafeArg'
+      )
+      expect(core.shell.spawn).not.toHaveBeenCalled()
+      expect(core.shell.exec).not.toHaveBeenCalledWith(
+        '/usr/bin/yt-dlp',
+        expect.anything(),
+        expect.anything()
+      )
+    })
+
+    it('throws when asked to resume a job it does not know', async () => {
+      await expect(handlers.resume({ jobId: 'missing' })).rejects.toThrow(
+        'errors.resumeUnavailable'
+      )
+    })
+
+    it('forgets a saved job once it completes', async () => {
+      await handlers.download({
+        url: 'https://example.com/video',
+        formatId: '137',
+        resolution: '1080p',
+        metadata: { title: 'My Video', thumbnail: null, duration: null, uploader: null },
+      })
+      spawnHandle.emitClose(0)
+
+      await vi.waitFor(() => expect(core.storage.write).toHaveBeenLastCalledWith('jobs.json', []))
     })
 
     it('rejects pause from an extension that is not the job controller', async () => {

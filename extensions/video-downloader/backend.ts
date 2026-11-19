@@ -13,8 +13,9 @@ import { classifyYtdlpError } from './utils/classify-error.ts'
 import { PROGRESS_RE } from './utils/progress.ts'
 import { assertJobControl } from './utils/job-control.ts'
 import { parseExtraArgs } from './utils/parse-args.ts'
+import { checkExtraArgs } from './utils/safe-args.ts'
 import { resolveThumbnailUrl } from './utils/fetch-thumbnail.ts'
-import { validateMediaPayload, type MediaRequest } from './utils/media-plan.ts'
+import { FORMAT_ID_RE, validateMediaPayload, type MediaRequest } from './utils/media-plan.ts'
 import { MediaJobs, writeSecretFiles, type SecretFiles } from './media-jobs.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
@@ -60,18 +61,76 @@ function secretArgs(secrets: SecretFiles | null): string[] {
   ]
 }
 
+/** The user's extra yt-dlp arguments; throws if one is not on the allowlist (`safe-args.ts`). */
 async function readExtraArgs(core: CoreContext): Promise<string[]> {
-  return parseExtraArgs(await core.settings.read<string>('extraArgs'))
+  const args = parseExtraArgs(await core.settings.read<string>('extraArgs'))
+  const check = checkExtraArgs(args)
+  if (!check.ok) throw new Error(core.i18n.t('errors.unsafeArg', { arg: check.arg }))
+  return args
 }
 
-interface ActiveJob {
+/**
+ * What `resume` needs to restart a job's yt-dlp; kept in storage so it survives an app restart.
+ * Extra args are not saved: a restored job reads them from the setting (checked) again.
+ */
+interface SavedJob {
+  jobId: string
   url: string
   formatId: string
   outputTemplate: string
-  extraArgs: string[]
-  handle: SpawnHandle
   outputPath: string | null
   controllerExtId: string
+}
+
+interface ActiveJob extends Omit<SavedJob, 'jobId'> {
+  extraArgs: string[]
+  /** The running yt-dlp; null for a job restored from storage until it resumes. */
+  handle: SpawnHandle | null
+  /** Set by `pause`: the process it kills exits non-zero, which is not a failure. */
+  paused?: boolean
+}
+
+const JOBS_FILE = 'jobs.json'
+
+const OUTPUT_NAME = '%(title)s.%(ext)s'
+
+/** `<dir>/%(title)s.%(ext)s` → `<dir>`, when `<dir>` is a plain absolute path; else null. */
+function outputDirOf(template: string): string | null {
+  if (!template.endsWith(`/${OUTPUT_NAME}`)) return null
+  const dir = template.slice(0, -OUTPUT_NAME.length - 1)
+  const absolute = dir.startsWith('/') || /^[A-Za-z]:[\\/]/.test(dir)
+  const plain = !dir.includes('%') && !dir.split(/[\\/]/).includes('..')
+  return absolute && plain ? dir : null
+}
+
+/**
+ * A saved job as `resume` may use it. The file can be edited by anything running as
+ * this user, so every field that reaches yt-dlp or `fs.rm` is checked: an http(s) url,
+ * a format id (not an option), output into a plain dir under our own file name, an
+ * output path inside that dir, and the download manager as controller.
+ */
+function isSavedJob(value: unknown): value is SavedJob {
+  const j = value as SavedJob
+  if (
+    !j ||
+    typeof j.jobId !== 'string' ||
+    typeof j.url !== 'string' ||
+    !isHttpUrl(j.url) ||
+    typeof j.formatId !== 'string' ||
+    j.formatId.length > 200 ||
+    j.formatId.startsWith('-') ||
+    !FORMAT_ID_RE.test(j.formatId) ||
+    typeof j.outputTemplate !== 'string' ||
+    j.controllerExtId !== DOWNLOAD_MANAGER_ID
+  ) {
+    return false
+  }
+  const dir = outputDirOf(j.outputTemplate)
+  if (dir === null) return false
+  if (j.outputPath === null) return true
+  if (typeof j.outputPath !== 'string' || !j.outputPath.startsWith(`${dir}/`)) return false
+  const name = j.outputPath.slice(dir.length + 1)
+  return name !== '' && !/[\\/]/.test(name) && name !== '..'
 }
 
 function unitToBytes(value: number, unit: string): number {
@@ -121,6 +180,62 @@ export function register(core: CoreContext): void {
   core.registry.registerProvider({ name: 'video-downloader' })
 
   const jobs = new Map<string, ActiveJob>()
+
+  /**
+   * Jobs that can still be resumed, by id: running, paused, or killed (an app quit or a
+   * failure). Loaded from storage on first use; dropped once a job completes or is cancelled.
+   */
+  let saved: Promise<Map<string, SavedJob>> | null = null
+  let saving: Promise<void> = Promise.resolve()
+
+  function savedJobs(): Promise<Map<string, SavedJob>> {
+    saved ??= core.storage
+      .read<unknown>(JOBS_FILE)
+      .catch(() => null)
+      .then(
+        (list) =>
+          new Map((Array.isArray(list) ? list.filter(isSavedJob) : []).map((j) => [j.jobId, j]))
+      )
+    return saved
+  }
+
+  /** Records (or with `null`, forgets) a job, then writes the list; writes run in order. */
+  function saveJob(jobId: string, job: ActiveJob | null): Promise<void> {
+    saving = saving.then(async () => {
+      const map = await savedJobs()
+      if (job) {
+        const { url, formatId, outputTemplate, outputPath, controllerExtId } = job
+        map.set(jobId, { jobId, url, formatId, outputTemplate, outputPath, controllerExtId })
+      } else {
+        map.delete(jobId)
+      }
+      await core.storage.write(JOBS_FILE, Array.from(map.values())).catch((err) => {
+        core.logger.warn('Failed to save video jobs', err)
+      })
+    })
+    return saving
+  }
+
+  /** The job in memory, or one saved before an app restart (restored as paused). */
+  async function findJob(jobId: string): Promise<ActiveJob | null> {
+    const live = jobs.get(jobId)
+    if (live) return live
+    const stored = (await savedJobs()).get(jobId)
+    if (!stored) return null
+    const { url, formatId, outputTemplate, outputPath, controllerExtId } = stored
+    const job: ActiveJob = {
+      url,
+      formatId,
+      outputTemplate,
+      extraArgs: await readExtraArgs(core),
+      outputPath,
+      controllerExtId,
+      handle: null,
+      paused: true,
+    }
+    jobs.set(jobId, job)
+    return job
+  }
   const mediaJobs = new MediaJobs(core)
 
   async function mediaDeps(needFfmpeg: boolean) {
@@ -164,12 +279,14 @@ export function register(core: CoreContext): void {
 
   function attachHandlers(jobId: string, job: ActiveJob, handle: SpawnHandle): void {
     handle.onData((chunk) => {
+      const before = job.outputPath
       const destMatch = DESTINATION_RE.exec(chunk)
       if (destMatch) job.outputPath = destMatch[1].trim()
       const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(chunk)
       if (alreadyMatch) job.outputPath = alreadyMatch[1].trim()
       const mergerMatch = MERGED_RE.exec(chunk)
       if (mergerMatch) job.outputPath = mergerMatch[1].trim()
+      if (job.outputPath !== before) void saveJob(jobId, job)
 
       const progress = parseProgress(chunk)
       if (!progress) return
@@ -189,6 +306,8 @@ export function register(core: CoreContext): void {
     })
 
     handle.onClose((code) => {
+      // A process replaced by `resume`, or killed by `pause`: the job lives on.
+      if (job.handle !== handle || job.paused) return
       const status = code === 0 ? 'completed' : 'failed'
       void core.extensions.invoke(DOWNLOAD_MANAGER_ID, 'updateExternal', {
         extensionId: EXT_ID,
@@ -199,6 +318,8 @@ export function register(core: CoreContext): void {
         ...(status === 'failed' ? { error: `yt-dlp exited with code ${code}` } : {}),
       })
       jobs.delete(jobId)
+      // A failed job stays saved: Retry resumes it with `--continue`.
+      if (status === 'completed') void saveJob(jobId, null)
     })
   }
 
@@ -396,6 +517,7 @@ export function register(core: CoreContext): void {
     }
     jobs.set(jobId, job)
     attachHandlers(jobId, job, handle)
+    await saveJob(jobId, job)
 
     await core.extensions.invoke(DOWNLOAD_MANAGER_ID, 'registerExternal', {
       extensionId: EXT_ID,
@@ -424,7 +546,8 @@ export function register(core: CoreContext): void {
       const job = jobs.get(jobId)
       if (!job) return
       assertJobControl(job, EXT_ID, context)
-      job.handle.kill('SIGTERM')
+      job.paused = true
+      job.handle?.kill('SIGTERM')
     },
     { expose: 'public' }
   )
@@ -439,8 +562,10 @@ export function register(core: CoreContext): void {
         mediaJobs.resume(jobId, await mediaDeps(false))
         return
       }
-      const job = jobs.get(jobId)
-      if (!job) return
+      const job = await findJob(jobId)
+      if (!job) throw new Error(core.i18n.t('errors.resumeUnavailable'))
+      // Only a paused job: resuming a running one would start a second yt-dlp.
+      if (!job.paused) return
       assertJobControl(job, EXT_ID, context)
       const bin = (await resolveYtdlpBin(core)) ?? 'yt-dlp'
       const handle = core.shell.spawn(bin, [
@@ -455,6 +580,7 @@ export function register(core: CoreContext): void {
         job.url,
       ])
       job.handle = handle
+      job.paused = false
       attachHandlers(jobId, job, handle)
     },
     { expose: 'public' }
@@ -470,14 +596,16 @@ export function register(core: CoreContext): void {
         await mediaJobs.cancel(jobId)
         return
       }
-      const job = jobs.get(jobId)
+      const job = await findJob(jobId)
       if (!job) return
       assertJobControl(job, EXT_ID, context)
-      job.handle.kill('SIGTERM')
+      job.paused = true // its exit is not a failure either
+      job.handle?.kill('SIGTERM')
       if (job.outputPath && (await core.fs.fileExists(job.outputPath))) {
         await core.fs.rm(job.outputPath)
       }
       jobs.delete(jobId)
+      await saveJob(jobId, null)
     },
     { expose: 'public' }
   )

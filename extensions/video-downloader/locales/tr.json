@@ -34,6 +34,8 @@
     "fetchFailed": "Bu video yüklenemedi. Bağlantı geçersiz, gizli ya da kullanılamıyor olabilir.",
     "noFormats": "Bu video için indirilebilir format bulunamadı.",
     "downloadFailed": "İndirme başlatılamadı. Lütfen tekrar dene.",
+    "resumeUnavailable": "Bu indirme artık devam ettirilemiyor. Video İndirici'den yeniden başlat.",
+    "unsafeArg": "Ek yt-dlp argümanı {arg} izin verilenler arasında değil. Ayarlardan kaldır.",
     "unsupported": "Bu site yt-dlp tarafından desteklenmiyor.",
     "noVideo": "Bu sayfada video bulunamadı.",
     "botCheck": "Site bot olmadığını doğrulamanı istiyor. Tarayıcı çerezlerini kullanmak (--cookies-from-browser) genelde çözer.",

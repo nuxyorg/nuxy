@@ -34,6 +34,8 @@
     "fetchFailed": "Could not load this video. The link may be invalid, private, or unavailable.",
     "noFormats": "No downloadable formats were found for this video.",
     "downloadFailed": "Could not start the download. Please try again.",
+    "resumeUnavailable": "This download can no longer be resumed. Start it again from Video Downloader.",
+    "unsafeArg": "The extra yt-dlp argument {arg} is not allowed. Remove it in the settings.",
     "unsupported": "This site isn't supported by yt-dlp.",
     "noVideo": "No video was found on this page.",
     "botCheck": "The site is asking to prove you're not a bot. Using browser cookies (--cookies-from-browser) usually fixes this.",
