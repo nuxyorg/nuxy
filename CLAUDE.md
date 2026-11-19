@@ -20,6 +20,8 @@ pnpm lint:fix     # ESLint with auto-fix
 pnpm typecheck    # TypeScript check (src/ + extensions/)
 pnpm check        # format + lint + typecheck + spellcheck (CI-style)
 pnpm check:fix    # format:fix + lint:fix + typecheck + spellcheck (after edits)
+pnpm run nuxy-doctor [target]  # lit-analyzer + deprecated-component check (alias: pnpm run doctor)
+pnpm gallery-screenshots <theme>  # UI Gallery PNGs (needs a running pnpm dev + xvfb-run)
 ```
 
 > **Note**: `extensions/ui-default/frontend.js` is a build artifact (gitignored). Run `pnpm -C extensions/ui-default build` manually to rebuild it, or use `pnpm dev` which handles this automatically.
@@ -69,10 +71,13 @@ Nuxy is a frameless, transparent Electron launcher — a popup shell that extens
 
 ```
 packages/core          → @nuxyorg/core      — shared types, logger, IPC message types
-packages/ui            → @nuxyorg/ui        — custom element stubs (type-only, framework-agnostic)
 packages/extension-host→ @nuxyorg/extension-host — worker runner that loads backend extensions
 packages/extension-sdk → @nuxyorg/extension-sdk  — extension authoring API (re-exports @nuxyorg/core)
-extensions/            → bundled extensions (shell, clipboard, calculator, angrysearch)
+packages/nxt           → @nuxyorg/nxt       — CLI to package, sign and install extensions
+packages/ext-devserver → @nuxyorg/ext-devserver — Vite dev server for building/testing extensions
+packages/ext-template  → @nuxyorg/ext-template  — starter template for new extensions
+extensions/            → bundled extensions (shell, ui-default, themes, tools, providers)
+extensions/ui-default  → @nuxyorg/ui-default — the default UI kit (Lit custom elements)
 src/                   → Electron + Vite app (renderer + main process)
 ```
 
@@ -108,25 +113,17 @@ Vanilla Web Components bootstrap — no React. `main.ts` sets `window.UI = {}` a
 - `core.window.*` → resize, hide, esc, drag, center, onShow
 - `core.events.*` → namespaced event bus (`emit`, `on`)
 
-### `@nuxyorg/ui` — two-layer component system
+### UI kit (`extensions/ui-default`)
 
-`packages/ui/src/` and `extensions/ui-default/src/` are **not duplicates**. They form a deliberate two-layer design:
+The UI kit is an extension of `type: "uikit"` (`com.nuxy.ui-default`). Its source in `extensions/ui-default/src/` is built by Vite into `extensions/ui-default/frontend.js` (gitignored build artifact; `pnpm -C extensions/ui-default build`, or `pnpm dev` does it). Loading that file:
 
-- **`packages/ui/src/components/`** — compile-time stubs. Each component delegates to `window.UI` at runtime and returns `null` if the runtime implementation is absent:
+- registers every `<nuxy-*>` custom element (`register-components.ts`; Lit, light DOM for content components);
+- inlines the design tokens and base styles (`styles/base.css`; theme extensions override the tokens on `document.documentElement`);
+- merges the runtime helpers from `src/index.ts` into `window.UI` (`entry.ts`): hooks such as `useToolKeyActions`, `useListNavigation`, `useTwoPanelNav`, `useTranslation`, plus `toast` / `toastStore` and scroll helpers. `window.UI` holds no component factories.
 
-  ```ts
-  export function Button(...args: any[]): unknown {
-    return (window.UI as any)?.Button?.(...args) ?? null
-  }
-  ```
+Consumers use the custom elements in Lit templates (`<nuxy-list>`, `<nuxy-list-item>`, …) and `window.UI?.toast(…)` at runtime. `@nuxyorg/ui` is a TypeScript path alias to `extensions/ui-default/src/index.ts` (prop types and hooks); extension frontends do not bundle it. A replacement uikit extension must register the same tag names and `window.UI` helpers.
 
-  This layer provides TypeScript types and import aliases (`@nuxyorg/ui`) without shipping CSS or real DOM. The stubs are framework-agnostic — callers are vanilla JS / LitElement.
-
-- **`extensions/ui-default/src/components/`** — real custom element implementations (`nuxy-list`, `nuxy-alert`, etc.). Built into `extensions/ui-default/frontend.js`, which registers custom elements and sets `window.UI = { Button, Card, … }` factory functions at runtime. This layer owns the visual design; swapping it changes the entire UI without touching any consumer code.
-
-**Critical rule**: never add actual rendering logic or CSS to `packages/ui/src/`. It must stay as thin stubs. All styling belongs in `extensions/ui-default/src/` (or a replacement uikit extension).
-
-`extensions/ui-default/frontend.js` is a **build artifact** (gitignored). Run `pnpm -C extensions/ui-default build` to regenerate it; `pnpm dev` does this automatically before starting the watchers.
+Deprecated components are listed in `extensions/ui-default/src/deprecated.ts`: they log a console warning when used, and `pnpm run nuxy-doctor` plus the pre-commit hook reject them outside ui-default and ui-gallery. The **UI Gallery** extension (`extensions/ui-gallery`) shows every component; `pnpm gallery-screenshots <theme>` captures it.
 
 ### Extension system
 
@@ -173,6 +170,6 @@ Plain key=value format, auto-created on first run. Key options:
 - `window.core.icons.get(name, pack?)` — SVG string for an icon
 - `window.core.icons.listPacks()` — all loaded icon pack names
 
-**`@nuxyorg/ui` SelectBox component**: keyboard-controlled dropdown placed in `ListItemActions`. Parent manages `open`, `focusedIndex`, `onSelect`, `onClose`, `onOpen` — component is fully controlled. Used by the Settings tool for theme/icon/zoom/font pickers.
+**`<nuxy-select-box>`**: keyboard-controlled dropdown placed in `<nuxy-list-item-actions>`. Parent manages `open`, `focusedIndex`, `onSelect`, `onClose`, `onOpen` — component is fully controlled. Used by the Settings tool for theme/icon/zoom/font pickers.
 
 JSON theme files live in `src/themes/` and are copied to `~/.nuxy/themes/` on startup. Theme variables are applied as CSS custom properties on `document.documentElement`.

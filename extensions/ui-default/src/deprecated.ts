@@ -5,7 +5,7 @@
  * keyboard-first launcher (overlays, hover-only or mouse-only controls). They
  * stay registered for compatibility but are scheduled for removal:
  * - using one logs a console warning (once per tag, see `installDeprecationWarnings`),
- * - `pnpm doctor` rejects them outside ui-default and ui-gallery
+ * - `pnpm run nuxy-doctor` rejects them outside ui-default and ui-gallery
  *   (`scripts/lib/doctor-deprecated.mjs` reads this list).
  *
  * Keep this file free of imports: the doctor script loads it directly with Node.

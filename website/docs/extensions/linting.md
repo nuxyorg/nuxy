@@ -40,6 +40,27 @@ Full rationale and examples: [DOM Manipulation Rules](/extensions/dom-manipulati
 
 ---
 
+## Nuxy Doctor — Lit templates and deprecated components (available today)
+
+`pnpm run nuxy-doctor` runs two checks on `.ts`/`.tsx` files under `src/` and `extensions/` (tests, `.d.ts` files and build output such as `dist/` and `release/` are skipped):
+
+1. **Deprecated components.** Fails when a template or string outside ui-default and ui-gallery uses a component listed in `extensions/ui-default/src/deprecated.ts` (for example `<nuxy-button>` or `<nuxy-modal>`), and prints the replacement for each hit.
+2. **[lit-analyzer](https://github.com/runem/lit-analyzer).** Type-checks Lit templates: unknown elements and attributes, wrong binding types, invalid CSS in `css\`…\``.
+
+```bash
+pnpm run nuxy-doctor              # whole workspace
+pnpm run nuxy-doctor ui-default   # named target: ui-default, src (alias nuxy-desktop)
+pnpm run nuxy-doctor ollama       # one extension, by folder name under extensions/
+```
+
+`pnpm run doctor` is an alias. Always use `run`: plain `pnpm doctor` is pnpm's own built-in command, not this script.
+
+**Pre-commit hook.** `pnpm install` points git at the tracked `.githooks/` folder (`core.hooksPath`), whose `pre-commit` runs both checks on the staged files only. Skip it once with `git commit --no-verify`. If you already use your own `core.hooksPath`, install leaves it alone; run `git config core.hooksPath .githooks` to opt in.
+
+**CSS data.** lit-analyzer's own CSS data is old, so `pnpm-workspace.yaml` overrides its `vscode-css-languageservice` to a current version. Modern properties such as `text-wrap` then validate without disabling the `no-invalid-css` rule.
+
+---
+
 ## Planned: `pnpm lint-ext` (beta)
 
 ::: warning Beta

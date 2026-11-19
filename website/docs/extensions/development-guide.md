@@ -645,7 +645,7 @@ const { Tag } = (window as any).UI || {}
 Tag?.({ children: 'New' })
 ```
 
-**Deprecated components.** Some ui-default elements are deprecated and scheduled for removal: overlays (`nuxy-modal`, `nuxy-alert-dialog`, `nuxy-dropdown-menu`), hover- or mouse-only controls (`nuxy-tooltip`, `nuxy-button`, `nuxy-icon-button`, `nuxy-file-input`) and unused ones (`nuxy-tabs`, `nuxy-table-*`, `nuxy-card` and others). The full list, each with its replacement, is in `extensions/ui-default/src/deprecated.ts`. Using one logs a console warning, and `pnpm doctor` (and the pre-commit hook) rejects it.
+**Deprecated components.** Some ui-default elements are deprecated and scheduled for removal: overlays (`nuxy-modal`, `nuxy-alert-dialog`, `nuxy-dropdown-menu`), hover- or mouse-only controls (`nuxy-tooltip`, `nuxy-button`, `nuxy-icon-button`, `nuxy-file-input`) and unused ones (`nuxy-tabs`, `nuxy-table-*`, `nuxy-card` and others). The full list, each with its replacement, is in `extensions/ui-default/src/deprecated.ts`. Using one logs a console warning, and `pnpm run nuxy-doctor` (and the pre-commit hook) rejects it.
 
 Destructure all components at the top of the render method or at the module level:
 
