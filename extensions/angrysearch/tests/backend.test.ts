@@ -86,7 +86,7 @@ describe('angrysearch backend', () => {
     const { core, handlers } = createCore()
     register(core)
     expect(Object.keys(handlers).sort()).toEqual(
-      ['getStatus', 'openFile', 'openLocation', 'search', 'updateDatabase'].sort()
+      ['getStatus', 'openFile', 'openLocation', 'preview', 'search', 'updateDatabase'].sort()
     )
   })
 
@@ -378,6 +378,31 @@ describe('angrysearch backend', () => {
       await handlers.search({ query: 'foo' })
       expect(db.function).toHaveBeenCalledWith('REGEXP', expect.any(Function))
     })
+
+    it('registers a REGEXP that real node:sqlite can call as `path REGEXP ?`', async () => {
+      const { db } = makeMockDb([])
+      const register = await freshBackend()
+      const { core, handlers } = createCore({
+        db,
+        mockPrepare: vi.fn(),
+        preparedStmt: { run: vi.fn(), get: vi.fn(), all: vi.fn() },
+      })
+      ;(core.db.open as ReturnType<typeof vi.fn>).mockReturnValue(db)
+      register(core)
+      await settle()
+      await handlers.search({ query: 'foo' })
+      const fn = (db.function as ReturnType<typeof vi.fn>).mock.calls[0][1]
+
+      // node:sqlite derives the SQL arity from fn.length, so a rest-args function
+      // is registered as REGEXP() and every regex search fails.
+      const { DatabaseSync } = await import('node:sqlite')
+      const real = new DatabaseSync(':memory:')
+      real.function('REGEXP', fn)
+      real.exec("CREATE TABLE t(path TEXT); INSERT INTO t VALUES ('/a/x.gif'), ('/a/y.png')")
+      const rows = real.prepare('SELECT path FROM t WHERE path REGEXP ?').all('\\.gif$')
+      real.close()
+      expect(rows).toEqual([{ path: '/a/x.gif' }])
+    })
   })
 
   describe('search handler', () => {
@@ -466,9 +491,10 @@ describe('angrysearch backend', () => {
 
     describe('REGEXP query path', () => {
       it('uses a REGEXP query when regex: true is passed', async () => {
-        const { db, mockPrepare } = makeMockDb([])
+        const { db, mockPrepare, preparedStmt } = makeMockDb([])
+        ;(preparedStmt.get as ReturnType<typeof vi.fn>).mockReturnValue({ lo: 1, hi: 1 })
         const register = await freshBackend()
-        const { core, handlers } = createCore({ db, mockPrepare, preparedStmt: db as any })
+        const { core, handlers } = createCore({ db, mockPrepare, preparedStmt })
         ;(core.db.open as ReturnType<typeof vi.fn>).mockReturnValue(db)
         register(core)
         await settle()
@@ -476,19 +502,16 @@ describe('angrysearch backend', () => {
         expect(mockPrepare).toHaveBeenCalledWith(expect.stringContaining('REGEXP'))
       })
 
-      it('passes the raw query to stmt.all() in regex mode', async () => {
-        const { db } = makeMockDb([])
+      it('passes the raw query to the chunked scan in regex mode', async () => {
+        const { db, mockPrepare, preparedStmt } = makeMockDb([])
+        ;(preparedStmt.get as ReturnType<typeof vi.fn>).mockReturnValue({ lo: 1, hi: 1 })
         const register = await freshBackend()
-        const { core, handlers } = createCore({
-          db,
-          mockPrepare: vi.fn(),
-          preparedStmt: db as any,
-        })
+        const { core, handlers } = createCore({ db, mockPrepare, preparedStmt })
         ;(core.db.open as ReturnType<typeof vi.fn>).mockReturnValue(db)
         register(core)
         await settle()
         await handlers.search({ query: 'foo.*bar', regex: true })
-        expect((db.prepare('') as PreparedStatement).all).toHaveBeenCalledWith('foo.*bar')
+        expect(preparedStmt.all).toHaveBeenCalledWith(1, expect.any(Number), 'foo.*bar', 500)
       })
 
       it('returns empty items for invalid regex without throwing', async () => {
@@ -505,6 +528,21 @@ describe('angrysearch backend', () => {
         await expect(handlers.search({ query: '[unclosed', regex: true })).resolves.toHaveProperty(
           'items'
         )
+      })
+
+      it('skips the table scan for an invalid regex so the worker stays responsive', async () => {
+        const { db, mockPrepare } = makeMockDb([])
+        const register = await freshBackend()
+        const { core, handlers } = createCore({ db, mockPrepare, preparedStmt: db as any })
+        ;(core.db.open as ReturnType<typeof vi.fn>).mockReturnValue(db)
+        register(core)
+        await settle()
+        mockPrepare.mockClear()
+
+        const result = await handlers.search({ query: '\\(A-Za-z)$', regex: true })
+
+        expect(result).toEqual({ items: [] })
+        expect(mockPrepare).not.toHaveBeenCalledWith(expect.stringContaining('REGEXP'))
       })
     })
 
@@ -659,6 +697,58 @@ describe('angrysearch backend', () => {
       register(core)
       const result = await handlers.openLocation('/home/user/file.txt')
       expect(result).toBe(true)
+    })
+  })
+
+  describe('preview handler', () => {
+    it('stats and reads the requested file through core.fs', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = createCore()
+      ;(core.fs as any).stat = vi.fn().mockResolvedValue({ isDir: false, size: 2, mtimeMs: 9 })
+      ;(core.fs as any).readFileBinary = vi.fn().mockResolvedValue(new TextEncoder().encode('hi'))
+      register(core)
+      const result = await handlers.preview('/home/user/a.txt')
+      expect(core.fs.stat).toHaveBeenCalledWith('/home/user/a.txt')
+      expect(result).toMatchObject({ kind: 'text', text: 'hi', path: '/home/user/a.txt' })
+    })
+
+    it('accepts { path, force } to load an image over the normal size cap', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = createCore()
+      ;(core.fs as any).stat = vi
+        .fn()
+        .mockResolvedValue({ isDir: false, size: 20 * 1024 * 1024, mtimeMs: 0 })
+      ;(core.fs as any).readFileBinary = vi.fn().mockResolvedValue(new Uint8Array([0]))
+      register(core)
+      expect(await handlers.preview({ path: '/home/user/a.gif' })).toMatchObject({
+        kind: 'none',
+        forceable: true,
+      })
+      expect(await handlers.preview({ path: '/home/user/a.gif', force: true })).toMatchObject({
+        kind: 'image',
+      })
+    })
+
+    it('passes core.shell so PDFs can be rendered', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = createCore()
+      ;(core.fs as any).stat = vi.fn().mockResolvedValue({ isDir: false, size: 2, mtimeMs: 9 })
+      ;(core.fs as any).mkdtemp = vi.fn().mockRejectedValue(new Error('no tmp'))
+      ;(core.shell as any).spawn = vi.fn()
+      register(core)
+      const result = await handlers.preview('/home/user/a.pdf')
+      expect(core.fs.mkdtemp).toHaveBeenCalled()
+      expect(result).toMatchObject({ kind: 'none', reason: 'pdfFailed' })
+    })
+
+    it('rejects non-absolute or empty paths', async () => {
+      const register = await freshBackend()
+      const { core, handlers } = createCore()
+      ;(core.fs as any).stat = vi.fn()
+      register(core)
+      await expect(handlers.preview('')).rejects.toThrow()
+      await expect(handlers.preview('relative/x')).rejects.toThrow()
+      expect(core.fs.stat).not.toHaveBeenCalled()
     })
   })
 })

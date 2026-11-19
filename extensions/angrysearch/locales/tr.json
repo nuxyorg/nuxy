@@ -27,7 +27,44 @@
     "openFile": "Dosyayı aç",
     "openFolder": "Klasörü aç",
     "updateDatabase": "Veritabanını Güncelle",
-    "toggleRegex": "Regex Modunu Aç/Kapat"
+    "toggleRegex": "Regex Modunu Aç/Kapat",
+    "previewAnyway": "Yine de önizle"
+  },
+  "preview": {
+    "title": "Ayrıntılar",
+    "imageAlt": "Önizleme",
+    "truncated": "Dosyanın başı gösteriliyor.",
+    "emptyFolder": "Boş klasör",
+    "itemCount": {
+      "one": "{count} öge",
+      "other": "{count} öge"
+    },
+    "moreEntries": {
+      "one": "+{count} daha",
+      "other": "+{count} daha"
+    },
+    "type": {
+      "folder": "Klasör",
+      "file": "Dosya"
+    },
+    "props": {
+      "name": "Ad",
+      "location": "Konum",
+      "type": "Tür",
+      "size": "Boyut",
+      "contents": "İçerik",
+      "modified": "Değiştirilme",
+      "pages": "Sayfa"
+    },
+    "unavailable": {
+      "missing": "Bu dosya artık yok.",
+      "tooLarge": "Önizlemek için çok büyük.",
+      "binary": "İkili dosyalar önizlenemez.",
+      "unsupported": "Bu dosya türü önizlenemez.",
+      "unreadable": "Bu dosya okunamıyor.",
+      "pdfFailed": "Bu PDF işlenemedi. PDF önizlemesi için poppler'ı (pdftoppm) kurun.",
+      "tooLargeForceable": "Önizlemek için çok büyük. Yüklemek için Ctrl+K'de \"Yine de önizle\"yi kullanın."
+    }
   },
   "settings": {
     "scanRoot": {

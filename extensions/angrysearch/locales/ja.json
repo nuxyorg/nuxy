@@ -27,7 +27,44 @@
     "openFile": "ファイルを開く",
     "openFolder": "フォルダを開く",
     "updateDatabase": "データベースを更新",
-    "toggleRegex": "正規表現モードを切り替え"
+    "toggleRegex": "正規表現モードを切り替え",
+    "previewAnyway": "それでもプレビュー"
+  },
+  "preview": {
+    "title": "詳細",
+    "imageAlt": "プレビュー",
+    "truncated": "ファイルの先頭のみを表示しています。",
+    "emptyFolder": "空のフォルダー",
+    "itemCount": {
+      "one": "{count} 項目",
+      "other": "{count} 項目"
+    },
+    "moreEntries": {
+      "one": "他 {count} 件",
+      "other": "他 {count} 件"
+    },
+    "type": {
+      "folder": "フォルダー",
+      "file": "ファイル"
+    },
+    "props": {
+      "name": "名前",
+      "location": "場所",
+      "type": "種類",
+      "size": "サイズ",
+      "contents": "内容",
+      "modified": "更新日時",
+      "pages": "ページ数"
+    },
+    "unavailable": {
+      "missing": "このファイルはもう存在しません。",
+      "tooLarge": "大きすぎてプレビューできません。",
+      "binary": "バイナリファイルはプレビューできません。",
+      "unsupported": "この種類のファイルはプレビューできません。",
+      "unreadable": "このファイルを読み込めません。",
+      "pdfFailed": "この PDF を表示できません。PDF をプレビューするには poppler (pdftoppm) をインストールしてください。",
+      "tooLargeForceable": "大きすぎてプレビューできません。Ctrl+K の「それでもプレビュー」で読み込めます。"
+    }
   },
   "settings": {
     "scanRoot": {

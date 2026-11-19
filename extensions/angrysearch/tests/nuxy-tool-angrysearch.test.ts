@@ -112,4 +112,114 @@ describe('nuxy-tool-angrysearch element', () => {
     )
     expect(text).not.toContain('<nuxy-icon')
   })
+
+  describe('preview panel', () => {
+    const item = {
+      id: '1',
+      title: 'cat.png',
+      subtitle: '/home/u/cat.png',
+      value: '/home/u/cat.png',
+      isDir: false,
+    }
+
+    function fakeController(preview: unknown) {
+      return {
+        state: { items: [item], query: 'cat', selectedIndex: 0, status: null, preview },
+        selectedItem: item,
+        t: { t: (k: string) => k, dir: 'ltr' },
+      }
+    }
+
+    // The core mock's `html` returns only the static strings of a template.
+    function markupOf(tpl: unknown): string {
+      return Array.isArray(tpl) ? (tpl as string[]).join('${}') : ''
+    }
+
+    function element(preview: unknown): any {
+      const el = new (customElements.get('nuxy-tool-angrysearch')!)() as any
+      el.controller = fakeController(preview)
+      return el
+    }
+
+    it('splits the results and the preview into two panels', () => {
+      const el = element(null)
+      const markup = markupOf(el.render())
+      expect(markup).toContain('<nuxy-two-panel')
+      expect(markup).toContain('<nuxy-list')
+      expect(markupOf(el.renderDetails())).toContain('<nuxy-properties-panel')
+    })
+
+    it('renders an image preview', () => {
+      const preview = {
+        path: item.value,
+        kind: 'image',
+        size: 1,
+        mtimeMs: 0,
+        dataUrl: 'data:image/png;base64,AA==',
+      }
+      expect(markupOf(element(preview).renderPreview(preview))).toContain('<img')
+    })
+
+    it('renders a PDF page as an image', () => {
+      const preview = {
+        path: item.value,
+        kind: 'pdf',
+        size: 1,
+        mtimeMs: 0,
+        dataUrl: 'data:image/png;base64,AA==',
+        pages: 2,
+      }
+      expect(markupOf(element(preview).renderPreview(preview))).toContain('<img')
+    })
+
+    it('renders a text preview as a code block', () => {
+      const preview = {
+        path: item.value,
+        kind: 'text',
+        size: 1,
+        mtimeMs: 0,
+        text: 'hi',
+        truncated: true,
+        language: 'text',
+      }
+      expect(markupOf(element(preview).renderPreview(preview))).toContain('<nuxy-code-block')
+    })
+
+    it('renders folder contents', () => {
+      const preview = {
+        path: item.value,
+        kind: 'dir',
+        size: 1,
+        mtimeMs: 0,
+        entries: [{ name: 'a', isDir: true }],
+        total: 1,
+      }
+      // Entry rows are a nested template the mock drops; the container renders.
+      expect(markupOf(element(preview).renderPreview(preview))).toContain('flex-direction:column')
+    })
+
+    it('renders an unavailable message instead of content', () => {
+      const preview = {
+        path: item.value,
+        kind: 'none',
+        reason: 'binary',
+        size: 1,
+        mtimeMs: 0,
+        isDir: false,
+      }
+      expect(markupOf(element(preview).renderPreview(preview))).toContain('<nuxy-empty-state')
+    })
+
+    it('keeps the single-panel empty state when there are no results', () => {
+      const el = new (customElements.get('nuxy-tool-angrysearch')!)() as any
+      el.controller = {
+        state: { items: [], query: '', selectedIndex: -1, status: null, preview: null },
+        selectedItem: null,
+        t: { t: (k: string) => k, dir: 'ltr' },
+      }
+      const markup = markupOf(el.render())
+      expect(markup).toContain('<nuxy-empty-state')
+      expect(markup).not.toContain('<nuxy-two-panel')
+    })
+  })
 })

@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(async () => {
       registerShellActions: vi.fn(),
       refreshShellActions: vi.fn(),
       setSearchPlaceholder: vi.fn(),
+      setOmniBarPortal: vi.fn(),
     },
     window: { hide: vi.fn() },
     events: { on: vi.fn(() => () => {}) },
@@ -20,7 +21,7 @@ vi.mock('@nuxyorg/core', async () => {
   return (await hoisted).createNuxyCoreMock(actual as Record<string, unknown>)
 })
 
-import { flattenTranslations, flattenShellActions } from '@nuxyorg/core'
+import { flattenTranslations, flattenShellActions, render } from '@nuxyorg/core'
 import { AngrysearchController } from '../controller.ts'
 import enLocale from '../locales/en.json'
 import type { AngrysearchItem } from '../types.ts'
@@ -195,6 +196,35 @@ describe('AngrysearchController', () => {
       )
       controller.disconnect()
     })
+
+    it('shows a regex badge in the omnibar portal while regex mode is on', async () => {
+      const setPortal = window.core!.shell!.setOmniBarPortal as ReturnType<typeof vi.fn>
+      setPortal.mockClear()
+      const controller = new AngrysearchController(() => {})
+      controller.connect()
+      await vi.runAllTimersAsync()
+
+      controller.setRegexMode(true)
+      const host = setPortal.mock.lastCall?.[0] as { tagName: string } | null
+      expect(host?.tagName).toBe('SPAN')
+      expect(render).toHaveBeenLastCalledWith(expect.anything(), host)
+
+      controller.setRegexMode(false)
+      expect(setPortal).toHaveBeenLastCalledWith(null)
+      controller.disconnect()
+    })
+
+    it('clears the omnibar portal on disconnect', async () => {
+      const setPortal = window.core!.shell!.setOmniBarPortal as ReturnType<typeof vi.fn>
+      const controller = new AngrysearchController(() => {})
+      controller.connect()
+      await vi.runAllTimersAsync()
+      controller.setRegexMode(true)
+      setPortal.mockClear()
+
+      controller.disconnect()
+      expect(setPortal).toHaveBeenCalledWith(null)
+    })
   })
 
   describe('handleOpen / handleOpenLocation', () => {
@@ -342,5 +372,183 @@ describe('AngrysearchController', () => {
     await vi.runAllTimersAsync()
     controller.disconnect()
     expect(window.core!.shell!.registerShellActions).toHaveBeenCalledWith(null)
+  })
+
+  describe('preview', () => {
+    const fileA = makeItem()
+    const fileB = makeItem({
+      id: 'angry-/home/user/b.png',
+      title: 'b.png',
+      subtitle: '/home/user/b.png',
+      value: '/home/user/b.png',
+    })
+    const fileC = makeItem({
+      id: 'angry-/home/user/c.md',
+      title: 'c.md',
+      subtitle: '/home/user/c.md',
+      value: '/home/user/c.md',
+    })
+
+    function previewFor(path: string) {
+      return {
+        path,
+        kind: 'text',
+        size: 1,
+        mtimeMs: 0,
+        text: path,
+        truncated: false,
+        language: 'text',
+      }
+    }
+
+    function previewCalls(): string[] {
+      return ipcInvoke.mock.calls
+        .filter((c) => c[1] === 'preview')
+        .map((c) => (c[2] as { path: string }).path)
+    }
+
+    async function setup(
+      items = [fileA, fileB, fileC],
+      preview: (payload: unknown) => Promise<unknown> = async (payload) => ({
+        success: true,
+        data: previewFor((payload as { path: string }).path),
+      })
+    ): Promise<AngrysearchController> {
+      ipcInvoke.mockImplementation(async (_extId: string, channel: string, payload: unknown) => {
+        if (channel === 'search') return { success: true, data: { items } }
+        if (channel === 'preview') return preview(payload)
+        return { success: true, data: undefined }
+      })
+      const controller = new AngrysearchController(() => {})
+      controller.connect()
+      controller.setQuery('foo')
+      await vi.runAllTimersAsync()
+      return controller
+    }
+
+    it('loads the preview of the first result once results arrive', async () => {
+      const controller = await setup()
+      expect(previewCalls()).toEqual([fileA.value])
+      expect(controller.state.preview).toEqual(previewFor(fileA.value))
+      controller.disconnect()
+    })
+
+    it('exposes the selected item', async () => {
+      const controller = await setup()
+      expect(controller.selectedItem).toEqual(fileA)
+      controller.setSelectedIndex(2)
+      expect(controller.selectedItem).toEqual(fileC)
+      controller.disconnect()
+    })
+
+    it('debounces rapid navigation and only fetches the final selection', async () => {
+      const controller = await setup()
+      ipcInvoke.mockClear()
+      controller.setSelectedIndex(1)
+      await vi.advanceTimersByTimeAsync(20)
+      controller.setSelectedIndex(2)
+      await vi.runAllTimersAsync()
+      expect(previewCalls()).toEqual([fileC.value])
+      expect(controller.state.preview).toEqual(previewFor(fileC.value))
+      controller.disconnect()
+    })
+
+    it('clears a stale preview immediately when the selection moves', async () => {
+      const controller = await setup()
+      controller.setSelectedIndex(1)
+      expect(controller.state.preview).toBeNull()
+      controller.disconnect()
+    })
+
+    it('serves a previously loaded path from cache without refetching', async () => {
+      const controller = await setup()
+      controller.setSelectedIndex(1)
+      await vi.runAllTimersAsync()
+      ipcInvoke.mockClear()
+      controller.setSelectedIndex(0)
+      expect(controller.state.preview).toEqual(previewFor(fileA.value))
+      await vi.runAllTimersAsync()
+      expect(previewCalls()).toEqual([])
+      controller.disconnect()
+    })
+
+    it('ignores a response that arrives after the selection moved on', async () => {
+      let release: (() => void) | null = null
+      const controller = await setup(undefined, async (payload) => {
+        const { path } = payload as { path: string }
+        if (path === fileB.value) await new Promise<void>((r) => (release = r))
+        return { success: true, data: previewFor(path) }
+      })
+      controller.setSelectedIndex(1)
+      await vi.advanceTimersByTimeAsync(500)
+      controller.setSelectedIndex(2)
+      await vi.runAllTimersAsync()
+      release!()
+      await vi.runAllTimersAsync()
+      expect(controller.state.preview).toEqual(previewFor(fileC.value))
+      controller.disconnect()
+    })
+
+    it('leaves the preview empty when loading fails', async () => {
+      const controller = await setup(undefined, async () => ({ success: false, error: 'nope' }))
+      expect(controller.state.preview).toBeNull()
+      controller.disconnect()
+    })
+
+    it('offers "preview anyway" only for a forceable preview and loads it forced', async () => {
+      const tooLarge = {
+        path: fileA.value,
+        kind: 'none',
+        reason: 'tooLarge',
+        size: 50,
+        mtimeMs: 0,
+        isDir: false,
+        forceable: true,
+      }
+      const forced = { path: fileA.value, kind: 'image', size: 50, mtimeMs: 0, dataUrl: 'data:x' }
+      const controller = await setup(undefined, async (payload: unknown) => {
+        const p = payload as { path: string; force?: boolean }
+        if (p.path !== fileA.value) return { success: true, data: previewFor(p.path) }
+        return { success: true, data: p.force ? forced : tooLarge }
+      })
+      const action = () =>
+        controller.getKeyActions().find((a) => a.id === 'angrysearch-preview-anyway')
+      expect(action()?.showInMenu).toBe(true)
+      expect(action()?.activeOn?.()).toBe(true)
+
+      action()!.handler!()
+      await vi.runAllTimersAsync()
+      expect(ipcInvoke).toHaveBeenCalledWith(
+        'com.nuxy.angrysearch',
+        'preview',
+        { path: fileA.value, force: true },
+        { callerExtId: 'com.nuxy.angrysearch' }
+      )
+      expect(controller.state.preview).toEqual(forced)
+      expect(action()?.activeOn?.()).toBe(false)
+
+      // Served from cache when coming back to it.
+      controller.setSelectedIndex(1)
+      await vi.runAllTimersAsync()
+      controller.setSelectedIndex(0)
+      expect(controller.state.preview).toEqual(forced)
+      controller.disconnect()
+    })
+
+    it('keeps "preview anyway" inactive for ordinary previews', async () => {
+      const controller = await setup()
+      const action = controller.getKeyActions().find((a) => a.id === 'angrysearch-preview-anyway')
+      expect(action?.activeOn?.()).toBe(false)
+      controller.disconnect()
+    })
+
+    it('clears the preview when the results go away', async () => {
+      const controller = await setup()
+      controller.setQuery('fo')
+      await vi.runAllTimersAsync()
+      expect(controller.selectedItem).toBeNull()
+      expect(controller.state.preview).toBeNull()
+      controller.disconnect()
+    })
   })
 })

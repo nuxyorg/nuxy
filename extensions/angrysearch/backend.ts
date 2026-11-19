@@ -1,12 +1,24 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
-import type { AngrysearchItem, SearchPayload, SearchResult, DbStatus, DbRow } from './types.ts'
+import type {
+  AngrysearchItem,
+  SearchPayload,
+  SearchResult,
+  DbStatus,
+  DbRow,
+  FilePreview,
+  PreviewRequest,
+} from './types.ts'
 import { parseIgnoredRoots } from './utils.ts'
+import { buildPreview } from './preview.ts'
+import { registerRegexFunction, regexScan } from './regex-scan.ts'
 
 type Db = ReturnType<CoreContext['db']['open']>
 
 let activeDb: Db | null = null
 let isUpdating = false
 let lastUpdate: Date | null = null
+/** Bumped per search request; a regex scan that sees a newer value stops early. */
+let searchSeq = 0
 
 const DEFAULT_IGNORED_ROOTS = [
   '/proc',
@@ -19,16 +31,13 @@ const DEFAULT_IGNORED_ROOTS = [
   '/var/lock',
 ]
 
-function registerRegexFunction(db: Db): void {
-  db.function('REGEXP', (...args: unknown[]): unknown => {
-    const pattern = args[0] as string
-    const text = args[1] as string
-    try {
-      return new RegExp(pattern, 'i').test(text) ? 1 : 0
-    } catch {
-      return 0
-    }
-  })
+function isValidRegex(pattern: string): boolean {
+  try {
+    new RegExp(pattern, 'i')
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -222,13 +231,33 @@ export function register(core: CoreContext): void {
     return true
   })
 
+  core.ipc.handle('preview', async (payload: unknown): Promise<FilePreview> => {
+    // A bare path string is accepted too.
+    const req = (typeof payload === 'string' ? { path: payload } : payload) as
+      | Partial<PreviewRequest>
+      | null
+      | undefined
+    const path = req?.path
+    if (typeof path !== 'string' || !path.startsWith('/')) {
+      throw new Error('preview: expected an absolute path')
+    }
+    return buildPreview(core.fs, path, { shell: core.shell, force: req?.force === true })
+  })
+
   core.ipc.handle('search', async (payload: unknown): Promise<SearchResult> => {
+    const seq = ++searchSeq
     const p = payload as SearchPayload | null | undefined
     const text = p?.query ?? ''
     const isRegex = p?.regex === true
     const query = text.trim()
 
     if (query.length < 3) {
+      return { items: [] }
+    }
+
+    // An invalid pattern would make REGEXP throw on every row of a full-table scan
+    // (seconds on a large index), blocking this worker and every search queued behind it.
+    if (isRegex && !isValidRegex(query)) {
       return { items: [] }
     }
 
@@ -242,16 +271,15 @@ export function register(core: CoreContext): void {
       const searchLimit = (await core.settings.read<number>('searchLimit')) ?? 500
       const limitVal = Number(searchLimit)
 
-      let stmt: ReturnType<Db['prepare']>
       let results: DbRow[]
 
       if (isRegex) {
-        stmt = database.prepare(
-          `SELECT path, directory FROM angry_table WHERE path REGEXP ? LIMIT ${limitVal}`
-        )
-        results = stmt.all(query) as unknown as DbRow[]
+        const rows = await regexScan(database, query, limitVal, () => seq !== searchSeq)
+        // Superseded by a newer search; the controller drops this reply anyway.
+        if (!rows) return { items: [] }
+        results = rows
       } else {
-        stmt = database.prepare(
+        const stmt = database.prepare(
           `SELECT path, directory FROM angry_table WHERE path LIKE ? LIMIT ${limitVal}`
         )
         results = stmt.all(`%${query}%`) as unknown as DbRow[]

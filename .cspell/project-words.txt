@@ -106,3 +106,9 @@ znver
 digitone
 glanceable
 taskbars
+appimage
+pdftoppm
+pdfinfo
+poppler
+singlefile
+forceable

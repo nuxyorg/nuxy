@@ -27,7 +27,44 @@
     "openFile": "Open file",
     "openFolder": "Open folder",
     "updateDatabase": "Update Database",
-    "toggleRegex": "Toggle Regex Mode"
+    "toggleRegex": "Toggle Regex Mode",
+    "previewAnyway": "Preview anyway"
+  },
+  "preview": {
+    "title": "Details",
+    "imageAlt": "Preview",
+    "truncated": "Showing the beginning of the file.",
+    "emptyFolder": "Empty folder",
+    "itemCount": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "moreEntries": {
+      "one": "+{count} more",
+      "other": "+{count} more"
+    },
+    "type": {
+      "folder": "Folder",
+      "file": "File"
+    },
+    "props": {
+      "name": "Name",
+      "location": "Location",
+      "type": "Type",
+      "size": "Size",
+      "contents": "Contents",
+      "modified": "Modified",
+      "pages": "Pages"
+    },
+    "unavailable": {
+      "missing": "This file no longer exists.",
+      "tooLarge": "Too large to preview.",
+      "binary": "No preview for binary files.",
+      "unsupported": "No preview for this file type.",
+      "unreadable": "Can't read this file.",
+      "pdfFailed": "Couldn't render this PDF. Install poppler (pdftoppm) to preview PDFs.",
+      "tooLargeForceable": "Too large to preview. Use \"Preview anyway\" in Ctrl+K to load it."
+    }
   },
   "settings": {
     "scanRoot": {

@@ -1,14 +1,17 @@
 import type { ShellAction } from '@nuxyorg/core'
-import { logCaughtError } from '@nuxyorg/core'
+import { html, logCaughtError, render } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
 import type { TypedInvoker } from '@nuxyorg/extension-sdk'
-import type { AngrysearchItem, DbStatus, IpcChannels } from './types.ts'
+import type { AngrysearchItem, DbStatus, FilePreview, IpcChannels } from './types.ts'
 
 const EXT_ID = 'com.nuxy.angrysearch'
 const MIN_QUERY_LENGTH = 3
 const SEARCH_DEBOUNCE_MS = 150
 const STATUS_POLL_MS = 2000
+/** Wait for arrow-key navigation to settle before reading a file. */
+const PREVIEW_DEBOUNCE_MS = 120
+const PREVIEW_CACHE_SIZE = 30
 
 export interface AngrysearchState {
   query: string
@@ -16,12 +19,18 @@ export interface AngrysearchState {
   status: DbStatus | null
   regexMode: boolean
   selectedIndex: number
+  /** Preview of the selected result; null while loading, on failure, or with no selection. */
+  preview: FilePreview | null
 }
 
 export class AngrysearchController extends BaseExtensionController<AngrysearchState> {
   private searchTimer: ReturnType<typeof setTimeout> | null = null
   private statusPollTimer: ReturnType<typeof setInterval> | null = null
   private searchGen = 0
+  private previewTimer: ReturnType<typeof setTimeout> | null = null
+  private previewGen = 0
+  private previewCache = new Map<string, FilePreview>()
+  private omniPortalHost: HTMLSpanElement | null = null
 
   private invoke: TypedInvoker<IpcChannels> = async (channel, ...args) => {
     const res = (await window.core.ipc.invoke(EXT_ID, channel, args[0], {
@@ -44,6 +53,7 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
         status: null,
         regexMode: false,
         selectedIndex: -1,
+        preview: null,
       },
       onUpdate
     )
@@ -65,7 +75,11 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
 
   disconnect(): void {
     if (this.searchTimer) clearTimeout(this.searchTimer)
+    if (this.previewTimer) clearTimeout(this.previewTimer)
+    this.previewGen++
+    this.previewCache.clear()
     this.stopStatusPoll()
+    this.clearOmniBarPortal()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this.t.destroy()
@@ -87,15 +101,47 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
     const prev = this.state.selectedIndex
     const next = typeof index === 'function' ? index(prev) : index
     this.store.setState({ selectedIndex: next })
+    this.syncPreview()
     window.core?.shell?.refreshShellActions()
+  }
+
+  get selectedItem(): AngrysearchItem | null {
+    return this.state.items[this.state.selectedIndex] ?? null
   }
 
   setRegexMode(value: boolean | ((prev: boolean) => boolean)): void {
     const prev = this.state.regexMode
     const next = typeof value === 'function' ? value(prev) : value
     this.store.setState({ regexMode: next, selectedIndex: -1 })
+    this.syncOmniBarPortal()
     this.syncSearch()
     window.core?.shell?.refreshShellActions()
+  }
+
+  /** Shows a `.*` badge at the omnibar's right edge while regex mode is on. */
+  private syncOmniBarPortal(): void {
+    const shell = window.core?.shell
+    if (!shell) return
+    if (!this.state.regexMode) {
+      this.clearOmniBarPortal()
+      return
+    }
+    // The host is handed to the shell's omnibar, outside this tool's render tree,
+    // and must survive the tool's empty-state branch, so it can't come from a template.
+    // eslint-disable-next-line no-restricted-syntax
+    this.omniPortalHost ??= document.createElement('span')
+    render(
+      html`<nuxy-tag variant="blue" title=${this.t.t('mode.regex')}>.*</nuxy-tag>`,
+      this.omniPortalHost
+    )
+    shell.setOmniBarPortal(this.omniPortalHost)
+  }
+
+  private clearOmniBarPortal(): void {
+    if (!this.omniPortalHost) return
+    render(html``, this.omniPortalHost)
+    this.omniPortalHost = null
+    window.core?.shell?.setOmniBarPortal(null)
   }
 
   handleOpen(item: AngrysearchItem): void {
@@ -141,6 +187,8 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
 
   private syncSearch(): void {
     if (this.searchTimer) clearTimeout(this.searchTimer)
+    // Selection was reset by the caller: drop the old preview until results arrive.
+    this.syncPreview()
     const { query, regexMode } = this.state
 
     if (query.trim().length < MIN_QUERY_LENGTH) {
@@ -154,17 +202,90 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
       this.invoke('search', { query, regex: regexMode })
         .then((result) => {
           if (generation !== this.searchGen) return
+          // Fresh results: re-read files so the preview is not stale.
+          this.previewCache.clear()
           this.store.setState({
             items: result.items,
             selectedIndex: result.items.length > 0 ? 0 : -1,
           })
+          this.syncPreview()
         })
         .catch((err) => {
           if (generation !== this.searchGen) return
           logCaughtError(EXT_ID, err, 'search')
           this.store.setState({ items: [] })
+          this.syncPreview()
         })
     }, SEARCH_DEBOUNCE_MS)
+  }
+
+  /**
+   * Loads the preview for the selected result: cached paths show at once,
+   * others after a short debounce so fast navigation does not read every file.
+   */
+  private syncPreview(): void {
+    if (this.previewTimer) clearTimeout(this.previewTimer)
+    this.previewTimer = null
+    const path = this.selectedItem?.value
+    if (path && this.state.preview?.path === path) return
+    const generation = ++this.previewGen
+
+    const cached = path ? this.previewCache.get(path) : undefined
+    if (!path || cached) {
+      if (path && cached) {
+        // Refresh LRU position.
+        this.previewCache.delete(path)
+        this.previewCache.set(path, cached)
+      }
+      this.store.setState({ preview: cached ?? null })
+      return
+    }
+
+    if (this.state.preview) this.store.setState({ preview: null })
+    this.previewTimer = setTimeout(() => {
+      this.previewTimer = null
+      this.invoke('preview', { path })
+        .then((preview) => {
+          this.cachePreview(path, preview)
+          if (generation !== this.previewGen) return
+          this.store.setState({ preview })
+          // "Preview anyway" in Ctrl+K depends on the loaded preview.
+          window.core?.shell?.refreshShellActions()
+        })
+        .catch((err) => logCaughtError(EXT_ID, err, 'preview'))
+    }, PREVIEW_DEBOUNCE_MS)
+  }
+
+  /** The selected result's preview was skipped for size but can be loaded on request. */
+  get canPreviewAnyway(): boolean {
+    const { preview } = this.state
+    return (
+      preview?.kind === 'none' && preview.forceable && preview.path === this.selectedItem?.value
+    )
+  }
+
+  /** Loads a preview that was skipped for size ("preview anyway"). */
+  previewAnyway(): void {
+    if (!this.canPreviewAnyway) return
+    const path = this.selectedItem!.value
+    const generation = ++this.previewGen
+    this.invoke('preview', { path, force: true })
+      .then((preview) => {
+        this.cachePreview(path, preview)
+        if (generation !== this.previewGen) return
+        this.store.setState({ preview })
+        window.core?.shell?.refreshShellActions()
+      })
+      .catch((err) => logCaughtError(EXT_ID, err, 'preview'))
+  }
+
+  private cachePreview(path: string, preview: FilePreview): void {
+    this.previewCache.delete(path)
+    this.previewCache.set(path, preview)
+    if (this.previewCache.size > PREVIEW_CACHE_SIZE) {
+      const oldest = this.previewCache.keys().next().value
+      if (oldest !== undefined) this.previewCache.delete(oldest)
+    }
   }
 
   getKeyActions(): ShellAction[] {
@@ -215,6 +336,16 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
           const item = this.state.items[this.state.selectedIndex]
           if (item) this.handleOpenLocation(item)
         },
+      },
+      {
+        id: 'angrysearch-preview-anyway',
+        key: 'p',
+        modifiers: ['ctrl'],
+        label: t('actions.previewAnyway'),
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => this.canPreviewAnyway,
+        handler: () => this.previewAnyway(),
       },
       {
         id: 'angrysearch-toggle-regex',
