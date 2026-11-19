@@ -72,7 +72,9 @@ describe('buildHomeSections', () => {
       'vd',
       'weird',
     ])
-    expect(all.labelKey).toBe('sections.allTools')
+    // No "All tools" header on home: the list speaks for itself.
+    expect(all.label).toBe('')
+    expect(all.labelKey).toBeUndefined()
     expect(all.items.every((i) => i.kind === 'tool' && i.isTool)).toBe(true)
     expect(all.items.every((i) => i.homeSection === 'all')).toBe(true)
     expect(all.items.some((i) => 'indent' in i || 'expanded' in i)).toBe(false)

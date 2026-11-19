@@ -83,8 +83,8 @@ export function buildHomeSections(
   if (rest.length > 0) {
     sections.push({
       id: 'all',
-      label: 'All tools',
-      labelKey: 'sections.allTools',
+      // No header: the remaining tools need no title on home.
+      label: '',
       home: true,
       items: rest.map((tool) => row(tool, { homeSection: 'all' })),
     })

@@ -704,7 +704,8 @@ export class NuxyShellViewElement extends LitElement {
 
       return html`
         <section class="nuxy-shell-results-section">
-          ${this.renderSectionHeader(sectionLabel, section.loading)} ${listEl}
+          ${sectionLabel ? this.renderSectionHeader(sectionLabel, section.loading) : nothing}
+          ${listEl}
           ${section.loading && section.items.length === 0
             ? html`
                 <div class="nuxy-shell-results-section__skeletons">
