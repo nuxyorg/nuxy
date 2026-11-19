@@ -123,6 +123,7 @@ export class NuxyShellViewElement extends LitElement {
 
     .nuxy-main-wrapper {
       position: relative;
+      max-height: var(--shell-home-max-height, none);
       width: 100%;
       height: 100%;
       display: flex;
@@ -342,6 +343,7 @@ export class NuxyShellViewElement extends LitElement {
   private _inputEl: HTMLInputElement | null = null
   private _didInitialPosition = false
   private readonly _shellRef = createRef<HTMLElement>()
+  private readonly _resultsPanelRef = createRef<HTMLElement>()
   /** Left status-bar group; its chips are measured to move overflow into Ctrl+K. */
   private readonly _footerHintsRef = createRef<HTMLElement>()
   private _footerResizeObserver: ResizeObserver | null = null
@@ -493,6 +495,9 @@ export class NuxyShellViewElement extends LitElement {
     }
 
     ctrl.refs.container = this._shellRef.value ?? null
+    ctrl.refs.resultsPanel = this._resultsPanelRef.value?.isConnected
+      ? this._resultsPanelRef.value
+      : null
     if (ctrl.refs.container && !this._didInitialPosition) {
       this._didInitialPosition = true
       ctrl.onContainerReady()
@@ -763,6 +768,7 @@ export class NuxyShellViewElement extends LitElement {
 
     return html`
       <div
+        ${ref(this._resultsPanelRef)}
         class="nuxy-shell-results-panel"
         role="listbox"
         aria-label=${ctrl.t.t('results.ariaLabel')}

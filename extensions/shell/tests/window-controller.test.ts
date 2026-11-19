@@ -75,6 +75,49 @@ describe('WindowController', () => {
     }
   })
 
+  it('snaps a running width spring with a snapped placement (no wide-then-shrink on open)', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const ctrl = new WindowController(makeHost())
+    // Main screen auto width on first show: width springs 800 → 520, then placement snaps.
+    ctrl.animateToWidth(520, 800)
+    ctrl.animatePosition({ x: 700, y: 240 })
+    expect(ctrl.position).toEqual({ x: 700, y: 240 })
+    expect(ctrl.springWidth).toBe(520)
+    // Released back to CSS on the next frame at the exact target.
+    while (frames.length) frames.shift()!(0)
+    expect(ctrl.springWidth).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('snapMotionFor: width and position changes inside the window jump instead of springing', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const ctrl = new WindowController(makeHost())
+    ctrl.setPosition({ x: 560, y: 240 }) // already placed (window shown again)
+    ctrl.snapMotionFor(500)
+    // Main screen fits its width after a tool was closed on hide.
+    ctrl.animateToWidth(520, 800)
+    expect(ctrl.springWidth).toBe(520)
+    ctrl.animatePosition({ x: 700, y: 240 })
+    expect(ctrl.position).toEqual({ x: 700, y: 240 })
+    // After the window: animated again.
+    while (frames.length) frames.shift()!(0)
+    now.mockReturnValue(1600)
+    ctrl.animateToWidth(800, 520)
+    expect(ctrl.springWidth).toBe(520)
+    ctrl.animatePosition({ x: 560, y: 240 })
+    expect(ctrl.position).toEqual({ x: 700, y: 240 })
+    vi.unstubAllGlobals()
+  })
+
   it('setPosition updates position and calls requestUpdate', () => {
     const host = makeHost()
     const ctrl = new WindowController(host)
@@ -124,6 +167,47 @@ describe('WindowController', () => {
       const style = ctrl.containerStyle(defaultSettings, null, false)
       expect(style.width).toBe('1000px')
       expect(style.maxWidth).toBe('none')
+    })
+
+    it('opens the main screen compact, taller once the selection moves into the list', () => {
+      const ctrl = new WindowController(makeHost())
+      const compact = ctrl.containerStyle(defaultSettings, null, false)
+      expect(compact['--shell-home-max-height']).toBe('320px')
+      const expanded = ctrl.containerStyle(defaultSettings, null, false, true)
+      expect(expanded['--shell-home-max-height']).toBe('480px')
+      // A smaller windowMaxHeight still wins.
+      const small = ctrl.containerStyle(
+        { ...defaultSettings, windowMaxHeight: 400 },
+        null,
+        false,
+        true
+      )
+      expect(small['--shell-home-max-height']).toBe('400px')
+    })
+
+    it('exposes the main screen cap for measuring', () => {
+      const ctrl = new WindowController(makeHost())
+      expect(ctrl.homeMaxHeight(defaultSettings, false)).toBe(320)
+      expect(ctrl.homeMaxHeight(defaultSettings, true)).toBe(480)
+      expect(ctrl.homeMaxHeight({ ...defaultSettings, windowMaxHeight: 400 }, true)).toBe(400)
+    })
+
+    it('does not cap the height with a tool open, a manual height, or a running height spring', () => {
+      const ctrl = new WindowController(makeHost())
+      expect(ctrl.containerStyle(defaultSettings, 'calc', false)['--shell-home-max-height']).toBe(
+        'none'
+      )
+      ctrl.setSize({ width: null, height: 700 })
+      expect(ctrl.containerStyle(defaultSettings, null, false)['--shell-home-max-height']).toBe(
+        'none'
+      )
+      ctrl.setSize({ width: null, height: null })
+      vi.stubGlobal('requestAnimationFrame', () => 1)
+      ctrl.animateToHeight(480, 600)
+      expect(ctrl.containerStyle(defaultSettings, null, false)['--shell-home-max-height']).toBe(
+        'none'
+      )
+      vi.unstubAllGlobals()
     })
 
     it('sets height to windowMaxHeight when activeTool is set', () => {

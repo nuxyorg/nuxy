@@ -493,6 +493,137 @@ describe('ShellController returnToShell selection', () => {
   })
 })
 
+describe('ShellController returnToShell scroll restore', () => {
+  const tools = ['a', 'b', 'c'].map((n) => ({
+    id: `com.test.${n}`,
+    manifest: { id: `com.test.${n}`, name: n, version: '1', type: 'tool' },
+  }))
+  let frames: Array<FrameRequestCallback>
+  const flush = () => {
+    for (let i = 0; i < 20 && frames.length > 0; i++) {
+      const pending = frames
+      frames = []
+      for (const cb of pending) cb(0)
+    }
+  }
+
+  beforeEach(() => {
+    frames = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function panel(scrollTop: number, scrollHeight = 1000, clientHeight = 400) {
+    let top = 0
+    const el = {
+      scrollHeight,
+      clientHeight,
+      get scrollTop() {
+        return top
+      },
+      set scrollTop(v: number) {
+        top = Math.max(0, Math.min(v, el.scrollHeight - el.clientHeight))
+      },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      querySelector: () => null,
+      getBoundingClientRect: () => ({ top: 0 }),
+    }
+    el.scrollTop = scrollTop
+    return el
+  }
+  const asEl = (el: ReturnType<typeof panel>) => el as unknown as HTMLElement
+
+  it('lands back at the bottom even when the panel springs and its content grows late', () => {
+    const ctrl = new ShellController(() => {})
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.providers.recompute(ctrl.tools.tools, '', [], {})
+    ctrl.refs.resultsPanel = asEl(panel(600)) // scrolled to the end
+    // Arrowed down to the row: the omnibar mirrors its title (query), savedQuery stays ''.
+    ctrl.refs.selectionSource = 'nav'
+    ctrl.setSelectedIndex(ctrl.providers.navigableResults.findIndex((r) => r.id === 'com.test.c'))
+    ctrl.query.setQuery('c')
+
+    ctrl.openTool('com.test.c')
+    ctrl.refs.resultsPanel = null // panel unmounts while the tool is open
+    ctrl.returnToShell()
+    // Re-created panel: still tool-tall, provider results not back yet.
+    const fresh = panel(0, 800, 600)
+    ctrl.refs.resultsPanel = asEl(fresh)
+    flush()
+    fresh.clientHeight = 400 // height spring settled
+    fresh.scrollHeight = 1200 // provider zone opened
+    flush()
+
+    expect(fresh.scrollTop).toBe(800)
+  })
+
+  it('does not restore a filtered list scroll onto the main screen', () => {
+    const ctrl = new ShellController(() => {})
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.providers.recompute(ctrl.tools.tools, '', [], {})
+    ctrl.query.handleChange('c')
+    ctrl.refs.resultsPanel = asEl(panel(480))
+
+    ctrl.openTool('com.test.c')
+    ctrl.returnToShell()
+    const fresh = panel(0)
+    ctrl.refs.resultsPanel = asEl(fresh)
+    flush()
+
+    expect(fresh.scrollTop).toBe(0)
+  })
+})
+
+describe('ShellController recent tools while the window stays open', () => {
+  const tools = ['a', 'b', 'c'].map((n) => ({
+    id: `com.test.${n}`,
+    manifest: { id: `com.test.${n}`, name: n, version: '1', type: 'tool' },
+  }))
+
+  let prevInvoke: ((...args: never[]) => unknown) | undefined
+
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    prevInvoke = vi.mocked(window.core!.ipc.invoke).getMockImplementation()
+    vi.mocked(window.core!.ipc.invoke).mockImplementation(async (_ext, channel) => {
+      if (channel === 'recordToolUsed') return { success: true, data: ['com.test.c'] }
+      return { success: false }
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.mocked(window.core!.ipc.invoke).mockImplementation(prevInvoke as never)
+  })
+
+  it('keeps the main screen order until the next show, so Esc lands where the tool was', async () => {
+    const ctrl = new ShellController(() => {})
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.providers.recompute(ctrl.tools.tools, '', [], {})
+    const lastIndex = ctrl.providers.navigableResults.findIndex((r) => r.id === 'com.test.c')
+
+    ctrl.openTool('com.test.c')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(ctrl.tools.recentToolIds).toEqual([])
+
+    ctrl.returnToShell()
+    expect(ctrl.store.getState().selectedIndex).toBe(lastIndex)
+
+    ctrl.resetForShow()
+    expect(ctrl.tools.recentToolIds).toEqual(['com.test.c'])
+  })
+})
+
 describe('ShellController returnToShell positioning', () => {
   beforeEach(() => {
     window.innerHeight = 600
@@ -793,6 +924,122 @@ describe('ShellController auto-sized tools', () => {
     ctrl.tools.setActiveTool(null)
     expect(ctrl.win.toolSize).toBeNull()
     expect(ctrl.win.effectiveSize).toEqual({ width: null, height: null })
+  })
+
+  it('resetForShow closes the tool with no visible motion (no wide-then-shrink on open)', () => {
+    const { ctrl } = setup()
+    ctrl.openTool('com.nuxy.power')
+    ctrl.syncToolAutoSize()
+    const snapSpy = vi.spyOn(ctrl.win, 'snapMotionFor')
+    ctrl.store.setState({ isInitialLoad: false })
+    ctrl.resetForShow()
+    expect(ctrl.tools.activeTool).toBeNull()
+    expect(ctrl.win.toolSize).toBeNull()
+    // No CSS width transition while the main screen re-fits its width.
+    expect(ctrl.store.getState().isInitialLoad).toBe(true)
+    expect(snapSpy).toHaveBeenCalled()
+  })
+
+  it('grows/shrinks the main screen height recentered when the selection enters/leaves the list', () => {
+    const { ctrl, heightSpy, posSpy } = setup()
+    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.store.setState({ selectedIndex: 0 })
+    // Height and position springs start in the same frame: it grows up and down, centered.
+    expect(measure).toHaveBeenCalledWith(true)
+    expect(heightSpy).toHaveBeenLastCalledWith(420, 180)
+    expect(posSpy.mock.calls.at(-1)![0].y).toBe(parseCoordinate('', 1080, 420))
+    // Moving within the list changes nothing.
+    heightSpy.mockClear()
+    ctrl.store.setState({ selectedIndex: 2 })
+    expect(heightSpy).not.toHaveBeenCalled()
+    // Back to the omnibar: shrinks, recentered.
+    measure.mockReturnValue(300)
+    ctrl.store.setState({ selectedIndex: -1 })
+    expect(measure).toHaveBeenLastCalledWith(false)
+    expect(heightSpy).toHaveBeenLastCalledWith(300, 180)
+  })
+
+  it('keeps the grow recentered when a width re-fit repositions mid-spring', () => {
+    const { ctrl, heightSpy, posSpy } = setup()
+    heightSpy.mockRestore() // real height spring
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+    vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.store.setState({ selectedIndex: 0 })
+    frames.shift()!(0) // the grow step: starts the height spring (180 → 420)
+    expect(ctrl.win.isAnimatingHeight).toBe(true)
+    // e.g. syncHomeAutoSize after the omnibar shows the selected title.
+    ;(ctrl as unknown as { _sync: { updatePosition: (f: boolean) => void } })._sync.updatePosition(
+      true
+    )
+    expect(posSpy.mock.calls.at(-1)![0].y).toBe(parseCoordinate('', 1080, 420))
+  })
+
+  it('animates the first move into the list even right after opening (ends the no-motion window)', () => {
+    const { ctrl, heightSpy, posSpy } = setup()
+    vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: true })
+    ctrl.win.snapMotionFor(500)
+    const snapSpy = vi.spyOn(ctrl.win, 'snapMotionFor')
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    heightSpy.mockClear()
+    ctrl.store.setState({ selectedIndex: 0 })
+    expect(ctrl.store.getState().isInitialLoad).toBe(false)
+    expect(heightSpy).toHaveBeenLastCalledWith(420, 180)
+    expect(posSpy.mock.calls.at(-1)![0].y).toBe(parseCoordinate('', 1080, 420))
+    // Width/position spring again too (the snap window is closed).
+    expect(snapSpy).toHaveBeenLastCalledWith(0)
+  })
+
+  it('does not animate the height when the show reset moves the selection back', () => {
+    const { ctrl, heightSpy } = setup()
+    vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.store.setState({ selectedIndex: 0 })
+    heightSpy.mockClear()
+    ctrl.resetForShow()
+    expect(heightSpy).not.toHaveBeenCalled()
+    expect(ctrl.store.getState().isInitialLoad).toBe(true)
+  })
+
+  it('leaves the height change to returnToShell when coming back from a tool', () => {
+    const { ctrl, heightSpy } = setup()
+    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.openTool('com.nuxy.notes')
+    heightSpy.mockClear()
+    ctrl.returnToShell({ selectedIndex: 1 })
+    expect(measure).not.toHaveBeenCalled()
+    expect(heightSpy.mock.calls.every((c) => c[0] !== 420)).toBe(true)
+  })
+
+  it('expands the main screen height cap only while the selection is in the list', () => {
+    const { ctrl } = setup()
+    ctrl.store.setState({ selectedIndex: -1 })
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('320px')
+    ctrl.store.setState({ selectedIndex: 0 })
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+  })
+
+  it('beginShow stops motion right when the window is shown (before shell-reset arrives)', () => {
+    const { ctrl } = setup()
+    const finish = vi.fn()
+    ;(ctrl.refs.container as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [
+      { finish },
+    ]
+    const snapSpy = vi.spyOn(ctrl.win, 'snapMotionFor')
+    ctrl.store.setState({ isInitialLoad: false })
+    ctrl.beginShow()
+    expect(snapSpy).toHaveBeenCalled()
+    expect(ctrl.store.getState().isInitialLoad).toBe(true)
+    // A width transition started while hidden (no frames) must not play on show.
+    expect(finish).toHaveBeenCalled()
   })
 
   it('waits until the tool element is mounted before measuring', () => {

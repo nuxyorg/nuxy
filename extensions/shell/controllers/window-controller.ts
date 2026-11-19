@@ -22,6 +22,16 @@ const STATIC_TRANSITION = `width ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, max-width 
 /** While the JS width spring drives width, CSS must not also transition it. */
 const SPRING_WIDTH_TRANSITION = `max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, box-shadow ${SHADOW_TRANSITION_MS}ms ${EASE_OUT}`
 
+/**
+ * Main screen (no tool) height caps, below windowMaxHeight: it opens compact and grows
+ * once the selection moves into the list; the results panel scrolls past the cap.
+ * Applied to the inner wrapper via `--shell-home-max-height`, not the container's
+ * max-height, so returning from a tool measures and centers on the final height at once.
+ * The switch between the two is animated by the height + position springs (stays centered).
+ */
+const HOME_COMPACT_MAX_HEIGHT = 320
+const HOME_EXPANDED_MAX_HEIGHT = 480
+
 /** @deprecated Use SIZE_TRANSITION_MS — kept for any external importers */
 export const TRANSITION_DURATION_MS = SIZE_TRANSITION_MS
 
@@ -68,6 +78,8 @@ export class WindowController implements ReactiveController {
   private _posSpring: { x: Spring1D; y: Spring1D } | null = null
   /** Viewport size at the last placement; null until the first one. */
   private _placedViewport: { w: number; h: number } | null = null
+  /** `performance.now()` until which width/position changes jump (see `snapMotionFor`). */
+  private _snapUntil = 0
 
   // Shared rAF handle
   private _rafHandle: number | null = null
@@ -99,6 +111,10 @@ export class WindowController implements ReactiveController {
   }
   get springHeight(): number | null {
     return this._springHeight
+  }
+  /** Where a running height spring is heading — what positioning must center on. */
+  get springHeightTarget(): number | null {
+    return this._heightSpring ? this._heightSpring.target : null
   }
   get springWidth(): number | null {
     return this._springWidth
@@ -144,7 +160,39 @@ export class WindowController implements ReactiveController {
     const startVelocity = this._widthSpring?.velocity ?? 0
     this._widthSpring = { value: startValue, velocity: startVelocity, target: toW }
     this._springWidth = Math.round(startValue)
+    if (this._isSnapping()) this._snapWidthSpring()
     this.host.requestUpdate()
+    this._startTick()
+  }
+
+  /**
+   * For `ms`, width and position changes jump to their targets instead of springing.
+   * Used while the window opens: the panel must appear at its final size and place.
+   */
+  snapMotionFor(ms: number): void {
+    this._snapUntil = performance.now() + ms
+  }
+
+  private _isSnapping(): boolean {
+    return performance.now() < this._snapUntil
+  }
+
+  /** False before the first placement and after the viewport resized (window shown fullscreen). */
+  private _hasValidPlacement(): boolean {
+    const vp = this._placedViewport
+    return !!vp && vp.w === window.innerWidth && vp.h === window.innerHeight
+  }
+
+  /**
+   * Jumps a running width spring to its target. The spring stays alive for one tick so
+   * `_tick` releases width back to CSS at the exact target (no CSS width transition).
+   */
+  private _snapWidthSpring(): void {
+    const s = this._widthSpring
+    if (!s) return
+    s.value = s.target
+    s.velocity = 0
+    this._springWidth = Math.round(s.target)
     this._startTick()
   }
 
@@ -171,8 +219,10 @@ export class WindowController implements ReactiveController {
     // The first placement (position is still the 0,0 placeholder) and placements after
     // the viewport resized (e.g. the window just became fullscreen or moved displays)
     // have no meaningful start point: animating would slide in from the top-left.
-    const vp = this._placedViewport
-    if (!vp || vp.w !== window.innerWidth || vp.h !== window.innerHeight) {
+    // A width spring started in the same frame (main screen auto width) snaps too —
+    // otherwise the panel is placed for the final width but opens wide and shrinks.
+    if (!this._hasValidPlacement() || this._isSnapping()) {
+      this._snapWidthSpring()
       this.setPosition(pos)
       return
     }
@@ -297,10 +347,20 @@ export class WindowController implements ReactiveController {
     this.host.requestUpdate()
   }
 
+  /** Main screen height cap: compact on open, taller with the selection in the list. */
+  homeMaxHeight(settings: ShellConfig, expanded: boolean): number {
+    return Math.min(
+      expanded ? HOME_EXPANDED_MAX_HEIGHT : HOME_COMPACT_MAX_HEIGHT,
+      settings?.windowMaxHeight ?? 600
+    )
+  }
+
   containerStyle(
     settings: ShellConfig,
     activeTool: string | null,
-    isInitialLoad: boolean
+    isInitialLoad: boolean,
+    /** Main screen with the selection in the list: use the taller cap. */
+    homeExpanded = false
   ): Record<string, string | undefined> {
     const { _position: position, _isDraggingState: isDraggingState } = this
     // Main screen: a manual size, else the auto width (`syncHomeAutoSize`); its height
@@ -343,6 +403,11 @@ export class WindowController implements ReactiveController {
             : undefined,
       maxHeight: size.height ? 'none' : `${settings?.windowMaxHeight ?? 600}px`,
       '--shell-max-height': `${settings?.windowMaxHeight ?? 600}px`,
+      // While the height spring runs the wrapper must fill the springing container.
+      '--shell-home-max-height':
+        activeTool || size.height || this._springHeight !== null
+          ? 'none'
+          : `${this.homeMaxHeight(settings, homeExpanded)}px`,
       opacity: settings?.opacity !== undefined ? String(settings.opacity) : undefined,
       transition,
     }

@@ -56,6 +56,13 @@ import {
 } from './utils/home-prefs.ts'
 import { buildHomePaletteActions } from './utils/home-palette.ts'
 import { collectGlance, glanceChips, type GlanceChip } from './utils/glance.ts'
+import {
+  captureScrollAnchor,
+  holdScroll,
+  resolveAnchorTop,
+  type ScrollAnchor,
+  type ScrollHold,
+} from './utils/scroll-restore.ts'
 import type { IpcResult, QueryAttachment } from '@nuxyorg/core'
 import {
   ATTACHMENT_MAX_BYTES,
@@ -87,6 +94,8 @@ const EMPTY_SNAPSHOT: ShellBridgeSnapshot = {
 
 /** Retry delay for auto-size measurement while a width transition is running. */
 const AUTO_SIZE_RETRY_MS = 120
+/** How long after mount/show size and position changes apply without animation. */
+const OPEN_SNAP_MS = 500
 /** Main screen sizing: width follows the content, height keeps the default. */
 const HOME_WINDOW_SIZE: ToolWindowSize = { width: 'auto' }
 
@@ -164,6 +173,8 @@ export interface ShellControllerRefs {
   cfg: ShellConfig | null
   /** Mounted `nuxy-tool-host`; its first child is the active tool element. */
   toolHost?: HTMLElement | null
+  /** The main screen's scrollable results panel (absent while a tool is open). */
+  resultsPanel?: HTMLElement | null
   hasDragged: boolean
   selectionSource: 'type' | 'nav'
 }
@@ -198,6 +209,15 @@ export class ShellController {
   // Home page state (see utils/home-sections.ts)
   private _homePrefs: HomePrefs = { pinned: [], hidden: [] }
   private _homeSettings: HomeSettings = { ...DEFAULT_HOME_SETTINGS }
+  /** Set while returnToShell sizes the window; the home height animation stays out. */
+  private _returningToShell = false
+  /** Results panel scrollTop when the last tool was opened from the main screen. */
+  private _homeScrollAnchor: ScrollAnchor | null = null
+  private _homeScrollHold: ScrollHold | null = null
+  /** Recent order from `recordToolUsed`, held back until the next `resetForShow`. */
+  private _pendingRecentToolIds: string[] | null = null
+  /** Set while resetForShow resets the selection; the home height animation stays out. */
+  private _resettingForShow = false
   /** See `setFooterVisibleCount`. */
   private _footerVisibleCount: number | null = null
   private _glanceSegments: ListItem[] = []
@@ -359,7 +379,9 @@ export class ShellController {
       getSettings: () => this.store.getState().settings,
       getSize: () => this.win.effectiveSize,
       getActiveTool: () => this.tools.activeTool,
-      getSpringHeight: () => this.win.springHeight,
+      // The target, not the current value: a reposition mid-spring (e.g. a width re-fit)
+      // must keep centering on the final height, or it cancels the recenter.
+      getSpringHeight: () => this.win.springHeightTarget,
       setCfg: (cfg) => {
         this.refs.cfg = { ...(this.refs.cfg ?? {}), ...cfg }
       },
@@ -371,14 +393,8 @@ export class ShellController {
       animatePosition: (pos) => this.win.animatePosition(pos),
       setBridge: (snapshot) => this.store.setState({ bridge: snapshot }),
       getEmptyBridge: () => EMPTY_SNAPSHOT,
-      resetTool: () => {
-        this.tools.setActiveTool(null)
-        this.query.reset()
-        this.navigation.reset()
-        this.store.setState({
-          showOmniBar: true,
-        })
-      },
+      resetTool: () => this.resetForShow(),
+      onWindowShow: () => this.beginShow(),
       closeCommandPalette: () => this.commandPalette.close(),
       clearProviderStates: () => this.providers.clearProviderStates(),
       syncProviders: () => this._syncProviders(),
@@ -442,11 +458,69 @@ export class ShellController {
     this._bindOpenTool()
     this._bindPositionClamp()
     this._bindHomeSettings()
+    this._bindHomeHeightAnimation()
     this.loadHomePrefs()
     this.providers.recompute(this.tools.tools, '', this.tools.recentToolIds, this.tools.usageStats)
+    this._beginOpenWithoutMotion()
+  }
+
+  /**
+   * Fresh start on show (`shell-reset`): close the tool and reset the query. The window
+   * is already visible, so the main screen must appear at its fitted width and place —
+   * not transition to windowWidth and then spring down to the auto width.
+   */
+  resetForShow(): void {
+    this._beginOpenWithoutMotion()
+    // The selection reset is not a user move: the cap change applies at once.
+    this._resettingForShow = true
+    try {
+      this.tools.setActiveTool(null)
+      this._applyPendingRecentToolIds()
+      this.query.reset()
+      this.navigation.reset()
+      this.store.setState({
+        showOmniBar: true,
+      })
+    } finally {
+      this._resettingForShow = false
+    }
+  }
+
+  /**
+   * Window shown (`window:show`, before the async `shell-reset`): from the first frame,
+   * size/position changes jump. Hidden windows render no frames, so CSS transitions
+   * started while hidden (e.g. a re-fit on a background update) would otherwise play
+   * now — finish them at their end value.
+   */
+  beginShow(): void {
+    this._beginOpenWithoutMotion()
+    // resume-session gets no shell-reset; on the main screen, show the new Recent now.
+    if (!this.tools.activeTool) this._applyPendingRecentToolIds()
+    const container = this.refs.container
+    if (container && typeof container.getAnimations === 'function') {
+      for (const a of container.getAnimations()) a.finish()
+    }
+  }
+
+  /** Ends the no-motion open window early (the user started interacting). */
+  private _endOpenWithoutMotion(): void {
+    this.win.snapMotionFor(0)
+    if (this.initialLoadTimer) {
+      clearTimeout(this.initialLoadTimer)
+      this.initialLoadTimer = null
+    }
+    if (this.store.getState().isInitialLoad) this.store.setState({ isInitialLoad: false })
+  }
+
+  /** For OPEN_SNAP_MS: no CSS size transitions, and width/position springs jump. */
+  private _beginOpenWithoutMotion(): void {
+    this.win.snapMotionFor(OPEN_SNAP_MS)
+    this.store.setState({ isInitialLoad: true })
+    if (this.initialLoadTimer) clearTimeout(this.initialLoadTimer)
     this.initialLoadTimer = setTimeout(() => {
+      this.initialLoadTimer = null
       this.store.setState({ isInitialLoad: false })
-    }, 500)
+    }, OPEN_SNAP_MS)
   }
 
   disconnect(): void {
@@ -921,6 +995,18 @@ export class ShellController {
    */
   openTool(toolId: string, initialQuery = '', via: 'top' | 'nested' | 'back' = 'top'): void {
     const queryBeforeOpen = this.store.getState().savedQuery
+    this._homeScrollHold?.cancel()
+    this._homeScrollHold = null
+    // Leaving the main screen: remember where its results panel was scrolled, so
+    // Esc back lands on the same spot. A filtered list is not what returns, so skip it.
+    if (!this.tools.activeTool) {
+      const panel = this.refs.resultsPanel
+      this._homeScrollAnchor =
+        // savedQuery is what was typed; query mirrors the selected row's title while arrowing.
+        panel && this.query.savedQuery === '' && this.query.attachments.length === 0
+          ? captureScrollAnchor(panel, getZoom())
+          : null
+    }
     const container = this.refs.container
     const autoSized = this._toolWindowSizeSpec(toolId) !== null
     if (container && !this.refs.hasDragged) {
@@ -1184,6 +1270,8 @@ export class ShellController {
       this.openTool(parent.id, parent.query, 'back')
       return
     }
+    // Its own height spring covers the switch to the main screen's cap.
+    this._returningToShell = true
     const container = this.refs.container
     const fromH = container?.offsetHeight ?? 0
     const fromW = container?.offsetWidth ?? 0
@@ -1218,7 +1306,11 @@ export class ShellController {
     this.refs.selectionSource = 'nav'
     this.navigation.setSelectedIndex(selectedIndex)
 
+    const scrollHold = this._restoreHomeScroll(selectedIndex)
+
     const finishReturn = (): void => {
+      this._returningToShell = false
+      scrollHold?.finish()
       const toW = startWidthSpring()
       requestAnimationFrame(() => {
         this._sync.updatePosition(true, undefined, toW)
@@ -1245,6 +1337,34 @@ export class ShellController {
     } else {
       finishReturn()
     }
+  }
+
+  private _applyPendingRecentToolIds(): void {
+    if (!this._pendingRecentToolIds) return
+    this.tools.setRecentToolIds(this._pendingRecentToolIds)
+    this._pendingRecentToolIds = null
+    this._recompute()
+  }
+
+  /** Pins the panel to the scroll saved by `openTool` until the return spring settles. */
+  private _restoreHomeScroll(selectedIndex: number): ScrollHold | null {
+    this._homeScrollHold?.cancel()
+    const anchor = this._homeScrollAnchor
+    this._homeScrollAnchor = null
+    if (!anchor) return null
+    const zoom = getZoom()
+    const hold = holdScroll(
+      () => this.refs.resultsPanel ?? null,
+      (el) => resolveAnchorTop(el, anchor, zoom),
+      {
+        shouldStop: () =>
+          this.tools.activeTool !== null ||
+          this.query.savedQuery !== '' ||
+          this.navigation.selectedIndex !== selectedIndex,
+      }
+    )
+    this._homeScrollHold = hold
+    return hold
   }
 
   private _resolveReturnSelectedIndex(
@@ -1370,9 +1490,74 @@ export class ShellController {
     this._sync.updatePosition(true, undefined, target.width)
   }
 
+  /** Main screen with the selection in the list: the taller height cap applies. */
+  private _isHomeExpanded(): boolean {
+    return !this.tools.activeTool && this.store.getState().selectedIndex >= 0
+  }
+
+  /**
+   * Main screen height with the given cap, measured with a running height spring ignored
+   * (inline styles are swapped, read, and restored synchronously — nothing is painted).
+   */
+  measureHomeHeight(expanded: boolean): number {
+    const container = this.refs.container
+    if (!container) return 0
+    const cap = this.win.homeMaxHeight(this.store.getState().settings, expanded)
+    const style = container.style
+    const saved = style.cssText
+    style.transition = 'none'
+    style.height = 'auto'
+    style.setProperty('--shell-home-max-height', `${cap}px`)
+    const h = container.offsetHeight
+    style.cssText = saved
+    return h
+  }
+
+  /**
+   * The main screen grows when the selection enters the list and shrinks when it goes
+   * back to the omnibar. Height and position springs start in the same frame (same
+   * parameters), so it stays centered: it grows up and down. Only for this switch —
+   * returnToShell and the open path do their own sizing.
+   */
+  private _bindHomeHeightAnimation(): void {
+    let prev: boolean | null = this.tools.activeTool ? null : this._isHomeExpanded()
+    let pending = false
+    let fromH = 0
+    this.store.subscribe(() => {
+      const cur = this.tools.activeTool ? null : this._isHomeExpanded()
+      const changed = prev !== null && cur !== null && prev !== cur
+      prev = cur
+      if (!changed || this._returningToShell || this._resettingForShow) return
+      // The user moved into/out of the list: opening is over, motion is wanted now — even
+      // inside the no-motion window (fast keyboard use lands the first ↓ there).
+      this._endOpenWithoutMotion()
+      const container = this.refs.container
+      if (!container || this.refs.hasDragged || this.win.size.height) return
+      if (!pending) {
+        // Painted height now (a running spring's value), before the new cap renders.
+        fromH = this.win.springHeight ?? container.offsetHeight
+        pending = true
+      }
+      requestAnimationFrame(() => {
+        if (!pending) return
+        pending = false
+        if (this.tools.activeTool) return
+        const toH = this.measureHomeHeight(this._isHomeExpanded())
+        if (toH <= 0 || Math.abs(toH - fromH) < 1) return
+        this.win.animateToHeight(toH, fromH)
+        this._sync.updatePosition(true, toH)
+      })
+    })
+  }
+
   containerStyle(): Record<string, string | undefined> {
     const { settings, isInitialLoad } = this.store.getState()
-    return this.win.containerStyle(settings, this.tools.activeTool, isInitialLoad)
+    return this.win.containerStyle(
+      settings,
+      this.tools.activeTool,
+      isInitialLoad,
+      this._isHomeExpanded()
+    )
   }
 
   onContainerReady(): void {
@@ -1406,8 +1591,10 @@ export class ShellController {
       .then((res: unknown) => {
         const r = res as { success: boolean; data: string[] } | null
         if (r?.success && Array.isArray(r.data)) {
-          this.tools.setRecentToolIds(r.data)
-          this._recompute()
+          // Applying now would move the tool into Recent while it is open, so Esc
+          // would land on a reshuffled main screen (selection and scroll jump to
+          // the top). The new order shows from the next window open instead.
+          this._pendingRecentToolIds = r.data
         }
         return window.core?.ipc?.invoke(SHELL_EXT_ID, 'getUsageStats', {})
       })

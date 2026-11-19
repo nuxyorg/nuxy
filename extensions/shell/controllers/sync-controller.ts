@@ -20,6 +20,8 @@ export interface SyncControllerCallbacks {
   setBridge: (snapshot: ShellBridgeSnapshot) => void
   getEmptyBridge: () => ShellBridgeSnapshot
   resetTool: () => void
+  /** Runs synchronously on `window:show`, before the deferred recenter. */
+  onWindowShow?: () => void
   closeCommandPalette: () => void
   clearProviderStates: () => void
   syncProviders: () => void
@@ -95,6 +97,7 @@ export class SyncController {
     const onResize = () => this.updatePosition(false)
 
     const onWindowShow = () => {
+      this.callbacks.onWindowShow?.()
       requestAnimationFrame(() => this.updatePosition(true))
     }
 
