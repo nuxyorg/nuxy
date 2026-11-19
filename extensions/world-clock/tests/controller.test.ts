@@ -1,5 +1,6 @@
 /* cspell:disable -- city names, station codes and Turkish fixtures. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { windowKey } from '@nuxyorg/extension-sdk/testing'
 
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
@@ -84,10 +85,7 @@ async function press(c: WorldClockController, key: string, modifiers: string[] =
 }
 
 async function release(key: string): Promise<void> {
-  const add = window.addEventListener as unknown as ReturnType<typeof vi.fn>
-  for (const [type, listener] of add.mock.calls) {
-    if (type === 'keyup') (listener as (e: { key: string }) => void)({ key })
-  }
+  windowKey('keyup', key)
   await vi.advanceTimersByTimeAsync(0)
 }
 
@@ -254,6 +252,7 @@ describe('WorldClockController', () => {
   it('hold Delete removes on keyup only, never the local row', async () => {
     expect(action(c, 'Delete')).toBeUndefined() // local row selected, list not focused
     await press(c, 'ArrowDown')
+    windowKey('keydown', 'Delete')
     await press(c, 'Delete')
     expect(calls.some((x) => x.channel === 'remove')).toBe(false)
     await release('Delete')

@@ -22,11 +22,14 @@ export function setupDomGlobals(windowCore: WindowCoreConfig): void {
     children: unknown[] = []
   }
 
+  // Spies over a real EventTarget, so `windowKey` reaches listeners (e.g. held-key tracking).
+  const events = new EventTarget()
   ;(globalThis as any).window = {
     core: windowCore,
     UI: {},
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: vi.fn(events.addEventListener.bind(events)),
+    removeEventListener: vi.fn(events.removeEventListener.bind(events)),
+    dispatchEvent: events.dispatchEvent.bind(events),
   }
   ;(globalThis as any).HTMLElement = HTMLElementStub
   ;(globalThis as any).customElements = {
@@ -69,6 +72,13 @@ export function setupDomGlobals(windowCore: WindowCoreConfig): void {
       return { appendChild: vi.fn(), childNodes: [] }
     },
   }
+}
+
+/** Dispatches a keydown / keyup with `key` on the stubbed `window` (see `setupDomGlobals`). */
+export function windowKey(type: 'keydown' | 'keyup', key: string): void {
+  const event = new Event(type) as Event & { key: string }
+  event.key = key
+  ;(globalThis as any).window.dispatchEvent(event)
 }
 
 export function createNuxyCoreMock(actual: Record<string, unknown>): Record<string, unknown> {

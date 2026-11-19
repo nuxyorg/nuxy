@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { windowKey } from '@nuxyorg/extension-sdk/testing'
 
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
@@ -90,10 +91,7 @@ function action(c: PackagesController, key: string, modifiers: string[] = []) {
 
 /** Simulates releasing `key`: calls the keyup listeners registered on window. */
 async function release(key: string): Promise<void> {
-  const add = window.addEventListener as unknown as ReturnType<typeof vi.fn>
-  for (const [type, listener] of add.mock.calls) {
-    if (type === 'keyup') (listener as (e: { key: string }) => void)({ key })
-  }
+  windowKey('keyup', key)
   await vi.advanceTimersByTimeAsync(0)
 }
 
@@ -398,6 +396,7 @@ describe('PackagesController', () => {
       // Otherwise the held key's auto-repeat lands in sudo's password prompt.
       await query('@installed')
       await press(controller, 'ArrowDown')
+      windowKey('keydown', 'Delete')
       await press(controller, 'Delete')
       expect(count('remove')).toBe(0)
       await release('Delete')

@@ -1,5 +1,6 @@
 /* cspell:disable */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { windowKey } from '@nuxyorg/extension-sdk/testing'
 
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
@@ -23,7 +24,7 @@ vi.mock('@nuxyorg/core', async () => {
 
 import { computeMenuActions, flattenShellActions, flattenTranslations } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
-import { KEY_RELEASE_TIMEOUT_MS, RemindersController, TICK_MS } from '../controller.ts'
+import { RemindersController, TICK_MS } from '../controller.ts'
 import type { Reminder } from '../types.ts'
 import enLocale from '../locales/en.json'
 
@@ -218,10 +219,12 @@ describe('RemindersController', () => {
     key(c, 'ArrowDown')!.handler!()
     const del = action(c, 'reminders-delete')
     expect(del.trigger).toBe('hold')
+    windowKey('keydown', 'Delete')
     del.handler!()
     await settle()
     expect(calls.some((x) => x.channel === 'delete')).toBe(false)
-    await vi.advanceTimersByTimeAsync(KEY_RELEASE_TIMEOUT_MS)
+    windowKey('keyup', 'Delete')
+    await settle()
     expect(calls).toContainEqual({ channel: 'delete', payload: { ids: ['bill'] } })
   })
 

@@ -1,5 +1,6 @@
 // cspell:words gweather impls meteo
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { windowKey } from '@nuxyorg/extension-sdk/testing'
 
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
@@ -75,10 +76,7 @@ async function press(c: WeatherController, key: string, modifiers: string[] = []
 }
 
 async function release(key: string): Promise<void> {
-  const add = window.addEventListener as unknown as ReturnType<typeof vi.fn>
-  for (const [type, listener] of add.mock.calls) {
-    if (type === 'keyup') (listener as (e: { key: string }) => void)({ key })
-  }
+  windowKey('keyup', key)
   await vi.advanceTimersByTimeAsync(0)
 }
 
@@ -260,6 +258,7 @@ describe('WeatherController', () => {
 
   it('hold Delete removes on keyup', async () => {
     c.setSelectedIndex(1)
+    windowKey('keydown', 'Delete')
     await press(c, 'Delete')
     expect(all(c).find((a) => a.key === 'Delete')?.trigger).toBe('hold')
     expect(count('remove')).toBe(0)

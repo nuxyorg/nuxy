@@ -1,5 +1,6 @@
 /* cspell:disable -- Turkish/English date vocabulary and fixtures. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { windowKey } from '@nuxyorg/extension-sdk/testing'
 
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
@@ -98,10 +99,7 @@ async function press(c: CalendarController, key: string, modifiers: string[] = [
 }
 
 async function release(key: string): Promise<void> {
-  const add = window.addEventListener as unknown as ReturnType<typeof vi.fn>
-  for (const [type, listener] of add.mock.calls) {
-    if (type === 'keyup') (listener as (e: { key: string }) => void)({ key })
-  }
+  windowKey('keyup', key)
   await vi.advanceTimersByTimeAsync(0)
 }
 
@@ -257,11 +255,20 @@ describe('CalendarController', () => {
   })
 
   describe('delete', () => {
+    it('Ctrl+K Delete deletes at once: no key is held, so no release to wait for', async () => {
+      await press(c, 'ArrowDown')
+      await press(c, 'ArrowUp') // Meeting
+      menu(c, 'calendar-delete')!.handler!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(count('delete')).toBe(1)
+    })
+
     it('hold Delete deletes a single event on keyup', async () => {
       await press(c, 'ArrowDown')
       await press(c, 'ArrowUp') // Meeting, listFocused
       const del = action(c, 'Delete')!
       expect(del.trigger).toBe('hold')
+      windowKey('keydown', 'Delete')
       del.handler!()
       await vi.advanceTimersByTimeAsync(0)
       expect(count('delete')).toBe(0) // still held
