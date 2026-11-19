@@ -200,3 +200,90 @@ describe('ToolController activeToolWindowSize', () => {
     expect(ctrl.activeToolWindowSize).toBeNull()
   })
 })
+
+describe('ToolController nested tools (a tool opening another tool)', () => {
+  let ToolController: typeof import('../controllers/tool-controller.ts').ToolController
+
+  beforeEach(async () => {
+    vi.resetModules()
+    ;({ ToolController } = await import('../controllers/tool-controller.ts'))
+  })
+
+  function setup() {
+    const host = makeHost()
+    const ctrl = new ToolController(host)
+    ctrl.setTools([
+      makeTool('beaver', 'Beaver'),
+      makeTool('dm', 'Download Manager'),
+      makeTool('calc', 'Calculator'),
+    ])
+    return ctrl
+  }
+
+  it('toolPath is empty with no active tool and the name alone for a top-level tool', () => {
+    const ctrl = setup()
+    expect(ctrl.toolPath).toEqual([])
+    ctrl.setActiveTool('beaver')
+    expect(ctrl.toolPath).toEqual(['Beaver'])
+    expect(ctrl.parentTool).toBeNull()
+  })
+
+  it('pushTool keeps the opener as the parent', () => {
+    const ctrl = setup()
+    ctrl.setActiveTool('beaver')
+    ctrl.pushTool('dm', 'downloads')
+    expect(ctrl.activeTool).toBe('dm')
+    expect(ctrl.toolPath).toEqual(['Beaver', 'Download Manager'])
+    expect(ctrl.parentTool).toEqual({ id: 'beaver', query: 'downloads' })
+  })
+
+  it('pushTool without an active tool behaves like setActiveTool', () => {
+    const ctrl = setup()
+    ctrl.pushTool('dm', 'x')
+    expect(ctrl.toolPath).toEqual(['Download Manager'])
+    expect(ctrl.parentTool).toBeNull()
+  })
+
+  it('pushTool of a tool already on the path goes back to it instead of looping', () => {
+    const ctrl = setup()
+    ctrl.setActiveTool('beaver')
+    ctrl.pushTool('dm', '')
+    ctrl.pushTool('beaver', '')
+    expect(ctrl.activeTool).toBe('beaver')
+    expect(ctrl.toolPath).toEqual(['Beaver'])
+  })
+
+  it('pushTool of the active tool is a no-op', () => {
+    const ctrl = setup()
+    ctrl.setActiveTool('beaver')
+    ctrl.pushTool('beaver', 'q')
+    expect(ctrl.toolPath).toEqual(['Beaver'])
+    expect(ctrl.parentTool).toBeNull()
+  })
+
+  it('popTool returns to the parent and keeps the rest of the path', () => {
+    const ctrl = setup()
+    ctrl.setActiveTool('beaver')
+    ctrl.pushTool('dm', 'a')
+    ctrl.pushTool('calc', 'b')
+    expect(ctrl.popTool()).toEqual({ id: 'dm', query: 'b' })
+    expect(ctrl.activeTool).toBe('dm')
+    expect(ctrl.toolPath).toEqual(['Beaver', 'Download Manager'])
+    expect(ctrl.popTool()).toEqual({ id: 'beaver', query: 'a' })
+    expect(ctrl.toolPath).toEqual(['Beaver'])
+    expect(ctrl.popTool()).toBeNull()
+    expect(ctrl.activeTool).toBe('beaver')
+  })
+
+  it('setActiveTool drops the parents', () => {
+    const ctrl = setup()
+    ctrl.setActiveTool('beaver')
+    ctrl.pushTool('dm', '')
+    ctrl.setActiveTool('calc')
+    expect(ctrl.toolPath).toEqual(['Calculator'])
+    ctrl.pushTool('dm', '')
+    ctrl.setActiveTool(null)
+    expect(ctrl.toolPath).toEqual([])
+    expect(ctrl.parentTool).toBeNull()
+  })
+})

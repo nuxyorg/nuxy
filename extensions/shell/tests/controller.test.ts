@@ -1088,6 +1088,51 @@ describe('ShellController openToolFromApi (core.shell.openTool)', () => {
   })
 })
 
+describe('ShellController nested tools (core.shell.openTool from a tool)', () => {
+  const mk = (id: string, name: string) => ({
+    id,
+    manifest: { id, name, version: '1.0.0', type: 'tool' },
+  })
+  const tools = [mk('com.nuxy.beaver', 'Beaver'), mk('com.nuxy.download-manager', 'Downloads')]
+
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the opener in the tool path', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openTool('com.nuxy.beaver')
+    ctrl.openToolFromApi('com.nuxy.download-manager', '')
+    expect(ctrl.state.activeTool).toBe('com.nuxy.download-manager')
+    expect(ctrl.activeToolPath).toEqual(['Beaver', 'Downloads'])
+  })
+
+  it('returnToShell goes back to the opener with its query instead of the main screen', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openTool('com.nuxy.beaver')
+    ctrl.handleQueryChange('Downloads')
+    ctrl.openToolFromApi('com.nuxy.download-manager', '')
+    ctrl.returnToShell()
+    expect(ctrl.state.activeTool).toBe('com.nuxy.beaver')
+    expect(ctrl.state.query).toBe('Downloads')
+    expect(ctrl.activeToolPath).toEqual(['Beaver'])
+    ctrl.returnToShell()
+    expect(ctrl.state.activeTool).toBeNull()
+  })
+
+  it('opening a tool from the main screen starts a fresh path', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openToolFromApi('com.nuxy.download-manager', '')
+    expect(ctrl.activeToolPath).toEqual(['Downloads'])
+  })
+})
+
 describe('ShellController openToolFromDeeplink', () => {
   const tool = {
     id: 'com.nuxy.qbittorrent',

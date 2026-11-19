@@ -469,6 +469,11 @@ export class ShellController {
     return this.tools.activeToolName
   }
 
+  /** Omnibar breadcrumb: the tools that led here, then the active one. */
+  get activeToolPath(): string[] {
+    return this.tools.toolPath
+  }
+
   get activeToolPlaceholder(): string | null {
     return this.tools.activeToolPlaceholder
   }
@@ -910,7 +915,11 @@ export class ShellController {
     this.copiedTimer = setTimeout(() => this.store.setState({ copiedId: null }), 1200)
   }
 
-  openTool(toolId: string, initialQuery = ''): void {
+  /**
+   * Opens a tool. `via: 'nested'` keeps the active tool as its parent (shown in
+   * the omnibar path, returned to on Esc); `via: 'back'` returns to that parent.
+   */
+  openTool(toolId: string, initialQuery = '', via: 'top' | 'nested' | 'back' = 'top'): void {
     const queryBeforeOpen = this.store.getState().savedQuery
     const container = this.refs.container
     const autoSized = this._toolWindowSizeSpec(toolId) !== null
@@ -940,11 +949,13 @@ export class ShellController {
       }
     }
     this.store.setState({ deeplinkPath: null, deeplinkSource: null })
-    this.tools.setActiveTool(toolId)
+    if (via === 'nested') this.tools.pushTool(toolId, queryBeforeOpen)
+    else if (via === 'back') this.tools.popTool()
+    else this.tools.setActiveTool(toolId)
     this.query.handleChange(initialQuery)
     this.navigation.reset()
     this.providers.clearProviderStates()
-    this._recordToolUsed(toolId, queryBeforeOpen)
+    if (via !== 'back') this._recordToolUsed(toolId, queryBeforeOpen)
     this._syncProviders()
     this._recompute()
   }
@@ -961,10 +972,13 @@ export class ShellController {
     this.store.setState({ deeplinkPath: path, deeplinkSource: source })
   }
 
-  /** `core.shell.openTool(toolId, query)` from a tool/extension frontend. Unknown ids are ignored. */
+  /**
+   * `core.shell.openTool(toolId, query)` from a tool/extension frontend. Unknown ids
+   * are ignored. Opened from inside a tool, that tool stays as its parent.
+   */
   openToolFromApi(toolId: string, query = ''): void {
     if (!this.tools.tools.some((t) => t.id === toolId)) return
-    this.openTool(toolId, query)
+    this.openTool(toolId, query, this.tools.activeTool ? 'nested' : 'top')
   }
 
   /**
@@ -1160,8 +1174,16 @@ export class ShellController {
     this.commandPalette.open()
   }
 
-  /** Deactivate the active tool and reset omnibar query to return to the main shell screen. */
+  /**
+   * Leave the active tool: back to the tool that opened it (with its query), or
+   * else deactivate it and reset the omnibar to return to the main shell screen.
+   */
   returnToShell(options?: { selectedIndex?: number }): void {
+    const parent = this.tools.parentTool
+    if (parent) {
+      this.openTool(parent.id, parent.query, 'back')
+      return
+    }
     const container = this.refs.container
     const fromH = container?.offsetHeight ?? 0
     const fromW = container?.offsetWidth ?? 0

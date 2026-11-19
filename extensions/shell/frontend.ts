@@ -536,6 +536,7 @@ export class NuxyShellViewElement extends LitElement {
         .placeholder=${placeholder}
         aria-label=${t('omniBar.ariaLabel')}
         .activeToolName=${activeToolName ?? ''}
+        .toolPath=${ctrl.activeToolPath}
         ?static=${!showOmniBar}
         ?disabled=${!showOmniBar}
         ?loading=${isLoading}

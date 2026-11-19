@@ -40,9 +40,9 @@ export class NuxyShellOmniBarElement extends LitElement {
     }
 
     .nuxy-shell-omni-bar__sep {
-      color: var(--syntax-comment);
-      font-size: var(--font-xl);
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-muted, var(--syntax-keyword));
       user-select: none;
       flex-shrink: 0;
       z-index: var(--z-1);
@@ -55,6 +55,10 @@ export class NuxyShellOmniBarElement extends LitElement {
       letter-spacing: 0.01em;
       flex-shrink: 0;
       z-index: var(--z-1);
+    }
+
+    .nuxy-shell-omni-bar__tool-name--parent {
+      opacity: 0.6;
     }
 
     .nuxy-shell-omni-bar__input {
@@ -154,6 +158,9 @@ export class NuxyShellOmniBarElement extends LitElement {
   declare static: boolean
   @property({ attribute: 'active-tool-name' })
   declare activeToolName: string
+  /** Tools that led to the active one, then the active one; wins over `activeToolName`. */
+  @property({ attribute: false })
+  declare toolPath: string[]
   @property()
   declare placeholder: string
   @property({ attribute: 'aria-label' })
@@ -190,16 +197,31 @@ export class NuxyShellOmniBarElement extends LitElement {
   }
 
   render(): TemplateResult {
-    const hasToolName = Boolean(this.activeToolName)
+    const path = this.toolPath?.length
+      ? this.toolPath
+      : this.activeToolName
+        ? [this.activeToolName]
+        : []
 
     return html`
       <span class="nuxy-shell-omni-bar__icon" aria-hidden="true"> ${this._renderIcon()} </span>
-      ${hasToolName
-        ? html`
-            <span class="nuxy-shell-omni-bar__sep">›</span>
-            <span class="nuxy-shell-omni-bar__tool-name">${this.activeToolName}</span>
-            <span class="nuxy-shell-omni-bar__sep">›</span>
-          `
+      ${path.map(
+        (name, i) => html`
+          <span class="nuxy-shell-omni-bar__sep" aria-hidden="true"
+            ><nuxy-icon name="chevron-right" size="14" opacity="1"></nuxy-icon
+          ></span>
+          <span
+            class="nuxy-shell-omni-bar__tool-name ${i < path.length - 1
+              ? 'nuxy-shell-omni-bar__tool-name--parent'
+              : ''}"
+            >${name}</span
+          >
+        `
+      )}
+      ${path.length
+        ? html`<span class="nuxy-shell-omni-bar__sep" aria-hidden="true"
+            ><nuxy-icon name="chevron-right" size="14" opacity="1"></nuxy-icon
+          ></span>`
         : nothing}
       ${renderAttachmentChips(this.attachments ?? [], Boolean(this.attachmentSelected))}
       <input
