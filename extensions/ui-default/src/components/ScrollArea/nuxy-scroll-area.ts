@@ -13,6 +13,8 @@ export class NuxyScrollAreaElement extends LitElement {
     :host {
       overflow: auto;
       position: relative;
+      /* Slotted content would otherwise inherit the browser's 16px. */
+      font-size: var(--font-md);
       min-height: 0;
       scrollbar-width: thin;
       scrollbar-color: var(--scrollbar-thumb) transparent;

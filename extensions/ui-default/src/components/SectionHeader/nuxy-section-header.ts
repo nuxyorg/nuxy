@@ -26,7 +26,7 @@ export class NuxySectionHeaderElement extends LitElement {
     }
 
     .nuxy-section-header__label {
-      font-size: 0.7rem;
+      font-size: var(--font-xs);
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -34,7 +34,7 @@ export class NuxySectionHeaderElement extends LitElement {
     }
 
     .nuxy-section-header__desc {
-      font-size: 0.75rem;
+      font-size: var(--font-sm);
       color: var(--text-muted);
     }
   `

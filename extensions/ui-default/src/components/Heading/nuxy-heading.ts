@@ -17,10 +17,10 @@ export class NuxyHeadingElement extends LitElement {
       line-height: 1.3;
     }
     .nuxy-heading--1 {
-      font-size: 28px;
+      font-size: var(--font-3xl);
     }
     .nuxy-heading--2 {
-      font-size: 22px;
+      font-size: var(--font-2xl);
     }
     .nuxy-heading--3 {
       font-size: var(--font-xl);

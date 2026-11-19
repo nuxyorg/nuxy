@@ -110,7 +110,7 @@ export class NuxyMediaPreviewElement extends LitElement {
       padding: 0 var(--space-1);
       border-radius: var(--radius-xs);
       font-family: var(--font-mono);
-      font-size: 9px;
+      font-size: var(--font-xs);
       line-height: 1.2;
     }
 

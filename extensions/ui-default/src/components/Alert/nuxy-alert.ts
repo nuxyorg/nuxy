@@ -8,7 +8,7 @@ export class NuxyAlertElement extends LitElement {
   static styles = css`
     :host {
       padding: 7px 14px;
-      font-size: 12px;
+      font-size: var(--font-sm);
       border-top: 1px solid transparent;
     }
 

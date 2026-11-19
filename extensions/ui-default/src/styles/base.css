@@ -34,13 +34,23 @@
   --space-6: 32px;
   --space-8: var(--space-6);
 
-  /* Font sizes */
+  /* Font sizes — the only sizes components use (guarded by typography.test.ts).
+     xs   uppercase section labels, badges, kbd caps, captions under a value
+     sm   secondary text: meta, hints, helper text, small controls, toasts
+     md   content: list rows, inputs, card/scroll-area bodies (the default body size)
+     body the omnibar and other primary single-line inputs
+     lg   titles of panels and dialogs, h4
+     xl   prominent values (result cards, stats), h3
+     2xl  h2
+     3xl  h1 */
   --font-xs: 10px;
   --font-sm: 12px;
   --font-md: 14px;
   --font-body: 15px;
   --font-lg: 16px;
   --font-xl: 18px;
+  --font-2xl: 22px;
+  --font-3xl: 28px;
 
   /* Icon box size (e.g. the wizard section header icon) */
   --icon-md: 20px;
@@ -114,9 +124,6 @@
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-semibold: 600;
-  --font-size-lg: 16px;
-  --font-size-sm: 12px;
-  --font-size-xs: 11px;
 
   /* Semantic — Shadow / Misc */
   --shadow-dark: rgba(0, 0, 0, 0.4);
@@ -127,6 +134,8 @@ body {
   margin: 0;
   padding: 0;
   font-family: var(--font-sans);
+  /* Default content size; text that sets no size uses this, not the browser's 16px. */
+  font-size: var(--font-md);
   background-color: transparent;
   color: var(--syntax-variable);
   overflow: hidden;

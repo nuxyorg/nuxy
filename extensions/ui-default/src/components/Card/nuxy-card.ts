@@ -56,6 +56,8 @@ export class NuxyCardBodyElement extends LitElement {
     :host {
       padding: var(--space-5);
       flex: 1;
+      /* Slotted content would otherwise inherit the browser's 16px. */
+      font-size: var(--font-md);
     }
   `
 
