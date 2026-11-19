@@ -8,32 +8,32 @@
  */
 
 /** `wpctl status` (real; stream list trimmed). */
-export const WPCTL_STATUS = String.raw`PipeWire 'pipewire-0' [1.6.10, xava@dome, cookie:1580972606]
+export const WPCTL_STATUS = String.raw`PipeWire 'pipewire-0' [1.6.10, user@host, cookie:1580972606]
  └─ Clients:
-        32. WirePlumber                         [1.6.10, xava@dome, pid:1168]
-        33. pipewire                            [1.6.10, xava@dome, pid:1169]
-        44. WEBRTC VoiceEngine                  [1.6.10, xava@dome, pid:242933]
-        47. WirePlumber [client]                [1.6.10, xava@dome, pid:1168]
-        66. GNOME Volume Control Media Keys     [1.6.10, xava@dome, pid:1720]
-        67. gnome-shell                         [1.6.10, xava@dome, pid:1312]
-        70. GNOME Shell Volume Control          [1.6.10, xava@dome, pid:1312]
-        71. xdg-desktop-portal                  [1.6.10, xava@dome, pid:1969]
-        74. speech-dispatcher-dummy             [1.6.10, xava@dome, pid:113572]
-        77. discord                             [1.6.10, xava@dome, pid:243048]
-        81. Zen                                 [1.6.10, xava@dome, pid:15443]
-        82. Zen                                 [1.6.10, xava@dome, pid:15443]
-        84. Mutter                              [1.6.10, xava@dome, pid:1312]
-        88. WEBRTC VoiceEngine                  [1.6.10, xava@dome, pid:242933]
-        94. discord_hardware_mute               [1.6.10, xava@dome, pid:242933]
-       121. wpctl                               [1.6.10, xava@dome, pid:606470]
-       126. discord_capture                     [1.6.10, xava@dome, pid:242933]
-       130. Steam Voice Settings                [1.6.10, xava@dome, pid:372891]
-       153. WirePlumber [client]                [1.6.10, xava@dome, pid:1168]
-       171. Steam                               [1.6.10, xava@dome, pid:372891]
+        32. WirePlumber                         [1.6.10, user@host, pid:1168]
+        33. pipewire                            [1.6.10, user@host, pid:1169]
+        44. WEBRTC VoiceEngine                  [1.6.10, user@host, pid:242933]
+        47. WirePlumber [client]                [1.6.10, user@host, pid:1168]
+        66. GNOME Volume Control Media Keys     [1.6.10, user@host, pid:1720]
+        67. gnome-shell                         [1.6.10, user@host, pid:1312]
+        70. GNOME Shell Volume Control          [1.6.10, user@host, pid:1312]
+        71. xdg-desktop-portal                  [1.6.10, user@host, pid:1969]
+        74. speech-dispatcher-dummy             [1.6.10, user@host, pid:113572]
+        77. discord                             [1.6.10, user@host, pid:243048]
+        81. Zen                                 [1.6.10, user@host, pid:15443]
+        82. Zen                                 [1.6.10, user@host, pid:15443]
+        84. Mutter                              [1.6.10, user@host, pid:1312]
+        88. WEBRTC VoiceEngine                  [1.6.10, user@host, pid:242933]
+        94. discord_hardware_mute               [1.6.10, user@host, pid:242933]
+       121. wpctl                               [1.6.10, user@host, pid:606470]
+       126. discord_capture                     [1.6.10, user@host, pid:242933]
+       130. Steam Voice Settings                [1.6.10, user@host, pid:372891]
+       153. WirePlumber [client]                [1.6.10, user@host, pid:1168]
+       171. Steam                               [1.6.10, user@host, pid:372891]
 
 Audio
  ├─ Devices:
- │      45. xavaPods                            [bluez5]
+ │      45. TestPods                            [bluez5]
  │      48. AD104 High Definition Audio Controller [alsa]
  │      49. BRIO 4K Stream Edition              [alsa]
  │      50. Radeon High Definition Audio Controller [alsa]
@@ -42,23 +42,23 @@ Audio
  │  
  ├─ Sinks:
  │      76. AD104 High Definition Audio Controller Digital Stereo (HDMI) [AORUS FO32U2] [vol: 0.00 MUTED]
- │  *   79. xavaPods                            [vol: 0.42]
+ │  *   79. TestPods                            [vol: 0.42]
  │  
  ├─ Sources:
  │  *   34. RØDE PodMic USB Mono               [vol: 0.80]
  │  
  ├─ Filters:
  │    - loopback-1168-19                                            
- │      98. bluez_input.34:0E:22:0C:56:27                                [Audio/Source]
- │     108. bluez_capture_internal.34:0E:22:0C:56:27                     [Stream/Input/Audio/Internal]
+ │      98. bluez_input.00:11:22:33:44:01                                [Audio/Source]
+ │     108. bluez_capture_internal.00:11:22:33:44:01                     [Stream/Input/Audio/Internal]
  │  
  └─ Streams:
         43. Zen                                                         
-             83. output_FR       > xavaPods:playback_FR	[active]
-             85. output_FL       > xavaPods:playback_FL	[active]
+             83. output_FR       > TestPods:playback_FR	[active]
+             85. output_FL       > TestPods:playback_FL	[active]
         91. speech-dispatcher-dummy                                     
-             89. output_FR       > xavaPods:playback_FR	[init]
-             90. output_FL       > xavaPods:playback_FL	[init]
+             89. output_FR       > TestPods:playback_FR	[init]
+             90. output_FL       > TestPods:playback_FL	[init]
 
 Video
  ├─ Devices:
@@ -80,7 +80,7 @@ Video
 
 Settings
  └─ Default Configured Devices:
-         0. Audio/Sink    bluez_output.34_0E_22_0C_56_27.1
+         0. Audio/Sink    bluez_output.00_11_22_33_44_01.1
          1. Audio/Source  alsa_input.usb-R__DE_R__DE_PodMic_USB_E7D54FFD-00.mono-fallback
 `
 
@@ -104,11 +104,11 @@ export const POWERPROFILES_LIST = `* performance:
 `
 
 /** `bluetoothctl show` (real). */
-export const BLUETOOTHCTL_SHOW = String.raw`Controller E8:48:B8:C8:20:00 (public)
+export const BLUETOOTHCTL_SHOW = String.raw`Controller 00:11:22:33:44:05 (public)
 	Manufacturer: 0x005d (93)
 	Version: 0x0a (10)
-	Name: dome
-	Alias: dome
+	Name: host
+	Alias: host
 	Class: 0x007c0104 (8126724)
 	Powered: yes
 	PowerState: on
@@ -159,16 +159,16 @@ Advertising Features:
 export const BLUETOOTHCTL_NO_CONTROLLER = 'No default controller available\n'
 
 /** `bluetoothctl devices Paired` (real). */
-export const BLUETOOTHCTL_PAIRED = `Device 48:18:8D:66:7D:BA DualSense Wireless Controller
-Device 30:82:16:F2:A4:B5 ToshiakiのMagic Trackpad
-Device B8:27:EB:FC:18:FB pipi
-Device 34:0E:22:0C:56:27 xavaPods
+export const BLUETOOTHCTL_PAIRED = `Device 00:11:22:33:44:04 DualSense Wireless Controller
+Device 00:11:22:33:44:03 ToshiakiのMagic Trackpad
+Device 00:11:22:33:44:02 pipi
+Device 00:11:22:33:44:01 TestPods
 `
 
-/** `bluetoothctl info 34:0E:22:0C:56:27` (real, connected headphones). */
-export const BLUETOOTHCTL_INFO = String.raw`Device 34:0E:22:0C:56:27 (public)
-	Name: xavaPods
-	Alias: xavaPods
+/** `bluetoothctl info 00:11:22:33:44:01` (real, connected headphones). */
+export const BLUETOOTHCTL_INFO = String.raw`Device 00:11:22:33:44:01 (public)
+	Name: TestPods
+	Alias: TestPods
 	Class: 0x00240418 (2360344)
 	Icon: audio-headphones
 	Paired: yes
@@ -192,7 +192,7 @@ export const BLUETOOTHCTL_INFO = String.raw`Device 34:0E:22:0C:56:27 (public)
 `
 
 /** `bluetoothctl info` with a battery line (synthetic: the real devices report none). */
-export const BLUETOOTHCTL_INFO_BATTERY = `Device 48:18:8D:66:7D:BA (public)
+export const BLUETOOTHCTL_INFO_BATTERY = `Device 00:11:22:33:44:04 (public)
 \tName: DualSense Wireless Controller
 \tAlias: DualSense Wireless Controller
 \tIcon: input-gaming

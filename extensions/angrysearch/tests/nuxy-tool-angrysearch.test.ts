@@ -94,8 +94,8 @@ describe('nuxy-tool-angrysearch element', () => {
       {
         id: '1',
         title: 'shared',
-        subtitle: '/home/xava/shared',
-        value: '/home/xava/shared',
+        subtitle: '/home/user/shared',
+        value: '/home/user/shared',
         isDir: true,
       },
       0

@@ -46,7 +46,7 @@ function defaultSystem(radio = 'enabled:enabled:missing:enabled\n'): Handler {
     if (cmd === 'bluetoothctl' && a === 'show') return ok(BLUETOOTHCTL_SHOW)
     if (cmd === 'bluetoothctl' && a === 'devices Paired') return ok(BLUETOOTHCTL_PAIRED)
     if (cmd === 'bluetoothctl' && args[0] === 'info') {
-      return ok(BLUETOOTHCTL_INFO.replace('34:0E:22:0C:56:27', args[1]))
+      return ok(BLUETOOTHCTL_INFO.replace('00:11:22:33:44:01', args[1]))
     }
     return ok()
   }
@@ -128,7 +128,7 @@ describe('quick-settings backend', () => {
       expect(snap.wifi.device).toBe('wlan0')
       expect(snap.wifi.networks[0]).toMatchObject({ ssid: 'Nexus', inUse: true, known: true })
       expect(snap.bluetooth.devices).toHaveLength(4)
-      expect(snap.bluetooth.devices[3]).toMatchObject({ name: 'xavaPods', connected: true })
+      expect(snap.bluetooth.devices[3]).toMatchObject({ name: 'TestPods', connected: true })
     })
 
     it('scans Wi-Fi only when asked', async () => {
@@ -237,12 +237,12 @@ describe('quick-settings backend', () => {
     })
 
     it('connects, disconnects and removes Bluetooth devices', async () => {
-      await handlers['bt:connect']({ mac: '34:0E:22:0C:56:27' })
-      await handlers['bt:disconnect']({ mac: '34:0E:22:0C:56:27' })
-      await handlers['bt:remove']({ mac: '34:0E:22:0C:56:27' })
-      expect(ran('bluetoothctl', 'connect', '34:0E:22:0C:56:27')).toBe(true)
-      expect(ran('bluetoothctl', 'disconnect', '34:0E:22:0C:56:27')).toBe(true)
-      expect(ran('bluetoothctl', 'remove', '34:0E:22:0C:56:27')).toBe(true)
+      await handlers['bt:connect']({ mac: '00:11:22:33:44:01' })
+      await handlers['bt:disconnect']({ mac: '00:11:22:33:44:01' })
+      await handlers['bt:remove']({ mac: '00:11:22:33:44:01' })
+      expect(ran('bluetoothctl', 'connect', '00:11:22:33:44:01')).toBe(true)
+      expect(ran('bluetoothctl', 'disconnect', '00:11:22:33:44:01')).toBe(true)
+      expect(ran('bluetoothctl', 'remove', '00:11:22:33:44:01')).toBe(true)
       await expect(handlers['bt:remove']({ mac: 'nope' })).rejects.toThrow()
     })
 

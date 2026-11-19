@@ -1,6 +1,6 @@
 # Agent brief: Omarchy wave 2
 
-You are one of several agents working **in parallel in the same working tree** (`/home/xava/Documents/nuxy`). Read this whole file before you touch any code.
+You are one of several agents working **in parallel in the same working tree** (`~/Documents/nuxy`). Read this whole file before you touch any code.
 
 ## Read first
 

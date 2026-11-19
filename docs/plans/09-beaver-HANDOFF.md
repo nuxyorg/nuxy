@@ -1,7 +1,7 @@
 # Beaver — browser extension ↔ Nuxy integration (HANDOFF)
 
 > **Status (2026-11-15):** Phases 0–4 implemented. Nuxy: branch `feat/beaver`; browser extension:
-> `/home/xava/Documents/flowpick` branch `beaver` (2.0.0). Automated: unit tests, Nuxy E2E (background deeplinks,
+> `~/Documents/flowpick` branch `beaver` (2.0.0). Automated: unit tests, Nuxy E2E (background deeplinks,
 > Beaver list/UI) and a full-stack download check pass. Open: the manual browser acceptance of Phase 4 (real page
 > in Chromium and Zen → Nuxy list → Enter downloads).
 > **Date:** 2026-11-15. **Owner:** the user (repo owner).
@@ -47,7 +47,7 @@ Out of scope: recording (removed entirely), in-browser preview (hls.js/dash.js/m
 
 ## 3. Current state
 
-### 3.1 Nuxy repo (`/home/xava/Documents/nuxy`)
+### 3.1 Nuxy repo (`~/Documents/nuxy`)
 
 Branch **`fix/deeplink-hardening`** (8 commits) was **fast-forwarded into `main`** on 2026-11-15 (`main` = `6f2d6d9`, not
 pushed; 4108 tests green). Start Beaver work on a new branch from `main`: **`feat/beaver`** (C1).
@@ -80,7 +80,7 @@ Relevant existing code:
 - `nuxy://` is **not registered** with the OS on this machine (`xdg-mime query default x-scheme-handler/nuxy` is empty;
   `app.setAsDefaultProtocolClient('nuxy')` only matters for packaged builds).
 
-### 3.2 Browser extension repo (`/home/xava/Documents/flowpick` → becomes Beaver)
+### 3.2 Browser extension repo (`~/Documents/flowpick` → becomes Beaver)
 
 - WXT 0.20 + Vue 3 + Tailwind 4, MV3 (Chrome/Edge) and MV2-style Firefox build. `pnpm`/`npm` scripts: `dev`, `dev:firefox`,
   `build`, `build:firefox`, `zip`, `compile` (vue-tsc). Tests: `tests/*.test.mjs` (node test runner).
@@ -320,7 +320,7 @@ imports, tests in `tests/`, changelog).
 
 ---
 
-## 10. Beaver browser extension changes (`/home/xava/Documents/flowpick`)
+## 10. Beaver browser extension changes (`~/Documents/flowpick`)
 
 1. **Rename/identity:** `package.json` name `beaver`, `_locales/*/messages.json` `extName`/`extDescription` →
    Beaver, `homepage_url` removed or the user's, gecko id **`beaver@nuxy`**, Chrome `key` (generate an RSA key pair; keep

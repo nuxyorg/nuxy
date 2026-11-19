@@ -15,7 +15,7 @@ const snapshot: QuickSettingsSnapshot = {
     { name: 'performance', active: true, degraded: null },
   ],
   audio: {
-    sinks: [{ id: 79, name: 'xavaPods', volume: 0.42, muted: false, isDefault: true }],
+    sinks: [{ id: 79, name: 'TestPods', volume: 0.42, muted: false, isDefault: true }],
     sources: [{ id: 34, name: 'PodMic', volume: 0.8, muted: false, isDefault: true }],
   },
   wifi: {
@@ -38,8 +38,8 @@ const snapshot: QuickSettingsSnapshot = {
     powered: true,
     devices: [
       {
-        mac: '34:0E:22:0C:56:27',
-        name: 'xavaPods',
+        mac: '00:11:22:33:44:01',
+        name: 'TestPods',
         connected: true,
         paired: true,
         trusted: true,
@@ -81,8 +81,8 @@ describe('rows', () => {
   })
 
   it('free text filters by label, diacritic-insensitive', () => {
-    const rows = buildRows(snapshot, parseQsQuery('xava'), label)
-    expect(rows.map((r) => r.key)).toEqual(['output:79', 'bluetooth:34:0E:22:0C:56:27'])
+    const rows = buildRows(snapshot, parseQsQuery('testp'), label)
+    expect(rows.map((r) => r.key)).toEqual(['output:79', 'bluetooth:00:11:22:33:44:01'])
     const localized = (key: string): string => (key === 'toggles.nightLight' ? 'Gece ışığı' : key)
     expect(buildRows(snapshot, parseQsQuery('isig'), localized).map((r) => r.key)).toEqual([
       'toggle:nightLight',

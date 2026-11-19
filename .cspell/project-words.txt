@@ -99,7 +99,6 @@ wezterm
 wireplumber
 wlan
 wpctl
-xava
 youtu
 ytdlp
 zfox

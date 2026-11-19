@@ -25,7 +25,7 @@ const snapshot: QuickSettingsSnapshot = {
   toggles: [{ id: 'nightLight', on: false }],
   power: [{ name: 'balanced', active: true, degraded: null }],
   audio: {
-    sinks: [{ id: 79, name: 'xavaPods', volume: 0.42, muted: false, isDefault: true }],
+    sinks: [{ id: 79, name: 'TestPods', volume: 0.42, muted: false, isDefault: true }],
     sources: [],
   },
   wifi: null,

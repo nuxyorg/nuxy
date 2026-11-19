@@ -44,7 +44,7 @@ function makeSnapshot(): QuickSettingsSnapshot {
     audio: {
       sinks: [
         { id: 76, name: 'HDMI', volume: 0, muted: true, isDefault: false },
-        { id: 79, name: 'xavaPods', volume: 0.42, muted: false, isDefault: true },
+        { id: 79, name: 'TestPods', volume: 0.42, muted: false, isDefault: true },
       ],
       sources: [],
     },
@@ -77,8 +77,8 @@ function makeSnapshot(): QuickSettingsSnapshot {
       powered: true,
       devices: [
         {
-          mac: '34:0E:22:0C:56:27',
-          name: 'xavaPods',
+          mac: '00:11:22:33:44:01',
+          name: 'TestPods',
           connected: true,
           paired: true,
           trusted: true,
@@ -310,7 +310,7 @@ describe('QuickSettingsController', () => {
     c.setSelectedIndex(c.rows.findIndex((r) => r.kind === 'bluetooth'))
     active(c, 'Delete')[0].handler!()
     await flush()
-    expect(calls).toContainEqual({ channel: 'bt:remove', payload: { mac: '34:0E:22:0C:56:27' } })
+    expect(calls).toContainEqual({ channel: 'bt:remove', payload: { mac: '00:11:22:33:44:01' } })
   })
 
   it('Ctrl+K offers Forget/Remove for the visibly selected row before the list is focused', () => {

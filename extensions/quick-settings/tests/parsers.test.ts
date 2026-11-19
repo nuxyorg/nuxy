@@ -64,7 +64,7 @@ describe('wpctl', () => {
         muted: true,
         isDefault: false,
       },
-      { id: 79, name: 'xavaPods', volume: 0.42, muted: false, isDefault: true },
+      { id: 79, name: 'TestPods', volume: 0.42, muted: false, isDefault: true },
     ])
     expect(audio.sources).toEqual([
       { id: 34, name: 'RØDE PodMic USB Mono', volume: 0.8, muted: false, isDefault: true },
@@ -236,17 +236,17 @@ describe('bluetoothctl', () => {
 
   it('parses paired devices including non-ASCII names', () => {
     expect(parsePairedDevices(BLUETOOTHCTL_PAIRED)).toEqual([
-      { mac: '48:18:8D:66:7D:BA', name: 'DualSense Wireless Controller' },
-      { mac: '30:82:16:F2:A4:B5', name: 'ToshiakiのMagic Trackpad' },
-      { mac: 'B8:27:EB:FC:18:FB', name: 'pipi' },
-      { mac: '34:0E:22:0C:56:27', name: 'xavaPods' },
+      { mac: '00:11:22:33:44:04', name: 'DualSense Wireless Controller' },
+      { mac: '00:11:22:33:44:03', name: 'ToshiakiのMagic Trackpad' },
+      { mac: '00:11:22:33:44:02', name: 'pipi' },
+      { mac: '00:11:22:33:44:01', name: 'TestPods' },
     ])
   })
 
   it('parses device info', () => {
     expect(parseBluetoothInfo(BLUETOOTHCTL_INFO)).toEqual({
-      mac: '34:0E:22:0C:56:27',
-      name: 'xavaPods',
+      mac: '00:11:22:33:44:01',
+      name: 'TestPods',
       connected: true,
       paired: true,
       trusted: true,
@@ -261,12 +261,12 @@ describe('bluetoothctl', () => {
   })
 
   it('validates MACs before building commands', () => {
-    expect(isValidMac('34:0E:22:0C:56:27')).toBe(true)
+    expect(isValidMac('00:11:22:33:44:01')).toBe(true)
     expect(isValidMac('34:0E:22:0C:56')).toBe(false)
     expect(isValidMac('--help')).toBe(false)
-    expect(bluetoothctl('connect', '34:0E:22:0C:56:27')).toEqual({
+    expect(bluetoothctl('connect', '00:11:22:33:44:01')).toEqual({
       cmd: 'bluetoothctl',
-      args: ['connect', '34:0E:22:0C:56:27'],
+      args: ['connect', '00:11:22:33:44:01'],
     })
     expect(() => bluetoothctl('remove', 'bad')).toThrow()
     expect(bluetoothctl('power', 'off')).toEqual({ cmd: 'bluetoothctl', args: ['power', 'off'] })

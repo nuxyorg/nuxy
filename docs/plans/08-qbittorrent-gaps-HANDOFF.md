@@ -1,7 +1,7 @@
 # Handoff: qBittorrent gap closure
 
 **For:** Claude Code (or any coding agent)  
-**Repo:** `/home/xava/Documents/nuxy`  
+**Repo:** `~/Documents/nuxy`  
 **Full plan:** [`08-qbittorrent-gaps.md`](./08-qbittorrent-gaps.md)
 
 ---

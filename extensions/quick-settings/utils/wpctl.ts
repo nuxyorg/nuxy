@@ -4,7 +4,7 @@ import type { Command } from './command.ts'
 /** wpctl accepts up to 150% (with its own limit); the UI never goes higher. */
 export const MAX_VOLUME_PERCENT = 150
 
-// "│  *   79. xavaPods      [vol: 0.42]" / "…  [vol: 0.00 MUTED]"
+// "│  *   79. TestPods      [vol: 0.42]" / "…  [vol: 0.00 MUTED]"
 const DEVICE_RE = /^[\s│├└─]*(\*)?\s*(\d+)\.\s+(.*?)\s*(?:\[vol:\s*([\d.]+)(\s+MUTED)?\])?\s*$/
 const SUBSECTION_RE = /^[\s│├└─]+([A-Za-z ]+):\s*$/
 
