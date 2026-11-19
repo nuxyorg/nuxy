@@ -99,10 +99,26 @@ const app = await _electron.launch({
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 let saved = 0
 
+// Report renderer errors from the first moment, so a broken uikit bundle shows up.
+const reported = new Set()
+const report = (kind, text) => {
+  const line = `${kind}: ${String(text).slice(0, 300)}`
+  if (!reported.has(line)) console.error(line)
+  reported.add(line)
+}
+const watch = (w) => {
+  w.on('pageerror', (e) => report('page error', e.message))
+  w.on('console', (m) => m.type() === 'error' && report('console error', m.text()))
+}
+app.windows().forEach(watch)
+app.on('window', watch)
+app.process().stderr?.on('data', (d) => {
+  for (const line of String(d).split('\n')) if (/error/i.test(line)) report('main', line.trim())
+})
+
 try {
   await pause(3000)
   const page = app.windows().find((w) => w.url().startsWith(opts.url)) ?? (await app.firstWindow())
-  page.on('pageerror', (e) => console.error('page error:', e.message))
 
   await page.waitForFunction(
     async (id) => {
