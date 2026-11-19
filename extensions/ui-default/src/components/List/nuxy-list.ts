@@ -14,6 +14,13 @@ export class NuxyListElement extends LitElement {
   declare maxHeight: string
   @property({ type: Number, attribute: 'active-index' })
   declare activeIndex: number
+  /**
+   * The row the user is "inside" while focus is in another panel (e.g. Settings'
+   * section while its rows are focused). With `active-index < 0`, every other row
+   * dims and this one stays full; ignored while the list itself is active.
+   */
+  @property({ type: Number, attribute: 'current-index' })
+  declare currentIndex: number
   @property({ type: Number, attribute: 'scroll-lookahead' })
   declare scrollLookahead: number
   @property({ type: Number, attribute: 'scroll-speed' })
@@ -55,6 +62,7 @@ export class NuxyListElement extends LitElement {
     this._visibilityObserver.observe(this)
 
     this._childObserver = new MutationObserver(() => {
+      this._syncCurrent()
       if (this.activeIndex >= 0) {
         requestAnimationFrame(() => this._updateIndicator())
       }
@@ -88,6 +96,14 @@ export class NuxyListElement extends LitElement {
       overflow: hidden;
     }
 
+    ::slotted(nuxy-list-item) {
+      transition: opacity 120ms;
+    }
+
+    :host([dimmed]) ::slotted(nuxy-list-item:not([current])) {
+      opacity: 0.45;
+    }
+
     .indicator {
       position: absolute;
       left: var(--space-2);
@@ -112,6 +128,9 @@ export class NuxyListElement extends LitElement {
   `
 
   updated(changedProperties: Map<string, unknown>): void {
+    if (changedProperties.has('activeIndex') || changedProperties.has('currentIndex')) {
+      this._syncCurrent()
+    }
     if (changedProperties.has('activeIndex')) {
       const previousActiveIndex = changedProperties.get('activeIndex') as number
       const scrollLookaheadPadding = Number.isFinite(this.scrollLookahead)
@@ -126,6 +145,19 @@ export class NuxyListElement extends LitElement {
         instant: previousActiveIndex === undefined,
       })
       requestAnimationFrame(() => this._updateIndicator())
+    }
+  }
+
+  /** `dimmed` on the host + `current` on the row named by `current-index`. */
+  private _syncCurrent(): void {
+    const current =
+      !(this.activeIndex >= 0) && Number.isInteger(this.currentIndex) && this.currentIndex >= 0
+        ? resolveActiveItem(this, this.currentIndex, 'nuxy-list-item')
+        : null
+    this.toggleAttribute('dimmed', current !== null)
+    // eslint-disable-next-line no-restricted-syntax
+    for (const item of this.querySelectorAll('nuxy-list-item')) {
+      item.toggleAttribute('current', item === current)
     }
   }
 

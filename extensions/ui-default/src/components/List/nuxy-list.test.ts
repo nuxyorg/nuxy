@@ -117,3 +117,54 @@ describe('nuxy-list indicator', () => {
     expect(list.hasAttribute('uniform-items')).toBe(true)
   })
 })
+
+describe('nuxy-list current-index', () => {
+  const setup = async (activeIndex: number, currentIndex?: number) => {
+    const list = document.createElement('nuxy-list') as NuxyListElement
+    list.activeIndex = activeIndex
+    if (currentIndex !== undefined) list.currentIndex = currentIndex
+    const items = ['One', 'Two', 'Three'].map((label) => {
+      const item = document.createElement('nuxy-list-item')
+      item.textContent = label
+      list.appendChild(item)
+      return item
+    })
+    document.body.appendChild(list)
+    await list.updateComplete
+    return { list, items }
+  }
+
+  it('dims the list and marks the current row while focus is elsewhere', async () => {
+    const { list, items } = await setup(-1, 1)
+    expect(list.hasAttribute('dimmed')).toBe(true)
+    expect(items.map((i) => i.hasAttribute('current'))).toEqual([false, true, false])
+  })
+
+  it('does not dim without a current-index (deselect, e.g. back to the search box)', async () => {
+    const { list, items } = await setup(-1)
+    expect(list.hasAttribute('dimmed')).toBe(false)
+    expect(items.some((i) => i.hasAttribute('current'))).toBe(false)
+  })
+
+  it('stops dimming once the list is active again', async () => {
+    const { list, items } = await setup(-1, 2)
+    list.activeIndex = 2
+    await list.updateComplete
+    expect(list.hasAttribute('dimmed')).toBe(false)
+    expect(items.some((i) => i.hasAttribute('current'))).toBe(false)
+  })
+
+  it('moves the current mark when current-index changes or rows are re-rendered', async () => {
+    const { list, items } = await setup(-1, 0)
+    list.currentIndex = 2
+    await list.updateComplete
+    expect(items.map((i) => i.hasAttribute('current'))).toEqual([false, false, true])
+
+    const fresh = document.createElement('nuxy-list-item')
+    list.replaceChildren(fresh, document.createElement('nuxy-list-item'))
+    await new Promise((r) => setTimeout(r, 0))
+    list.currentIndex = 0
+    await list.updateComplete
+    expect(fresh.hasAttribute('current')).toBe(true)
+  })
+})

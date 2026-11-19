@@ -407,8 +407,10 @@ export function scrollListActiveItem(
   const resolveTarget = options.resolveTarget ?? ((item) => item)
 
   // Focus left the list at the top (e.g. ArrowUp off the first item, back to the
-  // search box) — settle the scroll container flush at the very top.
-  if (activeIndex < 0 && scrollBias === 'up') {
+  // search box) — settle the scroll container flush at the very top. Only from the
+  // first row: deactivating from further down (focus moved to another panel, e.g.
+  // Settings' ArrowRight) must leave the list where it is.
+  if (activeIndex < 0 && previousActiveIndex === 0) {
     requestAnimationFrame(() => {
       const parent = getScrollParent(containerEl)
       if (parent && parent.scrollTop > 0) {

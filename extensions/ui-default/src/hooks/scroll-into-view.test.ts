@@ -351,6 +351,22 @@ describe('scroll-into-view', () => {
     expect(container.scrollTop).toBe(0)
   })
 
+  it('keeps the scroll when the list is deactivated from a row below the top (focus moved to another panel)', () => {
+    const container = document.createElement('div')
+    container.style.overflowY = 'auto'
+    Object.defineProperty(container, 'scrollHeight', { configurable: true, value: 200 })
+    Object.defineProperty(container, 'clientHeight', { configurable: true, value: 100 })
+
+    const list = document.createElement('div')
+    container.appendChild(list)
+    document.body.appendChild(container)
+    container.scrollTop = 50
+
+    // Settings: ArrowRight from the 12th section moves focus to the right panel.
+    scrollListActiveItem(list, -1, 12)
+    expect(container.scrollTop).toBe(50)
+  })
+
   it('instant: lands on the active item in the first frame (no smooth scroll on first render)', () => {
     // Frames run one at a time, so a smooth scroll would still be at 0 after one frame.
     let queue: FrameRequestCallback[] = []
