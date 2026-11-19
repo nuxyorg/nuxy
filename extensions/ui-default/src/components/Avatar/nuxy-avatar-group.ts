@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-avatar>, <nuxy-avatar-group> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, nothing, customElement, property, state } from '@nuxyorg/core'
 
 const OVERFLOW_SIZES: Record<string, { width: number; height: number; fontSize: number }> = {

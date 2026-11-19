@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-pin-input> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement, ref, type TemplateResult } from '@nuxyorg/core'
 
 @customElement('nuxy-pin-input')

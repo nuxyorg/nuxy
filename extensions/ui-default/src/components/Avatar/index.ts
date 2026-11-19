@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-avatar>, <nuxy-avatar-group> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 export type AvatarStatus = 'online' | 'busy' | 'away' | 'offline'
 export interface AvatarProps {

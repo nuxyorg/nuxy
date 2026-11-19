@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-number-input> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, nothing, customElement, property, state } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import { parseNum } from '../../utils/parse.ts'

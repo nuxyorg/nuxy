@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-tabs>, <nuxy-pagination>, <nuxy-stepper> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, nothing, customElement, property } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 

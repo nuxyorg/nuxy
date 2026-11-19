@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-button> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 // @vitest-environment happy-dom
 
 import { describe, it, expect, afterEach } from 'vitest'

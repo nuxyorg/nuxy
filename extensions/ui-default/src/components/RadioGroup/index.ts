@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-radio-group> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 export interface RadioOption {
   value: string
   label: string

@@ -1,3 +1,4 @@
+// PARTLY DEPRECATED: <nuxy-banner>, <nuxy-error-state> scheduled for removal (see extensions/ui-default/src/deprecated.ts); <nuxy-circular-progress> is still in use.
 export interface CircularProgressProps {
   value?: number
   size?: number

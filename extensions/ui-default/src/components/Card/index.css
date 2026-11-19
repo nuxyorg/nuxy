@@ -1,3 +1,4 @@
+/* PARTLY DEPRECATED: <nuxy-card>, <nuxy-card-header>, <nuxy-card-footer> scheduled for removal (see extensions/ui-default/src/deprecated.ts); <nuxy-card-body> is still in use. */
 .nuxy-card {
   background-color: var(--bg-base);
   border: 1px solid var(--syntax-comment);

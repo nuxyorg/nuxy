@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-code> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement } from '@nuxyorg/core'
 
 @customElement('nuxy-code')

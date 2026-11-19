@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-search-input> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement, property, state, ref } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 

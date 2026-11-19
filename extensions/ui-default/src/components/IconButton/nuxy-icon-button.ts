@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-icon-button> is unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement, property, nothing } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import { mirrorAttrs } from '../../utils/mirror-attrs.ts'

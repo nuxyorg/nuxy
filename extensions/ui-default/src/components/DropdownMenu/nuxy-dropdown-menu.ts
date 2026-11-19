@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-dropdown-menu>, <nuxy-dropdown-item>, <nuxy-dropdown-header>, <nuxy-dropdown-divider> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement, property, state } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 

@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-collapsible>, <nuxy-accordion> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import { LitElement, html, css, customElement } from '@nuxyorg/core'
 
 // NOTE: nuxy-collapsible needs `:host([data-sep]) { border-top: 1px solid rgba(255,255,255,0.06); }`

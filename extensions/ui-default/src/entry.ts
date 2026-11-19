@@ -8,6 +8,7 @@
  */
 import './styles/base.css'
 import './components/ToolHost/index.css'
+import './install-deprecations.ts'
 import './register-components.ts'
 import * as UI from './index.ts'
 

@@ -1,3 +1,4 @@
+// DEPRECATED: <nuxy-modal>, <nuxy-alert-dialog> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
 import '../Modal/index.css'
 import './nuxy-modal.ts'
 import { LitElement, html, customElement, property } from '@nuxyorg/core'
