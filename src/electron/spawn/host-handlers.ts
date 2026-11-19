@@ -5,6 +5,7 @@ import { HostChannel, kernelLogger } from '@nuxyorg/core'
 import type { ThemeDefinition, IconPackDefinition } from '@nuxyorg/core'
 import { assertHostPermission } from '../config/permissions.js'
 import { resolveStoragePath } from '../config/storage-path.js'
+import { writeFileAtomic } from '../config/atomic-write.js'
 import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
 import { getNowPlaying } from '../media/index.js'
@@ -158,10 +159,8 @@ export async function handleHostCall(
         await fsPromises.mkdir(dataDir, { recursive: true, mode: STORAGE_DIR_MODE })
         await fsPromises.chmod(dataDir, STORAGE_DIR_MODE).catch(() => {})
         const filePath = resolveStoragePath(dataDir, file)
-        await fsPromises.writeFile(filePath, JSON.stringify(data, null, 2), {
-          encoding: 'utf8',
-          mode: STORAGE_FILE_MODE,
-        })
+        // Atomic: a crash or power loss mid-write never leaves a truncated file.
+        await writeFileAtomic(filePath, JSON.stringify(data, null, 2), STORAGE_FILE_MODE)
         await fsPromises.chmod(filePath, STORAGE_FILE_MODE).catch(() => {})
         return { result: true }
       }

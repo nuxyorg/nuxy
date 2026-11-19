@@ -104,6 +104,10 @@ vi.mock('../island/service.js', () => ({
   setIslandStatus: vi.fn(),
 }))
 
+vi.mock('../config/atomic-write.js', () => ({
+  writeFileAtomic: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock('../protocol/extension-cache.js', () => ({
   extensionCacheDir: vi.fn((id: string) => `/cache/nuxy/ext/${id}`),
 }))
@@ -119,6 +123,7 @@ import { showNotification, closeNotification } from '../notifications/notifier.j
 import { clipboard, nativeImage } from 'electron'
 import fs from 'fs'
 import fsPromises from 'fs/promises'
+import { writeFileAtomic } from '../config/atomic-write.js'
 
 function makeExt(type = 'tool', permissions = ['clipboard', 'storage', 'media', 'fs']) {
   return {
@@ -398,11 +403,13 @@ describe('handleHostCall', () => {
       recursive: true,
       mode: 0o700,
     })
-    expect(fsPromises.writeFile).toHaveBeenCalledWith(
+    // Atomic: a crash mid-write never leaves a truncated file.
+    expect(writeFileAtomic).toHaveBeenCalledWith(
       '/fake/data/data.json',
       JSON.stringify({ foo: 'bar' }, null, 2),
-      { encoding: 'utf8', mode: 0o600 }
+      0o600
     )
+    expect(fsPromises.writeFile).not.toHaveBeenCalled()
     // Existing (older) dirs/files are tightened too: mode only applies on create.
     expect(fsPromises.chmod).toHaveBeenCalledWith('/fake/data/com.nuxy.test', 0o700)
     expect(fsPromises.chmod).toHaveBeenCalledWith('/fake/data/data.json', 0o600)
