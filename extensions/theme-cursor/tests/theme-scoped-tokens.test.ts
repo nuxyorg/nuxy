@@ -28,8 +28,8 @@ const EXPECTED: Record<string, string[]> = {
   ],
   'shell/nuxy-shell-omni-bar.ts': [
     'color: var(--omnibar-icon, var(--syntax-comment))',
-    'color: var(--omnibar-accent, var(--syntax-operator))',
-    'caret-color: var(--omnibar-accent, var(--syntax-operator))',
+    'color: var(--omnibar-accent, var(--control-accent))',
+    'caret-color: var(--omnibar-accent, var(--control-accent))',
     'background: var(--omnibar-selection, Highlight)',
     'color: var(--omnibar-selection-text, HighlightText)',
   ],

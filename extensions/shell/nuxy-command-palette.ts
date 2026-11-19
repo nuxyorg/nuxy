@@ -188,7 +188,7 @@ export class NuxyCommandPaletteElement extends LitElement {
     }
 
     .nuxy-command-palette__check {
-      color: var(--control-accent, var(--syntax-function));
+      color: var(--control-accent);
     }
 
     .nuxy-command-palette__breadcrumb-path {
@@ -202,7 +202,7 @@ export class NuxyCommandPaletteElement extends LitElement {
     }
 
     nuxy-list-item[active] .nuxy-command-palette__submenu-arrow {
-      color: var(--control-accent, var(--syntax-function));
+      color: var(--control-accent);
     }
 
     .nuxy-command-palette__breadcrumb {
@@ -258,6 +258,7 @@ export class NuxyCommandPaletteElement extends LitElement {
 
   private _actions: ShellAction[] = []
   private _container: HTMLElement | null = null
+  private _footer: HTMLElement | null = null
   private _position: Position = { x: 0, y: 0 }
   private _translate: (key: string) => string = (k) => k
   private _onClose: (() => void) | null = null
@@ -325,6 +326,12 @@ export class NuxyCommandPaletteElement extends LitElement {
 
   set containerEl(el: HTMLElement | null) {
     this._container = el
+    if (this.isConnected) this._updatePosition()
+  }
+
+  /** The shell status bar; the palette is placed above it. */
+  set footerEl(el: HTMLElement | null) {
+    this._footer = el
     if (this.isConnected) this._updatePosition()
   }
 
@@ -413,8 +420,7 @@ export class NuxyCommandPaletteElement extends LitElement {
       winWidth: this._container.offsetWidth,
       winHeight: this._container.offsetHeight,
       viewportHeight: cssWindowHeight,
-      footerHeight:
-        this._container.querySelector<HTMLElement>('.nuxy-shell-footer')?.offsetHeight ?? 0,
+      footerHeight: this._footer?.offsetHeight ?? 0,
     })
 
     this._panelEl.style.position = 'absolute'

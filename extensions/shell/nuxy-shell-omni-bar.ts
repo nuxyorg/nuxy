@@ -50,7 +50,7 @@ export class NuxyShellOmniBarElement extends LitElement {
 
     .nuxy-shell-omni-bar__tool-name {
       font-size: var(--font-body);
-      color: var(--omnibar-accent, var(--syntax-operator));
+      color: var(--omnibar-accent, var(--control-accent));
       font-weight: 500;
       letter-spacing: 0.01em;
       flex-shrink: 0;
@@ -70,7 +70,7 @@ export class NuxyShellOmniBarElement extends LitElement {
       color: var(--syntax-variable);
       font-size: var(--font-body);
       font-family: inherit;
-      caret-color: var(--omnibar-accent, var(--syntax-operator));
+      caret-color: var(--omnibar-accent, var(--control-accent));
       z-index: var(--z-1);
     }
 
@@ -107,7 +107,7 @@ export class NuxyShellOmniBarElement extends LitElement {
     }
 
     .nuxy-shell-omni-bar__chip[data-selected='true'] {
-      border-color: var(--omnibar-accent, var(--syntax-operator));
+      border-color: var(--omnibar-accent, var(--control-accent));
       background: var(--highlight-bg, var(--syntax-comment));
     }
 

@@ -344,6 +344,7 @@ export class NuxyShellViewElement extends LitElement {
   private _didInitialPosition = false
   private readonly _shellRef = createRef<HTMLElement>()
   private readonly _resultsPanelRef = createRef<HTMLElement>()
+  private readonly _footerRef = createRef<HTMLElement>()
   /** Left status-bar group; its chips are measured to move overflow into Ctrl+K. */
   private readonly _footerHintsRef = createRef<HTMLElement>()
   private _footerResizeObserver: ResizeObserver | null = null
@@ -1061,7 +1062,7 @@ export class NuxyShellViewElement extends LitElement {
               ${toolHostEl ? html`<div class=${toolWrapperClass}>${toolHostEl}</div>` : nothing}
               ${omniBarAtBottom ? this.renderOmniBar(true) : nothing}
             </div>
-            <div class="nuxy-shell-footer">
+            <div class="nuxy-shell-footer" ${ref(this._footerRef)}>
               ${this.renderShortcutBar(
                 ctrl.commandPaletteActions() as never[],
                 s.bridge.keyActionHints as never[],
@@ -1076,6 +1077,7 @@ export class NuxyShellViewElement extends LitElement {
               <nuxy-command-palette
                 .actions=${ctrl.commandPaletteActions()}
                 .containerEl=${ctrl.refs.container}
+                .footerEl=${this._footerRef.value ?? null}
                 .position=${s.position}
                 .translateFn=${ctrl.t.t}
                 .onClose=${() => ctrl.closeCommandPalette()}
