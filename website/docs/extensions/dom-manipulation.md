@@ -37,14 +37,14 @@ These are **not allowed** in extension component source (`nuxy-tool-*.ts`, `nuxy
 // ❌ Imperative
 connectedCallback() {
   super.connectedCallback()
-  const btn = document.createElement('button')
-  btn.textContent = 'Save'
-  this.appendChild(btn)
+  const tag = document.createElement('span')
+  tag.textContent = 'Saved'
+  this.appendChild(tag)
 }
 
 // ✅ Declarative
 render() {
-  return html`<nuxy-button>Save</nuxy-button>`
+  return html`<nuxy-tag>Saved</nuxy-tag>`
 }
 ```
 
@@ -57,10 +57,10 @@ Project icons, labels, and child content through Lit — not string HTML:
 ```typescript
 render() {
   return html`
-    <nuxy-button>
-      <nuxy-icon slot="icon" name="search"></nuxy-icon>
-      <slot></slot>
-    </nuxy-button>
+    <nuxy-list-item>
+      <nuxy-item-leading><nuxy-icon name="search"></nuxy-icon></nuxy-item-leading>
+      <nuxy-list-item-body><slot></slot></nuxy-list-item-body>
+    </nuxy-list-item>
   `
 }
 ```

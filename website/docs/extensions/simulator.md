@@ -68,7 +68,7 @@ The simulator injects a full `window.core` object before your frontend code runs
 
 ### `window.UI`
 
-The UI kit (`extensions/ui-default`) is loaded directly — you get real `nuxy-button`, `nuxy-card`, and all other components rendered as they appear in the real launcher.
+The UI kit (`extensions/ui-default`) is loaded directly — you get real `nuxy-list`, `nuxy-properties-panel`, and all other components rendered as they appear in the real launcher.
 
 ### Kernel IPC channels
 

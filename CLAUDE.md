@@ -122,7 +122,7 @@ Vanilla Web Components bootstrap — no React. `main.ts` sets `window.UI = {}` a
 
   This layer provides TypeScript types and import aliases (`@nuxyorg/ui`) without shipping CSS or real DOM. The stubs are framework-agnostic — callers are vanilla JS / LitElement.
 
-- **`extensions/ui-default/src/components/`** — real custom element implementations (`nuxy-button`, `nuxy-card`, etc.). Built into `extensions/ui-default/frontend.js`, which registers custom elements and sets `window.UI = { Button, Card, … }` factory functions at runtime. This layer owns the visual design; swapping it changes the entire UI without touching any consumer code.
+- **`extensions/ui-default/src/components/`** — real custom element implementations (`nuxy-list`, `nuxy-alert`, etc.). Built into `extensions/ui-default/frontend.js`, which registers custom elements and sets `window.UI = { Button, Card, … }` factory functions at runtime. This layer owns the visual design; swapping it changes the entire UI without touching any consumer code.
 
 **Critical rule**: never add actual rendering logic or CSS to `packages/ui/src/`. It must stay as thin stubs. All styling belongs in `extensions/ui-default/src/` (or a replacement uikit extension).
 

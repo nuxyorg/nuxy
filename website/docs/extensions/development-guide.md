@@ -161,8 +161,8 @@ A `uikit` extension ships a `frontend.js` that is loaded **before the shell boot
 // my-uikit/frontend.js
 
 // Override an existing component — return an HTMLElement factory
-function BetterButton({ children, ...props }) {
-  const el = document.createElement('nuxy-button')
+function BetterTag({ children, ...props }) {
+  const el = document.createElement('nuxy-tag')
   Object.assign(el, props)
   if (children) el.append(...[].concat(children))
   return el
@@ -176,7 +176,7 @@ function DataTable({ columns, rows }) {
 // Merge into window.UI — preserves everything not overridden
 window.UI = {
   ...window.UI,
-  Button: BetterButton,
+  Tag: BetterTag,
   DataTable,
 }
 ```
@@ -641,9 +641,11 @@ function renderMyButton(children: string) {
 }
 
 // CORRECT — use UI kit
-const { Button } = (window as any).UI || {}
-Button?.({ children: 'Click me' })
+const { Tag } = (window as any).UI || {}
+Tag?.({ children: 'New' })
 ```
+
+**Deprecated components.** Some ui-default elements are deprecated and scheduled for removal: overlays (`nuxy-modal`, `nuxy-alert-dialog`, `nuxy-dropdown-menu`), hover- or mouse-only controls (`nuxy-tooltip`, `nuxy-button`, `nuxy-icon-button`, `nuxy-file-input`) and unused ones (`nuxy-tabs`, `nuxy-table-*`, `nuxy-card` and others). The full list, each with its replacement, is in `extensions/ui-default/src/deprecated.ts`. Using one logs a console warning, and `pnpm doctor` (and the pre-commit hook) rejects it.
 
 Destructure all components at the top of the render method or at the module level:
 
@@ -1648,7 +1650,7 @@ const row = this.querySelector('[data-row]')
 // CORRECT — declarative Lit templates + refs
 render() {
   return html`
-    <nuxy-button>${label}</nuxy-button>
+    <nuxy-text>${label}</nuxy-text>
     <nuxy-portal .open=${this.open}>${this.renderMenu()}</nuxy-portal>
   `
 }
