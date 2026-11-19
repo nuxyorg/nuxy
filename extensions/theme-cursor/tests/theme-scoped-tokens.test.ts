@@ -38,6 +38,7 @@ const EXPECTED: Record<string, string[]> = {
       'Grid/nuxy-grid.ts',
       'ListItem/nuxy-list-item.ts',
       'ListItem/index.css',
+      'PriorityList/nuxy-priority-list.ts',
     ].map((f) => [
       UI + f,
       [

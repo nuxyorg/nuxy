@@ -62,7 +62,9 @@ export class NuxyPriorityListElement extends LitElement {
       left: 0;
       right: 0;
       top: 0;
-      background-color: var(--syntax-comment);
+      box-sizing: border-box;
+      background-color: var(--highlight-bg, var(--syntax-comment));
+      border: 1px solid var(--highlight-border, transparent);
       border-radius: var(--radius-sm);
       pointer-events: none;
       opacity: 0;
