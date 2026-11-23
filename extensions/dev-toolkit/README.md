@@ -1,13 +1,13 @@
-<!-- cspell:words colour colouring FIPS keypresses localised recognises rwxr -->
+<!-- cspell:words colour colouring FIPS keypresses localised recognises rwxr Vixie -->
 
 # Dev Toolkit
 
 > Paste anything — JSON, a JWT, Base64, a timestamp, a URL, a cron line, a CIDR block — and it is recognised, decoded, formatted or converted at once. Locally: nothing you paste ever leaves the machine.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: phases 1–3 done (0.1.0).** QR codes and diff are out of scope for this version (see [Decisions](#decisions-010)). See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
 
 **Type:** `tool` (+ `provider`)
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.dev-toolkit`
 **Permissions:** None
 
@@ -87,7 +87,7 @@ A kind scoring under 0.8 never appears inline in the omnibar. Ambiguous input sh
 
 ### Chaining
 
-`⇧ Enter` puts the selected result back into the omnibar as the new input, and a breadcrumb records the steps (`Base64 → JSON → .data.user`). `Backspace` on an empty selection goes back one step. This turns "decode, then format, then extract" into three keypresses.
+`⇧ Enter` puts the selected result back into the omnibar as the new input, and a breadcrumb records the steps (`Base64 → JSON → .data.user`). `Backspace` on the empty omnibar goes back one step. This turns "decode, then format, then extract" into three keypresses.
 
 ### JSON path query
 
@@ -95,14 +95,14 @@ When the input is JSON, typing `|` after it filters it with a small, safe subset
 
 ### Keyboard Shortcuts
 
-| Key                                           | Action                                                      |
-| --------------------------------------------- | ----------------------------------------------------------- |
-| `↑` `↓`                                       | Move through conversions (hold to repeat)                   |
-| `Enter`                                       | Copy the selected result                                    |
-| `⇧` `Enter`                                   | Use the result as the next input (chain)                    |
-| `Backspace` (no text selected in the omnibar) | Back one chain step                                         |
-| `Ctrl` `G`                                    | Generate again (UUIDs, tokens, passwords)                   |
-| `Ctrl` `S`                                    | Swap direction (encode ↔ decode) for reversible conversions |
+| Key                                | Action                                                      |
+| ---------------------------------- | ----------------------------------------------------------- |
+| `↑` `↓`                            | Move through conversions (hold to repeat)                   |
+| `Enter`                            | Copy the selected result                                    |
+| `⇧` `Enter`                        | Use the result as the next input (chain)                    |
+| `Backspace` (on the empty omnibar) | Back one chain step                                         |
+| `Ctrl` `G`                         | Generate again (UUIDs, tokens, passwords)                   |
+| `Ctrl` `S`                         | Swap direction (encode ↔ decode) for reversible conversions |
 
 ### Examples
 
@@ -229,14 +229,55 @@ dev-toolkit/
 
 ---
 
-## Open Questions
+## Decisions (0.1.0)
 
-- **QR codes:** generate one from text, and decode one from an image pasted as an attachment (`providerAccepts: ["image"]`)? Useful, but it needs a QR encoder and decoder (≈ 30 kB). Phase 3 candidate.
-- **Diff:** a two-input diff needs a second input field, which the single omnibar does not offer. Skip unless the omnibar gets a multi-input mode.
+The open questions and the points the spec left open were settled as follows.
+
+**Scope**
+
+- **QR codes: out of scope for this version.** Generating and decoding needs a QR encoder and decoder (≈ 30 kB) and an image attachment path (`providerAccepts: ["image"]`). Revisit later.
+- **Diff: skipped.** A two-input diff needs a second input field, and the omnibar is single-input. Revisit only if the omnibar gets a multi-input mode.
+- **No permissions at all.** No `network`, no `storage`, no `clipboard` (copying uses `navigator.clipboard` in the frontend, like the sibling tools). Inputs are never stored; only settings persist. A backend test spies on `core.storage.write` and `core.settings.write`.
+
+**Provider (omnibar)**
+
+- One row at most: the best kind scoring ≥ 0.8 that has an inline conversion. Inline kinds: Unix time, date, JWT, UUID / ULID, cron, CIDR block, symbolic chmod (`rwxr-xr-x` → `755`), `HTTP nnn` and prefixed numbers (`0x…`, `0b…`, `0o…`). JSON and URLs score high but have no one-line answer, so they never show inline.
+- Enter copies the shown answer (`value`). ⇧Enter opens the tool with the pasted text (`toolQuery`). No `open` channel is needed, so `eval` is the only public channel.
+- Pastes over 1 MB are never answered inline (the tool still converts them). The `inlineAnswers` setting is read only when there is an answer to show, so ordinary typing costs no host call.
+- Plain decimals (`42`, `1048576`) score 0.5 and never answer inline: Calculator owns arithmetic and plain numbers.
+
+**Detection**
+
+- Ties are broken by a fixed kind order (JSON, JWT, UUID, CIDR, cron, URL, Unix time, date, duration, colour, chmod, HTTP, number, Base64, text).
+- `400` and `500` rank as HTTP statuses, not chmod modes. Other common modes (`644`, `755`, `600`, …) rank as chmod. Both stay one keypress away.
+- Base64 needs a strict decode: valid alphabet and padding, then strict UTF-8 with no control characters, or a known file signature. Short strings (< 8 characters), plain words and hex strings score 0.3. All-digit strings never count as Base64.
+- `1:30` is read as m:ss (0.5); `1:30:00` is h:mm:ss (0.7).
+- A 6-field cron line has seconds first (Quartz / Spring style).
+
+**Tool**
+
+- **Chaining** keeps the full multi-line result behind the one-line omnibar: the omnibar shows the value with line breaks folded into spaces, and the tool keeps converting the full value while the omnibar still shows it. Editing the text (for example adding `| .path`) switches to what was typed.
+- **Back** is `Backspace` on the **empty** omnibar (the shell only hands Backspace to a tool when the omnibar is empty). It restores the previous input. At most 20 steps are kept.
+- **Swap direction (Ctrl+S)** jumps to the conversion going the other way (Base64 decode ↔ Text → Base64, URL decode ↔ Text → URL-encode), instead of adding a separate mode.
+- **Generated values** are made once per view and kept until Ctrl+G, so Enter copies exactly what is shown.
+- **Expensive rows** (YAML, TypeScript, MD5 and SHA hashes) are computed only when selected, and show "Computing…" until done.
+- **Large input:** over 1 MB the list shows one "Convert" row; Enter converts. JSON over 5 MB offers only validate and minify. Binary Base64 shows at most 4096 bytes of hex.
+- **Settings** are read from the backend once when the tool opens; a change applies the next time it opens.
+- **Hex colour:** "Open in Color Tool" is always the first row and calls `openTool('com.nuxy.color-tool', '#ff8800')`. The shell ignores unknown tool ids, so the row does nothing until Color Tool is installed. RGB, HSL and the expanded form are shown too.
+
+**Conversions**
+
+- **JSON path:** jq semantics where they apply: a missing key or an out-of-range index gives `null`, `keys` is sorted, strings print raw (like `jq -r`) and other values as JSON. A quoted key containing `|` is not supported.
+- **JWT** relative times use one rounded unit ("expired 2 days ago"). `alg: none` adds an error row; the "signature not verified" warning row is always there.
+- **Cron next runs** are local times. A time skipped when clocks go forward is skipped; the repeated hour when clocks go back runs once. Searching stops after 8 years, so `0 0 31 2 *` shows "Never runs" and `0 0 29 2 *` still finds the next leap day. When both day fields are set, a run matches either (Vixie cron), with a warning row.
+- **CIDR:** IPv4 `/31` has 2 hosts and `/32` one (RFC 3021); other blocks exclude network and broadcast. IPv6 counts every address and writes huge counts as `2^n` in the one-line answer. `10.20.0.0/22 10.20.3.7` adds a "Contains" row.
+- **chmod changes** (`u+x`) are applied to 644 and 755 without a umask: a missing "who" means everyone.
+- **HTTP status** names are the standard (English) reason phrases; meaning and typical cause are translated. The table holds 31 common codes.
+- **Passwords** use letters and digits, plus `!#$%&*+-=?@^_~` when symbols are on, sampled without modulo bias from `crypto.getRandomValues`.
 
 ---
 
-## Manifest Reference (planned)
+## Manifest Reference
 
 ```json
 {
