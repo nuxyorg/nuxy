@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "name": "Speed Test"
+  },
+  "search": {
+    "placeholder": "Enter starts a speed test"
+  },
+  "loading": "Loading…",
+  "phase": {
+    "idle": "Ready",
+    "latency": "Measuring ping",
+    "download": "Download",
+    "upload": "Upload",
+    "done": "Done",
+    "cancelled": "Stopped",
+    "error": "Failed"
+  },
+  "unit": {
+    "mbps": "Mbps",
+    "ms": "{value} ms",
+    "mbpsValue": "{value} Mbps"
+  },
+  "result": {
+    "ping": "Ping",
+    "jitter": "Jitter",
+    "download": "Download",
+    "upload": "Upload",
+    "server": "Server",
+    "data": "Data used",
+    "dataValue": "{down} down · {up} up",
+    "pending": "—",
+    "whileDown": "While downloading",
+    "whileUp": "While uploading",
+    "isp": "Provider",
+    "ip": "IP address"
+  },
+  "history": {
+    "title": "Earlier tests",
+    "value": "↓ {down} · ↑ {up} · {ping} · score {score}"
+  },
+  "hint": "The test downloads and uploads data for about 15 seconds through Cloudflare's speed test servers (speed.cloudflare.com). On a fast connection that can be several hundred MB.",
+  "summary": "Download {down} · Upload {up} · Ping {ping} · Jitter {jitter} · Score {score}/100",
+  "error": "Speed test failed: {message}",
+  "actions": {
+    "start": "Start test",
+    "again": "Run again",
+    "stop": "Stop",
+    "copy": "Copy result",
+    "copied": "Result copied",
+    "clear": "Clear history"
+  },
+  "panel": {
+    "score": "Score",
+    "speed": "Speed",
+    "latency": "Latency",
+    "connection": "Connection"
+  },
+  "score": {
+    "overall": "Overall",
+    "overallValue": "{score} / 100 · {grade}",
+    "unit": "Score",
+    "useCase": {
+      "streaming": "Streaming",
+      "gaming": "Gaming",
+      "calls": "Video calls"
+    },
+    "grade": {
+      "great": "Great",
+      "good": "Good",
+      "average": "Average",
+      "poor": "Poor"
+    }
+  },
+  "speedValue": "{avg} · peak {peak}",
+  "pingValue": "{median} · {min}–{max}",
+  "loadedValue": "{median} · jitter {jitter}"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "com.nuxy.speed-test",
+  "name": "Speed Test",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "utilities",
+  "icon": "gauge",
+  "permissions": ["network", "storage"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-speed-test"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

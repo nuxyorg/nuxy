@@ -1,0 +1,77 @@
+{
+  "meta": {
+    "name": "Hız Testi"
+  },
+  "search": {
+    "placeholder": "Enter ile hız testini başlatın"
+  },
+  "loading": "Yükleniyor…",
+  "phase": {
+    "idle": "Hazır",
+    "latency": "Ping ölçülüyor",
+    "download": "İndirme",
+    "upload": "Yükleme",
+    "done": "Bitti",
+    "cancelled": "Durduruldu",
+    "error": "Başarısız"
+  },
+  "unit": {
+    "mbps": "Mbps",
+    "ms": "{value} ms",
+    "mbpsValue": "{value} Mbps"
+  },
+  "result": {
+    "ping": "Ping",
+    "jitter": "Jitter",
+    "download": "İndirme",
+    "upload": "Yükleme",
+    "server": "Sunucu",
+    "data": "Kullanılan veri",
+    "dataValue": "{down} indirme · {up} yükleme",
+    "pending": "—",
+    "whileDown": "İndirirken",
+    "whileUp": "Yüklerken",
+    "isp": "Sağlayıcı",
+    "ip": "IP adresi"
+  },
+  "history": {
+    "title": "Önceki testler",
+    "value": "↓ {down} · ↑ {up} · {ping} · puan {score}"
+  },
+  "hint": "Test, Cloudflare'in hız testi sunucuları (speed.cloudflare.com) üzerinden yaklaşık 15 saniye boyunca veri indirir ve yükler. Hızlı bir bağlantıda bu birkaç yüz MB edebilir.",
+  "summary": "İndirme {down} · Yükleme {up} · Ping {ping} · Jitter {jitter} · Puan {score}/100",
+  "error": "Hız testi başarısız: {message}",
+  "actions": {
+    "start": "Testi başlat",
+    "again": "Yeniden test et",
+    "stop": "Durdur",
+    "copy": "Sonucu kopyala",
+    "copied": "Sonuç kopyalandı",
+    "clear": "Geçmişi temizle"
+  },
+  "panel": {
+    "score": "Puan",
+    "speed": "Hız",
+    "latency": "Gecikme",
+    "connection": "Bağlantı"
+  },
+  "score": {
+    "overall": "Genel",
+    "overallValue": "{score} / 100 · {grade}",
+    "unit": "Puan",
+    "useCase": {
+      "streaming": "Yayın izleme",
+      "gaming": "Oyun",
+      "calls": "Görüntülü görüşme"
+    },
+    "grade": {
+      "great": "Mükemmel",
+      "good": "İyi",
+      "average": "Orta",
+      "poor": "Zayıf"
+    }
+  },
+  "speedValue": "{avg} · en yüksek {peak}",
+  "pingValue": "{median} · {min}–{max}",
+  "loadedValue": "{median} · jitter {jitter}"
+}

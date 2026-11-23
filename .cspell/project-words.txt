@@ -11,6 +11,7 @@ bluetoothctl
 bluez
 btih
 btmh
+bufferbloat
 cachy
 cachyos
 categorised
@@ -40,6 +41,7 @@ libva
 logi
 logind
 lzjb
+mbps
 metahub
 mgmt
 mimeapps

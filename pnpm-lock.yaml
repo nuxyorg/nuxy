@@ -428,6 +428,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ext-devserver
 
+  extensions/speed-test:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/stremio:
     devDependencies:
       '@nuxyorg/ext-devserver':
