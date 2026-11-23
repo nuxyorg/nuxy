@@ -1,3 +1,5 @@
+<!-- cspell:words dolar localised sterlin -->
+
 # Calculator
 
 > Evaluates arithmetic expressions inline as you type in the omnibar.
@@ -58,6 +60,62 @@ Full names and plurals also work (`miles per hour`, `square feet`, `fluid ounces
 
 **Example 3 — Used via AI Orchestrator:**
 Type `what is 2 to the power of 8` in natural language — the AI Orchestrator routes the math to the Calculator's `eval` channel and returns `= 256`.
+
+---
+
+## Planned: Currency Conversion
+
+> **Status: planned** (see [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md) §9). Nothing below is implemented yet.
+
+Currency conversion belongs here rather than in a separate extension. `100 usd to try` uses exactly the syntax of the existing unit conversion (`100 km to mi`, `units.ts`), and two providers answering the same query would compete in the results.
+
+### Queries
+
+| Query                                         | Result                                                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `100 usd to try`, `100 usd in tl`, `100$ → ₺` | `= 5 059,00 TRY` · subtitle `1 USD = 50.59 TRY · ECB, 23 Nov`                                                                       |
+| `50€ in dollars`, `50 eur usd`                | Symbols (`$ € £ ¥ ₺ ₽ ₹ ₩`), ISO codes, and localised names/aliases (`tl`, `lira`, `dolar`, `euro`, `sterlin`, `yen`, `円`, `ドル`) |
+| `1,5k usd to eur`                             | `k` / `m` suffixes; `,` / `.` decimals as the existing number parser                                                                |
+| `usd try`                                     | The rate alone, for one unit                                                                                                        |
+
+- **Ambiguous symbols** follow the user's locale, with the alternatives offered as extra rows: `$` means USD unless the locale suggests CAD, AUD and so on; `¥` is JPY in `ja` and otherwise asks.
+- **Arithmetic is not mixed** with currencies in phase 1 (`100 usd + 20 eur` stays unanswered).
+
+### Rates
+
+- **Sources, both keyless:**
+  - **Primary:** [Frankfurter](https://frankfurter.dev) (`https://api.frankfurter.dev/v1/latest?from=USD`). European Central Bank reference rates, about 30 major currencies (TRY included), published on ECB working days around 16:00 CET. Open source.
+  - **Fallback** for currencies the ECB does not publish: [ExchangeRate-API open access](https://www.exchangerate-api.com/docs/free) (`https://open.er-api.com/v6/latest/USD`, 160+ currencies, daily). Its terms require an attribution link, shown in the result subtitle when it supplied the rate.
+- **Cache:** rates are fetched **only when a currency query is typed** (never in the background) and cached in `storage` for 6 hours. The ECB publishes once a day, so more frequent fetching gains nothing.
+- **Offline:** the last cached rates are used, and the subtitle shows their date ("rates from 21 Nov, offline").
+- **Crypto** (`1 btc to usd`) is phase 2, via a keyless source (e.g. CoinGecko's public `simple/price`). Its prices move by the minute, so the cache lasts 5 minutes, and a crypto conversion is labelled as such.
+
+### Result
+
+- **Rows:**
+  - The converted amount, formatted with the user's locale and the target currency's minor units (JPY has 0 decimals, KWD has 3).
+  - A subtitle with the unit rate, the source and the date.
+  - Enter copies the number without grouping separators, so it can be pasted into a calculation.
+- **⇧Enter** shows the reverse conversion and the rate's 30-day range from Frankfurter's time series, when available.
+
+### Changes this needs
+
+| Area                | Change                                                                                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manifest            | `permissions`: `network` (fetch), `storage` (rate cache)                                                                                                                                      |
+| `currency.ts` (new) | Currency table (ISO 4217 code, symbols, minor units, aliases per language), query parser (shares the number and `to`/`in`/`→` grammar with `units.ts`), conversion through a USD or EUR pivot |
+| `rates.ts` (new)    | Fetch with a 3 s timeout, source fallback, 6 h cache, offline fallback                                                                                                                        |
+| `backend.ts`        | `eval` tries units first, then currency, then arithmetic; a currency query awaits rates (cached → instant)                                                                                    |
+| Locales             | Currency names and aliases in en / tr / ja                                                                                                                                                    |
+
+### Tests to write first
+
+- **Parser:** every alias and symbol, locale-dependent `$` and `¥`, `k` / `m` suffixes, both decimal styles. Unit queries (`100 km to mi`) must not be taken as currency.
+- **Conversion:** pivoting (TRY → JPY through EUR), minor units in formatting.
+- **`rates.ts`:**
+  - Primary success, primary down → fallback, both down → cache, no cache → a clear "rates unavailable" row.
+  - The cache expires after 6 h.
+  - No fetch for non-currency queries (spy on `fetch`).
 
 ---
 
