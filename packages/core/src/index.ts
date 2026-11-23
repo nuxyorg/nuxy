@@ -28,6 +28,17 @@ export interface DirEntry {
   isDir: boolean
 }
 
+/** One file of `core.fs.readMany`. */
+export interface ReadManyEntry {
+  path: string
+  /** The file's text, or null when it could not be read (see `error`). */
+  content: string | null
+  /** Node error code (`ENOENT`, `EACCES`, `EISDIR`, `EINVAL`, …) when `content` is null. */
+  error?: string
+  /** True when the file was longer than `maxBytes` and only its start was read. */
+  truncated?: boolean
+}
+
 export interface FileStat {
   isDir: boolean
   size: number
@@ -64,6 +75,12 @@ export interface CoreContext {
     readDir: (path: string) => Promise<DirEntry[]>
     readFile: (path: string, encoding?: 'utf8') => Promise<string>
     readFileBinary: (path: string) => Promise<Uint8Array>
+    /**
+     * Reads many small files (`/proc`, `/sys`) in one call, in order. A file that cannot be
+     * read gets an `error` instead of failing the call. At most 4096 paths; each file is cut
+     * at `maxBytes` (default 64 KiB, at most 1 MiB). Needs the `fs` permission.
+     */
+    readMany: (paths: string[], opts?: { maxBytes?: number }) => Promise<ReadManyEntry[]>
     /** `mode` (e.g. `0o600`) is applied to new and existing files. */
     writeFile: (path: string, data: string | Uint8Array, opts?: { mode?: number }) => Promise<void>
     mkdir: (path: string, opts?: { recursive?: boolean; mode?: number }) => Promise<void>

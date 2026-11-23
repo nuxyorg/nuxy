@@ -548,6 +548,11 @@ const entries = await core.fs.readDir('/some/dir')
 // Read a file as text
 const text = await core.fs.readFile('/some/path', 'utf8')
 
+// Read many small files (/proc, /sys) in one call: one entry per path, in order.
+// A file that cannot be read gets { content: null, error: 'ENOENT' } instead of failing the call.
+// At most 4096 paths; each file is cut at maxBytes (default 64 KiB, max 1 MiB, `truncated: true`).
+const entries = await core.fs.readMany(['/proc/loadavg', '/proc/meminfo'], { maxBytes: 16384 })
+
 // Write a file (optionally owner-only; mode also tightens an existing file)
 await core.fs.writeFile('/some/path', data)
 await core.fs.writeFile('/some/secret', data, { mode: 0o600 })

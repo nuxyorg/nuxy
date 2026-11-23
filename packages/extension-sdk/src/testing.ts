@@ -152,6 +152,7 @@ export function createMockCore(overrides?: any): {
       readDir: vi.fn(),
       readFile: vi.fn(),
       readFileBinary: vi.fn(),
+      readMany: vi.fn().mockResolvedValue([]),
       writeFile: vi.fn(),
       mkdir: vi.fn(),
       rename: vi.fn(),

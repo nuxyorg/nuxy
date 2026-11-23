@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fsPromises from 'fs/promises'
 import os from 'os'
-import { buildFsApi } from './proxy-fs.ts'
+import {
+  buildFsApi,
+  READ_MANY_DEFAULT_BYTES,
+  READ_MANY_MAX_BYTES,
+  READ_MANY_MAX_PATHS,
+} from './proxy-fs.ts'
 
 describe('buildFsApi', () => {
   let checkPermission: ReturnType<typeof vi.fn>
@@ -189,6 +194,87 @@ describe('buildFsApi', () => {
       await fsPromises.writeFile(`${dir}/full/f`, 'x')
       await expect(api.rmdir(`${dir}/full`)).rejects.toThrow()
       expect(checkPermission).toHaveBeenCalledWith('fs', 'core.fs.rmdir')
+    })
+  })
+
+  describe('readMany (real fs)', () => {
+    let dir: string
+
+    beforeEach(async () => {
+      dir = await fsPromises.mkdtemp(`${os.tmpdir()}/proxy-fs-many-`)
+    })
+
+    afterEach(async () => {
+      await fsPromises.rm(dir, { recursive: true, force: true })
+    })
+
+    it('checks the fs permission and reads every path in order, without a host call', async () => {
+      await fsPromises.writeFile(`${dir}/a`, 'alpha')
+      await fsPromises.writeFile(`${dir}/b`, 'beta')
+      const res = await api.readMany([`${dir}/b`, `${dir}/a`])
+      expect(checkPermission).toHaveBeenCalledWith('fs', 'core.fs.readMany')
+      expect(res).toEqual([
+        { path: `${dir}/b`, content: 'beta' },
+        { path: `${dir}/a`, content: 'alpha' },
+      ])
+      expect(callHost).not.toHaveBeenCalled()
+    })
+
+    it('reports an error per path instead of failing the whole call', async () => {
+      await fsPromises.writeFile(`${dir}/ok`, 'fine')
+      await fsPromises.mkdir(`${dir}/sub`)
+      const res = await api.readMany([`${dir}/missing`, `${dir}/ok`, `${dir}/sub`])
+      expect(res[0]).toEqual({ path: `${dir}/missing`, content: null, error: 'ENOENT' })
+      expect(res[1]).toEqual({ path: `${dir}/ok`, content: 'fine' })
+      expect(res[2]).toMatchObject({ path: `${dir}/sub`, content: null, error: 'EISDIR' })
+    })
+
+    it('rejects a non-string or empty path per entry', async () => {
+      const res = await api.readMany([42 as unknown as string, ''])
+      expect(res).toEqual([
+        { path: '42', content: null, error: 'EINVAL' },
+        { path: '', content: null, error: 'EINVAL' },
+      ])
+    })
+
+    it('cuts each file at maxBytes and marks it truncated', async () => {
+      await fsPromises.writeFile(`${dir}/big`, 'x'.repeat(100))
+      await fsPromises.writeFile(`${dir}/exact`, 'y'.repeat(10))
+      const res = await api.readMany([`${dir}/big`, `${dir}/exact`], { maxBytes: 10 })
+      expect(res[0]).toEqual({ path: `${dir}/big`, content: 'x'.repeat(10), truncated: true })
+      expect(res[1]).toEqual({ path: `${dir}/exact`, content: 'y'.repeat(10) })
+    })
+
+    it('reads up to the default size, and never more than the hard cap', async () => {
+      await fsPromises.writeFile(`${dir}/big`, 'z'.repeat(READ_MANY_DEFAULT_BYTES + 5))
+      const [a] = await api.readMany([`${dir}/big`])
+      expect(a.content).toHaveLength(READ_MANY_DEFAULT_BYTES)
+      expect(a.truncated).toBe(true)
+      await fsPromises.writeFile(`${dir}/huge`, 'z'.repeat(READ_MANY_MAX_BYTES + 5))
+      const [b] = await api.readMany([`${dir}/huge`], { maxBytes: READ_MANY_MAX_BYTES * 4 })
+      expect(b.content).toHaveLength(READ_MANY_MAX_BYTES)
+      expect(b.truncated).toBe(true)
+    })
+
+    it('throws when given too many paths or not an array', async () => {
+      const many = Array.from({ length: READ_MANY_MAX_PATHS + 1 }, (_, i) => `${dir}/${i}`)
+      await expect(api.readMany(many)).rejects.toThrow(/at most/)
+      await expect(api.readMany('nope' as unknown as string[])).rejects.toThrow(/array/)
+    })
+
+    it.runIf(process.platform === 'linux')(
+      'reads /proc pseudo-files, whose size is 0',
+      async () => {
+        const [stat] = await api.readMany(['/proc/self/stat'])
+        expect(stat.content).toMatch(new RegExp(`^${process.pid} \\(`))
+      }
+    )
+
+    it('throws and reads nothing when checkPermission rejects', async () => {
+      checkPermission.mockImplementation(() => {
+        throw new Error('Permission Denied')
+      })
+      expect(() => api.readMany([`${dir}/a`])).toThrow('Permission Denied')
     })
   })
 })

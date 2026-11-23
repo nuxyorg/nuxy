@@ -1,8 +1,72 @@
+import fs from 'fs'
 import fsPromises from 'fs/promises'
 import os from 'os'
 import path from 'path'
-import type { CoreContext } from '@nuxyorg/core'
+import type { CoreContext, ReadManyEntry } from '@nuxyorg/core'
 import { HostChannel } from '@nuxyorg/core'
+
+/** Most paths one `core.fs.readMany` call takes. */
+export const READ_MANY_MAX_PATHS = 4096
+/** Bytes read per file when the caller gives no `maxBytes`. */
+export const READ_MANY_DEFAULT_BYTES = 64 * 1024
+/** Hard cap on `maxBytes`. */
+export const READ_MANY_MAX_BYTES = 1024 * 1024
+
+/**
+ * Reads at most `max` bytes of one file into `buf`. Works for `/proc` and `/sys`
+ * pseudo-files, which report size 0 and must be read until EOF.
+ */
+function readCapped(file: string, buf: Buffer, max: number): ReadManyEntry {
+  let fd: number | null = null
+  try {
+    fd = fs.openSync(file, 'r')
+    let n = 0
+    while (n < max) {
+      const k = fs.readSync(fd, buf, n, max - n, null)
+      if (k <= 0) break
+      n += k
+    }
+    const content = buf.toString('utf8', 0, n)
+    if (n < max) return { path: file, content }
+    // Full buffer: one more byte tells a file of exactly `max` bytes from a longer one.
+    const more = fs.readSync(fd, buf, max, 1, null)
+    return more > 0 ? { path: file, content, truncated: true } : { path: file, content }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code
+    return { path: file, content: null, error: typeof code === 'string' ? code : 'EIO' }
+  } finally {
+    if (fd !== null) fs.closeSync(fd)
+  }
+}
+
+/**
+ * `core.fs.readMany`: many small files in one call, read synchronously in the extension's
+ * own worker thread. Nothing goes through the main process, so a monitor reading `/proc`
+ * every second never stalls the window.
+ */
+function readMany(paths: unknown, opts?: { maxBytes?: number }): Promise<ReadManyEntry[]> {
+  if (!Array.isArray(paths)) {
+    return Promise.reject(new Error('core.fs.readMany: paths must be an array'))
+  }
+  if (paths.length > READ_MANY_MAX_PATHS) {
+    return Promise.reject(
+      new Error(`core.fs.readMany: at most ${READ_MANY_MAX_PATHS} paths per call`)
+    )
+  }
+  const asked = Number(opts?.maxBytes)
+  const max =
+    Number.isFinite(asked) && asked > 0
+      ? Math.min(Math.floor(asked), READ_MANY_MAX_BYTES)
+      : READ_MANY_DEFAULT_BYTES
+  const buf = Buffer.allocUnsafe(max + 1)
+  return Promise.resolve(
+    paths.map((p) =>
+      typeof p === 'string' && p !== ''
+        ? readCapped(p, buf, max)
+        : { path: String(p), content: null, error: 'EINVAL' }
+    )
+  )
+}
 
 export function buildFsApi(
   checkPermission: (permission: string, apiName: string) => void,
@@ -21,6 +85,10 @@ export function buildFsApi(
     readFile: (p: string) => {
       checkPermission('fs', 'core.fs.readFile')
       return fsPromises.readFile(p, 'utf8')
+    },
+    readMany: (paths: string[], opts?: { maxBytes?: number }) => {
+      checkPermission('fs', 'core.fs.readMany')
+      return readMany(paths, opts)
     },
     readFileBinary: (p: string) => {
       checkPermission('fs', 'core.fs.readFileBinary')

@@ -60,6 +60,14 @@ describe('createCoreProxy', () => {
       expect(callHost).toHaveBeenCalledWith('clipboard:readText')
     })
 
+    it('fs.readMany needs the "fs" permission and never calls the host', async () => {
+      expect(() => build([]).core.fs.readMany(['/proc/self/stat'])).toThrow(/Permission Denied/)
+      const { core } = build(['fs'])
+      const [entry] = await core.fs.readMany(['/nonexistent/nuxy-read-many'])
+      expect(entry).toEqual({ path: '/nonexistent/nuxy-read-many', content: null, error: 'ENOENT' })
+      expect(callHost).not.toHaveBeenCalled()
+    })
+
     it('imageSignature needs the "clipboard" permission and calls its host channel', async () => {
       expect(() => build([]).core.clipboard.imageSignature()).toThrow(/Permission Denied/)
       const { core } = build(['clipboard'])

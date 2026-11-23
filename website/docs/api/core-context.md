@@ -25,6 +25,7 @@ core.fs.fileExists(path)              // → Promise<boolean>
 core.fs.readDir(path)                 // → Promise<DirEntry[]>
 core.fs.readFile(path, encoding?)     // → Promise<string>
 core.fs.readFileBinary(path)          // → Promise<Uint8Array>
+core.fs.readMany(paths, { maxBytes }?) // → Promise<ReadManyEntry[]> (per-path error, max 4096 paths)
 core.fs.writeFile(path, data)         // → Promise<void>
 core.fs.mkdir(path, opts?)            // → Promise<void>
 core.fs.rename(old, new)              // → Promise<void>
