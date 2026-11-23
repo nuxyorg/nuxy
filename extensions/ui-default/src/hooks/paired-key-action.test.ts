@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { pairedKeyAction } from './paired-key-action.ts'
+import { dualAxisKeyAction, pairedKeyAction } from './paired-key-action.ts'
 
 describe('pairedKeyAction', () => {
   it('creates a non-clickable display group with vertical arrow hint by default', () => {
@@ -44,6 +44,27 @@ describe('pairedKeyAction', () => {
     expect(group.activeOn).toBe(activeOn)
     expect(group.children![0]?.allowRepeat).toBe(true)
     expect(group.children![0]?.id).toBe('reorder-neg')
+  })
+
+  it('repeats while an arrow is held, unless allowRepeat is false', () => {
+    const noop = () => {}
+    const group = pairedKeyAction({ label: 'Navigate', negative: noop, positive: noop })
+    expect(group.children!.map((c) => c.allowRepeat)).toEqual([true, true])
+    const once = pairedKeyAction({
+      label: 'Step',
+      allowRepeat: false,
+      negative: noop,
+      positive: noop,
+    })
+    expect(once.children!.map((c) => c.allowRepeat)).toEqual([false, false])
+    const dual = dualAxisKeyAction({
+      label: 'Move',
+      up: noop,
+      down: noop,
+      left: noop,
+      right: noop,
+    })
+    expect(dual.children!.every((c) => c.allowRepeat === true)).toBe(true)
   })
 
   it('omits footer hint when showInMenu is true without an explicit hint', () => {

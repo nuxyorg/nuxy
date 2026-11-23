@@ -27,6 +27,7 @@ export interface PairedKeyActionOptions {
   axis?: PairedKeyAxis
   modifiers?: Modifier[]
   activeOn?: () => boolean
+  /** Holding the key repeats the action (default). `false` fires once per press. */
   allowRepeat?: boolean
   id?: string
   section?: string
@@ -67,7 +68,7 @@ export function dualAxisKeyAction(options: DualAxisKeyActionOptions): ShellActio
     id: id ? `${id}-${suffix}` : undefined,
     key,
     label: '',
-    allowRepeat: options.allowRepeat,
+    allowRepeat: options.allowRepeat ?? true,
     handler,
   })
 
@@ -107,7 +108,8 @@ export function pairedKeyAction(options: PairedKeyActionOptions): ShellAction {
         key: negKey,
         label: '',
         modifiers: modifiers.length ? modifiers : undefined,
-        allowRepeat: options.allowRepeat,
+        // Arrow keys repeat while held, as everywhere else.
+        allowRepeat: options.allowRepeat ?? true,
         handler: options.negative,
       },
       {
@@ -115,7 +117,7 @@ export function pairedKeyAction(options: PairedKeyActionOptions): ShellAction {
         key: posKey,
         label: '',
         modifiers: modifiers.length ? modifiers : undefined,
-        allowRepeat: options.allowRepeat,
+        allowRepeat: options.allowRepeat ?? true,
         handler: options.positive,
       },
     ],
