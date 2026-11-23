@@ -292,12 +292,20 @@ export interface StopPlan {
   display: string
 }
 
-export type BlockReason =
-  | ProtectedReason
-  | UnitBlockReason
-  | 'no-force'
-  | 'needs-pkexec'
-  | 'unknown-owner'
+/** Every reason `planStop` can refuse, for callers that need a message for each. */
+export const BLOCK_REASONS = [
+  'init',
+  'kernel',
+  'self',
+  'session',
+  'unit-protected',
+  'runtime',
+  'no-force',
+  'needs-pkexec',
+  'unknown-owner',
+] as const
+
+export type BlockReason = (typeof BLOCK_REASONS)[number]
 
 export type StopDecision = { ok: true; plan: StopPlan } | { ok: false; reason: BlockReason }
 
