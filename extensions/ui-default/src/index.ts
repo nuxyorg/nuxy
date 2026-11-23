@@ -59,6 +59,7 @@ export type {
   StatProps,
 } from './components/Table'
 export type { ProgressBarProps } from './components/ProgressBar'
+export type { SparklineProps } from './components/Sparkline'
 export type { SpinnerProps } from './components/Spinner'
 export type { SkeletonProps } from './components/Skeleton'
 export type { LoadingStateProps } from './components/LoadingState'

@@ -16,6 +16,7 @@ describe('ui-gallery catalog', () => {
       'nuxy-select-box',
       'nuxy-switch',
       'nuxy-progress-bar',
+      'nuxy-sparkline',
       'nuxy-tabs',
       'nuxy-modal',
       'nuxy-two-panel',

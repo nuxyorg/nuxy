@@ -25,6 +25,11 @@ Some **bold**, *italic* and \`inline code\`.
 
 const TONES = ['info', 'success', 'warning', 'danger'] as const
 
+/** A minute of a made-up CPU %: a slow wave with a spike. */
+const SPARK_WAVE = Array.from({ length: 60 }, (_, i) =>
+  Math.round(35 + 20 * Math.sin(i / 5) + (i > 40 && i < 46 ? 35 : 0))
+)
+
 /** Live examples per catalog id. Missing ids fall back to the bare tag. */
 export const DEMOS: Record<string, () => TemplateResult> = {
   text: () => html`
@@ -490,6 +495,25 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         (v) => html`<nuxy-callout variant=${v} title=${v}>Callout body text.</nuxy-callout>`
       )}`
     ),
+  sparkline: () => html`
+    ${ex(
+      t('example.sparklineHistory'),
+      html`<nuxy-sparkline min="0" max="100" label="CPU" .values=${SPARK_WAVE}></nuxy-sparkline>`
+    )}
+    ${ex(
+      t('example.sparklineFilled'),
+      html`<nuxy-sparkline fill color="--syntax-green" .values=${SPARK_WAVE}></nuxy-sparkline>`
+    )}
+    ${ex(
+      t('example.sparklineShort'),
+      html`<nuxy-sparkline
+        min="0"
+        max="100"
+        color="--syntax-function"
+        .values=${SPARK_WAVE.slice(0, 12)}
+      ></nuxy-sparkline>`
+    )}
+  `,
   'progress-bar': () => html`
     ${ex(
       t('example.sizes'),

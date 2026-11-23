@@ -75,6 +75,7 @@ export const CATALOG: CatalogEntry[] = [
   entry('Data display', 'priority-list', 'Priority list', 'nuxy-priority-list'),
   entry('Data display', 'table', 'Table', 'nuxy-table-container'),
   entry('Data display', 'properties-panel', 'Properties panel', 'nuxy-properties-panel'),
+  entry('Data display', 'sparkline', 'Sparkline', 'nuxy-sparkline'),
   entry('Data display', 'tag', 'Tag', 'nuxy-tag'),
   entry('Data display', 'avatar', 'Avatar', 'nuxy-avatar'),
   entry('Data display', 'icon', 'Icon', 'nuxy-icon'),

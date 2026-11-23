@@ -119,6 +119,9 @@
     "variants": "Varyantlar",
     "vertical": "Dikey",
     "withValue": "Değerli",
-    "stepper": "Chevron’lara tıklayın"
+    "stepper": "Chevron’lara tıklayın",
+    "sparklineHistory": "Son 60 örnek, sabit 0–100 ölçeği",
+    "sparklineFilled": "Dolgulu, tema renginde, otomatik ölçek",
+    "sparklineShort": "Kısa geçmiş sağdan büyür"
   }
 }

@@ -119,6 +119,9 @@
     "variants": "Variants",
     "vertical": "Vertical",
     "withValue": "With value",
-    "stepper": "Click the chevrons"
+    "stepper": "Click the chevrons",
+    "sparklineHistory": "Last 60 samples, fixed 0–100 scale",
+    "sparklineFilled": "Filled, in a theme color, auto scale",
+    "sparklineShort": "Short history grows from the right"
   }
 }

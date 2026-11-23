@@ -119,6 +119,9 @@
     "variants": "バリエーション",
     "vertical": "縦",
     "withValue": "値あり",
-    "stepper": "矢印をクリック"
+    "stepper": "矢印をクリック",
+    "sparklineHistory": "直近60サンプル、0〜100の固定スケール",
+    "sparklineFilled": "塗りつぶし、テーマ色、自動スケール",
+    "sparklineShort": "短い履歴は右から伸びる"
   }
 }

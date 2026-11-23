@@ -88,6 +88,8 @@ segoe
 shlex
 soname
 soundcloud
+sparkline
+sparklines
 startable
 streamable
 stremio
