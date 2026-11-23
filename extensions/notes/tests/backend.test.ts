@@ -100,11 +100,13 @@ describe('notes backend', () => {
     expect(save.icon).toBe('notes')
   })
 
-  it('exposes eval publicly, matching manifest.ipc.public', async () => {
+  it('exposes eval and notes:create_from_provider publicly, matching manifest.ipc.public', async () => {
+    // The shell calls both: eval for the Tool actions group, create_from_provider when
+    // "Save as note" is chosen. A private channel rejects the shell's call.
     const register = await freshBackend()
     const { core, publicChannels } = createCore()
     await register(core)
-    expect(publicChannels).toEqual(new Set(['eval']))
+    expect(publicChannels).toEqual(new Set(['eval', 'notes:create_from_provider']))
   })
 
   describe('notes:create', () => {

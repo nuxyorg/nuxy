@@ -13,9 +13,10 @@
     "caller": false
   },
   "ipc": {
-    "public": ["eval"],
+    "public": ["eval", "notes:create_from_provider"],
     "samples": {
-      "eval": { "text": "meeting notes" }
+      "eval": { "text": "meeting notes" },
+      "notes:create_from_provider": { "text": "Buy milk on the way home" }
     }
   },
   "entry": {

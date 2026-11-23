@@ -169,7 +169,9 @@ export async function register(core: CoreContext): Promise<void> {
         toolId: 'com.nuxy.notes',
         query: `select:${note.id}`,
       }
-    }
+    },
+    // Public: the shell calls it when the omnibar's "Save as note" item is chosen.
+    { expose: 'public' }
   )
 
   core.ipc.handle(
