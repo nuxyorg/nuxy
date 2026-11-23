@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "showUdp",
+      "label": "Show UDP sockets",
+      "type": "toggle",
+      "default": false,
+      "description": "Include UDP sockets in the list when the query is empty (mostly system noise: mDNS, DHCP). A port or name query always includes UDP."
+    },
+    {
+      "key": "refreshMs",
+      "label": "Refresh",
+      "type": "select",
+      "default": "2000",
+      "options": [
+        { "value": "1000", "label": "Every second" },
+        { "value": "2000", "label": "Every 2 seconds" },
+        { "value": "5000", "label": "Every 5 seconds" },
+        { "value": "0", "label": "Manually (Ctrl+R)" }
+      ],
+      "description": "How often the list refreshes while the tool is open."
+    },
+    {
+      "key": "groupByProcess",
+      "label": "Group by process",
+      "type": "toggle",
+      "default": true,
+      "description": "One row per process with all its ports, instead of one row per socket."
+    },
+    {
+      "key": "stopGracePeriod",
+      "label": "Wait after SIGTERM",
+      "type": "select",
+      "default": "3000",
+      "options": [
+        { "value": "1000", "label": "1 second" },
+        { "value": "3000", "label": "3 seconds" },
+        { "value": "10000", "label": "10 seconds" }
+      ],
+      "description": "How long to wait for a process to exit after SIGTERM before offering SIGKILL."
+    }
+  ]
+}

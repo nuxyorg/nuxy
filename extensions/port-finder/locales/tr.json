@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "name": "Port Bulucu"
+  },
+  "search": {
+    "placeholder": "Port, aralık, ad, pid 123, udp 53, free 3000"
+  },
+  "loading": "Soketler okunuyor…",
+  "empty": {
+    "none": "Dinleyen bir şey yok",
+    "noMatch": "{query} üzerinde dinleyen yok",
+    "invalid": "Portlar 1–65535 arasındadır"
+  },
+  "free": {
+    "found": "{port} boş",
+    "foundTaken": "{port} boş ({taken} kullanımda)",
+    "none": "{from} sonrasında boş port yok",
+    "hint": "Enter portu kopyalar"
+  },
+  "required": "Gerekli: {program} ({pkg})",
+  "row": {
+    "pid": "PID {pid}",
+    "morePids": "+{count}",
+    "unknownOwner": "sahibi: {user}",
+    "unknownUser": "başka bir kullanıcı",
+    "container": "container {name}",
+    "service": "servis {name}"
+  },
+  "kind": {
+    "process": "süreç",
+    "service": "servis",
+    "container": "container",
+    "other-user": "başka kullanıcı"
+  },
+  "exposure": {
+    "local": "yerel",
+    "network": "ağ"
+  },
+  "duration": {
+    "s": "{n} sn",
+    "min": "{n} dk",
+    "h": "{n} sa",
+    "d": "{n} gün"
+  },
+  "panel": {
+    "process": "Süreç",
+    "chain": "Başlatan",
+    "unit": "systemd birimi",
+    "container": "Container",
+    "socket": "Soketler",
+    "stop": "Durdurma"
+  },
+  "detail": {
+    "name": "Ad",
+    "pid": "PID",
+    "user": "Kullanıcı",
+    "command": "Komut satırı",
+    "cwd": "Çalışma dizini",
+    "uptime": "Çalışma süresi",
+    "cpu": "CPU",
+    "memory": "Bellek",
+    "unit": "Birim",
+    "unitUser": "{name} (kullanıcı)",
+    "image": "İmaj",
+    "status": "Durum",
+    "connections": "Kurulu bağlantılar",
+    "stop": "Del (basılı tut)",
+    "force": "⇧ Del (basılı tut)",
+    "blocked": "Durdurulamaz",
+    "via": "{via} süreç grubunun tamamını durdurur"
+  },
+  "blocked": {
+    "init": "PID 1 asla durdurulmaz",
+    "kernel": "Çekirdek iş parçacığı",
+    "self": "Nuxy'nin kendisi ya da onu başlatan kabuk",
+    "session": "Masaüstü oturumunun parçası",
+    "unit-protected": "Bir oturum servisi",
+    "runtime": "Container çalıştırıcısına ait, container bulunamadı",
+    "no-force": "Servisler yalnızca systemctl ile durdurulur",
+    "needs-pkexec": "Gerekli: pkexec (polkit)",
+    "unknown-owner": "Sahibi görünmüyor"
+  },
+  "status": {
+    "stopping": "Durduruluyor…",
+    "stopped": "Durduruldu",
+    "gone": "Zaten kapanmış",
+    "still-running": "Hâlâ çalışıyor: zorla durdurmak için ⇧ Del basılı tut",
+    "still-listening": "Port yeniden alındı: {by}",
+    "blocked": "Durdurulamaz",
+    "permission": "İzin yok: yönetici olarak denemek için Del'i yeniden basılı tut",
+    "cancelled": "İptal edildi",
+    "missing": "Gerekli: {program} ({pkg})",
+    "failed": "Başarısız: {message}"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "open": "Tarayıcıda aç",
+    "copyPort": "Portu kopyala",
+    "stop": "Durdur",
+    "stopAdmin": "Yönetici olarak durdur",
+    "forceStop": "Zorla durdur",
+    "copyPid": "PID'i kopyala",
+    "copyCommand": "Komut satırını kopyala",
+    "openDir": "Çalışma dizinini aç",
+    "refresh": "Yenile",
+    "copied": "Kopyalandı"
+  },
+  "provider": {
+    "title": "{port} → {name}",
+    "free": "{port} portu boş",
+    "freeHint": "Üzerinde dinleyen yok"
+  }
+}

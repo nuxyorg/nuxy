@@ -35,6 +35,7 @@ const USED_DEEPLINKS: Array<[folder: string, url: string]> = [
   ['packages', 'nuxy://com.nuxy.packages/search/gweather'],
   ['beaver', 'nuxy://com.nuxy.beaver/media?bg=1&k=0a1b2c3d&d=AAAA'],
   ['beaver', 'nuxy://com.nuxy.beaver/tab-closed?bg=1&k=0a1b2c3d&d=AAAA'],
+  ['port-finder', 'nuxy://com.nuxy.port-finder/3000'],
 ]
 
 function backgroundOf(folder: string): string[] | undefined {

@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "name": "ポート検索"
+  },
+  "search": {
+    "placeholder": "ポート、範囲、名前、pid 123、udp 53、free 3000"
+  },
+  "loading": "ソケットを読み込み中…",
+  "empty": {
+    "none": "待ち受けているものはありません",
+    "noMatch": "{query} で待ち受けているものはありません",
+    "invalid": "ポートは 1–65535 です"
+  },
+  "free": {
+    "found": "{port} は空いています",
+    "foundTaken": "{port} は空いています（{taken} は使用中）",
+    "none": "{from} 以降に空きポートがありません",
+    "hint": "Enter でポートをコピー"
+  },
+  "required": "必要: {program}（{pkg}）",
+  "row": {
+    "pid": "PID {pid}",
+    "morePids": "+{count}",
+    "unknownOwner": "所有者: {user}",
+    "unknownUser": "別のユーザー",
+    "container": "コンテナ {name}",
+    "service": "サービス {name}"
+  },
+  "kind": {
+    "process": "プロセス",
+    "service": "サービス",
+    "container": "コンテナ",
+    "other-user": "別ユーザー"
+  },
+  "exposure": {
+    "local": "ローカル",
+    "network": "ネットワーク"
+  },
+  "duration": {
+    "s": "{n} 秒",
+    "min": "{n} 分",
+    "h": "{n} 時間",
+    "d": "{n} 日"
+  },
+  "panel": {
+    "process": "プロセス",
+    "chain": "起動元",
+    "unit": "systemd ユニット",
+    "container": "コンテナ",
+    "socket": "ソケット",
+    "stop": "停止"
+  },
+  "detail": {
+    "name": "名前",
+    "pid": "PID",
+    "user": "ユーザー",
+    "command": "コマンドライン",
+    "cwd": "作業ディレクトリ",
+    "uptime": "稼働時間",
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "unit": "ユニット",
+    "unitUser": "{name}（ユーザー）",
+    "image": "イメージ",
+    "status": "状態",
+    "connections": "確立済みの接続",
+    "stop": "Del（長押し）",
+    "force": "⇧ Del（長押し）",
+    "blocked": "停止できません",
+    "via": "{via} のプロセスグループ全体を停止します"
+  },
+  "blocked": {
+    "init": "PID 1 は停止しません",
+    "kernel": "カーネルスレッド",
+    "self": "Nuxy 自身、または Nuxy を起動したシェル",
+    "session": "デスクトップセッションの一部",
+    "unit-protected": "セッションのサービス",
+    "runtime": "コンテナランタイムのもので、コンテナが見つかりません",
+    "no-force": "サービスは systemctl でのみ停止します",
+    "needs-pkexec": "必要: pkexec（polkit）",
+    "unknown-owner": "所有者が見えません"
+  },
+  "status": {
+    "stopping": "停止中…",
+    "stopped": "停止しました",
+    "gone": "すでに終了しています",
+    "still-running": "まだ実行中: ⇧ Del 長押しで強制停止",
+    "still-listening": "ポートが再び使われています: {by}",
+    "blocked": "停止できません",
+    "permission": "権限がありません: Del をもう一度長押しすると管理者として再試行します",
+    "cancelled": "キャンセルしました",
+    "missing": "必要: {program}（{pkg}）",
+    "failed": "失敗: {message}"
+  },
+  "actions": {
+    "navigate": "移動",
+    "open": "ブラウザで開く",
+    "copyPort": "ポートをコピー",
+    "stop": "停止",
+    "stopAdmin": "管理者として停止",
+    "forceStop": "強制停止",
+    "copyPid": "PID をコピー",
+    "copyCommand": "コマンドラインをコピー",
+    "openDir": "作業ディレクトリを開く",
+    "refresh": "更新",
+    "copied": "コピーしました"
+  },
+  "provider": {
+    "title": "{port} → {name}",
+    "free": "ポート {port} は空いています",
+    "freeHint": "待ち受けているものはありません"
+  }
+}

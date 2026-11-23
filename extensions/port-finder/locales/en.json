@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "name": "Port Finder"
+  },
+  "search": {
+    "placeholder": "Port, range, name, pid 123, udp 53, free 3000"
+  },
+  "loading": "Reading sockets…",
+  "empty": {
+    "none": "Nothing is listening",
+    "noMatch": "Nothing listens on {query}",
+    "invalid": "Ports are 1–65535"
+  },
+  "free": {
+    "found": "{port} is free",
+    "foundTaken": "{port} is free ({taken} in use)",
+    "none": "No free port from {from}",
+    "hint": "Enter copies the port"
+  },
+  "required": "Required: {program} ({pkg})",
+  "row": {
+    "pid": "PID {pid}",
+    "morePids": "+{count}",
+    "unknownOwner": "owned by {user}",
+    "unknownUser": "another user",
+    "container": "container {name}",
+    "service": "service {name}"
+  },
+  "kind": {
+    "process": "process",
+    "service": "service",
+    "container": "container",
+    "other-user": "other user"
+  },
+  "exposure": {
+    "local": "local",
+    "network": "network"
+  },
+  "duration": {
+    "s": "{n} s",
+    "min": "{n} min",
+    "h": "{n} h",
+    "d": "{n} d"
+  },
+  "panel": {
+    "process": "Process",
+    "chain": "Started by",
+    "unit": "systemd unit",
+    "container": "Container",
+    "socket": "Sockets",
+    "stop": "Stopping"
+  },
+  "detail": {
+    "name": "Name",
+    "pid": "PID",
+    "user": "User",
+    "command": "Command line",
+    "cwd": "Working directory",
+    "uptime": "Running for",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "unit": "Unit",
+    "unitUser": "{name} (user)",
+    "image": "Image",
+    "status": "Status",
+    "connections": "Established connections",
+    "stop": "Del (hold)",
+    "force": "⇧ Del (hold)",
+    "blocked": "Not stoppable",
+    "via": "Stops the whole {via} process group"
+  },
+  "blocked": {
+    "init": "PID 1 is never stopped",
+    "kernel": "Kernel thread",
+    "self": "Nuxy itself, or the shell that started it",
+    "session": "Part of the desktop session",
+    "unit-protected": "A session service",
+    "runtime": "Belongs to the container runtime, and the container was not found",
+    "no-force": "Services stop through systemctl only",
+    "needs-pkexec": "Required: pkexec (polkit)",
+    "unknown-owner": "The owner is not visible"
+  },
+  "status": {
+    "stopping": "Stopping…",
+    "stopped": "Stopped",
+    "gone": "Already gone",
+    "still-running": "Still running: hold ⇧ Del to force",
+    "still-listening": "The port is taken again, by {by}",
+    "blocked": "Not stoppable",
+    "permission": "Not permitted: hold Del again to retry as administrator",
+    "cancelled": "Cancelled",
+    "missing": "Required: {program} ({pkg})",
+    "failed": "Failed: {message}"
+  },
+  "actions": {
+    "navigate": "Move",
+    "open": "Open in browser",
+    "copyPort": "Copy port",
+    "stop": "Stop",
+    "stopAdmin": "Stop as administrator",
+    "forceStop": "Force stop",
+    "copyPid": "Copy PID",
+    "copyCommand": "Copy command line",
+    "openDir": "Open working directory",
+    "refresh": "Refresh",
+    "copied": "Copied"
+  },
+  "provider": {
+    "title": "{port} → {name}",
+    "free": "Port {port} is free",
+    "freeHint": "Nothing listens on it"
+  }
+}

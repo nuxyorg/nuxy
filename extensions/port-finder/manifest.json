@@ -1,0 +1,32 @@
+{
+  "id": "com.nuxy.port-finder",
+  "name": "Port Finder",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "developer",
+  "icon": "link",
+  "permissions": ["shell", "fs"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "open", "whoListens"],
+    "samples": {
+      "eval": { "text": ":3000" },
+      "open": { "query": ":3000" },
+      "whoListens": { "port": 3000 }
+    }
+  },
+  "deeplinks": { "schemes": [":port"] },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-port-finder",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

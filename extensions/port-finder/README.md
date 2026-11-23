@@ -1,13 +1,13 @@
-<!-- cspell:words EADDRINUSE EPERM etimes Htlnup kwin myorg pcpu pgid pids pkexec polkit ppid procps REUSEPORT Xorg Xwayland -->
+<!-- cspell:words EADDRINUSE iface plasmashell EPERM etimes Htlnup kwin myorg pcpu pgid pids pkexec polkit ppid procps REUSEPORT Xorg Xwayland -->
 
 # Port & Process Finder
 
 > Type a port, see which process listens on it, and stop that process from the keyboard: the right way, whether it is a plain process, a systemd service or a Docker container.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: phases 1 and 2 done** (2026-11-24). Phase 3 is open. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
 
 **Type:** `tool` (+ `provider`)
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.port-finder`
 **Permissions:** `shell` `fs`
 
@@ -134,10 +134,10 @@ PID 1, kernel threads, Nuxy itself, the display server and the session (`gnome-s
 
 ## Permissions
 
-| Permission | Used for                                                                                                                                                               |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shell`    | `ss` (sockets), `ps` (process details), `kill`, `systemctl`, `docker` / `podman`, `pkexec`                                                                             |
-| `fs`       | `/proc/<pid>/cgroup`, `/proc/<pid>/cwd`, `/proc/<pid>/stat` (parent chain, unit, start time); `/proc/net/tcp*` for the owner of sockets whose process `ss` cannot name |
+| Permission | Used for                                                                                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell`    | `ss` (sockets), `ps` (process details), `kill`, `systemctl`, `docker` / `podman`, `pkexec`                                                                                                                 |
+| `fs`       | `/proc/<pid>/cmdline` (command line, package-manager detection), `/proc/<pid>/stat` (has it exited), `/proc/<pid>/cgroup` (unit, only when `ss` printed none), `/etc/passwd` (user names), `pkexec` lookup |
 
 ---
 
@@ -174,7 +174,7 @@ PID 1, kernel threads, Nuxy itself, the display server and the session (`gnome-s
 | Linux (X11 / Wayland) | Yes       | `ss` from iproute2                                                                |
 | macOS                 | Later     | `lsof -nP -iTCP -sTCP:LISTEN` instead of `ss`; `launchctl` instead of `systemctl` |
 
-`ss` names the process only when the current user may see it. For other users' sockets, the owner's UID comes from `/proc/net/tcp` / `tcp6` (the `uid` column, matched by inode), so the row can at least say "owned by root".
+`ss` names the process only when the current user may see it. For other users' sockets, `ss -e` still prints the owner's UID (left out when it is 0, i.e. root), the inode and the cgroup, so the row can say "owned by root" and name the unit (`coolercontrold.service`) or the container (`docker.service` sockets matched to `docker ps` by port). This made the planned `/proc/net/tcp` reader unnecessary.
 
 ---
 
@@ -202,18 +202,32 @@ PID 1, kernel threads, Nuxy itself, the display server and the session (`gnome-s
 port-finder/
   backend.ts  controller.ts  frontend.ts  nuxy-tool-port-finder.ts  types.ts
   utils/
-    parse-ss.ts        ss -H output → Socket[] (IPv4, IPv6 [::], *, several owners per socket)
-    parse-ps.ts        ps -o pid,ppid,pgid,user,etimes,pcpu,rss,args → Process
-    parse-cgroup.ts    /proc/<pid>/cgroup → systemd unit | container id
-    parse-proc-net.ts  /proc/net/tcp* → { inode, uid, port } for nameless sockets
-    query.ts           query → Filter (port, range, name, pid, proto, free)
-    stop-plan.ts       (row, force) → StopPlan { command, args, elevated, description }
-    mask.ts            command-line secret masking
+    parse-ss.ts        ss -Htulnpe → Socket[] (IPv4, IPv6 [::], *, %iface, several owners, uid/inode/cgroup)
+    parse-ps.ts        ps -e -o pid,ppid,pgid,sid,uid,etimes,pcpu,rss,comm → PsRow; /proc cmdline; /etc/passwd
+    parse-cgroup.ts    cgroup path → systemd unit (user or system) | container id | scope
+    containers.ts      docker ps / podman ps → containers and their published host ports
+    rows.ts            sockets + processes + containers → Row[] (grouping, kind, stop plans), filters
+    query.ts           query → Filter (port, range, name, pid, proto, free); provider `:port`
     free-port.ts       ports in use → next free
+    deeplink.ts        deeplink path → `:<port>` query
+    format.ts          uptime and memory
+../shared/process.ts   stop plan, protected processes, process-group choice, command-line masking
 ```
 
-- **Stop plan as data.** `stop-plan.ts` decides _what_ to run. The backend only executes the plan. This makes the dangerous part fully unit-testable without running anything.
-- **IPC (private):** `list(filter)` → `Row[]`; `details(pid)` → `Details`; `stop({ pid | unit | container, force })` → `{ ok, stillListening, by? }`. Public: `eval` (provider), `whoListens`.
+- **Stop plan as data.** `extensions/shared/process.ts` (`planStop`) decides _what_ to run. The backend only executes the plan. The dangerous part is fully unit-testable without running anything. System Monitor reuses the module.
+- **Every command runs under `timeout`** (`timeout -k 2 <s> …`): 5 s for `ss`, `ps`, `kill`, `docker ps`; 40 s for `docker stop`; 60 s for `systemctl`; 120 s for anything through `pkexec` (it waits for the password). Exit 127 from `timeout` means the program is missing: the tool shows "Required: X (package)" and never throws.
+- **One refresh** is one `ss -Htulnpe`, one `ps -e` (the whole table: the parent chain and the process group need it), `/proc/<pid>/cmdline` of socket owners and their ancestors, and `docker ps` / `podman ps` only when a docker / podman socket exists.
+- **IPC (private):** `list({ query })` → `{ filter, rows, free, missing, refreshMs }`; `details({ pid, ports })` → `{ cwd, connections }`; `stop({ key, force, elevate })` → `{ outcome, display, by?, reason?, missing? }`; `openPort({ port })`; `openDir({ pid })`. `stop` rebuilds the row and its plan from a fresh snapshot: the frontend only names the row. **Public:** `eval` (provider), `open` (provider items: returns `{ toolId, query }`, never stops anything), `whoListens`.
+
+### Decisions
+
+- **Stopping a group** (was an open question): walk up from the process to the nearest package-manager ancestor (`pnpm`, `npm`, `yarn`, `bun`, `cargo`, `deno`, `uv`, also `node …/pnpm.cjs` and `npm run …`) **within the same process group**, and when it leads that group, signal the whole group. Otherwise signal the process's own group when it is a group leader, else only the process. A group is never signalled when any member is protected: on GNOME, `pnpm` started from the app grid shares gnome-shell's group, and then only the process is stopped.
+- **Kinds, in order:** a container (its port is published by `docker ps` / `podman ps`, the socket belongs to `docker-proxy` / `rootlessport` or to `docker.service`), a service (the cgroup names a `.service`; scopes such as `app-gnome-*.scope` are not services), another user's process (`pkexec kill`, never the group), else a process.
+- **Protected:** PID 1, kernel threads, Nuxy, its ancestors (the launch shell) and its Chromium helpers, the session and display (`gnome-shell`, `kwin_*`, `Xorg`, `Xwayland`, `plasmashell`, `Hyprland`, `sway`, `gdm`, `sddm`, `dbus-*`, `systemd --user`, …). Units that would end the session (`user@*.service`, `org.gnome.Shell@*.service`, `gdm.service`, `dbus*.service`, …) are protected too, and `docker.service` / `containerd.service` are never stopped to free one port: a docker socket without a known container is not stoppable.
+- **Units have no force:** `⇧ Del` is disabled for them (systemd decides). After EPERM the row says so, and the next hold retries through `pkexec`.
+- **"Still running" / "taken again":** after a signal the tool waits up to `stopGracePeriod` for the process to exit; if it is still alive, the row offers `⇧ Del`. Then it re-reads the sockets; if the port is held again, the row names the supervisor (the unit, the container, or the new owner's parent).
+- **Deeplink:** `nuxy://com.nuxy.port-finder/3000` fills the omnibar with `:3000`; anything but a port is ignored.
+- **The provider** answers only `:8080` and `port 8080` (a bare number is the calculator's), from a socket list cached for 1 s.
 
 ---
 
@@ -222,7 +236,7 @@ port-finder/
 | Phase | Scope                                                                                                 | Done when                                                                       |
 | ----- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | 1     | List, port and name filters, details, SIGTERM / SIGKILL, process-group stop, protected list, provider | `:5173` from a running `pnpm dev` stops the whole group                         |
-| 2     | systemd units, Docker / Podman containers, `pkexec`, other-user owners via `/proc/net`, `free`        | Stopping a user unit does not come back; `docker-proxy` rows show the container |
+| 2     | systemd units, Docker / Podman containers, `pkexec`, other-user owners via `ss -e`, `free`            | Stopping a user unit does not come back; `docker-proxy` rows show the container |
 | 3     | `established` connections view; "wait until free" (watch a port and notify when it frees)             | —                                                                               |
 
 ---
@@ -241,33 +255,11 @@ port-finder/
 
 ## Open Questions
 
-- **Stopping a group:** kill the process group, or walk up to the nearest package-manager ancestor (`pnpm`, `npm`, `yarn`, `bun`, `cargo`) and stop that? The ancestor is more predictable for dev servers. Decide with real cases.
+- **Stopping a group:** decided, see [Decisions](#decisions).
+- **A process inside a protected unit** (e.g. a `node` helper that a GNOME Shell extension runs inside `org.gnome.Shell@user.service`) is not stoppable today, although signalling the process alone would be safe. Allow a process-only stop there?
 
 ---
 
-## Manifest Reference (planned)
+## Manifest Reference
 
-```json
-{
-  "id": "com.nuxy.port-finder",
-  "name": "Port Finder",
-  "version": "0.1.0",
-  "type": "tool",
-  "category": "developer",
-  "icon": "link",
-  "permissions": ["shell", "fs"],
-  "capabilities": { "callable": true, "caller": false },
-  "ipc": {
-    "public": ["eval", "whoListens"],
-    "samples": { "eval": { "text": ":3000" }, "whoListens": { "port": 3000 } }
-  },
-  "deeplinks": { "schemes": [":port"] },
-  "entry": {
-    "backend": "backend.ts",
-    "frontend": "frontend.ts",
-    "element": "nuxy-tool-port-finder",
-    "settings": "settings.json"
-  },
-  "locales": { "default": "en", "supported": ["en", "tr", "ja"] }
-}
-```
+See [`manifest.json`](manifest.json). Public channels: `eval`, `open`, `whoListens`; deeplink scheme `:port`.
