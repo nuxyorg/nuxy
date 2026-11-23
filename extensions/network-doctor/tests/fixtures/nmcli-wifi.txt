@@ -1,0 +1,8 @@
+*:Home\:Net 5G:72:6:2437 MHz:270 Mbit/s:WPA2
+ :Neighbour\\One:64:6:2437 MHz:130 Mbit/s:WPA2
+ :Cafe:40:6:2437 MHz:65 Mbit/s:WPA1 WPA2
+ :Flat 3:35:6:2437 MHz:65 Mbit/s:WPA2
+ :Office:30:1:2412 MHz:65 Mbit/s:WPA2
+ ::20:6:2437 MHz:54 Mbit/s:WPA2
+ :Upstairs:55:6:2437 MHz:130 Mbit/s:WPA3
+ :Home\:Net 5G:58:36:5180 MHz:540 Mbit/s:WPA2

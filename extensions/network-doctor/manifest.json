@@ -1,0 +1,32 @@
+{
+  "id": "com.nuxy.network-doctor",
+  "name": "Network Doctor",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "globe",
+  "permissions": ["shell", "network", "storage"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "open"],
+    "samples": {
+      "eval": {
+        "text": "internet"
+      },
+      "open": {}
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-network-doctor",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

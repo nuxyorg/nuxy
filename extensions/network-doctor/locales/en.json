@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "name": "Network Doctor"
+  },
+  "search": {
+    "placeholder": "Enter runs the checks again"
+  },
+  "loading": "Loading…",
+  "provider": {
+    "title": "Diagnose the connection",
+    "subtitle": "Network Doctor checks your connection layer by layer"
+  },
+  "state": {
+    "idle": "Ready",
+    "running": "Checking…",
+    "done": "Done",
+    "cancelled": "Stopped",
+    "error": "Failed"
+  },
+  "grade": {
+    "great": "Great",
+    "good": "Good",
+    "average": "Average",
+    "poor": "Poor",
+    "offline": "Offline"
+  },
+  "score": {
+    "unit": "Health",
+    "value": "{score} / 100 · {grade}"
+  },
+  "check": {
+    "interface": "Interface",
+    "link": "Link",
+    "clock": "Clock",
+    "vpn": "VPN / proxy",
+    "gateway": "Router",
+    "dnsSystem": "System DNS",
+    "dnsPublic": "Public DNS",
+    "internet": "Internet",
+    "https": "HTTPS",
+    "captive": "Captive portal",
+    "ipv6": "IPv6",
+    "mtu": "MTU"
+  },
+  "status": {
+    "running": "Checking",
+    "pass": "OK",
+    "warn": "Warning",
+    "fail": "Problem",
+    "skipped": "Skipped"
+  },
+  "reason": {
+    "missing": "Needs {command}",
+    "offline": "Not connected",
+    "noGateway": "No router on this route",
+    "vpn": "Not measured on a VPN interface",
+    "noIpv6": "No IPv6 on this network",
+    "internetDown": "Needs a working internet connection",
+    "unreachable": "Could not be measured",
+    "ignoresPing": "Router ignores ping",
+    "cancelled": "Stopped",
+    "error": "The check failed: {message}"
+  },
+  "value": {
+    "interface": "{dev} · {address}",
+    "noRoute": "No default route",
+    "noAddress": "{dev} · no address",
+    "routes": "{dev} · {count} default routes",
+    "ethernet": "Ethernet · {speed} Mb/s",
+    "ethernetUnknown": "Ethernet",
+    "wifi": "{ssid} · {signal} % · channel {channel}",
+    "wifiSignal": "Wi-Fi · {signal} %",
+    "synced": "Synchronised",
+    "notSynced": "Not synchronised",
+    "direct": "Direct",
+    "vpn": "Through {name}",
+    "proxy": "Proxy: {vars}",
+    "vpnProxy": "Through {name} · proxy: {vars}",
+    "ping": "{ms} ms · {loss} % loss",
+    "noReply": "No reply",
+    "dns": "{ms} ms per lookup",
+    "dnsFailures": "{failures} of {lookups} lookups failed",
+    "ms": "{ms} ms",
+    "httpsError": {
+      "tls": "Certificate / TLS error",
+      "dns": "Name not resolved",
+      "timeout": "Timed out",
+      "other": "Connection failed"
+    },
+    "captiveNone": "None",
+    "captive": "Sign-in page (HTTP {status})",
+    "ipv6Works": "Works · {ms} ms",
+    "ipv6Broken": "Configured but unreachable",
+    "mtu": "{mtu} bytes"
+  },
+  "detail": {
+    "status": "Status",
+    "about": "What it checks",
+    "yes": "Yes",
+    "no": "No",
+    "dev": "Interface",
+    "kind": "Type",
+    "gateway": "Router",
+    "ipv4": "IPv4 address",
+    "ipv6": "IPv6 address",
+    "mac": "MAC address",
+    "mtu": "MTU",
+    "routes": "Default routes",
+    "speedMbps": "Link speed (Mb/s)",
+    "duplex": "Duplex",
+    "ssid": "Network",
+    "signal": "Signal (%)",
+    "channel": "Channel",
+    "freqMhz": "Frequency (MHz)",
+    "band": "Band (GHz)",
+    "rateMbps": "Rate (Mb/s)",
+    "security": "Security",
+    "neighbours": "Networks on the same channel",
+    "synced": "Synchronised",
+    "vpn": "VPN",
+    "vpnDev": "VPN interface",
+    "proxy": "Proxy variables",
+    "host": "Host",
+    "sent": "Sent",
+    "received": "Received",
+    "lossPct": "Loss (%)",
+    "medianMs": "Median (ms)",
+    "jitterMs": "Jitter (ms)",
+    "minMs": "Fastest (ms)",
+    "maxMs": "Slowest (ms)",
+    "unreachable": "Network unreachable",
+    "lookups": "Lookups",
+    "failures": "Failed",
+    "servers": "Servers",
+    "server": "Server",
+    "ipMs": "By address (ms)",
+    "namedMs": "By name (ms)",
+    "ms": "Time (ms)",
+    "error": "Error",
+    "errorCode": "Error code",
+    "location": "Redirects to",
+    "address": "Address",
+    "payload": "Largest packet (bytes)",
+    "probes": "Probes",
+    "missing": "Missing program"
+  },
+  "about": {
+    "interface": "The default route and the address of the interface it uses.",
+    "link": "Ethernet link speed, or Wi-Fi signal and how crowded its channel is.",
+    "clock": "A wrong system clock makes every secure site fail.",
+    "vpn": "Whether traffic goes through a VPN or a proxy. Shown as context.",
+    "gateway": "20 pings to your router: loss here means Wi-Fi or cable trouble.",
+    "dnsSystem": "5 lookups of random names through the resolver applications use.",
+    "dnsPublic": "The same kind of lookups through the public resolver, for comparison.",
+    "internet": "20 pings beyond your router: loss here means a provider problem.",
+    "https": "A secure connection by address and by name.",
+    "captive": "Hotel and café networks redirect to a sign-in page.",
+    "ipv6": "Informational: a broken IPv6 slows some sites. Not scored.",
+    "mtu": "The largest packet that passes; VPNs and PPPoE lower it."
+  },
+  "verdict": {
+    "running": "Checking the connection…",
+    "offline": "You are not connected to any network.",
+    "captive": "This network wants you to sign in.",
+    "clock": "Your system clock is wrong, so secure sites fail.",
+    "weakWifi": "Wi-Fi signal is weak ({signal} %).",
+    "gatewayLoss": "Your router is dropping packets ({loss} %).",
+    "crowdedWifi": "Wi-Fi is congested on channel {channel} ({neighbours} networks nearby).",
+    "beyondRouter": "The router is fine, but the connection beyond it is not.",
+    "dnsDown": "Your DNS server is not answering.",
+    "dnsSlow": "Your DNS server is slow ({system} ms per lookup, {server}: {public} ms).",
+    "dnsSlowAlone": "Your DNS server is slow ({system} ms per lookup).",
+    "tlsFails": "Secure connections fail (TLS / proxy).",
+    "ipv6Broken": "IPv6 is configured but does not work; some sites will be slow.",
+    "mtuLow": "Packets larger than {mtu} bytes are dropped (MTU).",
+    "someFailed": "A check found a problem: {check}.",
+    "healthy": "Everything looks healthy."
+  },
+  "advice": {
+    "offline": "Pick a Wi-Fi network or plug in a cable (Ctrl+K → Wi-Fi networks).",
+    "captive": "Enter opens the sign-in page.",
+    "clock": "Turn on automatic time: Enter copies \"timedatectl set-ntp true\".",
+    "weakWifi": "Move closer to the router or use the 5 GHz network.",
+    "gatewayLoss": "Restart the router. If it continues, check the cable or Wi-Fi interference.",
+    "crowdedWifi": "Use the 5 GHz network.",
+    "beyondRouter": "Likely a provider problem. Check your provider's status page.",
+    "dnsDown": "Switch to 1.1.1.1 or 9.9.9.9 in the network settings.",
+    "dnsSlow": "Switch to 1.1.1.1 or 9.9.9.9 in the network settings.",
+    "tlsFails": "A firewall, antivirus or proxy may be intercepting secure connections.",
+    "tlsFailsVia": "Check {via}: it may block or intercept secure connections.",
+    "ipv6Broken": "Disable IPv6 on this connection or ask your provider.",
+    "mtuLow": "Lower the MTU of the VPN interface to {mtu}: Enter copies the command.",
+    "someFailed": "The {check} row has the details.",
+    "healthy": "Ctrl+K → Speed Test measures how fast it is."
+  },
+  "actions": {
+    "again": "Run again",
+    "stop": "Stop",
+    "navigate": "Select check",
+    "openPortal": "Open sign-in page",
+    "copyCommand": "Copy command",
+    "commandCopied": "Command copied",
+    "wifi": "Wi-Fi networks",
+    "speedTest": "Speed Test",
+    "copy": "Copy report",
+    "copyFull": "Copy report with addresses",
+    "copied": "Report copied",
+    "install": "Install {packages}",
+    "clear": "Clear history"
+  },
+  "history": {
+    "title": "Earlier results",
+    "value": "{score} · {verdict}"
+  },
+  "panel": {
+    "checks": "Checks"
+  },
+  "report": {
+    "title": "Network Doctor · {date}",
+    "verdict": "Verdict: {text}",
+    "score": "Health: {score} / 100 ({grade})",
+    "line": "{check}: {status} · {value}"
+  },
+  "error": "Network Doctor failed: {message}",
+  "settings": {
+    "pingTarget": {
+      "label": "Test target",
+      "placeholder": "1.1.1.1",
+      "description": "Host for the internet, MTU, HTTPS and public DNS checks (e.g. 9.9.9.9 for Quad9)."
+    },
+    "dnsDomains": {
+      "label": "DNS test domains",
+      "placeholder": "cloudflare.com, wikipedia.org",
+      "description": "Random names under these domains are resolved, so no cached answer is measured."
+    },
+    "keepHistory": {
+      "label": "Keep history",
+      "description": "Keep the last 30 results on this computer for comparison."
+    },
+    "maskAddresses": {
+      "label": "Mask addresses in copied reports",
+      "description": "Ctrl+C replaces IP and MAC addresses and the Wi-Fi name. Ctrl+Shift+C always copies them."
+    }
+  }
+}

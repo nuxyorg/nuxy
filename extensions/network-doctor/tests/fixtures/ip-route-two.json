@@ -1,0 +1,27 @@
+[
+  {
+    "dst": "default",
+    "gateway": "192.0.2.1",
+    "dev": "eno1",
+    "protocol": "dhcp",
+    "prefsrc": "192.0.2.152",
+    "metric": 100,
+    "flags": []
+  },
+  {
+    "dst": "default",
+    "gateway": "192.0.2.1",
+    "dev": "wlan0",
+    "protocol": "dhcp",
+    "prefsrc": "192.0.2.153",
+    "metric": 100,
+    "flags": []
+  },
+  {
+    "dst": "default",
+    "gateway": "203.0.113.1",
+    "dev": "virbr0",
+    "metric": 50,
+    "flags": ["linkdown"]
+  }
+]

@@ -1,0 +1,9 @@
+Global: 127.0.0.1:5300 [::1]:5300
+Link 41 (wg0):
+Link 2 (eno1): 1.1.1.1 1.1.0.0
+Link 6 (br-0123456789ab):
+Link 3 (wlan0):
+Link 5 (docker0):
+Link 4 (virbr0):
+Link 8 (br-0123456789ab):
+Link 7 (br-0123456789ab):

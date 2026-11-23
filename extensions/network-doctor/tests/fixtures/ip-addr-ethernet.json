@@ -1,0 +1,30 @@
+[
+  {
+    "ifindex": 2,
+    "ifname": "eno1",
+    "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"],
+    "mtu": 1500,
+    "qdisc": "fq_codel",
+    "operstate": "UP",
+    "group": "default",
+    "txqlen": 1000,
+    "link_type": "ether",
+    "address": "02:00:5e:00:53:01",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "altnames": ["enp8s0", "enx02005e005301"],
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "192.0.2.152",
+        "prefixlen": 24,
+        "broadcast": "192.0.2.255",
+        "scope": "global",
+        "dynamic": true,
+        "noprefixroute": true,
+        "label": "eno1",
+        "valid_life_time": 43912,
+        "preferred_life_time": 43912
+      }
+    ]
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "ifindex": 41,
+    "ifname": "wg0",
+    "flags": ["POINTOPOINT", "NOARP", "UP", "LOWER_UP"],
+    "mtu": 1420,
+    "qdisc": "noqueue",
+    "operstate": "UNKNOWN",
+    "group": "default",
+    "txqlen": 1000,
+    "link_type": "none",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "198.51.100.1",
+        "prefixlen": 24,
+        "scope": "global",
+        "label": "wg0",
+        "valid_life_time": 4294967295,
+        "preferred_life_time": 4294967295
+      }
+    ]
+  }
+]

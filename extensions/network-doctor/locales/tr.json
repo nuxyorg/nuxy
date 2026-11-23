@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "name": "Ağ Doktoru"
+  },
+  "search": {
+    "placeholder": "Enter kontrolleri yeniden çalıştırır"
+  },
+  "loading": "Yükleniyor…",
+  "provider": {
+    "title": "Bağlantıyı teşhis et",
+    "subtitle": "Ağ Doktoru bağlantını katman katman kontrol eder"
+  },
+  "state": {
+    "idle": "Hazır",
+    "running": "Kontrol ediliyor…",
+    "done": "Bitti",
+    "cancelled": "Durduruldu",
+    "error": "Başarısız"
+  },
+  "grade": {
+    "great": "Çok iyi",
+    "good": "İyi",
+    "average": "Orta",
+    "poor": "Zayıf",
+    "offline": "Çevrimdışı"
+  },
+  "score": {
+    "unit": "Sağlık",
+    "value": "{score} / 100 · {grade}"
+  },
+  "check": {
+    "interface": "Arayüz",
+    "link": "Bağlantı",
+    "clock": "Saat",
+    "vpn": "VPN / proxy",
+    "gateway": "Router",
+    "dnsSystem": "Sistem DNS",
+    "dnsPublic": "Genel DNS",
+    "internet": "İnternet",
+    "https": "HTTPS",
+    "captive": "Giriş sayfası",
+    "ipv6": "IPv6",
+    "mtu": "MTU"
+  },
+  "status": {
+    "running": "Kontrol ediliyor",
+    "pass": "Tamam",
+    "warn": "Uyarı",
+    "fail": "Sorun",
+    "skipped": "Atlandı"
+  },
+  "reason": {
+    "missing": "Gerekli: {command}",
+    "offline": "Bağlı değil",
+    "noGateway": "Bu rotada router yok",
+    "vpn": "VPN arayüzünde ölçülmez",
+    "noIpv6": "Bu ağda IPv6 yok",
+    "internetDown": "Çalışan bir internet bağlantısı gerekir",
+    "unreachable": "Ölçülemedi",
+    "ignoresPing": "Router ping'e cevap vermiyor",
+    "cancelled": "Durduruldu",
+    "error": "Kontrol başarısız: {message}"
+  },
+  "value": {
+    "interface": "{dev} · {address}",
+    "noRoute": "Varsayılan rota yok",
+    "noAddress": "{dev} · adres yok",
+    "routes": "{dev} · {count} varsayılan rota",
+    "ethernet": "Ethernet · {speed} Mb/s",
+    "ethernetUnknown": "Ethernet",
+    "wifi": "{ssid} · %{signal} · kanal {channel}",
+    "wifiSignal": "Wi-Fi · %{signal}",
+    "synced": "Senkronize",
+    "notSynced": "Senkronize değil",
+    "direct": "Doğrudan",
+    "vpn": "{name} üzerinden",
+    "proxy": "Proxy: {vars}",
+    "vpnProxy": "{name} üzerinden · proxy: {vars}",
+    "ping": "{ms} ms · %{loss} kayıp",
+    "noReply": "Cevap yok",
+    "dns": "Sorgu başına {ms} ms",
+    "dnsFailures": "{lookups} sorgudan {failures} tanesi başarısız",
+    "ms": "{ms} ms",
+    "httpsError": {
+      "tls": "Sertifika / TLS hatası",
+      "dns": "Ad çözümlenemedi",
+      "timeout": "Zaman aşımı",
+      "other": "Bağlantı kurulamadı"
+    },
+    "captiveNone": "Yok",
+    "captive": "Giriş sayfası (HTTP {status})",
+    "ipv6Works": "Çalışıyor · {ms} ms",
+    "ipv6Broken": "Yapılandırılmış ama erişilemiyor",
+    "mtu": "{mtu} bayt"
+  },
+  "detail": {
+    "status": "Durum",
+    "about": "Neyi kontrol eder",
+    "yes": "Evet",
+    "no": "Hayır",
+    "dev": "Arayüz",
+    "kind": "Tür",
+    "gateway": "Router",
+    "ipv4": "IPv4 adresi",
+    "ipv6": "IPv6 adresi",
+    "mac": "MAC adresi",
+    "mtu": "MTU",
+    "routes": "Varsayılan rotalar",
+    "speedMbps": "Bağlantı hızı (Mb/s)",
+    "duplex": "Dupleks",
+    "ssid": "Ağ",
+    "signal": "Sinyal (%)",
+    "channel": "Kanal",
+    "freqMhz": "Frekans (MHz)",
+    "band": "Bant (GHz)",
+    "rateMbps": "Hız (Mb/s)",
+    "security": "Güvenlik",
+    "neighbours": "Aynı kanaldaki ağlar",
+    "synced": "Senkronize",
+    "vpn": "VPN",
+    "vpnDev": "VPN arayüzü",
+    "proxy": "Proxy değişkenleri",
+    "host": "Hedef",
+    "sent": "Gönderilen",
+    "received": "Alınan",
+    "lossPct": "Kayıp (%)",
+    "medianMs": "Medyan (ms)",
+    "jitterMs": "Jitter (ms)",
+    "minMs": "En hızlı (ms)",
+    "maxMs": "En yavaş (ms)",
+    "unreachable": "Ağa erişilemiyor",
+    "lookups": "Sorgular",
+    "failures": "Başarısız",
+    "servers": "Sunucular",
+    "server": "Sunucu",
+    "ipMs": "Adresle (ms)",
+    "namedMs": "Adla (ms)",
+    "ms": "Süre (ms)",
+    "error": "Hata",
+    "errorCode": "Hata kodu",
+    "location": "Yönlendirdiği yer",
+    "address": "Adres",
+    "payload": "En büyük paket (bayt)",
+    "probes": "Deneme",
+    "missing": "Eksik program"
+  },
+  "about": {
+    "interface": "Varsayılan rota ve kullandığı arayüzün adresi.",
+    "link": "Ethernet bağlantı hızı ya da Wi-Fi sinyali ve kanalın ne kadar kalabalık olduğu.",
+    "clock": "Sistem saati yanlışsa güvenli sitelerin hepsi hata verir.",
+    "vpn": "Trafiğin VPN ya da proxy üzerinden gidip gitmediği. Bilgi amaçlı.",
+    "gateway": "Router'a 20 ping: buradaki kayıp Wi-Fi ya da kablo sorunudur.",
+    "dnsSystem": "Uygulamaların kullandığı çözücüyle rastgele 5 ad sorgusu.",
+    "dnsPublic": "Karşılaştırma için aynı türden sorgular genel çözücüyle.",
+    "internet": "Router'ın ötesine 20 ping: buradaki kayıp sağlayıcı sorunudur.",
+    "https": "Adresle ve adla güvenli bağlantı.",
+    "captive": "Otel ve kafe ağları bir giriş sayfasına yönlendirir.",
+    "ipv6": "Bilgi amaçlı: bozuk IPv6 bazı siteleri yavaşlatır. Puana katılmaz.",
+    "mtu": "Geçebilen en büyük paket; VPN ve PPPoE bunu düşürür."
+  },
+  "verdict": {
+    "running": "Bağlantı kontrol ediliyor…",
+    "offline": "Hiçbir ağa bağlı değilsin.",
+    "captive": "Bu ağ giriş yapmanı istiyor.",
+    "clock": "Sistem saatin yanlış, bu yüzden güvenli siteler açılmıyor.",
+    "weakWifi": "Wi-Fi sinyali zayıf (%{signal}).",
+    "gatewayLoss": "Router'ın paket kaybediyor (%{loss}).",
+    "crowdedWifi": "Wi-Fi {channel}. kanalda sıkışık (yakında {neighbours} ağ var).",
+    "beyondRouter": "Router sorunsuz, ama ötesindeki bağlantı değil.",
+    "dnsDown": "DNS sunucun cevap vermiyor.",
+    "dnsSlow": "DNS sunucun yavaş (sorgu başına {system} ms, {server}: {public} ms).",
+    "dnsSlowAlone": "DNS sunucun yavaş (sorgu başına {system} ms).",
+    "tlsFails": "Güvenli bağlantılar başarısız (TLS / proxy).",
+    "ipv6Broken": "IPv6 yapılandırılmış ama çalışmıyor; bazı siteler yavaş açılacak.",
+    "mtuLow": "{mtu} bayttan büyük paketler düşüyor (MTU).",
+    "someFailed": "Bir kontrol sorun buldu: {check}.",
+    "healthy": "Her şey sağlıklı görünüyor."
+  },
+  "advice": {
+    "offline": "Bir Wi-Fi ağı seç ya da kablo tak (Ctrl+K → Wi-Fi ağları).",
+    "captive": "Enter giriş sayfasını açar.",
+    "clock": "Otomatik saati aç: Enter \"timedatectl set-ntp true\" komutunu kopyalar.",
+    "weakWifi": "Router'a yaklaş ya da 5 GHz ağını kullan.",
+    "gatewayLoss": "Router'ı yeniden başlat. Devam ederse kabloyu ya da Wi-Fi parazitini kontrol et.",
+    "crowdedWifi": "5 GHz ağını kullan.",
+    "beyondRouter": "Büyük olasılıkla sağlayıcı sorunu. Sağlayıcının durum sayfasına bak.",
+    "dnsDown": "Ağ ayarlarında 1.1.1.1 ya da 9.9.9.9'a geç.",
+    "dnsSlow": "Ağ ayarlarında 1.1.1.1 ya da 9.9.9.9'a geç.",
+    "tlsFails": "Bir güvenlik duvarı, antivirüs ya da proxy güvenli bağlantılara müdahale ediyor olabilir.",
+    "tlsFailsVia": "{via} ayarını kontrol et: güvenli bağlantıları engelliyor ya da araya giriyor olabilir.",
+    "ipv6Broken": "Bu bağlantıda IPv6'yı kapat ya da sağlayıcına sor.",
+    "mtuLow": "VPN arayüzünün MTU değerini {mtu} yap: Enter komutu kopyalar.",
+    "someFailed": "Ayrıntılar {check} satırında.",
+    "healthy": "Ctrl+K → Hız Testi ne kadar hızlı olduğunu ölçer."
+  },
+  "actions": {
+    "again": "Yeniden çalıştır",
+    "stop": "Durdur",
+    "navigate": "Kontrol seç",
+    "openPortal": "Giriş sayfasını aç",
+    "copyCommand": "Komutu kopyala",
+    "commandCopied": "Komut kopyalandı",
+    "wifi": "Wi-Fi ağları",
+    "speedTest": "Hız Testi",
+    "copy": "Raporu kopyala",
+    "copyFull": "Raporu adreslerle kopyala",
+    "copied": "Rapor kopyalandı",
+    "install": "Kur: {packages}",
+    "clear": "Geçmişi temizle"
+  },
+  "history": {
+    "title": "Önceki sonuçlar",
+    "value": "{score} · {verdict}"
+  },
+  "panel": {
+    "checks": "Kontroller"
+  },
+  "report": {
+    "title": "Ağ Doktoru · {date}",
+    "verdict": "Sonuç: {text}",
+    "score": "Sağlık: {score} / 100 ({grade})",
+    "line": "{check}: {status} · {value}"
+  },
+  "error": "Ağ Doktoru başarısız: {message}",
+  "settings": {
+    "pingTarget": {
+      "label": "Test hedefi",
+      "placeholder": "1.1.1.1",
+      "description": "İnternet, MTU, HTTPS ve genel DNS kontrolleri için hedef (örneğin Quad9 için 9.9.9.9)."
+    },
+    "dnsDomains": {
+      "label": "DNS test alan adları",
+      "placeholder": "cloudflare.com, wikipedia.org",
+      "description": "Bu alan adlarının altında rastgele adlar sorgulanır, böylece önbellekteki cevap ölçülmez."
+    },
+    "keepHistory": {
+      "label": "Geçmişi sakla",
+      "description": "Karşılaştırma için son 30 sonucu bu bilgisayarda sakla."
+    },
+    "maskAddresses": {
+      "label": "Kopyalanan raporda adresleri gizle",
+      "description": "Ctrl+C IP ve MAC adreslerini ve Wi-Fi adını gizler. Ctrl+Shift+C her zaman adreslerle kopyalar."
+    }
+  }
+}

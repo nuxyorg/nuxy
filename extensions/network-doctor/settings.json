@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "pingTarget",
+      "label": "Test target",
+      "type": "text",
+      "default": "1.1.1.1",
+      "placeholder": "1.1.1.1",
+      "description": "Host for the internet, MTU, HTTPS and public DNS checks (e.g. 9.9.9.9 for Quad9)."
+    },
+    {
+      "key": "dnsDomains",
+      "label": "DNS test domains",
+      "type": "text",
+      "default": "cloudflare.com, wikipedia.org",
+      "placeholder": "cloudflare.com, wikipedia.org",
+      "description": "Random names under these domains are resolved, so no cached answer is measured."
+    },
+    {
+      "key": "keepHistory",
+      "label": "Keep history",
+      "type": "toggle",
+      "default": true,
+      "description": "Keep the last 30 results on this computer for comparison."
+    },
+    {
+      "key": "maskAddresses",
+      "label": "Mask addresses in copied reports",
+      "type": "toggle",
+      "default": true,
+      "description": "Ctrl+C replaces IP and MAC addresses and the Wi-Fi name. Ctrl+Shift+C always copies them."
+    }
+  ]
+}

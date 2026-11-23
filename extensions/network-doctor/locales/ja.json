@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "name": "ネットワークドクター"
+  },
+  "search": {
+    "placeholder": "Enter でもう一度チェック"
+  },
+  "loading": "読み込み中…",
+  "provider": {
+    "title": "接続を診断",
+    "subtitle": "ネットワークドクターが接続を層ごとにチェックします"
+  },
+  "state": {
+    "idle": "準備完了",
+    "running": "チェック中…",
+    "done": "完了",
+    "cancelled": "停止",
+    "error": "失敗"
+  },
+  "grade": {
+    "great": "非常に良い",
+    "good": "良い",
+    "average": "普通",
+    "poor": "悪い",
+    "offline": "オフライン"
+  },
+  "score": {
+    "unit": "健全性",
+    "value": "{score} / 100 · {grade}"
+  },
+  "check": {
+    "interface": "インターフェース",
+    "link": "リンク",
+    "clock": "時計",
+    "vpn": "VPN / プロキシ",
+    "gateway": "ルーター",
+    "dnsSystem": "システム DNS",
+    "dnsPublic": "パブリック DNS",
+    "internet": "インターネット",
+    "https": "HTTPS",
+    "captive": "キャプティブポータル",
+    "ipv6": "IPv6",
+    "mtu": "MTU"
+  },
+  "status": {
+    "running": "チェック中",
+    "pass": "OK",
+    "warn": "警告",
+    "fail": "問題あり",
+    "skipped": "スキップ"
+  },
+  "reason": {
+    "missing": "{command} が必要です",
+    "offline": "未接続",
+    "noGateway": "このルートにルーターがありません",
+    "vpn": "VPN インターフェースでは測定しません",
+    "noIpv6": "このネットワークに IPv6 はありません",
+    "internetDown": "インターネット接続が必要です",
+    "unreachable": "測定できませんでした",
+    "ignoresPing": "ルーターが ping に応答しません",
+    "cancelled": "停止",
+    "error": "チェックに失敗しました: {message}"
+  },
+  "value": {
+    "interface": "{dev} · {address}",
+    "noRoute": "デフォルトルートがありません",
+    "noAddress": "{dev} · アドレスなし",
+    "routes": "{dev} · デフォルトルート {count} 本",
+    "ethernet": "イーサネット · {speed} Mb/s",
+    "ethernetUnknown": "イーサネット",
+    "wifi": "{ssid} · {signal} % · チャンネル {channel}",
+    "wifiSignal": "Wi-Fi · {signal} %",
+    "synced": "同期済み",
+    "notSynced": "未同期",
+    "direct": "直接",
+    "vpn": "{name} 経由",
+    "proxy": "プロキシ: {vars}",
+    "vpnProxy": "{name} 経由 · プロキシ: {vars}",
+    "ping": "{ms} ms · 損失 {loss} %",
+    "noReply": "応答なし",
+    "dns": "1 回あたり {ms} ms",
+    "dnsFailures": "{lookups} 回中 {failures} 回失敗",
+    "ms": "{ms} ms",
+    "httpsError": {
+      "tls": "証明書 / TLS エラー",
+      "dns": "名前を解決できません",
+      "timeout": "タイムアウト",
+      "other": "接続できません"
+    },
+    "captiveNone": "なし",
+    "captive": "ログインページ (HTTP {status})",
+    "ipv6Works": "動作中 · {ms} ms",
+    "ipv6Broken": "設定済みだが到達不能",
+    "mtu": "{mtu} バイト"
+  },
+  "detail": {
+    "status": "状態",
+    "about": "チェック内容",
+    "yes": "はい",
+    "no": "いいえ",
+    "dev": "インターフェース",
+    "kind": "種類",
+    "gateway": "ルーター",
+    "ipv4": "IPv4 アドレス",
+    "ipv6": "IPv6 アドレス",
+    "mac": "MAC アドレス",
+    "mtu": "MTU",
+    "routes": "デフォルトルート",
+    "speedMbps": "リンク速度 (Mb/s)",
+    "duplex": "デュプレックス",
+    "ssid": "ネットワーク",
+    "signal": "信号 (%)",
+    "channel": "チャンネル",
+    "freqMhz": "周波数 (MHz)",
+    "band": "帯域 (GHz)",
+    "rateMbps": "速度 (Mb/s)",
+    "security": "セキュリティ",
+    "neighbours": "同じチャンネルのネットワーク",
+    "synced": "同期済み",
+    "vpn": "VPN",
+    "vpnDev": "VPN インターフェース",
+    "proxy": "プロキシ変数",
+    "host": "ホスト",
+    "sent": "送信",
+    "received": "受信",
+    "lossPct": "損失 (%)",
+    "medianMs": "中央値 (ms)",
+    "jitterMs": "ジッター (ms)",
+    "minMs": "最速 (ms)",
+    "maxMs": "最遅 (ms)",
+    "unreachable": "ネットワークに到達不能",
+    "lookups": "問い合わせ",
+    "failures": "失敗",
+    "servers": "サーバー",
+    "server": "サーバー",
+    "ipMs": "アドレス指定 (ms)",
+    "namedMs": "名前指定 (ms)",
+    "ms": "時間 (ms)",
+    "error": "エラー",
+    "errorCode": "エラーコード",
+    "location": "リダイレクト先",
+    "address": "アドレス",
+    "payload": "最大パケット (バイト)",
+    "probes": "試行",
+    "missing": "不足しているプログラム"
+  },
+  "about": {
+    "interface": "デフォルトルートと、それが使うインターフェースのアドレス。",
+    "link": "イーサネットのリンク速度、または Wi-Fi の信号とチャンネルの混雑度。",
+    "clock": "システム時計がずれていると、安全なサイトはすべて失敗します。",
+    "vpn": "通信が VPN やプロキシを通っているか。参考情報です。",
+    "gateway": "ルーターへの 20 回の ping: ここでの損失は Wi-Fi かケーブルの問題です。",
+    "dnsSystem": "アプリが使うリゾルバーでランダムな名前を 5 回問い合わせます。",
+    "dnsPublic": "比較のため、同様の問い合わせをパブリックリゾルバーで行います。",
+    "internet": "ルーターの先への 20 回の ping: ここでの損失はプロバイダーの問題です。",
+    "https": "アドレス指定と名前指定での安全な接続。",
+    "captive": "ホテルやカフェのネットワークはログインページへ転送します。",
+    "ipv6": "参考情報: 壊れた IPv6 は一部のサイトを遅くします。スコアには含めません。",
+    "mtu": "通過できる最大のパケット。VPN や PPPoE で小さくなります。"
+  },
+  "verdict": {
+    "running": "接続をチェックしています…",
+    "offline": "どのネットワークにも接続していません。",
+    "captive": "このネットワークはログインを求めています。",
+    "clock": "システム時計がずれているため、安全なサイトが開けません。",
+    "weakWifi": "Wi-Fi の信号が弱いです ({signal} %)。",
+    "gatewayLoss": "ルーターがパケットを落としています ({loss} %)。",
+    "crowdedWifi": "Wi-Fi のチャンネル {channel} が混雑しています (近くに {neighbours} 個のネットワーク)。",
+    "beyondRouter": "ルーターは正常ですが、その先の接続に問題があります。",
+    "dnsDown": "DNS サーバーが応答しません。",
+    "dnsSlow": "DNS サーバーが遅いです (1 回 {system} ms、{server}: {public} ms)。",
+    "dnsSlowAlone": "DNS サーバーが遅いです (1 回 {system} ms)。",
+    "tlsFails": "安全な接続が失敗します (TLS / プロキシ)。",
+    "ipv6Broken": "IPv6 は設定されていますが動作していません。一部のサイトが遅くなります。",
+    "mtuLow": "{mtu} バイトより大きいパケットが落ちています (MTU)。",
+    "someFailed": "チェックで問題が見つかりました: {check}。",
+    "healthy": "すべて正常です。"
+  },
+  "advice": {
+    "offline": "Wi-Fi ネットワークを選ぶか、ケーブルを接続してください (Ctrl+K → Wi-Fi ネットワーク)。",
+    "captive": "Enter でログインページを開きます。",
+    "clock": "時刻の自動設定を有効にしてください: Enter で \"timedatectl set-ntp true\" をコピーします。",
+    "weakWifi": "ルーターに近づくか、5 GHz のネットワークを使ってください。",
+    "gatewayLoss": "ルーターを再起動してください。続く場合はケーブルか Wi-Fi の干渉を確認してください。",
+    "crowdedWifi": "5 GHz のネットワークを使ってください。",
+    "beyondRouter": "プロバイダーの問題の可能性があります。プロバイダーの障害情報を確認してください。",
+    "dnsDown": "ネットワーク設定で 1.1.1.1 か 9.9.9.9 に切り替えてください。",
+    "dnsSlow": "ネットワーク設定で 1.1.1.1 か 9.9.9.9 に切り替えてください。",
+    "tlsFails": "ファイアウォール、ウイルス対策ソフト、またはプロキシが安全な接続に介入している可能性があります。",
+    "tlsFailsVia": "{via} を確認してください: 安全な接続を遮断または傍受している可能性があります。",
+    "ipv6Broken": "この接続で IPv6 を無効にするか、プロバイダーに問い合わせてください。",
+    "mtuLow": "VPN インターフェースの MTU を {mtu} に下げてください: Enter でコマンドをコピーします。",
+    "someFailed": "詳細は {check} の行にあります。",
+    "healthy": "Ctrl+K → スピードテストで速度を測れます。"
+  },
+  "actions": {
+    "again": "もう一度実行",
+    "stop": "停止",
+    "navigate": "チェックを選択",
+    "openPortal": "ログインページを開く",
+    "copyCommand": "コマンドをコピー",
+    "commandCopied": "コマンドをコピーしました",
+    "wifi": "Wi-Fi ネットワーク",
+    "speedTest": "スピードテスト",
+    "copy": "レポートをコピー",
+    "copyFull": "アドレス付きでレポートをコピー",
+    "copied": "レポートをコピーしました",
+    "install": "インストール: {packages}",
+    "clear": "履歴を消去"
+  },
+  "history": {
+    "title": "以前の結果",
+    "value": "{score} · {verdict}"
+  },
+  "panel": {
+    "checks": "チェック"
+  },
+  "report": {
+    "title": "ネットワークドクター · {date}",
+    "verdict": "診断: {text}",
+    "score": "健全性: {score} / 100 ({grade})",
+    "line": "{check}: {status} · {value}"
+  },
+  "error": "ネットワークドクターが失敗しました: {message}",
+  "settings": {
+    "pingTarget": {
+      "label": "テスト先",
+      "placeholder": "1.1.1.1",
+      "description": "インターネット、MTU、HTTPS、パブリック DNS のチェック先 (Quad9 なら 9.9.9.9)。"
+    },
+    "dnsDomains": {
+      "label": "DNS テスト用ドメイン",
+      "placeholder": "cloudflare.com, wikipedia.org",
+      "description": "これらのドメイン配下のランダムな名前を問い合わせるので、キャッシュされた応答は測りません。"
+    },
+    "keepHistory": {
+      "label": "履歴を保存",
+      "description": "比較のため、直近 30 件の結果をこのコンピューターに保存します。"
+    },
+    "maskAddresses": {
+      "label": "コピーしたレポートのアドレスを隠す",
+      "description": "Ctrl+C は IP アドレス、MAC アドレス、Wi-Fi 名を隠します。Ctrl+Shift+C は常にそのままコピーします。"
+    }
+  }
+}

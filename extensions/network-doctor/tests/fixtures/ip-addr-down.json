@@ -1,0 +1,16 @@
+[
+  {
+    "ifindex": 2,
+    "ifname": "eno1",
+    "flags": ["NO-CARRIER", "BROADCAST", "MULTICAST", "UP"],
+    "mtu": 1500,
+    "qdisc": "fq_codel",
+    "operstate": "DOWN",
+    "group": "default",
+    "txqlen": 1000,
+    "link_type": "ether",
+    "address": "02:00:5e:00:53:01",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "addr_info": []
+  }
+]
