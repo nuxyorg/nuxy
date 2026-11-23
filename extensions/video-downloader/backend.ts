@@ -265,6 +265,7 @@ export function register(core: CoreContext): void {
             id: EXT_ID,
             title: core.i18n.t('provider.download'),
             subtitle: core.i18n.t('provider.subtitle', { url: text }),
+            icon: 'video',
             isTool: true,
             initialQuery: text,
             // Known video hosts are almost certainly meant to be downloaded; any other

@@ -333,6 +333,12 @@ export function buildMediaSteps(
     '--no-mtime',
     '--downloader',
     'm3u8:native',
+    // yt-dlp skips fragments that keep failing by default and still exits 0, so a
+    // separate audio playlist can lose whole chunks and drift out of sync. Fail
+    // instead (extra args come after, so they can still override this).
+    '--fragment-retries',
+    '30',
+    '--abort-on-unavailable-fragments',
     ...ctx.extraArgs,
   ]
   const container = outputContainer(req)

@@ -98,6 +98,7 @@ describe('video-downloader backend', () => {
       expect(result.items).toHaveLength(1)
       expect(result.items[0]).toMatchObject({
         id: EXT_ID,
+        icon: 'video',
         isTool: true,
         initialQuery: 'https://www.youtube.com/watch?v=abc123',
       })
