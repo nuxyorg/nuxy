@@ -40,6 +40,17 @@ describe('assertHostPermission', () => {
     expect(r?.code).toBe('PERMISSION_DENIED')
   })
 
+  it('gates the clipboard image channels on the "clipboard" permission', () => {
+    for (const ch of [
+      HostChannel.CLIPBOARD_READ_IMAGE,
+      HostChannel.CLIPBOARD_WRITE_IMAGE,
+      HostChannel.CLIPBOARD_IMAGE_SIGNATURE,
+    ]) {
+      expect(assertHostPermission(base, ch)?.code).toBe('PERMISSION_DENIED')
+      expect(assertHostPermission({ ...base, permissions: ['clipboard'] }, ch)).toBeNull()
+    }
+  })
+
   it('allows storage by default', () => {
     expect(assertHostPermission(base, HostChannel.STORAGE_READ)).toBeNull()
   })

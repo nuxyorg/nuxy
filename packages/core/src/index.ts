@@ -50,6 +50,12 @@ export interface CoreContext {
     readText: () => Promise<string>
     writeText: (text: string) => Promise<void>
     readImage: () => Promise<string | null>
+    /**
+     * A short string that changes when the clipboard image changes, or null when the
+     * clipboard holds no image. Far cheaper than `readImage` (no PNG encoding, no data
+     * URL): poll this, and call `readImage` only when it changes.
+     */
+    imageSignature: () => Promise<string | null>
     writeImage: (dataURL: string) => Promise<void>
     writeFiles: (paths: string[]) => Promise<void>
   }

@@ -56,8 +56,8 @@ describe('ClipboardController', () => {
       if (channel === 'getExtensionTranslations') {
         return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
       }
-      if (channel === 'getHistory') {
-        return { success: true, data: [] }
+      if (channel === 'getHistoryIfChanged') {
+        return { success: true, data: { revision: 1, items: [] } }
       }
       return { success: true, data: undefined }
     })
@@ -71,7 +71,7 @@ describe('ClipboardController', () => {
       if (channel === 'getExtensionTranslations') {
         return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
       }
-      if (channel === 'getHistory') return { success: true, data: items }
+      if (channel === 'getHistoryIfChanged') return { success: true, data: { revision: 1, items } }
       return { success: true, data: undefined }
     })
 
@@ -81,6 +81,36 @@ describe('ClipboardController', () => {
     await Promise.resolve()
 
     expect(controller.state.items).toEqual(items)
+    controller.disconnect()
+  })
+
+  it('polls with its revision and keeps the items when the backend reports no change', async () => {
+    const items = [makeItem({ id: 'a' })]
+    const asked: unknown[] = []
+    let revision = 3
+    invokeMock.mockImplementation(async (_ext: string, channel: string, payload?: unknown) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
+      }
+      if (channel === 'getHistoryIfChanged') {
+        asked.push(payload)
+        const known = (payload as { revision: number }).revision
+        return { success: true, data: { revision, items: known === revision ? null : items } }
+      }
+      return { success: true, data: undefined }
+    })
+    const controller = new ClipboardController(() => {})
+    controller.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.state.items).toEqual(items)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(controller.state.items).toEqual(items)
+    expect(asked.at(-1)).toEqual({ revision: 3 })
+    expect(invokeMock.mock.calls.some((c) => c[1] === 'getHistory')).toBe(false)
+    revision = 4
+    items.push(makeItem({ id: 'b' }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(controller.state.items.map((i) => i.id)).toEqual(['a', 'b'])
     controller.disconnect()
   })
 
@@ -154,14 +184,19 @@ describe('ClipboardController', () => {
   })
 
   describe('refresh interval', () => {
-    it('polls getHistory at the default 1000ms cadence before the backend interval resolves', async () => {
+    it('polls the history at the default 1000ms cadence before the backend interval resolves', async () => {
       const controller = new ClipboardController(() => {})
       controller.connect()
       await flush()
       invokeMock.mockClear()
 
       await vi.advanceTimersByTimeAsync(1000)
-      expect(invokeMock).toHaveBeenCalledWith(EXT_ID, 'getHistory', undefined, IPC_OPTS)
+      expect(invokeMock).toHaveBeenCalledWith(
+        EXT_ID,
+        'getHistoryIfChanged',
+        expect.anything(),
+        IPC_OPTS
+      )
 
       controller.disconnect()
     })
@@ -171,7 +206,8 @@ describe('ClipboardController', () => {
         if (channel === 'getExtensionTranslations') {
           return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
         }
-        if (channel === 'getHistory') return { success: true, data: [] }
+        if (channel === 'getHistoryIfChanged')
+          return { success: true, data: { revision: 1, items: [] } }
         if (channel === 'getPollIntervalMs') return { success: true, data: 5000 }
         return { success: true, data: undefined }
       })
@@ -182,10 +218,20 @@ describe('ClipboardController', () => {
       invokeMock.mockClear()
 
       await vi.advanceTimersByTimeAsync(1000)
-      expect(invokeMock).not.toHaveBeenCalledWith(EXT_ID, 'getHistory', undefined, IPC_OPTS)
+      expect(invokeMock).not.toHaveBeenCalledWith(
+        EXT_ID,
+        'getHistoryIfChanged',
+        expect.anything(),
+        IPC_OPTS
+      )
 
       await vi.advanceTimersByTimeAsync(4000)
-      expect(invokeMock).toHaveBeenCalledWith(EXT_ID, 'getHistory', undefined, IPC_OPTS)
+      expect(invokeMock).toHaveBeenCalledWith(
+        EXT_ID,
+        'getHistoryIfChanged',
+        expect.anything(),
+        IPC_OPTS
+      )
 
       controller.disconnect()
     })
@@ -195,7 +241,8 @@ describe('ClipboardController', () => {
         if (channel === 'getExtensionTranslations') {
           return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
         }
-        if (channel === 'getHistory') return { success: true, data: [] }
+        if (channel === 'getHistoryIfChanged')
+          return { success: true, data: { revision: 1, items: [] } }
         if (channel === 'getPollIntervalMs') return { success: true, data: 250 }
         return { success: true, data: undefined }
       })
@@ -206,10 +253,20 @@ describe('ClipboardController', () => {
       invokeMock.mockClear()
 
       await vi.advanceTimersByTimeAsync(250)
-      expect(invokeMock).not.toHaveBeenCalledWith(EXT_ID, 'getHistory', undefined, IPC_OPTS)
+      expect(invokeMock).not.toHaveBeenCalledWith(
+        EXT_ID,
+        'getHistoryIfChanged',
+        expect.anything(),
+        IPC_OPTS
+      )
 
       await vi.advanceTimersByTimeAsync(750)
-      expect(invokeMock).toHaveBeenCalledWith(EXT_ID, 'getHistory', undefined, IPC_OPTS)
+      expect(invokeMock).toHaveBeenCalledWith(
+        EXT_ID,
+        'getHistoryIfChanged',
+        expect.anything(),
+        IPC_OPTS
+      )
 
       controller.disconnect()
     })

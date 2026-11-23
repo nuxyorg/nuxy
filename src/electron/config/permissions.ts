@@ -5,6 +5,9 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
   [HostChannel.CLIPBOARD_READ]: 'clipboard',
   [HostChannel.CLIPBOARD_WRITE]: 'clipboard',
   [HostChannel.CLIPBOARD_WRITE_FILES]: 'clipboard',
+  [HostChannel.CLIPBOARD_READ_IMAGE]: 'clipboard',
+  [HostChannel.CLIPBOARD_WRITE_IMAGE]: 'clipboard',
+  [HostChannel.CLIPBOARD_IMAGE_SIGNATURE]: 'clipboard',
 
   [HostChannel.STORAGE_READ]: 'storage',
   [HostChannel.STORAGE_WRITE]: 'storage',

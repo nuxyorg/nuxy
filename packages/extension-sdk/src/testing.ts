@@ -143,6 +143,7 @@ export function createMockCore(overrides?: any): {
       readText: vi.fn(),
       writeText: vi.fn(),
       readImage: vi.fn(),
+      imageSignature: vi.fn().mockResolvedValue(null),
       writeImage: vi.fn(),
       writeFiles: vi.fn(),
     },

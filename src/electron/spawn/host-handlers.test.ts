@@ -15,6 +15,8 @@ vi.mock('electron', () => ({
     })),
     writeImage: vi.fn(),
     writeBuffer: vi.fn(),
+    availableFormats: vi.fn(() => ['text/plain']),
+    readBuffer: vi.fn(() => Buffer.alloc(0)),
   },
   nativeImage: {
     createFromDataURL: vi.fn(() => ({})),
@@ -31,6 +33,7 @@ vi.mock('@nuxyorg/core', () => ({
     CLIPBOARD_READ_IMAGE: 'clipboard:readImage',
     CLIPBOARD_WRITE_IMAGE: 'clipboard:writeImage',
     CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
+    CLIPBOARD_IMAGE_SIGNATURE: 'clipboard:imageSignature',
     FS_FILE_EXISTS: 'fs:fileExists',
     FS_CACHE_DIR: 'fs:cacheDir',
     STORAGE_READ: 'storage:read',
@@ -266,6 +269,55 @@ describe('handleHostCall', () => {
     } as any)
     const result = await handleHostCall('com.nuxy.test', 'clipboard:readImage', null)
     expect(result).toEqual({ result: null })
+  })
+
+  // ---------------------------------------------------------------------------
+  // clipboard:imageSignature
+  // ---------------------------------------------------------------------------
+
+  describe('clipboard:imageSignature', () => {
+    const sig = () => handleHostCall('com.nuxy.test', 'clipboard:imageSignature', null)
+
+    it('is null without an image format, and does not decode anything', async () => {
+      vi.mocked(clipboard.availableFormats).mockReturnValue(['text/plain', 'text/html'])
+      expect(await sig()).toEqual({ result: null })
+      expect(clipboard.readImage).not.toHaveBeenCalled()
+      expect(clipboard.readBuffer).not.toHaveBeenCalled()
+    })
+
+    it('hashes the raw image bytes without encoding the image', async () => {
+      vi.mocked(clipboard.availableFormats).mockReturnValue(['image/png'])
+      vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.from('png-bytes-1'))
+      const a = (await sig()).result as string
+      expect(a).toMatch(/^image\/png:[0-9a-f]{40}$/)
+      expect(clipboard.readBuffer).toHaveBeenCalledWith('image/png')
+      expect(clipboard.readImage).not.toHaveBeenCalled()
+      expect((await sig()).result).toBe(a)
+      vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.from('png-bytes-2'))
+      expect((await sig()).result).not.toBe(a)
+    })
+
+    it('falls back to a small thumbnail of the image when the raw bytes are not offered', async () => {
+      vi.mocked(clipboard.availableFormats).mockReturnValue(['image/bmp'])
+      vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.alloc(0))
+      const resize = vi.fn(() => ({ toBitmap: () => Buffer.from('thumb') }))
+      vi.mocked(clipboard.readImage).mockReturnValue({
+        isEmpty: () => false,
+        getSize: () => ({ width: 3840, height: 2160 }),
+        resize,
+        toDataURL: vi.fn(),
+      } as any)
+      const r = (await sig()).result as string
+      expect(r).toMatch(/^3840x2160:[0-9a-f]{40}$/)
+      expect(resize).toHaveBeenCalledWith({ width: 64 })
+    })
+
+    it('is null when the image is empty', async () => {
+      vi.mocked(clipboard.availableFormats).mockReturnValue(['image/png'])
+      vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.alloc(0))
+      vi.mocked(clipboard.readImage).mockReturnValue({ isEmpty: () => true } as any)
+      expect(await sig()).toEqual({ result: null })
+    })
   })
 
   // ---------------------------------------------------------------------------

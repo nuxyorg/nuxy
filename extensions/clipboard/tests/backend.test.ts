@@ -30,11 +30,20 @@ function createCore({
     clipboard: {
       readText: vi.fn().mockResolvedValue(clipText),
       readImage: vi.fn().mockResolvedValue(clipImage),
+      imageSignature: vi.fn().mockResolvedValue(clipImage ? `sig:${clipImage}` : null),
     },
     fs: {
       fileExists: vi.fn().mockResolvedValue(true),
     },
   })
+}
+
+/** Puts `image` on the fake clipboard: readImage returns it, imageSignature identifies it. */
+function setImage(core: CoreContext, image: string | null): void {
+  ;(core.clipboard.readImage as ReturnType<typeof vi.fn>).mockResolvedValue(image)
+  ;(core.clipboard.imageSignature as ReturnType<typeof vi.fn>).mockResolvedValue(
+    image ? `sig:${image}` : null
+  )
 }
 
 // Drain the async init() chain without advancing fake timers
@@ -447,19 +456,16 @@ describe('clipboard backend', () => {
       await flush()
 
       // First tick: clipboard returns an image
-      ;(core.clipboard.readImage as ReturnType<typeof vi.fn>).mockResolvedValue('img-data-abc')
+      setImage(core, 'img-data-abc')
       ;(core.clipboard.readText as ReturnType<typeof vi.fn>).mockResolvedValue('')
       await vi.advanceTimersByTimeAsync(1000)
       await flush()
 
-      // Reset image to null so second tick does not trigger another add,
-      // then add the same image again via a direct copyItem-style roundtrip
-      // Instead: use two consecutive image changes, then revert to the same image
-      // Simulate: image changes to 'img-data-abc' again (after a different image)
-      ;(core.clipboard.readImage as ReturnType<typeof vi.fn>).mockResolvedValue('img-data-xyz') // different image
+      // A different image, then the first one again
+      setImage(core, 'img-data-xyz')
       await vi.advanceTimersByTimeAsync(1000)
       await flush()
-      ;(core.clipboard.readImage as ReturnType<typeof vi.fn>).mockResolvedValue('img-data-abc') // same as first
+      setImage(core, 'img-data-abc')
       await vi.advanceTimersByTimeAsync(1000)
       await flush()
 
@@ -549,6 +555,96 @@ describe('clipboard backend', () => {
       // But the poll tick should NOT add a duplicate
       const stableEntries = result.filter((i) => i.text === 'stable text')
       expect(stableEntries).toHaveLength(1)
+    })
+  })
+
+  describe('image reads (performance)', () => {
+    const readImage = (core: CoreContext) => core.clipboard.readImage as ReturnType<typeof vi.fn>
+
+    it('never reads the image while the clipboard holds no image', async () => {
+      const { core } = createCore({ storageData: [], clipText: 'a' })
+      register(core)
+      await flush()
+      ;(core.clipboard.readText as ReturnType<typeof vi.fn>).mockResolvedValue('b')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(readImage(core)).not.toHaveBeenCalled()
+    })
+
+    it('reads an image once, not on every tick while it stays on the clipboard', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: '' })
+      register(core)
+      await flush()
+      setImage(core, 'img-big')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(readImage(core)).toHaveBeenCalledTimes(1)
+      const result = (await handlers.getHistory()) as ClipboardItem[]
+      expect(result.filter((i) => i.image === 'img-big')).toHaveLength(1)
+    })
+
+    it('reads the image again when a new one is copied', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: '' })
+      register(core)
+      await flush()
+      setImage(core, 'img-1')
+      await vi.advanceTimersByTimeAsync(2000)
+      setImage(core, 'img-2')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(readImage(core)).toHaveBeenCalledTimes(2)
+      const images = ((await handlers.getHistory()) as ClipboardItem[]).map((i) => i.image)
+      expect(images.slice(0, 2)).toEqual(['img-2', 'img-1'])
+    })
+
+    it('does not read images at all when storeImages is off', async () => {
+      const { core } = createCore({ storageData: [], clipText: '' })
+      ;(core.settings.read as ReturnType<typeof vi.fn>).mockImplementation(async (k: string) =>
+        k === 'storeImages' ? false : null
+      )
+      register(core)
+      await flush()
+      setImage(core, 'img-big')
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(readImage(core)).not.toHaveBeenCalled()
+      expect(core.clipboard.imageSignature).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('getHistoryIfChanged', () => {
+    it('sends the history only when it changed since the given revision', async () => {
+      const { core, handlers } = createCore({ storageData: [makeItem({ id: 'a' })] })
+      register(core)
+      await flush()
+      const first = (await handlers.getHistoryIfChanged({ revision: -1 })) as {
+        revision: number
+        items: ClipboardItem[] | null
+      }
+      expect(first.items).toHaveLength(1)
+      const same = (await handlers.getHistoryIfChanged({ revision: first.revision })) as {
+        revision: number
+        items: ClipboardItem[] | null
+      }
+      expect(same).toEqual({ revision: first.revision, items: null })
+      await handlers.deleteItem('a')
+      const after = (await handlers.getHistoryIfChanged({ revision: first.revision })) as {
+        revision: number
+        items: ClipboardItem[] | null
+      }
+      expect(after.revision).not.toBe(first.revision)
+      expect(after.items).toEqual([])
+    })
+
+    it('a new clip changes the revision', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: '' })
+      register(core)
+      await flush()
+      const { revision } = (await handlers.getHistoryIfChanged({ revision: -1 })) as {
+        revision: number
+      }
+      ;(core.clipboard.readText as ReturnType<typeof vi.fn>).mockResolvedValue('new')
+      await vi.advanceTimersByTimeAsync(1000)
+      const next = (await handlers.getHistoryIfChanged({ revision })) as {
+        items: ClipboardItem[] | null
+      }
+      expect(next.items?.[0].text).toBe('new')
     })
   })
 

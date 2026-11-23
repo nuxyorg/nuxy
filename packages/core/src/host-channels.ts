@@ -4,6 +4,8 @@ export const HostChannel = {
   CLIPBOARD_WRITE: 'clipboard:writeText',
   CLIPBOARD_READ_IMAGE: 'clipboard:readImage',
   CLIPBOARD_WRITE_IMAGE: 'clipboard:writeImage',
+  /** Cheap identity of the clipboard image (null when there is none); see `imageSignature`. */
+  CLIPBOARD_IMAGE_SIGNATURE: 'clipboard:imageSignature',
   STORAGE_READ: 'storage:read',
   STORAGE_WRITE: 'storage:write',
   MEDIA_GET_NOW_PLAYING: 'media:getNowPlaying',

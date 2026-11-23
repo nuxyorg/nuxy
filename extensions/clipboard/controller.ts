@@ -159,21 +159,18 @@ export class ClipboardController extends BaseExtensionController<ClipboardState>
     setTimeout(() => window.core?.window?.hide?.(), 150)
   }
 
+  /** Revision of the history on screen; the backend sends the history only when it moved. */
+  private revision = -1
+
   private loadHistory(): void {
-    invoke<ClipboardItem[]>('getHistory')
-      .then((newData) => {
-        const prev = this.state.items
-        const unchanged =
-          prev.length === newData.length &&
-          prev.every(
-            (item, i) =>
-              item.id === newData[i].id &&
-              item.copiedAt === newData[i].copiedAt &&
-              item.pinned === newData[i].pinned
-          )
-        if (!unchanged) this.store.setState({ items: newData })
+    invoke<{ revision: number; items: ClipboardItem[] | null }>('getHistoryIfChanged', {
+      revision: this.revision,
+    })
+      .then(({ revision, items }) => {
+        this.revision = revision
+        if (items) this.store.setState({ items })
       })
-      .catch((err) => logCaughtError(EXT_ID, err, 'getHistory'))
+      .catch((err) => logCaughtError(EXT_ID, err, 'getHistoryIfChanged'))
   }
 
   private ipcMutate(channel: string, payload: string | undefined): Promise<ClipboardItem[]> {

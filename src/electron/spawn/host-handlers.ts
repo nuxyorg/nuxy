@@ -1,5 +1,6 @@
 import fs from 'fs'
 import fsPromises from 'fs/promises'
+import { createHash } from 'node:crypto'
 import { clipboard, nativeImage, BrowserWindow } from 'electron'
 import { HostChannel, kernelLogger } from '@nuxyorg/core'
 import type { ThemeDefinition, IconPackDefinition } from '@nuxyorg/core'
@@ -37,6 +38,27 @@ interface BrokerInvokePayload {
 export interface HostCallReply {
   result?: unknown
   error?: string
+}
+
+/**
+ * Identity of the clipboard image without encoding it. Extensions poll this every
+ * second; `readImage` (PNG encode + base64 data URL of a possibly 4K image) on every
+ * tick stalled the main process and churned native image memory.
+ */
+function clipboardImageSignature(): string | null {
+  const format = clipboard.availableFormats().find((f) => f.startsWith('image/'))
+  if (!format) return null
+  const raw = clipboard.readBuffer(format)
+  if (raw.length > 0) {
+    return `${format}:${createHash('sha1').update(raw).digest('hex')}`
+  }
+  // The source offers no raw bytes for that format: a 64 px thumbnail still tells
+  // images apart, at a fraction of the cost of encoding the full one.
+  const image = clipboard.readImage()
+  if (image.isEmpty()) return null
+  const { width, height } = image.getSize()
+  const thumb = image.resize({ width: 64 }).toBitmap()
+  return `${width}x${height}:${createHash('sha1').update(thumb).digest('hex')}`
 }
 
 export async function handleHostCall(
@@ -90,6 +112,9 @@ export async function handleHostCall(
         }
         return { result: null }
       }
+
+      case HostChannel.CLIPBOARD_IMAGE_SIGNATURE:
+        return { result: clipboardImageSignature() }
 
       case HostChannel.CLIPBOARD_WRITE_IMAGE: {
         if (typeof payload !== 'string') {

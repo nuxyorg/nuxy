@@ -149,6 +149,7 @@ function createServerCore(handlers: Record<string, (p?: unknown) => Promise<unkn
       readText: async () => '',
       writeText: async () => {},
       readImage: async () => null,
+      imageSignature: async () => null,
       writeImage: async () => {},
       writeFiles: async () => {},
     },

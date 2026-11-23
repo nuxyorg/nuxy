@@ -187,6 +187,10 @@ export function createCoreProxy(
         checkPermission('clipboard', 'core.clipboard.readImage')
         return callHost(HostChannel.CLIPBOARD_READ_IMAGE) as Promise<string | null>
       },
+      imageSignature: () => {
+        checkPermission('clipboard', 'core.clipboard.imageSignature')
+        return callHost(HostChannel.CLIPBOARD_IMAGE_SIGNATURE) as Promise<string | null>
+      },
       writeImage: (dataURL: string) => {
         checkPermission('clipboard', 'core.clipboard.writeImage')
         return callHost(HostChannel.CLIPBOARD_WRITE_IMAGE, dataURL) as Promise<void>

@@ -8,25 +8,50 @@ export function register(core: CoreContext): void {
   })
 
   let history: ClipboardItem[] = []
+  /** Bumped on every change, so a polling frontend can skip unchanged histories. */
+  let revision = 0
   let lastText = ''
   let lastImage: string | null = null
+  /** `imageSignature` of the image last read; null when the clipboard held none. */
+  let lastImageSig: string | null = null
+
+  function setHistory(next: ClipboardItem[]): void {
+    history = next
+    revision++
+  }
+
+  /**
+   * The clipboard image, read only when its signature changed since the last read:
+   * `readImage` encodes the whole image, far too costly for every poll tick.
+   * Returns `undefined` when the image is the one already read.
+   */
+  async function readChangedImage(): Promise<string | null | undefined> {
+    const sig = await core.clipboard.imageSignature()
+    if (sig === null) {
+      lastImageSig = null
+      return null
+    }
+    if (sig === lastImageSig) return undefined
+    lastImageSig = sig
+    return core.clipboard.readImage()
+  }
 
   async function init(): Promise<void> {
     try {
       const stored = await core.storage.read<ClipboardItem[]>('history.json')
-      history = Array.isArray(stored) ? stored : []
+      setHistory(Array.isArray(stored) ? stored : [])
       core.logger.info(`Loaded ${history.length} clipboard history item(s) from storage.`)
     } catch (err) {
       core.logger.error('Failed to read clipboard history from storage, initializing empty.', err)
-      history = []
+      setHistory([])
     }
 
-    history = sortHistory(history)
+    setHistory(sortHistory(history))
 
     try {
       lastText = (await core.clipboard.readText()) || ''
       const storeImages = (await core.settings.read<boolean>('storeImages')) ?? true
-      lastImage = storeImages ? await core.clipboard.readImage() : null
+      lastImage = storeImages ? ((await readChangedImage()) ?? null) : null
       if (history.length === 0) {
         if (lastImage) {
           await addHistoryItem({ text: lastText || 'Image', image: lastImage })
@@ -42,13 +67,16 @@ export function register(core: CoreContext): void {
       try {
         const storeImages = (await core.settings.read<boolean>('storeImages')) ?? true
         const currentText = await core.clipboard.readText()
-        const currentImage = storeImages ? await core.clipboard.readImage() : null
+        // undefined: the same image as before is still on the clipboard.
+        const image = storeImages ? await readChangedImage() : null
 
-        if (currentImage) {
-          if (currentImage !== lastImage) {
-            lastImage = currentImage
+        if (image === undefined) {
+          // The image read last is still on the clipboard: nothing new.
+        } else if (image) {
+          if (image !== lastImage) {
+            lastImage = image
             lastText = currentText
-            await addHistoryItem({ text: currentText || 'Image', image: currentImage })
+            await addHistoryItem({ text: currentText || 'Image', image })
           }
         } else if (currentText && currentText.trim() && currentText !== lastText) {
           lastText = currentText
@@ -75,7 +103,7 @@ export function register(core: CoreContext): void {
   async function addHistoryItem(input: AddHistoryItemInput): Promise<void> {
     const newItem = createHistoryItem(input)
 
-    history = [
+    const merged = [
       newItem,
       ...history.filter((i) => {
         if (input.image) return i.image !== input.image
@@ -84,11 +112,9 @@ export function register(core: CoreContext): void {
     ]
 
     const maxHistoryItems = (await core.settings.read<number>('maxHistoryItems')) ?? 100
-    const pinned = history.filter((i) => i.pinned)
-    const unpinned = history.filter((i) => !i.pinned)
-    history = [...pinned, ...unpinned.slice(0, maxHistoryItems)]
-
-    history = sortHistory(history)
+    const pinned = merged.filter((i) => i.pinned)
+    const unpinned = merged.filter((i) => !i.pinned)
+    setHistory(sortHistory([...pinned, ...unpinned.slice(0, maxHistoryItems)]))
 
     try {
       await core.storage.write('history.json', history)
@@ -107,13 +133,25 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle('getHistory', async (): Promise<ClipboardItem[]> => history)
 
+  /**
+   * For polling: the history only when it changed since `revision` (images make it
+   * megabytes; sending it every second while the tool is open churned memory).
+   */
+  core.ipc.handle(
+    'getHistoryIfChanged',
+    async (payload: unknown): Promise<{ revision: number; items: ClipboardItem[] | null }> => {
+      const known = (payload as { revision?: unknown } | null)?.revision
+      return { revision, items: known === revision ? null : history }
+    }
+  )
+
   core.ipc.handle('getPollIntervalMs', async (): Promise<number> => {
     const pollInterval = await core.settings.read<number>('pollIntervalMs')
     return pollInterval && pollInterval > 0 ? pollInterval : 1000
   })
 
   core.ipc.handle('clearHistory', async (): Promise<ClipboardItem[]> => {
-    history = history.filter((i) => i.pinned)
+    setHistory(history.filter((i) => i.pinned))
     await persistAfterMutation()
     return history
   })
@@ -122,7 +160,7 @@ export function register(core: CoreContext): void {
     const item = history.find((i) => i.id === (payload as string))
     if (item) {
       item.pinned = true
-      history = sortHistory(history)
+      setHistory(sortHistory(history))
       await persistAfterMutation()
     }
     return history
@@ -132,14 +170,14 @@ export function register(core: CoreContext): void {
     const item = history.find((i) => i.id === (payload as string))
     if (item) {
       item.pinned = false
-      history = sortHistory(history)
+      setHistory(sortHistory(history))
       await persistAfterMutation()
     }
     return history
   })
 
   core.ipc.handle('deleteItem', async (payload: unknown): Promise<ClipboardItem[]> => {
-    history = history.filter((item) => item.id !== (payload as string))
+    setHistory(history.filter((item) => item.id !== (payload as string)))
     await persistAfterMutation()
     return history
   })
@@ -157,7 +195,7 @@ export function register(core: CoreContext): void {
     if (!exists) throw new Error(`File not found: ${path}`)
     await core.clipboard.writeFiles([path])
     found.copiedAt = new Date().toISOString()
-    history = [found, ...history.filter((item) => item.id !== found.id)]
+    setHistory([found, ...history.filter((item) => item.id !== found.id)])
     await core.storage.write('history.json', history)
     return history
   })
@@ -176,8 +214,7 @@ export function register(core: CoreContext): void {
           lastImage = null
         }
         found.copiedAt = new Date().toISOString()
-        history = [found, ...history.filter((item) => item.id !== found.id)]
-        history = sortHistory(history)
+        setHistory(sortHistory([found, ...history.filter((item) => item.id !== found.id)]))
         await core.storage.write('history.json', history)
       } catch (err) {
         core.logger.error(`Failed to copy item "${found.id}" to clipboard.`, err)

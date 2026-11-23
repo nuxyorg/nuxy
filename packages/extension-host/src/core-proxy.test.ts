@@ -60,6 +60,13 @@ describe('createCoreProxy', () => {
       expect(callHost).toHaveBeenCalledWith('clipboard:readText')
     })
 
+    it('imageSignature needs the "clipboard" permission and calls its host channel', async () => {
+      expect(() => build([]).core.clipboard.imageSignature()).toThrow(/Permission Denied/)
+      const { core } = build(['clipboard'])
+      await core.clipboard.imageSignature()
+      expect(callHost).toHaveBeenCalledWith('clipboard:imageSignature')
+    })
+
     it('throws for db.open without the "db" permission', () => {
       const { core } = build([])
       expect(() => core.db.open('mydb')).toThrow(/Permission Denied/)
