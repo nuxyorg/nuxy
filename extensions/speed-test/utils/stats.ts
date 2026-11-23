@@ -1,20 +1,5 @@
 import type { ServerInfo } from '../types.ts'
 
-export function median(xs: readonly number[]): number | null {
-  if (xs.length === 0) return null
-  const s = [...xs].sort((a, b) => a - b)
-  const mid = s.length >> 1
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
-
-/** Mean absolute change between consecutive samples (as most speed tests report it). */
-export function jitter(xs: readonly number[]): number | null {
-  if (xs.length < 2) return null
-  let sum = 0
-  for (let i = 1; i < xs.length; i++) sum += Math.abs(xs[i] - xs[i - 1])
-  return sum / (xs.length - 1)
-}
-
 /** Bytes moved in `ms` milliseconds, as megabits per second. */
 export function mbps(bytes: number, ms: number): number | null {
   if (ms <= 0) return null

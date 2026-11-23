@@ -1,12 +1,6 @@
 import type { Phase, RunConfig, SpeedResult } from '../types.ts'
-import {
-  ThroughputMeter,
-  jitter,
-  median,
-  nextRequestBytes,
-  serverFromHeaders,
-  serverTimeMs,
-} from './stats.ts'
+import { jitter, median } from '../../shared/measure.ts'
+import { ThroughputMeter, nextRequestBytes, serverFromHeaders, serverTimeMs } from './stats.ts'
 
 /** Cloudflare's public speed test endpoints (`__down?bytes=N`, `__up`). */
 export const BASE_URL = 'https://speed.cloudflare.com'

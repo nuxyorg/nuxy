@@ -1,33 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
   ThroughputMeter,
-  jitter,
   mbps,
-  median,
   nextRequestBytes,
   serverFromHeaders,
   serverTimeMs,
 } from '../utils/stats.ts'
-
-describe('median', () => {
-  it('takes the middle value, or the mean of the two middle ones', () => {
-    expect(median([5, 1, 3])).toBe(3)
-    expect(median([4, 1, 3, 2])).toBe(2.5)
-  })
-  it('is null for no samples', () => {
-    expect(median([])).toBeNull()
-  })
-})
-
-describe('jitter', () => {
-  it('is the mean absolute change between consecutive samples', () => {
-    expect(jitter([10, 12, 9, 9])).toBeCloseTo((2 + 3 + 0) / 3)
-  })
-  it('needs two samples', () => {
-    expect(jitter([10])).toBeNull()
-    expect(jitter([])).toBeNull()
-  })
-})
 
 describe('mbps', () => {
   it('converts bytes over milliseconds to megabits per second', () => {

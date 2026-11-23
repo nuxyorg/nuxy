@@ -68,11 +68,12 @@ Cursor project hooks (`.cursor/hooks.json`) auto-format on edit and verify edite
 
 Files under `extensions/shared/` are cross-extension utilities. Import from there, do **not** copy them into individual extensions.
 
-| File                                               | Purpose                                             |
-| -------------------------------------------------- | --------------------------------------------------- |
-| `extensions/ui-default/src/hooks/two-panel-nav.ts` | Dual-pane keyboard navigation (`TwoPanelNav` class) |
-| `extensions/store.ts`                              | Reactive store (`createStore`)                      |
-| `extensions/shell-i18n.ts`                         | Shell i18n translator factory                       |
+| File                                               | Purpose                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `extensions/ui-default/src/hooks/two-panel-nav.ts` | Dual-pane keyboard navigation (`TwoPanelNav` class)                                        |
+| `extensions/store.ts`                              | Reactive store (`createStore`)                                                             |
+| `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                              |
+| `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor) |
 
 ---
 
