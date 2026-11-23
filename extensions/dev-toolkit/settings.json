@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "jsonIndent",
+      "label": "JSON indent",
+      "type": "select",
+      "default": "2",
+      "options": [
+        { "value": "2", "label": "2 spaces" },
+        { "value": "4", "label": "4 spaces" },
+        { "value": "tab", "label": "Tab" }
+      ],
+      "description": "Indent of the first Pretty row."
+    },
+    {
+      "key": "extraTimezones",
+      "label": "Extra time zones",
+      "type": "text",
+      "default": "UTC",
+      "placeholder": "UTC, America/New_York, Asia/Tokyo",
+      "description": "Comma-separated IANA zone names shown for dates. Unknown names are skipped."
+    },
+    {
+      "key": "passwordLength",
+      "label": "Password length",
+      "type": "select",
+      "default": "24",
+      "options": [
+        { "value": "16", "label": "16" },
+        { "value": "20", "label": "20" },
+        { "value": "24", "label": "24" },
+        { "value": "32", "label": "32" },
+        { "value": "48", "label": "48" },
+        { "value": "64", "label": "64" }
+      ]
+    },
+    {
+      "key": "passwordSymbols",
+      "label": "Symbols in passwords",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "inlineAnswers",
+      "label": "Answer in the omnibar",
+      "type": "toggle",
+      "default": true,
+      "description": "A one-line answer for a JWT, a timestamp, cron, CIDR or a hex number, without opening the tool."
+    }
+  ]
+}

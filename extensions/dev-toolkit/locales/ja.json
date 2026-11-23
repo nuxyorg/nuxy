@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "name": "開発者ツール",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "JSON、JWT、Base64、タイムスタンプ、URL、cron、CIDR を貼り付け…"
+  },
+  "provider": {
+    "subtitle": "開発者ツール · {kind}"
+  },
+  "kind": {
+    "json": "JSON",
+    "jwt": "JWT",
+    "base64": "Base64",
+    "url": "URL",
+    "unix": "Unix 時刻",
+    "date": "日付",
+    "duration": "期間",
+    "number": "数値",
+    "uuid": "UUID / ULID",
+    "cron": "Cron",
+    "cidr": "CIDR / IP",
+    "chmod": "chmod",
+    "http": "HTTP ステータス",
+    "color": "16 進カラー",
+    "text": "テキスト",
+    "generate": "生成"
+  },
+  "actions": {
+    "copy": "コピー",
+    "open": "開く",
+    "convert": "変換",
+    "chain": "入力として使う",
+    "back": "戻る",
+    "regenerate": "再生成",
+    "swap": "方向を切り替え",
+    "navigate": "移動",
+    "copied": "コピーしました",
+    "nothingToCopy": "コピーするものがありません"
+  },
+  "large": {
+    "label": "変換 ({size})",
+    "detail": "入力が 1 MB を超えているため、入力中は変換しません。Enter で変換します。"
+  },
+  "detail": {
+    "computing": "計算中…",
+    "error": "失敗: {message}"
+  },
+  "json": {
+    "path": "パス {path}",
+    "pretty": "整形 ({indent})",
+    "indentTab": "タブ",
+    "indentSpaces": "スペース {count}",
+    "minify": "圧縮",
+    "sortKeys": "キーを並べ替え",
+    "validate": "検証",
+    "valid": "有効な JSON · {summary}",
+    "summaryObject": {
+      "one": "オブジェクト、キー {count} 個",
+      "other": "オブジェクト、キー {count} 個"
+    },
+    "summaryArray": {
+      "one": "配列、要素 {count} 個",
+      "other": "配列、要素 {count} 個"
+    },
+    "invalid": "無効な JSON",
+    "error": "{line} 行 {column} 列: {message}",
+    "yaml": "JSON → YAML",
+    "typescript": "JSON → TypeScript",
+    "escape": "文字列リテラルとして"
+  },
+  "path": {
+    "error": {
+      "syntax": "{at} 文字目でパスの構文エラー",
+      "unsupported": "未対応: {token}。使えるのはパス、keys、length だけです。",
+      "notObject": "{type} のキーは読めません",
+      "notIndexable": "{type} はインデックスで参照できません",
+      "notIterable": "{type} は反復できません",
+      "noKeys": "{type} にはキーがありません",
+      "noLength": "{type} には長さがありません"
+    }
+  },
+  "jwt": {
+    "summary": "概要",
+    "header": "ヘッダー",
+    "payload": "ペイロード",
+    "iat": "発行日時",
+    "nbf": "有効開始",
+    "exp": "有効期限",
+    "expired": "期限切れ ({relative})",
+    "expires": "期限 {relative}",
+    "notYet": "有効になるのは {relative}",
+    "since": "{relative}",
+    "signature": "署名は未検証",
+    "signatureDetail": "開発者ツールはトークンをデコードしますが、署名は検証しません (鍵が必要です)。この内容を信頼しないでください。",
+    "algNone": "alg: none",
+    "algNoneDetail": "このトークンは署名なし (alg: none) と宣言しています。誰でも偽造できるため、サーバーは拒否すべきです。"
+  },
+  "base64": {
+    "decode": "デコード",
+    "hex": "16 進",
+    "fileType": "ファイル形式",
+    "fileTypeValue": "{type} · {size}",
+    "binary": "バイナリデータ",
+    "types": {
+      "png": "PNG 画像",
+      "jpeg": "JPEG 画像",
+      "gif": "GIF 画像",
+      "webp": "WebP 画像",
+      "pdf": "PDF 文書",
+      "gzip": "gzip アーカイブ",
+      "zip": "ZIP アーカイブ",
+      "wasm": "WebAssembly モジュール"
+    },
+    "bytes": {
+      "one": "{count} バイト",
+      "other": "{count} バイト"
+    }
+  },
+  "url": {
+    "decode": "デコード",
+    "encode": "エンコード",
+    "scheme": "スキーム",
+    "user": "ユーザー",
+    "host": "ホスト",
+    "port": "ポート",
+    "path": "パス",
+    "fragment": "フラグメント",
+    "param": "パラメーター {name}"
+  },
+  "time": {
+    "local": "ローカル",
+    "utc": "UTC",
+    "iso": "ISO 8601",
+    "rfc2822": "RFC 2822",
+    "relative": "相対",
+    "weekday": "曜日",
+    "unixS": "Unix 秒",
+    "unixMs": "Unix ミリ秒",
+    "zone": "{zone}",
+    "summary": "概要",
+    "dateSummary": "Unix {seconds} · {relative}"
+  },
+  "duration": {
+    "iso": "ISO 8601",
+    "human": "読みやすい形式",
+    "clock": "時計形式",
+    "seconds": "合計秒数",
+    "ms": "合計ミリ秒",
+    "minutes": "合計分数"
+  },
+  "number": {
+    "decimal": "10 進",
+    "hex": "16 進",
+    "binary": "2 進",
+    "octal": "8 進",
+    "bytes": "バイト"
+  },
+  "uuid": {
+    "summary": "概要",
+    "version": "バージョン",
+    "variant": "バリアント",
+    "timestamp": "タイムスタンプ",
+    "upper": "大文字",
+    "lower": "小文字",
+    "compact": "ハイフンなし",
+    "nil": "Nil UUID",
+    "max": "Max UUID",
+    "ulid": "ULID",
+    "versionValue": "バージョン {version} ({name})",
+    "versionName": {
+      "1": "時刻とノード",
+      "2": "DCE セキュリティ",
+      "3": "MD5 名前",
+      "4": "ランダム",
+      "5": "SHA-1 名前",
+      "6": "並べ替えた時刻",
+      "7": "Unix 時刻",
+      "8": "カスタム"
+    },
+    "variantName": {
+      "ncs": "NCS (予約済み)",
+      "rfc": "RFC 9562",
+      "microsoft": "Microsoft (予約済み)",
+      "future": "将来のために予約済み"
+    }
+  },
+  "cron": {
+    "explain": "説明",
+    "next": "次の 5 回",
+    "fields": "フィールド",
+    "never": "実行されません",
+    "neverDetail": "このフィールドに一致する日付がありません (例: 2 月 31 日)。",
+    "either": "日または曜日",
+    "eitherDetail": "日と曜日の両方が指定されているため、どちらか一方が一致すれば実行されます (両方ではありません)。",
+    "reboot": "起動時",
+    "at": "{time}",
+    "timeOnDays": "{days}の {time}",
+    "everyMinute": "毎分",
+    "everyNMinutes": "{n} 分ごと",
+    "atMinute": "{list} 分",
+    "atMinutePastHour": "毎時 {list} 分",
+    "atSecond": "{list} 秒",
+    "hourRange": "{from}–{to}",
+    "hourList": "{list} 時",
+    "everyNHours": "{n} 時間ごと",
+    "dayRange": "{from}から{to}",
+    "dom": "毎月 {list} 日",
+    "domOrDow": "毎月 {list} 日または{days}",
+    "months": "{list}",
+    "separator": "、",
+    "listSeparator": "、",
+    "fieldLine": "{field}: {raw} → {values}",
+    "fieldAny": "{field}: *",
+    "field": {
+      "second": "秒",
+      "minute": "分",
+      "hour": "時",
+      "dom": "日",
+      "month": "月",
+      "dow": "曜日"
+    }
+  },
+  "cidr": {
+    "range": "範囲",
+    "rangeValue": {
+      "one": "{first} – {last} · ホスト {count} 台",
+      "other": "{first} – {last} · ホスト {count} 台"
+    },
+    "network": "ネットワーク",
+    "broadcast": "ブロードキャスト",
+    "first": "最初のホスト",
+    "last": "最後のホスト",
+    "hosts": "ホスト数",
+    "mask": "マスク",
+    "wildcard": "ワイルドカード",
+    "type": "種類",
+    "contains": "{ip} を含むか",
+    "inside": "はい: {ip} は {cidr} の中です",
+    "outside": "いいえ: {ip} は {cidr} の外です",
+    "expanded": "完全表記",
+    "compressed": "短縮表記",
+    "integer": "整数",
+    "binary": "2 進",
+    "reverse": "逆引き DNS",
+    "kind": {
+      "private": "プライベート",
+      "public": "パブリック",
+      "loopback": "ループバック",
+      "linkLocal": "リンクローカル",
+      "multicast": "マルチキャスト",
+      "cgnat": "キャリアグレード NAT (共有)",
+      "documentation": "ドキュメント用",
+      "unspecified": "未指定",
+      "broadcast": "ブロードキャスト",
+      "reserved": "予約済み",
+      "uniqueLocal": "ユニークローカル (プライベート)",
+      "mapped": "IPv4 マップド"
+    }
+  },
+  "chmod": {
+    "symbolic": "記号表記",
+    "octal": "8 進",
+    "owner": "所有者",
+    "group": "グループ",
+    "others": "その他",
+    "special": "特殊ビット",
+    "command": "コマンド",
+    "explain": "説明",
+    "applied": "{mode} に適用",
+    "none": "なし",
+    "read": "読み取り",
+    "write": "書き込み",
+    "execute": "実行",
+    "setuid": "setuid",
+    "setgid": "setgid",
+    "sticky": "sticky",
+    "who": {
+      "u": "所有者",
+      "g": "グループ",
+      "o": "その他",
+      "a": "全員"
+    },
+    "op": {
+      "add": "{who}に{perms}を追加",
+      "remove": "{who}から{perms}を削除",
+      "set": "{who}をちょうど{perms}に設定"
+    }
+  },
+  "http": {
+    "name": "ステータス",
+    "meaning": "意味",
+    "cause": "よくある原因",
+    "class": "分類",
+    "classes": {
+      "1": "1xx 情報",
+      "2": "2xx 成功",
+      "3": "3xx リダイレクト",
+      "4": "4xx クライアントエラー",
+      "5": "5xx サーバーエラー"
+    },
+    "codes": {
+      "100": {
+        "meaning": "サーバーがヘッダーを受け取りました。本文を送信できます。",
+        "cause": "大きなアップロードの前に Expect: 100-continue が送られた。"
+      },
+      "101": {
+        "meaning": "サーバーが要求されたプロトコルに切り替えます。",
+        "cause": "WebSocket ハンドシェイクや HTTP/2 アップグレード。"
+      },
+      "200": {
+        "meaning": "リクエストは成功しました。",
+        "cause": "すべて正常。"
+      },
+      "201": {
+        "meaning": "リクエストは成功し、リソースが作成されました。",
+        "cause": "何かを作成した POST や PUT。Location ヘッダーを確認。"
+      },
+      "202": {
+        "meaning": "受け付けましたが、まだ完了していません。",
+        "cause": "キューやバックグラウンドのジョブ。"
+      },
+      "204": {
+        "meaning": "成功し、本文はありません。",
+        "cause": "DELETE や、何も返さない更新。"
+      },
+      "206": {
+        "meaning": "リソースの一部だけを返します。",
+        "cause": "Range リクエスト: ダウンロードの再開、動画のシーク。"
+      },
+      "301": {
+        "meaning": "リソースは恒久的に移動しました。",
+        "cause": "URL の変更や HTTP から HTTPS へのリダイレクト。クライアントがキャッシュします。"
+      },
+      "302": {
+        "meaning": "リソースは一時的に別の場所にあります。",
+        "cause": "ログインへのリダイレクトや一時的な移動。"
+      },
+      "303": {
+        "meaning": "別の URL を GET で参照してください。",
+        "cause": "フォーム POST の後のリダイレクト。"
+      },
+      "304": {
+        "meaning": "キャッシュから変更されていません。",
+        "cause": "条件付きリクエスト (If-None-Match / If-Modified-Since) がキャッシュに一致。"
+      },
+      "307": {
+        "meaning": "メソッドと本文を保つ一時リダイレクト。",
+        "cause": "API エンドポイントの一時移動、またはブラウザーの HSTS。"
+      },
+      "308": {
+        "meaning": "メソッドと本文を保つ恒久リダイレクト。",
+        "cause": "移動した API エンドポイント。"
+      },
+      "400": {
+        "meaning": "不正な形式のリクエストを処理できません。",
+        "cause": "無効な JSON、必須フィールドの欠落、パラメーターの型違い。"
+      },
+      "401": {
+        "meaning": "認証がないか無効です。",
+        "cause": "トークンなし、期限切れのトークン、パスワード違い。"
+      },
+      "403": {
+        "meaning": "認証済みですが許可されていません。",
+        "cause": "権限やスコープの不足、IP ブロック、サーバー上のファイル権限。"
+      },
+      "404": {
+        "meaning": "この URL には何もありません。",
+        "cause": "パスの打ち間違い、削除されたリソース、ルートの欠落。"
+      },
+      "405": {
+        "meaning": "このリソースではそのメソッドは使えません。",
+        "cause": "GET 専用のエンドポイントへの POST、またはその逆。"
+      },
+      "408": {
+        "meaning": "リクエストを待つ間にタイムアウトしました。",
+        "cause": "遅い、または止まったクライアント接続。"
+      },
+      "409": {
+        "meaning": "現在の状態と競合しています。",
+        "cause": "重複したキーや、古い版に基づく編集。"
+      },
+      "410": {
+        "meaning": "リソースは完全に削除されました。",
+        "cause": "意図的に削除されたコンテンツや廃止された API。"
+      },
+      "413": {
+        "meaning": "リクエスト本文が大きすぎます。",
+        "cause": "サーバーの上限を超えるアップロード (nginx client_max_body_size)。"
+      },
+      "415": {
+        "meaning": "本文のメディアタイプに対応していません。",
+        "cause": "Content-Type ヘッダーの誤りや欠落。"
+      },
+      "418": {
+        "meaning": "私はティーポット: サーバーはコーヒーを淹れるのを拒否します。",
+        "cause": "RFC 2324 のエイプリルフールのジョーク。ボットの拒否に使われることもある。"
+      },
+      "422": {
+        "meaning": "形式は正しいものの検証に失敗しました。",
+        "cause": "値が正しくないフィールド。"
+      },
+      "429": {
+        "meaning": "リクエストが多すぎます。",
+        "cause": "レート制限。Retry-After まで待つ。"
+      },
+      "500": {
+        "meaning": "サーバーで予期しないエラーが起きました。",
+        "cause": "処理されなかった例外。サーバーのログを確認。"
+      },
+      "501": {
+        "meaning": "サーバーはこれに対応していません。",
+        "cause": "未実装のメソッドや機能。"
+      },
+      "502": {
+        "meaning": "ゲートウェイが上流サーバーから不正な応答を受けました。",
+        "cause": "プロキシの背後のアプリがクラッシュしたか動いていない。"
+      },
+      "503": {
+        "meaning": "サービスは現在利用できません。",
+        "cause": "メンテナンスや過負荷。"
+      },
+      "504": {
+        "meaning": "ゲートウェイが上流サーバーを待つ間にタイムアウトしました。",
+        "cause": "遅いバックエンドや時間のかかるクエリ。"
+      }
+    }
+  },
+  "color": {
+    "open": "カラーツールで開く",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "expanded": "完全表記"
+  },
+  "text": {
+    "base64": "Base64",
+    "base64url": "Base64URL",
+    "urlEncode": "URL エンコード",
+    "html": "HTML エンティティ",
+    "js": "JS 文字列",
+    "json": "JSON 文字列",
+    "shell": "シェル文字列",
+    "md5": "MD5",
+    "sha1": "SHA-1",
+    "sha256": "SHA-256",
+    "sha512": "SHA-512",
+    "camel": "camelCase",
+    "snake": "snake_case",
+    "kebab": "kebab-case",
+    "title": "Title Case",
+    "count": "カウント",
+    "countValue": "文字: {chars} · バイト: {bytes} · 行: {lines}",
+    "slug": "スラッグ"
+  },
+  "generate": {
+    "uuid4": "UUID v4",
+    "uuid7": "UUID v7",
+    "ulid": "ULID",
+    "tokenHex": "トークン (16 進、32 バイト)",
+    "tokenB64": "トークン (Base64URL、32 バイト)",
+    "password": "パスワード ({length} 文字)",
+    "unix": "現在の Unix 時刻"
+  },
+  "settings": {
+    "jsonIndent": {
+      "label": "JSON のインデント"
+    },
+    "extraTimezones": {
+      "label": "追加のタイムゾーン"
+    },
+    "passwordLength": {
+      "label": "パスワードの長さ"
+    },
+    "passwordSymbols": {
+      "label": "パスワードに記号を含める"
+    },
+    "inlineAnswers": {
+      "label": "オムニバーで答える"
+    }
+  }
+}

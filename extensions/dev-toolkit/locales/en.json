@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "name": "Dev Toolkit",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "Paste JSON, a JWT, Base64, a timestamp, a URL, cron, CIDR…"
+  },
+  "provider": {
+    "subtitle": "Dev Toolkit · {kind}"
+  },
+  "kind": {
+    "json": "JSON",
+    "jwt": "JWT",
+    "base64": "Base64",
+    "url": "URL",
+    "unix": "Unix time",
+    "date": "Date",
+    "duration": "Duration",
+    "number": "Number",
+    "uuid": "UUID / ULID",
+    "cron": "Cron",
+    "cidr": "CIDR / IP",
+    "chmod": "chmod",
+    "http": "HTTP status",
+    "color": "Hex color",
+    "text": "Text",
+    "generate": "Generate"
+  },
+  "actions": {
+    "copy": "Copy",
+    "open": "Open",
+    "convert": "Convert",
+    "chain": "Use as input",
+    "back": "Back",
+    "regenerate": "Generate again",
+    "swap": "Swap direction",
+    "navigate": "Navigate",
+    "copied": "Copied",
+    "nothingToCopy": "Nothing to copy"
+  },
+  "large": {
+    "label": "Convert ({size})",
+    "detail": "The input is over 1 MB, so it is not converted while you type. Press Enter to convert it."
+  },
+  "detail": {
+    "computing": "Computing…",
+    "error": "Failed: {message}"
+  },
+  "json": {
+    "path": "Path {path}",
+    "pretty": "Pretty ({indent})",
+    "indentTab": "tab",
+    "indentSpaces": "{count} spaces",
+    "minify": "Minify",
+    "sortKeys": "Sort keys",
+    "validate": "Validate",
+    "valid": "Valid JSON · {summary}",
+    "summaryObject": {
+      "one": "object, {count} key",
+      "other": "object, {count} keys"
+    },
+    "summaryArray": {
+      "one": "array, {count} item",
+      "other": "array, {count} items"
+    },
+    "invalid": "Invalid JSON",
+    "error": "Line {line}, column {column}: {message}",
+    "yaml": "JSON → YAML",
+    "typescript": "JSON → TypeScript",
+    "escape": "As a string literal"
+  },
+  "path": {
+    "error": {
+      "syntax": "Path syntax error at character {at}",
+      "unsupported": "Not supported: {token}. Only paths, keys and length are allowed.",
+      "notObject": "Cannot read a key of {type}",
+      "notIndexable": "Cannot index {type}",
+      "notIterable": "Cannot iterate over {type}",
+      "noKeys": "{type} has no keys",
+      "noLength": "{type} has no length"
+    }
+  },
+  "jwt": {
+    "summary": "Summary",
+    "header": "Header",
+    "payload": "Payload",
+    "iat": "Issued at",
+    "nbf": "Not before",
+    "exp": "Expires",
+    "expired": "expired {relative}",
+    "expires": "expires {relative}",
+    "notYet": "valid {relative}",
+    "since": "since {relative}",
+    "signature": "Signature not verified",
+    "signatureDetail": "Dev Toolkit decodes the token but does not verify its signature: that needs the key. Do not trust these claims.",
+    "algNone": "alg: none",
+    "algNoneDetail": "The token says it is not signed (alg: none). Anyone can forge it; servers must reject it."
+  },
+  "base64": {
+    "decode": "Decode",
+    "hex": "Hex",
+    "fileType": "File type",
+    "fileTypeValue": "{type} · {size}",
+    "binary": "Binary data",
+    "types": {
+      "png": "PNG image",
+      "jpeg": "JPEG image",
+      "gif": "GIF image",
+      "webp": "WebP image",
+      "pdf": "PDF document",
+      "gzip": "gzip archive",
+      "zip": "ZIP archive",
+      "wasm": "WebAssembly module"
+    },
+    "bytes": {
+      "one": "{count} byte",
+      "other": "{count} bytes"
+    }
+  },
+  "url": {
+    "decode": "Decode",
+    "encode": "Encode",
+    "scheme": "Scheme",
+    "user": "User",
+    "host": "Host",
+    "port": "Port",
+    "path": "Path",
+    "fragment": "Fragment",
+    "param": "Parameter {name}"
+  },
+  "time": {
+    "local": "Local",
+    "utc": "UTC",
+    "iso": "ISO 8601",
+    "rfc2822": "RFC 2822",
+    "relative": "Relative",
+    "weekday": "Day of week",
+    "unixS": "Unix seconds",
+    "unixMs": "Unix milliseconds",
+    "zone": "{zone}",
+    "summary": "Summary",
+    "dateSummary": "Unix {seconds} · {relative}"
+  },
+  "duration": {
+    "iso": "ISO 8601",
+    "human": "Human",
+    "clock": "Clock",
+    "seconds": "Total seconds",
+    "ms": "Total milliseconds",
+    "minutes": "Total minutes"
+  },
+  "number": {
+    "decimal": "Decimal",
+    "hex": "Hex",
+    "binary": "Binary",
+    "octal": "Octal",
+    "bytes": "Bytes"
+  },
+  "uuid": {
+    "summary": "Summary",
+    "version": "Version",
+    "variant": "Variant",
+    "timestamp": "Timestamp",
+    "upper": "Upper case",
+    "lower": "Lower case",
+    "compact": "Without hyphens",
+    "nil": "Nil UUID",
+    "max": "Max UUID",
+    "ulid": "ULID",
+    "versionValue": "Version {version} ({name})",
+    "versionName": {
+      "1": "time and node",
+      "2": "DCE security",
+      "3": "MD5 name",
+      "4": "random",
+      "5": "SHA-1 name",
+      "6": "reordered time",
+      "7": "Unix time",
+      "8": "custom"
+    },
+    "variantName": {
+      "ncs": "NCS (reserved)",
+      "rfc": "RFC 9562",
+      "microsoft": "Microsoft (reserved)",
+      "future": "Reserved for future use"
+    }
+  },
+  "cron": {
+    "explain": "Explanation",
+    "next": "Next 5 runs",
+    "fields": "Fields",
+    "never": "Never runs",
+    "neverDetail": "No date matches these fields (for example, 31 February).",
+    "either": "Day of month or day of week",
+    "eitherDetail": "Both day of month and day of week are set, so cron runs when either matches, not when both do.",
+    "reboot": "At startup",
+    "at": "At {time}",
+    "timeOnDays": "{time} on {days}",
+    "everyMinute": "Every minute",
+    "everyNMinutes": "Every {n} minutes",
+    "atMinute": "At minute {list}",
+    "atMinutePastHour": "At minute {list} past every hour",
+    "atSecond": "at second {list}",
+    "hourRange": "{from}–{to}",
+    "hourList": "hours {list}",
+    "everyNHours": "every {n} hours",
+    "dayRange": "{from} to {to}",
+    "dom": "on day {list} of the month",
+    "domOrDow": "on day {list} of the month or on {days}",
+    "months": "in {list}",
+    "separator": ", ",
+    "listSeparator": ", ",
+    "fieldLine": "{field}: {raw} → {values}",
+    "fieldAny": "{field}: *",
+    "field": {
+      "second": "Second",
+      "minute": "Minute",
+      "hour": "Hour",
+      "dom": "Day of month",
+      "month": "Month",
+      "dow": "Day of week"
+    }
+  },
+  "cidr": {
+    "range": "Range",
+    "rangeValue": {
+      "one": "{first} – {last} · {count} host",
+      "other": "{first} – {last} · {count} hosts"
+    },
+    "network": "Network",
+    "broadcast": "Broadcast",
+    "first": "First host",
+    "last": "Last host",
+    "hosts": "Hosts",
+    "mask": "Mask",
+    "wildcard": "Wildcard",
+    "type": "Type",
+    "contains": "Contains {ip}",
+    "inside": "Yes: {ip} is inside {cidr}",
+    "outside": "No: {ip} is outside {cidr}",
+    "expanded": "Expanded",
+    "compressed": "Compressed",
+    "integer": "Integer",
+    "binary": "Binary",
+    "reverse": "Reverse DNS",
+    "kind": {
+      "private": "Private",
+      "public": "Public",
+      "loopback": "Loopback",
+      "linkLocal": "Link-local",
+      "multicast": "Multicast",
+      "cgnat": "Carrier-grade NAT (shared)",
+      "documentation": "Documentation",
+      "unspecified": "Unspecified",
+      "broadcast": "Broadcast",
+      "reserved": "Reserved",
+      "uniqueLocal": "Unique local (private)",
+      "mapped": "IPv4-mapped"
+    }
+  },
+  "chmod": {
+    "symbolic": "Symbolic",
+    "octal": "Octal",
+    "owner": "Owner",
+    "group": "Group",
+    "others": "Others",
+    "special": "Special bits",
+    "command": "Command",
+    "explain": "Explanation",
+    "applied": "Applied to {mode}",
+    "none": "nothing",
+    "read": "read",
+    "write": "write",
+    "execute": "execute",
+    "setuid": "setuid",
+    "setgid": "setgid",
+    "sticky": "sticky",
+    "who": {
+      "u": "owner",
+      "g": "group",
+      "o": "others",
+      "a": "everyone"
+    },
+    "op": {
+      "add": "Adds {perms} for {who}",
+      "remove": "Removes {perms} from {who}",
+      "set": "Sets {who} to exactly {perms}"
+    }
+  },
+  "http": {
+    "name": "Status",
+    "meaning": "Meaning",
+    "cause": "Typical cause",
+    "class": "Class",
+    "classes": {
+      "1": "1xx informational",
+      "2": "2xx success",
+      "3": "3xx redirection",
+      "4": "4xx client error",
+      "5": "5xx server error"
+    },
+    "codes": {
+      "100": {
+        "meaning": "The server got the request headers; the client may send the body.",
+        "cause": "A client sent Expect: 100-continue before a large upload."
+      },
+      "101": {
+        "meaning": "The server is switching to the protocol the client asked for.",
+        "cause": "A WebSocket handshake or an HTTP/2 upgrade."
+      },
+      "200": {
+        "meaning": "The request succeeded.",
+        "cause": "Everything worked."
+      },
+      "201": {
+        "meaning": "The request succeeded and created a resource.",
+        "cause": "A POST or PUT that created something; see the Location header."
+      },
+      "202": {
+        "meaning": "The request was accepted but is not finished yet.",
+        "cause": "A queued or background job."
+      },
+      "204": {
+        "meaning": "The request succeeded and there is no body.",
+        "cause": "A DELETE, or an update that returns nothing."
+      },
+      "206": {
+        "meaning": "Only part of the resource is returned.",
+        "cause": "A Range request: resumed downloads, video seeking."
+      },
+      "301": {
+        "meaning": "The resource has moved permanently.",
+        "cause": "A changed URL, or HTTP redirected to HTTPS. Clients cache it."
+      },
+      "302": {
+        "meaning": "The resource is temporarily somewhere else.",
+        "cause": "A login redirect or a temporary move."
+      },
+      "303": {
+        "meaning": "See another URL, with GET.",
+        "cause": "Redirect after a form POST."
+      },
+      "304": {
+        "meaning": "Not modified since the cached copy.",
+        "cause": "A conditional request (If-None-Match / If-Modified-Since) hit the cache."
+      },
+      "307": {
+        "meaning": "Temporary redirect that keeps the method and body.",
+        "cause": "A temporary move of an API endpoint, or HSTS in the browser."
+      },
+      "308": {
+        "meaning": "Permanent redirect that keeps the method and body.",
+        "cause": "A moved API endpoint."
+      },
+      "400": {
+        "meaning": "The server cannot process a malformed request.",
+        "cause": "Invalid JSON, a missing field or a wrong parameter type."
+      },
+      "401": {
+        "meaning": "Authentication is missing or invalid.",
+        "cause": "No token, an expired token or a wrong password."
+      },
+      "403": {
+        "meaning": "Authenticated, but not allowed.",
+        "cause": "Missing permission or scope, an IP block, or file permissions on the server."
+      },
+      "404": {
+        "meaning": "Nothing exists at this URL.",
+        "cause": "A typo in the path, a deleted resource, or a missing route."
+      },
+      "405": {
+        "meaning": "The method is not allowed for this resource.",
+        "cause": "POST to a GET-only endpoint, or the reverse."
+      },
+      "408": {
+        "meaning": "The server timed out waiting for the request.",
+        "cause": "A slow or stalled client connection."
+      },
+      "409": {
+        "meaning": "The request conflicts with the current state.",
+        "cause": "A duplicate key, or an edit based on an old version."
+      },
+      "410": {
+        "meaning": "The resource is gone for good.",
+        "cause": "Deliberately removed content or a retired API."
+      },
+      "413": {
+        "meaning": "The request body is too large.",
+        "cause": "An upload over the server limit (nginx client_max_body_size)."
+      },
+      "415": {
+        "meaning": "The body's media type is not supported.",
+        "cause": "A wrong or missing Content-Type header."
+      },
+      "418": {
+        "meaning": "I'm a teapot: the server refuses to brew coffee.",
+        "cause": "An April Fools' joke from RFC 2324, sometimes used to reject bots."
+      },
+      "422": {
+        "meaning": "The request is well-formed but fails validation.",
+        "cause": "A field with a wrong value."
+      },
+      "429": {
+        "meaning": "Too many requests.",
+        "cause": "Rate limiting; wait for Retry-After."
+      },
+      "500": {
+        "meaning": "The server failed unexpectedly.",
+        "cause": "An unhandled exception; check the server logs."
+      },
+      "501": {
+        "meaning": "The server does not support this.",
+        "cause": "An unimplemented method or feature."
+      },
+      "502": {
+        "meaning": "The gateway got a bad answer from the upstream server.",
+        "cause": "The application behind the proxy crashed or is not running."
+      },
+      "503": {
+        "meaning": "The service is unavailable for now.",
+        "cause": "Maintenance or overload."
+      },
+      "504": {
+        "meaning": "The gateway timed out waiting for the upstream server.",
+        "cause": "A slow backend or a long-running query."
+      }
+    }
+  },
+  "color": {
+    "open": "Open in Color Tool",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "expanded": "Expanded"
+  },
+  "text": {
+    "base64": "Base64",
+    "base64url": "Base64URL",
+    "urlEncode": "URL-encode",
+    "html": "HTML entities",
+    "js": "JS string",
+    "json": "JSON string",
+    "shell": "Shell string",
+    "md5": "MD5",
+    "sha1": "SHA-1",
+    "sha256": "SHA-256",
+    "sha512": "SHA-512",
+    "camel": "camelCase",
+    "snake": "snake_case",
+    "kebab": "kebab-case",
+    "title": "Title Case",
+    "count": "Count",
+    "countValue": "characters: {chars} · bytes: {bytes} · lines: {lines}",
+    "slug": "Slug"
+  },
+  "generate": {
+    "uuid4": "UUID v4",
+    "uuid7": "UUID v7",
+    "ulid": "ULID",
+    "tokenHex": "Token (hex, 32 bytes)",
+    "tokenB64": "Token (Base64URL, 32 bytes)",
+    "password": "Password ({length} characters)",
+    "unix": "Unix time now"
+  },
+  "settings": {
+    "jsonIndent": {
+      "label": "JSON indent"
+    },
+    "extraTimezones": {
+      "label": "Extra time zones"
+    },
+    "passwordLength": {
+      "label": "Password length"
+    },
+    "passwordSymbols": {
+      "label": "Symbols in passwords"
+    },
+    "inlineAnswers": {
+      "label": "Answer in the omnibar"
+    }
+  }
+}

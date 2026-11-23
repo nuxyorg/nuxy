@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "name": "Geliştirici Araçları",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "JSON, JWT, Base64, zaman damgası, URL, cron, CIDR yapıştırın…"
+  },
+  "provider": {
+    "subtitle": "Geliştirici Araçları · {kind}"
+  },
+  "kind": {
+    "json": "JSON",
+    "jwt": "JWT",
+    "base64": "Base64",
+    "url": "URL",
+    "unix": "Unix zamanı",
+    "date": "Tarih",
+    "duration": "Süre",
+    "number": "Sayı",
+    "uuid": "UUID / ULID",
+    "cron": "Cron",
+    "cidr": "CIDR / IP",
+    "chmod": "chmod",
+    "http": "HTTP durumu",
+    "color": "Hex renk",
+    "text": "Metin",
+    "generate": "Üret"
+  },
+  "actions": {
+    "copy": "Kopyala",
+    "open": "Aç",
+    "convert": "Dönüştür",
+    "chain": "Girdi olarak kullan",
+    "back": "Geri",
+    "regenerate": "Yeniden üret",
+    "swap": "Yönü değiştir",
+    "navigate": "Gezin",
+    "copied": "Kopyalandı",
+    "nothingToCopy": "Kopyalanacak bir şey yok"
+  },
+  "large": {
+    "label": "Dönüştür ({size})",
+    "detail": "Girdi 1 MB'tan büyük, bu yüzden yazarken dönüştürülmüyor. Dönüştürmek için Enter'a basın."
+  },
+  "detail": {
+    "computing": "Hesaplanıyor…",
+    "error": "Başarısız: {message}"
+  },
+  "json": {
+    "path": "Yol {path}",
+    "pretty": "Biçimli ({indent})",
+    "indentTab": "sekme",
+    "indentSpaces": "{count} boşluk",
+    "minify": "Küçült",
+    "sortKeys": "Anahtarları sırala",
+    "validate": "Doğrula",
+    "valid": "Geçerli JSON · {summary}",
+    "summaryObject": {
+      "one": "nesne, {count} anahtar",
+      "other": "nesne, {count} anahtar"
+    },
+    "summaryArray": {
+      "one": "dizi, {count} öğe",
+      "other": "dizi, {count} öğe"
+    },
+    "invalid": "Geçersiz JSON",
+    "error": "Satır {line}, sütun {column}: {message}",
+    "yaml": "JSON → YAML",
+    "typescript": "JSON → TypeScript",
+    "escape": "Metin değişmezi olarak"
+  },
+  "path": {
+    "error": {
+      "syntax": "{at}. karakterde yol sözdizimi hatası",
+      "unsupported": "Desteklenmiyor: {token}. Yalnızca yollar, keys ve length kullanılabilir.",
+      "notObject": "{type} içinde anahtar okunamaz",
+      "notIndexable": "{type} dizinlenemez",
+      "notIterable": "{type} üzerinde dolaşılamaz",
+      "noKeys": "{type} türünün anahtarı yok",
+      "noLength": "{type} türünün uzunluğu yok"
+    }
+  },
+  "jwt": {
+    "summary": "Özet",
+    "header": "Başlık",
+    "payload": "Yük",
+    "iat": "Verilme zamanı",
+    "nbf": "Başlangıç",
+    "exp": "Bitiş",
+    "expired": "süresi doldu, {relative}",
+    "expires": "süresi doluyor, {relative}",
+    "notYet": "geçerli olacak, {relative}",
+    "since": "{relative}",
+    "signature": "İmza doğrulanmadı",
+    "signatureDetail": "Geliştirici Araçları token'ı çözer ama imzasını doğrulamaz: bunun için anahtar gerekir. Bu bilgilere güvenmeyin.",
+    "algNone": "alg: none",
+    "algNoneDetail": "Token imzasız olduğunu söylüyor (alg: none). Herkes taklit edebilir; sunucular reddetmelidir."
+  },
+  "base64": {
+    "decode": "Çöz",
+    "hex": "Hex",
+    "fileType": "Dosya türü",
+    "fileTypeValue": "{type} · {size}",
+    "binary": "İkili veri",
+    "types": {
+      "png": "PNG görseli",
+      "jpeg": "JPEG görseli",
+      "gif": "GIF görseli",
+      "webp": "WebP görseli",
+      "pdf": "PDF belgesi",
+      "gzip": "gzip arşivi",
+      "zip": "ZIP arşivi",
+      "wasm": "WebAssembly modülü"
+    },
+    "bytes": {
+      "one": "{count} bayt",
+      "other": "{count} bayt"
+    }
+  },
+  "url": {
+    "decode": "Çöz",
+    "encode": "Kodla",
+    "scheme": "Şema",
+    "user": "Kullanıcı",
+    "host": "Sunucu",
+    "port": "Port",
+    "path": "Yol",
+    "fragment": "Parça",
+    "param": "Parametre {name}"
+  },
+  "time": {
+    "local": "Yerel",
+    "utc": "UTC",
+    "iso": "ISO 8601",
+    "rfc2822": "RFC 2822",
+    "relative": "Göreli",
+    "weekday": "Haftanın günü",
+    "unixS": "Unix saniye",
+    "unixMs": "Unix milisaniye",
+    "zone": "{zone}",
+    "summary": "Özet",
+    "dateSummary": "Unix {seconds} · {relative}"
+  },
+  "duration": {
+    "iso": "ISO 8601",
+    "human": "Okunur",
+    "clock": "Saat biçimi",
+    "seconds": "Toplam saniye",
+    "ms": "Toplam milisaniye",
+    "minutes": "Toplam dakika"
+  },
+  "number": {
+    "decimal": "Onluk",
+    "hex": "Onaltılık",
+    "binary": "İkilik",
+    "octal": "Sekizlik",
+    "bytes": "Bayt"
+  },
+  "uuid": {
+    "summary": "Özet",
+    "version": "Sürüm",
+    "variant": "Varyant",
+    "timestamp": "Zaman damgası",
+    "upper": "Büyük harf",
+    "lower": "Küçük harf",
+    "compact": "Tiresiz",
+    "nil": "Boş UUID",
+    "max": "En büyük UUID",
+    "ulid": "ULID",
+    "versionValue": "Sürüm {version} ({name})",
+    "versionName": {
+      "1": "zaman ve düğüm",
+      "2": "DCE güvenlik",
+      "3": "MD5 ad",
+      "4": "rastgele",
+      "5": "SHA-1 ad",
+      "6": "sıralı zaman",
+      "7": "Unix zamanı",
+      "8": "özel"
+    },
+    "variantName": {
+      "ncs": "NCS (ayrılmış)",
+      "rfc": "RFC 9562",
+      "microsoft": "Microsoft (ayrılmış)",
+      "future": "Gelecek kullanım için ayrılmış"
+    }
+  },
+  "cron": {
+    "explain": "Açıklama",
+    "next": "Sonraki 5 çalışma",
+    "fields": "Alanlar",
+    "never": "Hiç çalışmaz",
+    "neverDetail": "Bu alanlara uyan bir tarih yok (örneğin 31 Şubat).",
+    "either": "Ayın günü veya haftanın günü",
+    "eitherDetail": "Hem ayın günü hem haftanın günü verilmiş; cron ikisinden biri uyduğunda çalışır, ikisi birden uyduğunda değil.",
+    "reboot": "Açılışta",
+    "at": "{time}",
+    "timeOnDays": "{days} {time}",
+    "everyMinute": "Her dakika",
+    "everyNMinutes": "Her {n} dakikada",
+    "atMinute": "{list}. dakikada",
+    "atMinutePastHour": "Her saatin {list}. dakikasında",
+    "atSecond": "{list}. saniyede",
+    "hourRange": "{from}–{to}",
+    "hourList": "saat {list}",
+    "everyNHours": "her {n} saatte",
+    "dayRange": "{from}–{to}",
+    "dom": "ayın {list}. günü",
+    "domOrDow": "ayın {list}. günü veya {days}",
+    "months": "{list} aylarında",
+    "separator": ", ",
+    "listSeparator": ", ",
+    "fieldLine": "{field}: {raw} → {values}",
+    "fieldAny": "{field}: *",
+    "field": {
+      "second": "Saniye",
+      "minute": "Dakika",
+      "hour": "Saat",
+      "dom": "Ayın günü",
+      "month": "Ay",
+      "dow": "Haftanın günü"
+    }
+  },
+  "cidr": {
+    "range": "Aralık",
+    "rangeValue": {
+      "one": "{first} – {last} · {count} cihaz",
+      "other": "{first} – {last} · {count} cihaz"
+    },
+    "network": "Ağ",
+    "broadcast": "Yayın",
+    "first": "İlk cihaz",
+    "last": "Son cihaz",
+    "hosts": "Cihaz sayısı",
+    "mask": "Maske",
+    "wildcard": "Joker maske",
+    "type": "Tür",
+    "contains": "{ip} içeride mi",
+    "inside": "Evet: {ip}, {cidr} içinde",
+    "outside": "Hayır: {ip}, {cidr} dışında",
+    "expanded": "Açık yazım",
+    "compressed": "Kısa yazım",
+    "integer": "Tamsayı",
+    "binary": "İkilik",
+    "reverse": "Ters DNS",
+    "kind": {
+      "private": "Özel",
+      "public": "Genel",
+      "loopback": "Geri döngü",
+      "linkLocal": "Bağlantı yerel",
+      "multicast": "Çoklu yayın",
+      "cgnat": "Operatör NAT'ı (paylaşımlı)",
+      "documentation": "Belgelendirme",
+      "unspecified": "Belirsiz",
+      "broadcast": "Yayın",
+      "reserved": "Ayrılmış",
+      "uniqueLocal": "Benzersiz yerel (özel)",
+      "mapped": "IPv4 eşlemeli"
+    }
+  },
+  "chmod": {
+    "symbolic": "Sembolik",
+    "octal": "Sekizlik",
+    "owner": "Sahip",
+    "group": "Grup",
+    "others": "Diğerleri",
+    "special": "Özel bitler",
+    "command": "Komut",
+    "explain": "Açıklama",
+    "applied": "{mode} üzerine",
+    "none": "hiçbir şey",
+    "read": "okuma",
+    "write": "yazma",
+    "execute": "çalıştırma",
+    "setuid": "setuid",
+    "setgid": "setgid",
+    "sticky": "sticky",
+    "who": {
+      "u": "sahip",
+      "g": "grup",
+      "o": "diğerleri",
+      "a": "herkes"
+    },
+    "op": {
+      "add": "{who} için {perms} ekler",
+      "remove": "{who} için {perms} kaldırır",
+      "set": "{who} iznini tam olarak {perms} yapar"
+    }
+  },
+  "http": {
+    "name": "Durum",
+    "meaning": "Anlamı",
+    "cause": "Tipik neden",
+    "class": "Sınıf",
+    "classes": {
+      "1": "1xx bilgi",
+      "2": "2xx başarı",
+      "3": "3xx yönlendirme",
+      "4": "4xx istemci hatası",
+      "5": "5xx sunucu hatası"
+    },
+    "codes": {
+      "100": {
+        "meaning": "Sunucu istek başlıklarını aldı; istemci gövdeyi gönderebilir.",
+        "cause": "İstemci büyük bir yüklemeden önce Expect: 100-continue gönderdi."
+      },
+      "101": {
+        "meaning": "Sunucu istemcinin istediği protokole geçiyor.",
+        "cause": "WebSocket el sıkışması veya HTTP/2 yükseltmesi."
+      },
+      "200": {
+        "meaning": "İstek başarılı.",
+        "cause": "Her şey çalıştı."
+      },
+      "201": {
+        "meaning": "İstek başarılı ve bir kaynak oluşturuldu.",
+        "cause": "Bir şey oluşturan POST veya PUT; Location başlığına bakın."
+      },
+      "202": {
+        "meaning": "İstek kabul edildi ama henüz bitmedi.",
+        "cause": "Kuyruğa alınmış veya arka planda çalışan bir iş."
+      },
+      "204": {
+        "meaning": "İstek başarılı ve gövde yok.",
+        "cause": "Bir DELETE veya hiçbir şey döndürmeyen bir güncelleme."
+      },
+      "206": {
+        "meaning": "Kaynağın yalnızca bir kısmı döndü.",
+        "cause": "Range isteği: devam eden indirmeler, videoda ileri sarma."
+      },
+      "301": {
+        "meaning": "Kaynak kalıcı olarak taşındı.",
+        "cause": "Değişen bir URL veya HTTP'den HTTPS'e yönlendirme. İstemciler önbelleğe alır."
+      },
+      "302": {
+        "meaning": "Kaynak geçici olarak başka bir yerde.",
+        "cause": "Giriş yönlendirmesi veya geçici taşıma."
+      },
+      "303": {
+        "meaning": "Başka bir URL'ye GET ile bakın.",
+        "cause": "Form POST'undan sonra yönlendirme."
+      },
+      "304": {
+        "meaning": "Önbellekteki kopyadan beri değişmedi.",
+        "cause": "Koşullu istek (If-None-Match / If-Modified-Since) önbelleğe denk geldi."
+      },
+      "307": {
+        "meaning": "Yöntemi ve gövdeyi koruyan geçici yönlendirme.",
+        "cause": "Bir API uç noktasının geçici taşınması veya tarayıcıda HSTS."
+      },
+      "308": {
+        "meaning": "Yöntemi ve gövdeyi koruyan kalıcı yönlendirme.",
+        "cause": "Taşınmış bir API uç noktası."
+      },
+      "400": {
+        "meaning": "Sunucu hatalı biçimli isteği işleyemiyor.",
+        "cause": "Geçersiz JSON, eksik alan veya yanlış parametre türü."
+      },
+      "401": {
+        "meaning": "Kimlik doğrulama eksik veya geçersiz.",
+        "cause": "Token yok, token'ın süresi dolmuş veya parola yanlış."
+      },
+      "403": {
+        "meaning": "Kimlik doğrulandı ama izin yok.",
+        "cause": "Eksik yetki veya kapsam, IP engeli ya da sunucudaki dosya izinleri."
+      },
+      "404": {
+        "meaning": "Bu URL'de hiçbir şey yok.",
+        "cause": "Yolda yazım hatası, silinmiş kaynak veya eksik rota."
+      },
+      "405": {
+        "meaning": "Bu kaynak için bu yönteme izin yok.",
+        "cause": "Yalnızca GET kabul eden uca POST veya tersi."
+      },
+      "408": {
+        "meaning": "Sunucu isteği beklerken zaman aşımına uğradı.",
+        "cause": "Yavaş veya takılmış istemci bağlantısı."
+      },
+      "409": {
+        "meaning": "İstek mevcut durumla çakışıyor.",
+        "cause": "Yinelenen anahtar veya eski sürüme dayanan bir düzenleme."
+      },
+      "410": {
+        "meaning": "Kaynak kalıcı olarak kaldırıldı.",
+        "cause": "Bilerek silinmiş içerik veya emekliye ayrılmış bir API."
+      },
+      "413": {
+        "meaning": "İstek gövdesi çok büyük.",
+        "cause": "Sunucu sınırını aşan yükleme (nginx client_max_body_size)."
+      },
+      "415": {
+        "meaning": "Gövdenin ortam türü desteklenmiyor.",
+        "cause": "Yanlış veya eksik Content-Type başlığı."
+      },
+      "418": {
+        "meaning": "Ben bir çaydanlığım: sunucu kahve demlemeyi reddediyor.",
+        "cause": "RFC 2324'ten bir 1 Nisan şakası; bazen botları reddetmek için kullanılır."
+      },
+      "422": {
+        "meaning": "İstek iyi biçimli ama doğrulamadan geçmiyor.",
+        "cause": "Yanlış değerli bir alan."
+      },
+      "429": {
+        "meaning": "Çok fazla istek.",
+        "cause": "Hız sınırı; Retry-After kadar bekleyin."
+      },
+      "500": {
+        "meaning": "Sunucu beklenmedik şekilde hata verdi.",
+        "cause": "Yakalanmamış bir istisna; sunucu günlüklerine bakın."
+      },
+      "501": {
+        "meaning": "Sunucu bunu desteklemiyor.",
+        "cause": "Uygulanmamış bir yöntem veya özellik."
+      },
+      "502": {
+        "meaning": "Ağ geçidi arkadaki sunucudan bozuk yanıt aldı.",
+        "cause": "Vekil sunucunun arkasındaki uygulama çöktü veya çalışmıyor."
+      },
+      "503": {
+        "meaning": "Hizmet şu an kullanılamıyor.",
+        "cause": "Bakım veya aşırı yük."
+      },
+      "504": {
+        "meaning": "Ağ geçidi arkadaki sunucuyu beklerken zaman aşımına uğradı.",
+        "cause": "Yavaş bir arka uç veya uzun süren bir sorgu."
+      }
+    }
+  },
+  "color": {
+    "open": "Renk Aracı'nda aç",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "expanded": "Açık yazım"
+  },
+  "text": {
+    "base64": "Base64",
+    "base64url": "Base64URL",
+    "urlEncode": "URL kodla",
+    "html": "HTML varlıkları",
+    "js": "JS metni",
+    "json": "JSON metni",
+    "shell": "Kabuk metni",
+    "md5": "MD5",
+    "sha1": "SHA-1",
+    "sha256": "SHA-256",
+    "sha512": "SHA-512",
+    "camel": "camelCase",
+    "snake": "snake_case",
+    "kebab": "kebab-case",
+    "title": "Başlık Biçimi",
+    "count": "Sayım",
+    "countValue": "karakter: {chars} · bayt: {bytes} · satır: {lines}",
+    "slug": "Slug"
+  },
+  "generate": {
+    "uuid4": "UUID v4",
+    "uuid7": "UUID v7",
+    "ulid": "ULID",
+    "tokenHex": "Token (hex, 32 bayt)",
+    "tokenB64": "Token (Base64URL, 32 bayt)",
+    "password": "Parola ({length} karakter)",
+    "unix": "Şu anki Unix zamanı"
+  },
+  "settings": {
+    "jsonIndent": {
+      "label": "JSON girintisi"
+    },
+    "extraTimezones": {
+      "label": "Ek saat dilimleri"
+    },
+    "passwordLength": {
+      "label": "Parola uzunluğu"
+    },
+    "passwordSymbols": {
+      "label": "Parolalarda simgeler"
+    },
+    "inlineAnswers": {
+      "label": "Omnibar'da yanıtla"
+    }
+  }
+}

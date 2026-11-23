@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.dev-toolkit",
+  "name": "Dev Toolkit",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "developer",
+  "icon": "code",
+  "permissions": [],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval"],
+    "samples": {
+      "eval": {
+        "text": "1795469312"
+      }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-dev-toolkit",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}
