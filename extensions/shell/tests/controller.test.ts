@@ -961,6 +961,50 @@ describe('ShellController auto-sized tools', () => {
     expect(heightSpy).toHaveBeenLastCalledWith(300, 180)
   })
 
+  it('recenters on the settled height when results for the same query arrive after the switch', () => {
+    const { ctrl, heightSpy, posSpy } = setup()
+    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.store.setState({ selectedIndex: 0 })
+    // Typing moves the selection back to the omnibar; async provider results are not in yet.
+    measure.mockReturnValue(182)
+    ctrl.store.setState({ query: 'Agent Usagea', selectedIndex: -1 })
+    expect(heightSpy).toHaveBeenLastCalledWith(182, 180)
+    // The results land: the content grows, so the target was too small — follow it.
+    measure.mockReturnValue(232)
+    ctrl.syncHomeFollowHeight()
+    expect(heightSpy).toHaveBeenLastCalledWith(232, 182)
+    expect(posSpy.mock.calls.at(-1)![0].y).toBe(parseCoordinate('', 1080, 232))
+    // Unchanged height: nothing more.
+    heightSpy.mockClear()
+    ctrl.syncHomeFollowHeight()
+    expect(heightSpy).not.toHaveBeenCalled()
+    // A new query ends the switch: plain typing keeps the window where it is.
+    ctrl.store.setState({ query: 'Agent Usageab' })
+    measure.mockReturnValue(300)
+    ctrl.syncHomeFollowHeight()
+    expect(heightSpy).not.toHaveBeenCalled()
+  })
+
+  it('a pasted image ends the follow: the window does not move when the list narrows', () => {
+    const { ctrl, heightSpy } = setup()
+    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    ctrl.store.setState({ selectedIndex: 0 })
+    measure.mockReturnValue(182)
+    ctrl.store.setState({ selectedIndex: -1 })
+    expect(heightSpy).toHaveBeenLastCalledWith(182, 180)
+    // Paste keeps the query text, but the home sections give way to the attachment mode.
+    ctrl.query.addAttachment({ id: 'a1', path: '/tmp/a.png', mime: 'image/png' } as never)
+    ;(ctrl as unknown as { _afterAttachmentsChange: () => void })._afterAttachmentsChange()
+    heightSpy.mockClear()
+    measure.mockReturnValue(90)
+    ctrl.syncHomeFollowHeight()
+    expect(heightSpy).not.toHaveBeenCalled()
+  })
+
   it('keeps the grow recentered when a width re-fit repositions mid-spring', () => {
     const { ctrl, heightSpy, posSpy } = setup()
     heightSpy.mockRestore() // real height spring
@@ -1118,6 +1162,21 @@ describe('ShellController home auto width', () => {
     expect(ctrl.win.toolSize).toEqual({ width: 520, height: null })
     expect(widthSpy).toHaveBeenLastCalledWith(520, 800)
     expect(posSpy.mock.calls.at(-1)![0].x).toBe(parseCoordinate('1/2', 1920, 520))
+  })
+
+  it('a width re-fit keeps the vertical place (pasting an image must not drop the window)', () => {
+    const { ctrl, container, measureSpy, posSpy } = setup()
+    ctrl.syncHomeAutoSize() // first placement, centered on the 300px main screen
+    const placedY = posSpy.mock.calls.at(-1)![0].y
+    expect(placedY).toBe(parseCoordinate('1/2', 1080, 300))
+    // Paste: the list empties (results not in yet) and the chip widens the omnibar.
+    ;(container as any).offsetHeight = 60
+    ;(container as any).offsetWidth = 520
+    measureSpy.mockReturnValue({ width: 600, height: 60 })
+    ctrl.syncHomeAutoSize()
+    const pos = posSpy.mock.calls.at(-1)![0]
+    expect(pos.x).toBe(parseCoordinate('1/2', 1920, 600))
+    expect(pos.y).toBe(placedY)
   })
 
   it('keeps the fitted width after the width spring ends (not windowWidth)', () => {

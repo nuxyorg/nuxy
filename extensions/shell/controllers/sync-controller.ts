@@ -12,6 +12,8 @@ export interface SyncControllerCallbacks {
   getSize: () => { width: number | null; height: number | null }
   getActiveTool: () => string | null
   getSpringHeight: () => number | null
+  /** The settled vertical target, or null when there is none to keep. */
+  getPlacedY?: () => number | null
   setCfg: (cfg: ShellConfig) => void
   hasDragged: () => boolean
   setHasDragged: (val: boolean) => void
@@ -125,7 +127,17 @@ export class SyncController {
     }
   }
 
-  updatePosition(force = false, heightOverride?: number, widthOverride?: number): void {
+  /**
+   * With `keepY`, only the horizontal place follows (e.g. a width re-fit): the height
+   * at that moment may be a transient one (results still loading), and centering on it
+   * would make the window jump down and then grow off its place.
+   */
+  updatePosition(
+    force = false,
+    heightOverride?: number,
+    widthOverride?: number,
+    opts: { keepY?: boolean } = {}
+  ): void {
     const cfg = this.callbacks.getCfg() ?? this.callbacks.getSettings()
     const container = this.callbacks.getContainer()
     if (!cfg?.windowPosition || !container) {
@@ -145,9 +157,10 @@ export class SyncController {
     const zoom = getZoom()
     const dw = window.innerWidth / zoom
     const dh = window.innerHeight / zoom
+    const keptY = opts.keepY ? (this.callbacks.getPlacedY?.() ?? null) : null
     this.callbacks.animatePosition({
       x: parseCoordinate(parts[0], dw, winWidth),
-      y: parseCoordinate(parts.length >= 2 ? parts[1] : '', dh, winHeight),
+      y: keptY ?? parseCoordinate(parts.length >= 2 ? parts[1] : '', dh, winHeight),
     })
   }
 

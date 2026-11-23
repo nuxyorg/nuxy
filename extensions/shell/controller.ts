@@ -218,6 +218,9 @@ export class ShellController {
   private _pendingRecentToolIds: string[] | null = null
   /** Set while resetForShow resets the selection; the home height animation stays out. */
   private _resettingForShow = false
+  /** Set by a compact/expanded switch: follow its query's settled height (`syncHomeFollowHeight`). */
+  private _homeFollow: { query: string; height: number } | null = null
+  private _homeResizeObserver: ResizeObserver | null = null
   /** See `setFooterVisibleCount`. */
   private _footerVisibleCount: number | null = null
   private _glanceSegments: ListItem[] = []
@@ -382,6 +385,7 @@ export class ShellController {
       // The target, not the current value: a reposition mid-spring (e.g. a width re-fit)
       // must keep centering on the final height, or it cancels the recenter.
       getSpringHeight: () => this.win.springHeightTarget,
+      getPlacedY: () => this.win.placedTargetY,
       setCfg: (cfg) => {
         this.refs.cfg = { ...(this.refs.cfg ?? {}), ...cfg }
       },
@@ -836,6 +840,9 @@ export class ShellController {
   }
 
   private _afterAttachmentsChange(): void {
+    // Adding/removing a chip changes the results like a new query does (the text stays the
+    // same): end the compact/expanded follow so the window keeps its place.
+    this._homeFollow = null
     this._glanceGeneration++
     this.refs.selectionSource = 'type'
     this.navigation.reset()
@@ -1487,7 +1494,9 @@ export class ShellController {
     const fromW = container.offsetWidth
     this.win.setToolSize({ width: target.width, height: null })
     this.win.animateToWidth(target.width, fromW)
-    this._sync.updatePosition(true, undefined, target.width)
+    // Width only: the height at this moment may be transient (a pasted image empties the
+    // list until its providers answer), so the vertical place stays.
+    this._sync.updatePosition(true, undefined, target.width, { keepY: true })
   }
 
   /** Main screen with the selection in the list: the taller height cap applies. */
@@ -1527,6 +1536,13 @@ export class ShellController {
       const cur = this.tools.activeTool ? null : this._isHomeExpanded()
       const changed = prev !== null && cur !== null && prev !== cur
       prev = cur
+      const follow = this._homeFollow
+      if (
+        follow &&
+        (cur === null || this._resettingForShow || this.store.getState().query !== follow.query)
+      ) {
+        this._homeFollow = null
+      }
       if (!changed || this._returningToShell || this._resettingForShow) return
       // The user moved into/out of the list: opening is over, motion is wanted now — even
       // inside the no-motion window (fast keyboard use lands the first ↓ there).
@@ -1546,7 +1562,44 @@ export class ShellController {
         if (toH <= 0 || Math.abs(toH - fromH) < 1) return
         this.win.animateToHeight(toH, fromH)
         this._sync.updatePosition(true, toH)
+        this._homeFollow = { query: this.store.getState().query, height: toH }
       })
+    })
+  }
+
+  /**
+   * After a compact/expanded switch, the results for the same query may still be on their
+   * way (async providers): the switch measured a height that is about to change. Until the
+   * query changes, follow the content's settled height with the same height + position
+   * springs, so the window ends up centered on what it actually shows. Driven by a
+   * ResizeObserver on the container (see `onContainerReady`); separate for testability.
+   */
+  syncHomeFollowHeight(): void {
+    const follow = this._homeFollow
+    if (!follow || this.tools.activeTool || this.refs.hasDragged || this.win.size.height) return
+    // A running spring pins the height; the observer fires again once it hands back to CSS.
+    if (this.win.isAnimatingHeight) return
+    if (this.store.getState().query !== follow.query) {
+      this._homeFollow = null
+      return
+    }
+    const toH = this.measureHomeHeight(this._isHomeExpanded())
+    if (toH <= 0 || Math.abs(toH - follow.height) < 1) return
+    const fromH = follow.height
+    follow.height = toH
+    this.win.animateToHeight(toH, fromH)
+    this._sync.updatePosition(true, toH)
+  }
+
+  private _observeHomeContentHeight(): void {
+    const container = this.refs.container
+    if (!container || this._homeResizeObserver || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => this.syncHomeFollowHeight())
+    observer.observe(container)
+    this._homeResizeObserver = observer
+    this.cleanups.push(() => {
+      observer.disconnect()
+      this._homeResizeObserver = null
     })
   }
 
@@ -1563,6 +1616,7 @@ export class ShellController {
   onContainerReady(): void {
     const settings = this.store.getState().settings
     this.refs.cfg = { ...(this.refs.cfg ?? {}), ...settings }
+    this._observeHomeContentHeight()
     requestAnimationFrame(() => this._sync.updatePosition(true))
   }
 

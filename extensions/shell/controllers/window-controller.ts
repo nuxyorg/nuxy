@@ -87,6 +87,14 @@ export class WindowController implements ReactiveController {
   get position(): Position {
     return this._position
   }
+  /**
+   * Where the window is headed vertically (a running position spring's target), or null
+   * while there is no settled placement to keep (first placement, viewport resized, opening).
+   */
+  get placedTargetY(): number | null {
+    if (!this._hasValidPlacement() || this._isSnapping()) return null
+    return this._posSpring?.y.target ?? this._position.y
+  }
   get size(): Size {
     return this._size
   }

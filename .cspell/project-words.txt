@@ -92,6 +92,8 @@ unpair
 unparseable
 uppercases
 urlopen
+usagea
+usageab
 vcodec
 veth
 webrtc
