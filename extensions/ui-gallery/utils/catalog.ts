@@ -68,6 +68,7 @@ export const CATALOG: CatalogEntry[] = [
   entry('Inputs', 'radio-group', 'Radio group', 'nuxy-radio-group'),
   entry('Inputs', 'slider', 'Slider', 'nuxy-slider'),
   entry('Inputs', 'select-box', 'Select box', 'nuxy-select-box'),
+  entry('Inputs', 'option-stepper', 'Option stepper', 'nuxy-option-stepper'),
   entry('Inputs', 'markdown-editor', 'Markdown editor', 'nuxy-markdown-editor'),
 
   entry('Data display', 'list', 'List', 'nuxy-list'),

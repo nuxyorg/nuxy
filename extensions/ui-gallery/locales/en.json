@@ -118,6 +118,7 @@
     "values": "Values",
     "variants": "Variants",
     "vertical": "Vertical",
-    "withValue": "With value"
+    "withValue": "With value",
+    "stepper": "Click the chevrons"
   }
 }

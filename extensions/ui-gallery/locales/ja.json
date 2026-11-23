@@ -118,6 +118,7 @@
     "values": "値の一覧",
     "variants": "バリエーション",
     "vertical": "縦",
-    "withValue": "値あり"
+    "withValue": "値あり",
+    "stepper": "矢印をクリック"
   }
 }

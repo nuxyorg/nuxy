@@ -225,6 +225,18 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         ])}
       ></nuxy-select-box>`
     ),
+  'option-stepper': () =>
+    ex(
+      t('example.stepper'),
+      html`<nuxy-option-stepper
+        active
+        value="8"
+        options=${json(['2', '4', '8', '16'].map((v) => ({ value: v, label: `${v} ×` })))}
+        @nuxy-option-stepper-change=${(e: CustomEvent<{ value: string }>) => {
+          ;(e.currentTarget as HTMLElement & { value: string }).value = e.detail.value
+        }}
+      ></nuxy-option-stepper>`
+    ),
   'markdown-editor': () =>
     ex(t('example.editor'), html`<nuxy-markdown-editor value=${SAMPLE_MD}></nuxy-markdown-editor>`),
 
