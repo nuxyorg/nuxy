@@ -74,6 +74,7 @@ Files under `extensions/shared/` are cross-extension utilities. Import from ther
 | `extensions/store.ts`                              | Reactive store (`createStore`)                                                             |
 | `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                              |
 | `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor) |
+| `extensions/shared/process.ts`                     | Stop plan, protected processes, command-line masking (Port Finder, System Monitor)         |
 
 ---
 
