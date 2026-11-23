@@ -20,7 +20,7 @@ Her birinin klasörü `extensions/` altında açıldı ve içinde yalnızca `REA
 | 0   | Speed Test            | `extensions/speed-test`          | tool                             | **Bitti**                                           | —       |
 | 1   | Network Doctor        | `extensions/network-doctor`      | tool + provider                  | **Aşama 1–2 bitti** (aşama 3 / watch C'yi bekliyor) | —       |
 | 2   | Port & Process Finder | `extensions/port-finder`         | tool + provider                  | **Aşama 1–2 bitti** (aşama 3 sonra)                 | —       |
-| 3   | Dev Toolkit           | `extensions/dev-toolkit`         | tool + provider                  | README                                              | Yüksek  |
+| 3   | Dev Toolkit           | `extensions/dev-toolkit`         | tool + provider                  | **Aşama 1–3 bitti** (QR ve diff kapsam dışı)        | —       |
 | 4   | System Monitor        | `extensions/system-monitor`      | tool + glance                    | README                                              | Orta    |
 | 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | README                                              | Orta    |
 | 6   | Regex Tester          | `extensions/regex-tester`        | tool                             | README                                              | Orta    |
