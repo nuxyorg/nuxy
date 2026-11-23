@@ -15,18 +15,18 @@ Her birinin klasörü `extensions/` altında açıldı ve içinde yalnızca `REA
 
 ## Durum
 
-| #   | Uzantı                | Klasör                           | Tür                              | Durum         | Öncelik |
-| --- | --------------------- | -------------------------------- | -------------------------------- | ------------- | ------- |
-| 0   | Speed Test            | `extensions/speed-test`          | tool                             | **Bitti**     | —       |
-| 1   | Network Doctor        | `extensions/network-doctor`      | tool + provider                  | README        | Yüksek  |
-| 2   | Port & Process Finder | `extensions/port-finder`         | tool + provider                  | README        | Yüksek  |
-| 3   | Dev Toolkit           | `extensions/dev-toolkit`         | tool + provider                  | README        | Yüksek  |
-| 4   | System Monitor        | `extensions/system-monitor`      | tool + glance                    | README        | Orta    |
-| 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | README        | Orta    |
-| 6   | Regex Tester          | `extensions/regex-tester`        | tool                             | README        | Orta    |
-| 7   | Color Tool            | `extensions/color-tool`          | tool + provider (metin ve resim) | README        | Orta    |
-| 8   | Symbols & Emoji       | `extensions/symbols`             | tool + provider                  | README        | Orta    |
-| 9   | Döviz çevirisi        | `extensions/calculator` (mevcut) | provider                         | README bölümü | Orta    |
+| #   | Uzantı                | Klasör                           | Tür                              | Durum                                               | Öncelik |
+| --- | --------------------- | -------------------------------- | -------------------------------- | --------------------------------------------------- | ------- |
+| 0   | Speed Test            | `extensions/speed-test`          | tool                             | **Bitti**                                           | —       |
+| 1   | Network Doctor        | `extensions/network-doctor`      | tool + provider                  | **Aşama 1–2 bitti** (aşama 3 / watch C'yi bekliyor) | —       |
+| 2   | Port & Process Finder | `extensions/port-finder`         | tool + provider                  | README                                              | Yüksek  |
+| 3   | Dev Toolkit           | `extensions/dev-toolkit`         | tool + provider                  | README                                              | Yüksek  |
+| 4   | System Monitor        | `extensions/system-monitor`      | tool + glance                    | README                                              | Orta    |
+| 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | README                                              | Orta    |
+| 6   | Regex Tester          | `extensions/regex-tester`        | tool                             | README                                              | Orta    |
+| 7   | Color Tool            | `extensions/color-tool`          | tool + provider (metin ve resim) | README                                              | Orta    |
+| 8   | Symbols & Emoji       | `extensions/symbols`             | tool + provider                  | README                                              | Orta    |
+| 9   | Döviz çevirisi        | `extensions/calculator` (mevcut) | provider                         | README bölümü                                       | Orta    |
 
 ## Önerilen sıra
 
@@ -43,7 +43,7 @@ Bunlar birden çok README'de geçen ihtiyaçlar. İlgili uzantıyla birlikte yap
 
 | #   | İş                                                                                                                                                             | Kim ister                                          | Not                                                                                                                                                                                                       |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | `extensions/shared/measure.ts`: `median`, `jitter`, `metricScore`, `gradeOf`                                                                                   | Speed Test, Network Doctor                         | Speed Test'in `utils/stats.ts` ve `utils/score.ts` dosyalarından taşınır. Speed Test testleri yeşil kalmalı                                                                                               |
+| A   | `extensions/shared/measure.ts`: `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores`                                                                  | Speed Test, Network Doctor                         | **Yapıldı (2026-11-24).** Speed Test'in `utils/stats.ts` ve `utils/score.ts` dosyalarından taşındı, iki uzantı da oradan import ediyor. Testleri `extensions/shared/tests/`                               |
 | B   | `extensions/shared/process.ts`: durdurma planı (sinyal, süreç grubu, systemd unit, container), korunan süreçler listesi, komut satırı maskeleme, `pkexec` yolu | Port Finder, System Monitor                        | Plan veri olarak döner, çalıştırma ayrı. Böylece tehlikeli kısım saf ve test edilebilir olur                                                                                                              |
 | C   | `nuxy-sparkline` (ui-default): 60 noktalık satır içi grafik                                                                                                    | System Monitor, Network Doctor (watch), Speed Test | SVG polyline, tema tokenlarıyla. UI Gallery'ye eklenecek                                                                                                                                                  |
 | D   | `core.fs.readMany(paths)` (kernel API)                                                                                                                         | System Monitor                                     | `/proc` dosyalarını tek host çağrısında okur. Bu olmazsa geçici çözüm `sh -c` ile toplu `cat`                                                                                                             |
@@ -88,6 +88,7 @@ Ayrıntılar her uzantının README'sinde. Burada yalnızca tasarımı belirleye
 - **Arayüz** varsayılan rotadan seçilir. Docker ve libvirt köprüleri, `veth` asla seçilmez.
 - **Kopyalanan rapor** IP, MAC ve SSID'leri varsayılan olarak maskeler.
 - **Aşama 3:** "watch" modu, aralıklı Wi-Fi kopmalarını yakalamak için.
+- **0.1.0 kararları:** IPv6 yalnızca bilgi amaçlı, puana girmez. Araç kapalıyken arka plan bildirimi yok. Kontroller üç dalgada çalışır (yerel → router + DNS + internet → MTU), bir çalıştırma ~5 sn. Ayrıntılar README'nin "Decisions" bölümünde.
 
 ### 2. Port & Process Finder
 
