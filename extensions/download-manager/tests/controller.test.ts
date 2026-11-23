@@ -813,3 +813,360 @@ describe('DownloadManagerController preview clips', () => {
     expect(controller.clipUrl(video('a'))).toBeNull()
   })
 })
+
+describe('DownloadManagerController new-download form', () => {
+  const URL_ = 'https://example.com/file.iso'
+  const defaults = {
+    engine: 'aria2',
+    connections: 8,
+    dir: '~/Downloads',
+    aria2: true,
+    folders: ['~/Downloads', '~/Videos'],
+  }
+  let getter: (() => ReturnType<DownloadManagerController['getKeyActions']>) | null = null
+  let controlOmniBarMock: ReturnType<typeof vi.fn>
+  let added: unknown[]
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    added = []
+    controlOmniBarMock = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    controlOmniBarMock.mockReset()
+    vi.mocked(window.core!.shell!.registerShellActions).mockImplementation((fn) => {
+      getter = fn as typeof getter
+    })
+    mockInvoke((channel, payload) => {
+      if (channel === 'list') return [makeItem({ status: 'completed' })]
+      if (channel === 'addDefaults') return defaults
+      if (channel === 'add') {
+        added.push(payload)
+        return makeItem()
+      }
+      return null
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function connected(query = URL_): Promise<DownloadManagerController> {
+    const controller = new DownloadManagerController(() => {})
+    controller.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    controller.setQuery(query)
+    return controller
+  }
+
+  function action(key: string, pick: (a: { id?: string }) => boolean = () => true) {
+    return flattenShellActions(getter!()).find(
+      (a) => a.key === key && a.activeOn?.() !== false && pick(a)
+    )
+  }
+
+  it('shows the form, not the list, while the query is a link', async () => {
+    const controller = await connected()
+    expect(controller.draft).toEqual({
+      url: URL_,
+      engine: 'aria2',
+      connections: 8,
+      dir: '~/Downloads',
+      fileName: null,
+    })
+    expect(controller.filteredItems).toEqual([])
+    controller.setQuery('file')
+    expect(controller.draft).toBeNull()
+    expect(controller.filteredItems).toHaveLength(1)
+    controller.disconnect()
+  })
+
+  it('starts the download with the chosen options on Enter and clears the search bar', async () => {
+    const controller = await connected(`${URL_} @via:aria2 @parts:16 @dir:~/Videos @name:a.iso`)
+    action('Enter')?.handler?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(added).toEqual([
+      { url: URL_, fileName: 'a.iso', dir: '~/Videos', engine: 'aria2', connections: 16 },
+    ])
+    expect(controlOmniBarMock).toHaveBeenCalledWith({ type: 'set', value: '' })
+    controller.disconnect()
+  })
+
+  it('moves between the rows with ↑↓, leaving the search bar', async () => {
+    const controller = await connected()
+    action('ArrowDown')?.handler?.()
+    expect(controller.state.formRow).toBe(0)
+    expect(controlOmniBarMock).toHaveBeenCalledWith('hide')
+    action('ArrowDown')?.handler?.()
+    expect(controller.activeFormRow).toBe('parts')
+    action('ArrowUp')?.handler?.()
+    action('ArrowUp')?.handler?.()
+    expect(controller.state.formRow).toBe(-1)
+    expect(controlOmniBarMock).toHaveBeenCalledWith('show')
+    controller.disconnect()
+  })
+
+  it('changes the active row with ←→ by rewriting the search bar', async () => {
+    const controller = await connected()
+    action('ArrowDown')?.handler?.()
+    action('ArrowRight')?.handler?.()
+    expect(controlOmniBarMock).toHaveBeenCalledWith({ type: 'set', value: `@via:curl ${URL_}` })
+    controller.disconnect()
+  })
+
+  it('leaves ←→ to the search bar while it has focus', async () => {
+    const controller = await connected()
+    expect(action('ArrowRight')).toBeUndefined()
+    controller.disconnect()
+  })
+
+  it('does not offer the list actions while the form is open', async () => {
+    const controller = await connected()
+    expect(action('Delete', (a) => a.id === 'dm-remove')).toBeUndefined()
+    expect(action('Enter', (a) => a.id === 'dm-enter')).toBeUndefined()
+    controller.disconnect()
+  })
+
+  describe('editing the folder and the file name', () => {
+    async function onRow(controller: DownloadManagerController, row: string): Promise<void> {
+      while (controller.activeFormRow !== row) action('ArrowDown')?.handler?.()
+    }
+
+    it('edits the name row on Enter instead of starting the download', async () => {
+      const controller = await connected()
+      await onRow(controller, 'name')
+      expect(action('Enter')?.id).toBe('dm-add-edit')
+      action('Enter')?.handler?.()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.state.editingRow).toBe('name')
+      expect(added).toEqual([])
+      controller.disconnect()
+    })
+
+    it('edits the folder row on Enter too', async () => {
+      const controller = await connected()
+      await onRow(controller, 'dir')
+      action('Enter')?.handler?.()
+      expect(controller.state.editingRow).toBe('dir')
+      controller.disconnect()
+    })
+
+    it('still starts the download with Enter on the method row', async () => {
+      const controller = await connected()
+      await onRow(controller, 'via')
+      action('Enter')?.handler?.()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(added).toHaveLength(1)
+      controller.disconnect()
+    })
+
+    it('starts the download with Ctrl+Enter from any row', async () => {
+      const controller = await connected()
+      await onRow(controller, 'name')
+      flattenShellActions(getter!())
+        .find((a) => a.key === 'Enter' && a.modifiers?.includes('ctrl'))
+        ?.handler?.()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(added).toHaveLength(1)
+      controller.disconnect()
+    })
+
+    it('writes a committed value into the search bar and stops editing', async () => {
+      const controller = await connected()
+      await onRow(controller, 'name')
+      action('Enter')?.handler?.()
+      controller.commitField('name', ' my file.iso ')
+      expect(controlOmniBarMock).toHaveBeenCalledWith({
+        type: 'set',
+        value: `@name:"my file.iso" ${URL_}`,
+      })
+      expect(controller.draft?.fileName).toBe('my file.iso')
+      expect(controller.state.editingRow).toBeNull()
+      controller.commitField('dir', '/mnt/data')
+      expect(controller.draft?.dir).toBe('/mnt/data')
+      controller.disconnect()
+    })
+
+    it('goes back to the default when the value is cleared', async () => {
+      const controller = await connected(`${URL_} @name:x.iso`)
+      controller.commitField('name', '  ')
+      expect(controller.draft?.fileName).toBeNull()
+      expect(controller.state.query).toBe(URL_)
+      controller.disconnect()
+    })
+
+    it('drops the edit on cancel', async () => {
+      const controller = await connected()
+      await onRow(controller, 'name')
+      action('Enter')?.handler?.()
+      controller.cancelEdit()
+      expect(controller.state.editingRow).toBeNull()
+      expect(controller.draft?.fileName).toBeNull()
+      controller.disconnect()
+    })
+  })
+
+  it('steps a row from its stepper chevrons and selects a row by click', async () => {
+    const controller = await connected()
+    controller.stepRow('parts', 1)
+    expect(controlOmniBarMock).toHaveBeenCalledWith({ type: 'set', value: `@parts:16 ${URL_}` })
+    controller.selectFormRow(2)
+    expect(controller.activeFormRow).toBe('dir')
+    expect(controlOmniBarMock).toHaveBeenCalledWith('hide')
+    controller.disconnect()
+  })
+
+  it('remembers which way a row was stepped, for the slide', async () => {
+    const controller = await connected()
+    controller.stepRow('via', -1)
+    expect(controller.state.lastStep).toEqual({ row: 'via', direction: -1 })
+    action('ArrowDown')?.handler?.()
+    action('ArrowRight')?.handler?.()
+    expect(controller.state.lastStep).toEqual({ row: 'via', direction: 1 })
+    controller.disconnect()
+  })
+})
+
+describe('DownloadManagerController link probe', () => {
+  const URL_ = 'https://example.com/v.mp4'
+  const info = {
+    url: URL_,
+    finalUrl: URL_,
+    status: 206,
+    size: 5000,
+    contentType: 'video/mp4',
+    fileName: 'Real Name.mp4',
+    fileNameFromServer: true,
+    lastModified: null,
+    resumable: true,
+    server: null,
+    hosts: ['example.com'],
+    kind: 'video',
+  }
+  const defaults = {
+    engine: 'aria2',
+    connections: 8,
+    dir: '~/Downloads',
+    aria2: true,
+    folders: ['~/Downloads'],
+  }
+  let calls: Array<[string, unknown]>
+  let probeAnswer: () => unknown
+  let getter: (() => ReturnType<DownloadManagerController['getKeyActions']>) | null = null
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    calls = []
+    probeAnswer = () => info
+    vi.mocked(window.core!.shell!.registerShellActions).mockImplementation((fn) => {
+      getter = fn as typeof getter
+    })
+    mockInvoke((channel, payload) => {
+      if (channel !== 'list' && channel !== 'previewClip') calls.push([channel, payload])
+      if (channel === 'list') return []
+      if (channel === 'addDefaults') return defaults
+      if (channel === 'probeLink') return probeAnswer()
+      if (channel === 'probeMedia') return { media: { durationSec: 5 }, thumbnail: 'nuxy-ext://t' }
+      if (channel === 'freeSpace') return 1_000_000
+      if (channel === 'add') return makeItem()
+      return null
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function opened(query = URL_): Promise<DownloadManagerController> {
+    const controller = new DownloadManagerController(() => {})
+    controller.connect()
+    await vi.advanceTimersByTimeAsync(0)
+    controller.setQuery(query)
+    return controller
+  }
+
+  const probes = () => calls.filter(([c]) => c === 'probeLink')
+
+  it('probes the link once the query settles, then its media and the free space', async () => {
+    const controller = await opened('https://example.com/v.m')
+    controller.setQuery(URL_)
+    expect(controller.state.linkProbe).toMatchObject({ status: 'loading' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(probes()).toEqual([['probeLink', { url: URL_ }]])
+    expect(controller.state.linkProbe).toMatchObject({ status: 'ready', info })
+    expect(controller.state.linkMedia).toMatchObject({
+      url: URL_,
+      preview: { thumbnail: 'nuxy-ext://t' },
+    })
+    expect(calls).toContainEqual(['freeSpace', { dir: '~/Downloads' }])
+    expect(controller.state.freeSpace).toEqual({ dir: '~/Downloads', bytes: 1_000_000 })
+    controller.disconnect()
+  })
+
+  it('does not probe again when only the options change', async () => {
+    const controller = await opened()
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.setQuery(`${URL_} @parts:16`)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(probes()).toHaveLength(1)
+    controller.disconnect()
+  })
+
+  it('drops an answer for a link no longer in the search bar', async () => {
+    let release: (v: unknown) => void = () => {}
+    probeAnswer = () => new Promise((r) => (release = r))
+    const controller = await opened()
+    await vi.advanceTimersByTimeAsync(500)
+    controller.setQuery('other')
+    release(info)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(controller.state.linkProbe).toBeNull()
+    controller.disconnect()
+  })
+
+  it('keeps a probe failure as the reason', async () => {
+    probeAnswer = () => {
+      throw new Error('Could not reach the server: timeout')
+    }
+    const controller = await opened()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(controller.state.linkProbe).toMatchObject({
+      status: 'failed',
+      error: 'Could not reach the server: timeout',
+    })
+    controller.disconnect()
+  })
+
+  it("switches to one connection when the server can't send parts, unless chosen", async () => {
+    probeAnswer = () => ({ ...info, resumable: false })
+    const controller = await opened()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(controller.draft?.engine).toBe('curl')
+    controller.setQuery(`${URL_} @via:aria2`)
+    expect(controller.draft?.engine).toBe('aria2')
+    controller.disconnect()
+  })
+
+  it("starts with the server's file name and size", async () => {
+    const controller = await opened()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(controller.suggestedFileName).toBe('Real Name.mp4')
+    flattenShellActions(getter!())
+      .find((a) => a.key === 'Enter' && a.activeOn?.() !== false)
+      ?.handler?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(calls.find(([c]) => c === 'add')?.[1]).toMatchObject({
+      fileName: 'Real Name.mp4',
+      totalBytes: 5000,
+    })
+    controller.disconnect()
+  })
+
+  it('lets a typed name win over the server one', async () => {
+    const controller = await opened(`${URL_} @name:mine.mp4`)
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.setQuery(`${URL_} @name:mine.mp4`)
+    await controller.startDraft()
+    expect(calls.find(([c]) => c === 'add')?.[1]).toMatchObject({ fileName: 'mine.mp4' })
+    controller.disconnect()
+  })
+})

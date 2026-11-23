@@ -12,7 +12,7 @@
   },
   "empty": {
     "message": "No downloads yet.",
-    "hint": "Queue a download with a nuxy://download-manager/add?url=... link.",
+    "hint": "Paste a link into the search bar to download it.",
     "noMatching": "No matching downloads."
   },
   "status": {
@@ -103,5 +103,58 @@
     "error": "Error",
     "addedBy": "Added by",
     "source": "Source"
+  },
+  "add": {
+    "title": "New download",
+    "via": "Method",
+    "viaAria2": "Multipart · aria2c",
+    "viaCurl": "Single connection · curl",
+    "noAria2": "Install aria2 for multipart downloads",
+    "parts": "Connections",
+    "partsValue": "{count} at once",
+    "dir": "Folder",
+    "name": "File name",
+    "start": "Download",
+    "startParts": "Download ({count} connections)",
+    "rows": "Options",
+    "change": "Change",
+    "edit": "Edit"
+  },
+  "link": {
+    "checking": "Checking link…",
+    "failed": "Link not checked",
+    "unknownSize": "Unknown",
+    "size": "Size",
+    "type": "Type",
+    "video": "Video",
+    "audio": "Audio",
+    "image": "Image",
+    "duration": "Duration",
+    "bitrate": "Bit rate",
+    "source": "Source",
+    "servedFrom": "Served from",
+    "modified": "Modified",
+    "resume": "Split & resume",
+    "resumeYes": "Supported",
+    "resumeNo": "Not supported",
+    "free": "Free space",
+    "freeIn": "{free} in {dir}",
+    "kind": {
+      "video": "Video",
+      "audio": "Audio",
+      "image": "Image",
+      "page": "Web page",
+      "archive": "Archive",
+      "document": "Document",
+      "file": "File"
+    }
+  },
+  "notes": {
+    "unreachable": "Could not reach the server: {reason}",
+    "unreachableNoReason": "Could not reach the server.",
+    "httpError": "The server answered {status}: the file may be gone or need a login.",
+    "page": "This link opens a web page, not a file. Downloading it saves the page.",
+    "noRanges": "The server sends the file in one piece: one connection, and a stopped download starts over.",
+    "noSpace": "Not enough space: needs {need}, {free} free."
   }
 }

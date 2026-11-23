@@ -13,8 +13,11 @@
     "caller": true
   },
   "ipc": {
-    "public": ["registerExternal", "updateExternal", "removeExternal"],
+    "public": ["eval", "registerExternal", "updateExternal", "removeExternal"],
     "samples": {
+      "eval": {
+        "text": "https://example.com/file.iso"
+      },
       "registerExternal": {
         "extensionId": "com.nuxy.video-downloader",
         "jobId": "job-123",

@@ -12,7 +12,7 @@
   },
   "empty": {
     "message": "Henüz indirme yok.",
-    "hint": "nuxy://download-manager/add?url=... bağlantısıyla bir indirme kuyruğa ekleyin.",
+    "hint": "İndirmek için arama çubuğuna bir bağlantı yapıştırın.",
     "noMatching": "Eşleşen indirme bulunamadı."
   },
   "status": {
@@ -103,5 +103,58 @@
     "error": "Hata",
     "addedBy": "Ekleyen",
     "source": "Kaynak"
+  },
+  "add": {
+    "title": "Yeni indirme",
+    "via": "Yöntem",
+    "viaAria2": "Çok parçalı · aria2c",
+    "viaCurl": "Tek bağlantı · curl",
+    "noAria2": "Çok parçalı indirme için aria2'yi kurun",
+    "parts": "Bağlantı",
+    "partsValue": "Aynı anda {count}",
+    "dir": "Klasör",
+    "name": "Dosya adı",
+    "start": "İndir",
+    "startParts": "İndir ({count} bağlantı)",
+    "rows": "Seçenekler",
+    "change": "Değiştir",
+    "edit": "Düzenle"
+  },
+  "link": {
+    "checking": "Bağlantı kontrol ediliyor…",
+    "failed": "Bağlantı kontrol edilemedi",
+    "unknownSize": "Bilinmiyor",
+    "size": "Boyut",
+    "type": "Tür",
+    "video": "Video",
+    "audio": "Ses",
+    "image": "Görsel",
+    "duration": "Süre",
+    "bitrate": "Bit hızı",
+    "source": "Kaynak",
+    "servedFrom": "Sunulduğu yer",
+    "modified": "Değiştirilme",
+    "resume": "Parçalı & devam",
+    "resumeYes": "Destekleniyor",
+    "resumeNo": "Desteklenmiyor",
+    "free": "Boş alan",
+    "freeIn": "{dir} içinde {free}",
+    "kind": {
+      "video": "Video",
+      "audio": "Ses",
+      "image": "Görsel",
+      "page": "Web sayfası",
+      "archive": "Arşiv",
+      "document": "Belge",
+      "file": "Dosya"
+    }
+  },
+  "notes": {
+    "unreachable": "Sunucuya ulaşılamadı: {reason}",
+    "unreachableNoReason": "Sunucuya ulaşılamadı.",
+    "httpError": "Sunucu {status} döndü: dosya kaldırılmış ya da giriş gerektiriyor olabilir.",
+    "page": "Bu bağlantı bir dosya değil, web sayfası açıyor. İndirirsen sayfa kaydedilir.",
+    "noRanges": "Sunucu dosyayı tek parça gönderiyor: tek bağlantıyla iner ve durdurulursa baştan başlar.",
+    "noSpace": "Yeterli alan yok: {need} gerekiyor, {free} boş."
   }
 }

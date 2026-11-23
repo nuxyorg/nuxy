@@ -11,13 +11,20 @@ import {
 import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { DownloadManagerController } from './controller.ts'
-import { formatSpeed } from './utils/format.ts'
+import { formatBytes, formatSpeed } from './utils/format.ts'
 import { detailRows, progressPercent, progressText, showsProgressBar } from './utils/details.ts'
 import { groupDownloadsByDate } from './utils/group-by-date.ts'
 import { groupSegments } from './utils/linked.ts'
+import { formRows, partChoices, type AddDraft, type FormRow } from './utils/add-form.ts'
+import { formatDuration, type LinkKind } from './utils/link-probe.ts'
+import { linkDetailRows, linkKindLabel } from './utils/link-details.ts'
 import type { DownloadItem, DownloadStatus } from './types.ts'
 
 const TAG = 'nuxy-tool-download-manager'
+
+interface NuxyInputElement extends HTMLElement {
+  nativeInput: HTMLInputElement | null
+}
 
 const ICON_BY_EXT: Record<string, string> = {
   mp4: 'video',
@@ -44,6 +51,38 @@ const ICON_BY_EXT: Record<string, string> = {
   gz: 'archive',
   xz: 'archive',
   iso: 'archive',
+}
+
+/** The name the backend derives from the url when no `@name` is given. */
+function defaultFileName(url: string): string {
+  try {
+    const last = new URL(url).pathname.split('/').filter(Boolean).pop()
+    return last?.trim() ? last : 'download'
+  } catch {
+    return 'download'
+  }
+}
+
+const KIND_ICONS: Record<LinkKind, string> = {
+  video: 'video',
+  audio: 'music',
+  image: 'image',
+  page: 'globe',
+  archive: 'archive',
+  document: 'file',
+  file: 'file',
+}
+
+/** Byte counts in a note read as sizes ("2.4 GB"), not raw numbers. */
+function formatNoteParams(
+  params: Record<string, string | number> | undefined
+): Record<string, string | number> | undefined {
+  if (!params) return undefined
+  const out: Record<string, string | number> = { ...params }
+  for (const key of ['need', 'free'] as const) {
+    if (typeof out[key] === 'number') out[key] = formatBytes(out[key])
+  }
+  return out
 }
 
 /** Placeholder icon for a file without a thumbnail, by extension. */
@@ -159,6 +198,48 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
       font-size: var(--font-xs);
     }
 
+    .nuxy-dm-add-header {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4) var(--space-2);
+      min-width: 0;
+    }
+
+    .nuxy-dm-add-url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nuxy-dm-link-preview {
+      position: relative;
+    }
+
+    .nuxy-dm-link-duration {
+      position: absolute;
+      right: var(--space-2);
+      bottom: var(--space-2);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      font-size: var(--font-xs);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nuxy-dm-link-skeleton {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Steppers and inputs share one column width, so the right edge lines up. */
+    .nuxy-dm-add-input,
+    .nuxy-dm-add-stepper {
+      width: 220px;
+      box-sizing: border-box;
+    }
+
     .nuxy-dm-details-props {
       flex-shrink: 0;
       max-height: 50%;
@@ -247,6 +328,7 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
    */
   protected updated(): void {
     this.syncFooterStatus()
+    this.syncFieldFocus()
     if (this.committedQuery && this.controller && !this._deeplinkApplied) {
       this.applyDeeplink(this.committedQuery)
     }
@@ -287,6 +369,20 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     const filteredItems = this.controller.filteredItems
 
     const pending = this.renderPending(t)
+
+    const draft = this.controller.draft
+    if (draft) {
+      return html`
+        <div style=${this.wrapperStyle()}>
+          ${pending}
+          <nuxy-two-panel min-scale="1/3" default-position="3/5">
+            <div slot="left" style=${this.panelStyle()}>${this.renderAddForm(draft, t)}</div>
+            <div slot="right" style=${this.panelStyle()}>${this.renderLinkDetails(draft, t)}</div>
+          </nuxy-two-panel>
+        </div>
+        ${this.renderFooterStatus()}
+      `
+    }
 
     if (filteredItems.length === 0) {
       return html`
@@ -334,6 +430,233 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
         </nuxy-two-panel>
       </div>
       ${this.renderFooterStatus()}
+    `
+  }
+
+  /** Native inputs of the folder and file name rows. */
+  private fieldInputs: Partial<Record<'dir' | 'name', HTMLInputElement | null>> = {}
+  /** Row whose input was last focused for editing (focus once per edit). */
+  private focusedEdit: 'dir' | 'name' | null = null
+
+  private fieldRef(row: 'dir' | 'name') {
+    return (el: Element | undefined): void => {
+      const input = (el as NuxyInputElement | undefined)?.nativeInput ?? null
+      this.fieldInputs[row] = input
+      if (!input) return
+      input.onkeydown = (e: KeyboardEvent) => {
+        if (e.key === 'Enter') {
+          // Ctrl+Enter also reaches the shell, which then starts the download.
+          this.controller?.commitField(row, input.value)
+          input.blur()
+        } else if (e.key === 'Escape') {
+          e.stopPropagation()
+          this.controller?.cancelEdit()
+          input.blur()
+        }
+      }
+      input.onblur = () => {
+        if (this.controller?.state.editingRow === row) this.controller.commitField(row, input.value)
+      }
+    }
+  }
+
+  /** Puts the caret in the row being edited, with its text selected. */
+  private syncFieldFocus(): void {
+    const row = this.controller?.state.editingRow ?? null
+    if (row === this.focusedEdit) return
+    this.focusedEdit = row
+    if (row === null) return
+    const input = this.fieldInputs[row]
+    if (!input) return
+    input.focus()
+    input.select()
+  }
+
+  /** Asks how and where to download the link in the search bar; ↑↓ picks a row, ←→ changes it. */
+  private renderAddForm(draft: AddDraft, t: TranslateFn): TemplateResult {
+    const defaults = this.controller?.state.addDefaults
+    const active = this.controller?.activeFormRow ?? null
+    const editing = this.controller?.state.editingRow ?? null
+    const rows = formRows(draft)
+    const lastStep = this.controller?.state.lastStep ?? null
+    /** The way `row`'s stepper slides: the key or chevron that changed it. */
+    const direction = (row: FormRow): 1 | -1 | null =>
+      lastStep?.row === row ? lastStep.direction : null
+    const control = (row: FormRow): TemplateResult => {
+      switch (row) {
+        case 'via':
+          return html`<nuxy-option-stepper
+            class="nuxy-dm-add-stepper"
+            ?active=${row === active}
+            .direction=${direction(row)}
+            value=${draft.engine}
+            options=${JSON.stringify(
+              (defaults?.aria2 ? (['aria2', 'curl'] as const) : (['curl'] as const)).map((v) => ({
+                value: v,
+                label: v === 'aria2' ? t('add.viaAria2') : t('add.viaCurl'),
+              }))
+            )}
+            @nuxy-option-stepper-change=${(e: CustomEvent<{ direction: 1 | -1 }>) =>
+              this.controller?.stepRow('via', e.detail.direction)}
+          ></nuxy-option-stepper>`
+        case 'parts':
+          return html`<nuxy-option-stepper
+            class="nuxy-dm-add-stepper"
+            ?active=${row === active}
+            .direction=${direction(row)}
+            value=${String(draft.connections)}
+            options=${JSON.stringify(
+              partChoices(draft.connections).map((n) => ({
+                value: String(n),
+                label: t('add.partsValue', { count: n }),
+              }))
+            )}
+            @nuxy-option-stepper-change=${(e: CustomEvent<{ direction: 1 | -1 }>) =>
+              this.controller?.stepRow('parts', e.detail.direction)}
+          ></nuxy-option-stepper>`
+        case 'dir': {
+          // Folder choices on ←→, any path typed after Enter.
+          const folders = defaults?.folders.includes(draft.dir)
+            ? defaults.folders
+            : [draft.dir, ...(defaults?.folders ?? [])]
+          return html`<nuxy-option-stepper
+            class="nuxy-dm-add-stepper"
+            editable
+            ?editing=${editing === 'dir'}
+            ?active=${row === active}
+            .direction=${direction(row)}
+            value=${draft.dir}
+            options=${JSON.stringify(folders.map((f) => ({ value: f, label: f })))}
+            @nuxy-option-stepper-change=${(e: CustomEvent<{ direction: 1 | -1 }>) =>
+              this.controller?.stepRow('dir', e.detail.direction)}
+            @nuxy-option-stepper-commit=${(e: CustomEvent<{ value: string }>) =>
+              this.controller?.commitField('dir', e.detail.value)}
+            @nuxy-option-stepper-cancel=${() => this.controller?.cancelEdit()}
+          ></nuxy-option-stepper>`
+        }
+        case 'name':
+          return html`<nuxy-input
+            class="nuxy-dm-add-input"
+            type="text"
+            .value=${draft.fileName ?? ''}
+            placeholder=${this.controller?.suggestedFileName ?? defaultFileName(draft.url)}
+            ?readonly=${editing !== row}
+            tabindex="-1"
+            ${ref(this.fieldRef('name'))}
+          ></nuxy-input>`
+      }
+    }
+    return html`
+      <div class="nuxy-dm-add-header">
+        <nuxy-text size="sm" bold>${t('add.title')}</nuxy-text>
+        <nuxy-text class="nuxy-dm-add-url" size="xs" mono variant="muted">${draft.url}</nuxy-text>
+      </div>
+      <nuxy-list active-index=${active ? rows.indexOf(active) : -1}>
+        ${rows.map(
+          (row) => html`
+            <nuxy-list-item
+              ?active=${row === active}
+              @click=${() => this.controller?.selectFormRow(rows.indexOf(row))}
+            >
+              <nuxy-list-item-body>
+                <nuxy-list-item-text ?active=${row === active}
+                  >${t(`add.${row}`)}</nuxy-list-item-text
+                >
+                ${row === 'via' && defaults && !defaults.aria2
+                  ? html`<nuxy-list-item-meta>${t('add.noAria2')}</nuxy-list-item-meta>`
+                  : nothing}
+              </nuxy-list-item-body>
+              <nuxy-list-item-actions>${control(row)}</nuxy-list-item-actions>
+            </nuxy-list-item>
+          `
+        )}
+      </nuxy-list>
+    `
+  }
+
+  /**
+   * What the link holds, probed before the download: a thumbnail (videos, pictures,
+   * audio covers), the name it will get, its kind, the notes about it and its facts.
+   */
+  private renderLinkDetails(draft: AddDraft, t: TranslateFn): TemplateResult | typeof nothing {
+    const controller = this.controller
+    if (!controller) return nothing
+    const probe = controller.state.linkProbe
+    const media = controller.state.linkMedia
+    const info = controller.linkInfo
+    const preview = media?.preview ?? null
+    const name = draft.fileName ?? controller.suggestedFileName ?? defaultFileName(draft.url)
+    const thumbnail =
+      preview?.thumbnail && !this.failedMedia.has(preview.thumbnail) ? preview.thumbnail : null
+    const duration =
+      info?.kind !== 'image' && preview?.media?.durationSec
+        ? formatDuration(preview.media.durationSec)
+        : null
+    const locale = controller.t.locale || undefined
+    const formatDate = (iso: string): string =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(iso)
+      )
+    const space = controller.state.freeSpace
+    const status =
+      probe?.status === 'loading'
+        ? html`<nuxy-shimmer-text size="xs" text=${t('link.checking')}></nuxy-shimmer-text>`
+        : html`<span class="nuxy-dm-details-status"
+            >${info ? linkKindLabel(info, t) : t('link.failed')}</span
+          >`
+    const previewArea =
+      media?.status === 'loading'
+        ? html`<div class="nuxy-dm-details-preview">
+            <nuxy-skeleton class="nuxy-dm-link-skeleton"></nuxy-skeleton>
+          </div>`
+        : thumbnail
+          ? html`<div class="nuxy-dm-details-preview nuxy-dm-link-preview">
+              <img src=${thumbnail} alt="" @error=${() => this.markFailed(thumbnail)} />${duration
+                ? html`<span class="nuxy-dm-link-duration">${duration}</span>`
+                : nothing}
+            </div>`
+          : html`<div class="nuxy-dm-details-spacer"></div>`
+    return html`
+      <div class="nuxy-dm-details">
+        ${previewArea}
+        <div class="nuxy-dm-details-header">
+          <div class="nuxy-dm-details-title">
+            ${thumbnail || media?.status === 'loading'
+              ? nothing
+              : html`<nuxy-item-leading size="md">
+                  <nuxy-icon name=${info ? KIND_ICONS[info.kind] : 'link'}></nuxy-icon>
+                </nuxy-item-leading>`}
+            <div class="nuxy-dm-details-title-text">
+              <span class="nuxy-dm-details-name" title=${name}>${name}</span>
+              ${status}
+            </div>
+          </div>
+          ${controller.linkNotes.map(
+            (note) =>
+              html`<nuxy-callout variant=${note.level}
+                >${t(note.key, formatNoteParams(note.params))}</nuxy-callout
+              >`
+          )}
+        </div>
+        ${info
+          ? html`<nuxy-properties-panel
+              class="nuxy-dm-details-props"
+              title=${t('details.title')}
+              rows=${JSON.stringify(
+                linkDetailRows(
+                  {
+                    info,
+                    media: preview?.media ?? null,
+                    freeBytes: space?.dir === draft.dir ? space.bytes : null,
+                    dir: draft.dir,
+                  },
+                  t,
+                  formatDate
+                )
+              )}
+            ></nuxy-properties-panel>`
+          : nothing}
+      </div>
     `
   }
 

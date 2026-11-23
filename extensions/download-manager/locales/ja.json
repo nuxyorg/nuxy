@@ -12,7 +12,7 @@
   },
   "empty": {
     "message": "ダウンロードはまだありません。",
-    "hint": "nuxy://download-manager/add?url=... のリンクでダウンロードをキューに追加してください。",
+    "hint": "ダウンロードするには検索バーにリンクを貼り付けてください。",
     "noMatching": "一致するダウンロードがありません。"
   },
   "status": {
@@ -101,5 +101,58 @@
     "error": "エラー",
     "addedBy": "追加元",
     "source": "ソース"
+  },
+  "add": {
+    "title": "新規ダウンロード",
+    "via": "方式",
+    "viaAria2": "分割ダウンロード · aria2c",
+    "viaCurl": "単一接続 · curl",
+    "noAria2": "分割ダウンロードには aria2 をインストールしてください",
+    "parts": "接続数",
+    "partsValue": "同時に {count}",
+    "dir": "フォルダー",
+    "name": "ファイル名",
+    "start": "ダウンロード",
+    "startParts": "ダウンロード（{count} 接続）",
+    "rows": "オプション",
+    "change": "変更",
+    "edit": "編集"
+  },
+  "link": {
+    "checking": "リンクを確認中…",
+    "failed": "リンクを確認できませんでした",
+    "unknownSize": "不明",
+    "size": "サイズ",
+    "type": "種類",
+    "video": "映像",
+    "audio": "音声",
+    "image": "画像",
+    "duration": "長さ",
+    "bitrate": "ビットレート",
+    "source": "取得元",
+    "servedFrom": "配信元",
+    "modified": "更新日時",
+    "resume": "分割・再開",
+    "resumeYes": "対応",
+    "resumeNo": "非対応",
+    "free": "空き容量",
+    "freeIn": "{dir} に {free}",
+    "kind": {
+      "video": "動画",
+      "audio": "音声",
+      "image": "画像",
+      "page": "ウェブページ",
+      "archive": "アーカイブ",
+      "document": "文書",
+      "file": "ファイル"
+    }
+  },
+  "notes": {
+    "unreachable": "サーバーに接続できません: {reason}",
+    "unreachableNoReason": "サーバーに接続できません。",
+    "httpError": "サーバーが {status} を返しました。ファイルが削除されたか、ログインが必要な可能性があります。",
+    "page": "このリンクはファイルではなくウェブページを開きます。ダウンロードするとページが保存されます。",
+    "noRanges": "サーバーはファイルを一括で送信します。単一接続でダウンロードされ、中断すると最初からやり直しになります。",
+    "noSpace": "空き容量が不足しています: {need} 必要、空き {free}。"
   }
 }

@@ -11,12 +11,19 @@ interface FakeSpawnHandle {
   onClose: (handler: (code: number | null) => void) => void
   kill: (signal?: string) => void
   emitClose: (code: number | null) => void
+  emitData: (chunk: string) => void
 }
 
 function createFakeSpawnHandle(): FakeSpawnHandle {
   let closeHandler: ((code: number | null) => void) | null = null
+  let dataHandler: ((chunk: string) => void) | null = null
   return {
-    onData: () => {},
+    onData: (handler) => {
+      dataHandler = handler
+    },
+    emitData(chunk) {
+      dataHandler?.(chunk)
+    },
     onClose: (handler) => {
       closeHandler = handler
     },
@@ -76,9 +83,10 @@ describe('download-manager backend', () => {
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'download-manager' })
   })
 
-  it('exposes the external-job channels publicly, matching manifest.ipc.public', () => {
+  it('exposes eval and the external-job channels publicly, matching manifest.ipc.public', () => {
+    // eval must be public: the shell (another extension) calls it for the Tool actions group.
     expect(publicChannels).toEqual(
-      new Set(['registerExternal', 'updateExternal', 'removeExternal'])
+      new Set(['eval', 'registerExternal', 'updateExternal', 'removeExternal'])
     )
   })
 
@@ -88,13 +96,17 @@ describe('download-manager backend', () => {
         items: unknown[]
       }
       expect(res.items).toHaveLength(1)
-      expect(res.items[0]).toMatchObject({
-        id: 'com.nuxy.download-manager',
-        execute: {
-          channel: 'add_from_provider',
-          payload: { url: 'https://example.com/file.iso' },
-        },
-      })
+      // Opens the tool with the url (its New download form); no channel call, so nothing
+      // depends on the shell being allowed to call a private handler.
+      expect(res.items[0]).toEqual(
+        expect.objectContaining({
+          id: 'com.nuxy.download-manager',
+          icon: 'download',
+          isTool: true,
+          initialQuery: 'https://example.com/file.iso',
+        })
+      )
+      expect(res.items[0]).not.toHaveProperty('execute')
     })
 
     it('offers a download action for urls with @ in the path', async () => {
@@ -102,7 +114,8 @@ describe('download-manager backend', () => {
       const res = (await handlers.eval({ text: url })) as { items: unknown[] }
       expect(res.items).toHaveLength(1)
       expect(res.items[0]).toMatchObject({
-        execute: { channel: 'add_from_provider', payload: { url } },
+        isTool: true,
+        initialQuery: url,
       })
     })
 
@@ -237,20 +250,6 @@ describe('download-manager backend', () => {
       vi.mocked(core.fs.stat).mockResolvedValue({ isDir: false, size: 10, mtimeMs: 0 })
       await expect(handlers.openFolder({ id: item.id })).rejects.toThrow()
       expect(core.shell.open).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('add_from_provider handler', () => {
-    it('queues the download and returns a navigation target for the shell', async () => {
-      const url = 'https://cdn.statically.io/gh/jcubic/static@master/js/lzjb.js'
-      const res = (await handlers.add_from_provider({ url })) as { toolId: string; query: string }
-      expect(res).toEqual({ toolId: 'com.nuxy.download-manager', query: '' })
-      expect(core.shell.spawn).toHaveBeenCalledWith('curl', [
-        '-fL',
-        '-o',
-        '/home/test/Downloads/lzjb.js',
-        url,
-      ])
     })
   })
 
@@ -773,6 +772,290 @@ describe('download-manager backend', () => {
       await handlers.removeGroup({ id: out.id })
       expect(core.extensions.invoke).not.toHaveBeenCalled()
       expect(await list()).toEqual([])
+    })
+  })
+
+  describe('download options', () => {
+    const url = 'https://example.com/file.iso'
+
+    function aria2Installed(installed: boolean): void {
+      vi.mocked(core.shell.exec).mockImplementation(async (cmd: string) => {
+        if (cmd === 'aria2c' && !installed) throw new Error('ENOENT')
+        return { stdout: 'aria2 version 1.37.0', code: 0 }
+      })
+    }
+
+    async function itemById(id: string): Promise<DownloadItem | undefined> {
+      return ((await handlers.list()) as DownloadItem[]).find((i) => i.id === id)
+    }
+
+    describe('addDefaults', () => {
+      it('offers multipart with 8 parts into the configured folder when aria2c is installed', async () => {
+        aria2Installed(true)
+        const d = (await handlers.addDefaults()) as Record<string, unknown>
+        expect(d).toMatchObject({
+          engine: 'aria2',
+          connections: 8,
+          dir: '~/Downloads',
+          aria2: true,
+        })
+        expect(d.folders).toEqual(expect.arrayContaining(['~/Downloads']))
+      })
+
+      it('falls back to curl without aria2c', async () => {
+        aria2Installed(false)
+        expect(await handlers.addDefaults()).toMatchObject({ engine: 'curl', aria2: false })
+      })
+
+      it('lists the existing standard folders', async () => {
+        aria2Installed(true)
+        vi.mocked(core.fs.stat).mockImplementation(async (path: string) => ({
+          isDir: path === '/home/test/Videos',
+          size: 0,
+          mtimeMs: 0,
+        }))
+        const d = (await handlers.addDefaults()) as { folders: string[] }
+        expect(d.folders).toEqual(['~/Downloads', '~/Videos'])
+      })
+
+      it('remembers the last choice, and its folder first among the others', async () => {
+        aria2Installed(true)
+        await handlers.add({ url, engine: 'aria2', connections: 16, dir: '/mnt/images' })
+        const saved = vi
+          .mocked(core.storage.write)
+          .mock.calls.find(([file]) => file === 'add-choices.json')?.[1]
+        expect(saved).toMatchObject({
+          engine: 'aria2',
+          connections: 16,
+          recentDirs: ['/mnt/images'],
+        })
+        expect(await handlers.addDefaults()).toMatchObject({
+          engine: 'aria2',
+          connections: 16,
+          dir: '~/Downloads',
+          folders: ['~/Downloads', '/mnt/images'],
+        })
+      })
+    })
+
+    it('downloads into the chosen folder, creating it', async () => {
+      const item = (await handlers.add({ url, dir: '~/Images' })) as DownloadItem
+      expect(core.fs.mkdir).toHaveBeenCalledWith('/home/test/Images', { recursive: true })
+      expect(item.filePath).toBe('/home/test/Images/file.iso')
+    })
+
+    it('rejects a relative folder', async () => {
+      await expect(handlers.add({ url, dir: 'images' })).rejects.toThrow(/folder/i)
+    })
+
+    it('keeps curl from blocking on its progress meter', async () => {
+      await handlers.add({ url })
+      expect(core.shell.spawn).toHaveBeenCalledWith('curl', expect.arrayContaining(['-sS']))
+    })
+
+    describe('multipart (aria2c)', () => {
+      it('spawns aria2c split over the chosen connections', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2', connections: 16 })) as DownloadItem
+        expect(core.shell.spawn).toHaveBeenCalledWith(
+          'aria2c',
+          expect.arrayContaining([
+            '--split=16',
+            '--dir=/home/test/Downloads',
+            '--out=file.iso',
+            url,
+          ])
+        )
+        expect(item).toMatchObject({ engine: 'aria2', connections: 16, status: 'downloading' })
+      })
+
+      it('refuses multipart when aria2c is not installed', async () => {
+        aria2Installed(false)
+        await expect(handlers.add({ url, engine: 'aria2' })).rejects.toThrow(/aria2c/)
+        expect(core.shell.spawn).not.toHaveBeenCalled()
+      })
+
+      it('reads progress from its output, not from the file size', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2' })) as DownloadItem
+        vi.mocked(core.fs.stat).mockResolvedValue({ isDir: false, size: 999_999, mtimeMs: 0 })
+        spawnHandle.emitData('[#634a8a 1MiB/4MiB(25%) CN:8 DL:512KiB ETA:6s]\n')
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(await itemById(item.id)).toMatchObject({
+          bytesDownloaded: 1024 ** 2,
+          totalBytes: 4 * 1024 ** 2,
+          speedBps: 512 * 1024,
+        })
+      })
+
+      it('shows the error aria2c printed when it fails', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2' })) as DownloadItem
+        spawnHandle.emitData('  -> [Http.cc:1] errorCode=3 Resource not found\n')
+        spawnHandle.emitClose(3)
+        expect(await itemById(item.id)).toMatchObject({
+          status: 'failed',
+          error: 'Resource not found',
+        })
+      })
+
+      it('marks it complete at its full size', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2' })) as DownloadItem
+        spawnHandle.emitData('[#1 1MiB/4MiB(25%) CN:8 DL:512KiB]\n')
+        spawnHandle.emitClose(0)
+        expect(await itemById(item.id)).toMatchObject({
+          status: 'completed',
+          bytesDownloaded: 4 * 1024 ** 2,
+        })
+      })
+
+      it('resumes with aria2c, continuing the partial file', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2', connections: 4 })) as DownloadItem
+        await handlers.pause({ id: item.id })
+        vi.mocked(core.shell.spawn).mockClear()
+        await handlers.resume({ id: item.id })
+        expect(core.shell.spawn).toHaveBeenCalledWith(
+          'aria2c',
+          expect.arrayContaining(['--continue=true', '--split=4'])
+        )
+      })
+
+      it('removes the partial file and its control file on cancel', async () => {
+        aria2Installed(true)
+        const item = (await handlers.add({ url, engine: 'aria2' })) as DownloadItem
+        vi.mocked(core.fs.fileExists).mockResolvedValue(true)
+        await handlers.cancel({ id: item.id })
+        expect(core.fs.rm).toHaveBeenCalledWith(item.filePath)
+        expect(core.fs.rm).toHaveBeenCalledWith(`${item.filePath}.aria2`)
+      })
+    })
+  })
+
+  describe('link probing', () => {
+    const url = 'https://example.com/v.mp4'
+    const MARK = '<<nuxy-probe>>'
+    const headers = (type: string, size: number) =>
+      `HTTP/2 206 \r\ncontent-type: ${type}\r\ncontent-range: bytes 0-0/${size}\r\n\r\n${MARK}206|${url}\n`
+    const ffprobeJson = JSON.stringify({
+      streams: [{ codec_type: 'video', codec_name: 'h264', width: 1280, height: 720 }],
+      format: { duration: '100' },
+    })
+
+    function tools(
+      impl: Partial<Record<string, (args: string[]) => { stdout: string; code: number }>>
+    ) {
+      vi.mocked(core.fs).cacheDir = vi.fn().mockResolvedValue('/cache')
+      vi.mocked(core.shell.exec).mockImplementation(async (cmd: string, args: string[]) => {
+        const fn = impl[cmd]
+        if (!fn) throw new Error(`ENOENT ${cmd}`)
+        return fn(args)
+      })
+    }
+
+    it('reads the headers of the link with one curl call, cached', async () => {
+      tools({ curl: () => ({ stdout: headers('video/mp4', 5000), code: 0 }) })
+      const info = await handlers.probeLink({ url })
+      expect(info).toMatchObject({ size: 5000, kind: 'video', resumable: true, status: 206 })
+      await handlers.probeLink({ url })
+      expect(vi.mocked(core.shell.exec).mock.calls.filter(([c]) => c === 'curl')).toHaveLength(1)
+    })
+
+    it('keeps the headers curl printed when it stopped a 200 answer (exit 63)', async () => {
+      tools({
+        curl: () => ({
+          stdout: `HTTP/2 200 \r\ncontent-length: 900\r\n\r\n${MARK}200|${url}\n`,
+          code: 63,
+        }),
+      })
+      expect(await handlers.probeLink({ url })).toMatchObject({ size: 900, resumable: false })
+    })
+
+    it('fails when no server answered', async () => {
+      tools({ curl: () => ({ stdout: `${MARK}000|${url}\n`, code: 6 }) })
+      await expect(handlers.probeLink({ url })).rejects.toThrow(/reach/i)
+    })
+
+    it('refuses anything but http(s)', async () => {
+      await expect(handlers.probeLink({ url: 'file:///etc/passwd' })).rejects.toThrow(/url/i)
+      await expect(handlers.probeMedia({ url: 'file:///etc/passwd' })).rejects.toThrow(/url/i)
+      expect(core.shell.exec).not.toHaveBeenCalledWith('curl', expect.anything())
+    })
+
+    it('reads a video with ffprobe and takes a thumbnail with ffmpeg into the cache', async () => {
+      tools({
+        curl: () => ({ stdout: headers('video/mp4', 5000), code: 0 }),
+        ffprobe: () => ({ stdout: ffprobeJson, code: 0 }),
+        ffmpeg: () => ({ stdout: '', code: 0 }),
+      })
+      vi.mocked(core.fs.stat).mockResolvedValue({ isDir: false, size: 10, mtimeMs: 7 })
+      const res = (await handlers.probeMedia({ url })) as {
+        media: Record<string, unknown>
+        thumbnail: string | null
+      }
+      expect(res.media).toMatchObject({ durationSec: 100, width: 1280, height: 720 })
+      expect(res.thumbnail).toMatch(
+        /^nuxy-ext:\/\/cache\/com\.nuxy\.download-manager\/link-[0-9a-f]+\.jpg\?v=7$/
+      )
+      const ffmpegArgs = vi.mocked(core.shell.exec).mock.calls.find(([c]) => c === 'ffmpeg')?.[1]
+      expect(ffmpegArgs).toEqual(expect.arrayContaining(['-ss', '10']))
+      expect(ffmpegArgs?.at(-1)).toMatch(/^\/cache\/link-[0-9a-f]+\.jpg$/)
+    })
+
+    it('does not run ffprobe for a file that is not media', async () => {
+      tools({ curl: () => ({ stdout: headers('application/zip', 5000), code: 0 }) })
+      expect(await handlers.probeMedia({ url })).toEqual({ media: null, thumbnail: null })
+    })
+
+    it('skips the thumbnail of a picture too big to fetch', async () => {
+      tools({
+        curl: () => ({ stdout: headers('image/png', 80 * 1024 * 1024), code: 0 }),
+        ffprobe: () => ({ stdout: ffprobeJson, code: 0 }),
+      })
+      expect(await handlers.probeMedia({ url })).toMatchObject({ thumbnail: null })
+    })
+
+    it('still answers the media facts when ffmpeg fails', async () => {
+      tools({
+        curl: () => ({ stdout: headers('video/mp4', 5000), code: 0 }),
+        ffprobe: () => ({ stdout: ffprobeJson, code: 0 }),
+        ffmpeg: () => ({ stdout: '', code: 1 }),
+      })
+      expect(await handlers.probeMedia({ url })).toMatchObject({
+        media: { width: 1280 },
+        thumbnail: null,
+      })
+    })
+
+    it('answers no media without ffprobe installed', async () => {
+      tools({ curl: () => ({ stdout: headers('video/mp4', 5000), code: 0 }) })
+      expect(await handlers.probeMedia({ url })).toEqual({ media: null, thumbnail: null })
+    })
+
+    describe('freeSpace', () => {
+      it('measures the nearest existing folder', async () => {
+        vi.mocked(core.fs.fileExists).mockImplementation(async (p: string) => p === '/home/test')
+        tools({ df: () => ({ stdout: 'Avail\n4096\n', code: 0 }) })
+        expect(await handlers.freeSpace({ dir: '~/New/Deep' })).toBe(4096)
+        expect(core.shell.exec).toHaveBeenCalledWith(
+          'df',
+          ['-B1', '--output=avail', '/home/test'],
+          expect.anything()
+        )
+      })
+
+      it('is null for a relative folder or a failing df', async () => {
+        expect(await handlers.freeSpace({ dir: 'rel' })).toBeNull()
+        vi.mocked(core.fs.fileExists).mockResolvedValue(true)
+        tools({ df: () => ({ stdout: '', code: 1 }) })
+        expect(await handlers.freeSpace({ dir: '/mnt' })).toBeNull()
+      })
+    })
+
+    it('starts a download with the size the probe found', async () => {
+      const item = (await handlers.add({ url, totalBytes: 5000 })) as DownloadItem
+      expect(item.totalBytes).toBe(5000)
     })
   })
 })

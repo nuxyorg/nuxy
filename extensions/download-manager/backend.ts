@@ -2,6 +2,7 @@ import type { CoreContext, IpcInvokeContext } from '@nuxyorg/extension-sdk'
 import type { SpawnHandle } from '@nuxyorg/core'
 import type {
   AddDownloadPayload,
+  AddChoices,
   DownloadIdPayload,
   DownloadItem,
   DownloadStatus,
@@ -12,9 +13,24 @@ import type {
 import { candidateFileName } from './utils/unique-name.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 import { createClipService } from './utils/clip-service.ts'
+import { createLinkService, type MediaPreview } from './utils/link-service.ts'
+import type { LinkInfo } from './utils/link-probe.ts'
 import { isExecutablePath } from './utils/executable.ts'
+import { aria2Args, clampConnections, createAria2OutputParser } from './utils/aria2.ts'
+import type { AddDefaults, Engine } from './utils/add-form.ts'
 
 const QUEUE_FILE = 'queue.json'
+const CHOICES_FILE = 'add-choices.json'
+/** Folders the new-download form offers when they exist. */
+const STANDARD_DIRS = [
+  '~/Downloads',
+  '~/Desktop',
+  '~/Videos',
+  '~/Music',
+  '~/Pictures',
+  '~/Documents',
+]
+const MAX_RECENT_DIRS = 5
 const LIVE = new Set<DownloadStatus>(['queued', 'downloading', 'paused'])
 
 /** External jobs are changed only by their owner (or by this extension itself). */
@@ -29,7 +45,8 @@ const PERSIST_THROTTLE_MS = 1000
 
 interface ActiveDownload {
   handle: SpawnHandle
-  pollTimer: ReturnType<typeof setInterval>
+  /** Null for aria2c, whose progress comes from its output. */
+  pollTimer: ReturnType<typeof setInterval> | null
   lastBytes: number
   lastSampleAt: number
 }
@@ -40,6 +57,14 @@ function resolveDownloadDir(core: CoreContext, configured: string): string {
     return `${core.fs.homedir()}/${trimmed.slice(2)}`
   }
   return trimmed
+}
+
+/** A folder from the form: `~/…` or absolute, never relative to the app's working directory. */
+function resolveChosenDir(core: CoreContext, dir: string): string {
+  const trimmed = dir.trim().replace(/\/+$/, '')
+  if (trimmed === '~') return core.fs.homedir()
+  if (trimmed.startsWith('~/') || trimmed.startsWith('/')) return resolveDownloadDir(core, trimmed)
+  throw new Error('Folder must be an absolute path or start with ~/')
 }
 
 function fileNameFromUrl(url: URL): string {
@@ -82,6 +107,7 @@ export function register(core: CoreContext): void {
 
   const items = new Map<string, DownloadItem>()
   const clips = createClipService(core, 'com.nuxy.download-manager')
+  const links = createLinkService(core, 'com.nuxy.download-manager')
   const active = new Map<string, ActiveDownload>()
 
   function touch(id: string, patch: Partial<DownloadItem>): void {
@@ -132,7 +158,7 @@ export function register(core: CoreContext): void {
   function stopPolling(id: string): void {
     const a = active.get(id)
     if (!a) return
-    clearInterval(a.pollTimer)
+    if (a.pollTimer !== null) clearInterval(a.pollTimer)
     active.delete(id)
   }
 
@@ -160,39 +186,137 @@ export function register(core: CoreContext): void {
       lastSampleAt: Date.now(),
     }
     active.set(id, a)
+    handle.onClose((code) => onProcessClose(id, code, null))
+  }
 
-    handle.onClose((code: number | null) => {
-      stopPolling(id)
-      const current = items.get(id)
-      // A pause kills the process too; do not overwrite the 'paused' status
-      // a close that races in after pause() already set it.
-      if (!current || current.status !== 'downloading') return
-      if (code === 0) {
-        touch(id, { status: 'completed', speedBps: 0 })
-      } else {
-        touch(id, {
-          status: 'failed',
-          speedBps: 0,
-          error: `Download process exited with code ${code}`,
-        })
-      }
-      persist()
-    })
+  function onProcessClose(id: string, code: number | null, reason: string | null): void {
+    stopPolling(id)
+    const current = items.get(id)
+    // A pause kills the process too; do not overwrite the 'paused' status
+    // a close that races in after pause() already set it.
+    if (!current || current.status !== 'downloading') return
+    if (code === 0) {
+      touch(id, {
+        status: 'completed',
+        speedBps: 0,
+        ...(current.totalBytes !== null ? { bytesDownloaded: current.totalBytes } : {}),
+      })
+    } else {
+      touch(id, {
+        status: 'failed',
+        speedBps: 0,
+        error: reason ?? `Download process exited with code ${code}`,
+      })
+    }
+    persist()
   }
 
   function spawnCurl(item: DownloadItem, resume: boolean): SpawnHandle {
+    // -sS: no progress meter on stderr, which nothing reads (a full pipe stalls curl).
     const args = resume
-      ? ['-fL', '-C', '-', '-o', item.filePath, item.url]
-      : ['-fL', '-o', item.filePath, item.url]
+      ? ['-fL', '-sS', '-C', '-', '-o', item.filePath, item.url]
+      : ['-fL', '-sS', '-o', item.filePath, item.url]
     return core.shell.spawn('curl', args)
   }
 
+  function spawnAria2(item: DownloadItem, resume: boolean): void {
+    const handle = core.shell.spawn(
+      'aria2c',
+      aria2Args({
+        url: item.url,
+        dir: dirname(item.filePath),
+        fileName: item.fileName,
+        connections: clampConnections(item.connections),
+        resume,
+      })
+    )
+    const parser = createAria2OutputParser()
+    active.set(item.id, { handle, pollTimer: null, lastBytes: 0, lastSampleAt: Date.now() })
+    handle.onData((chunk) => {
+      const readouts = parser.push(chunk)
+      const last = readouts.at(-1)
+      if (!last || !active.has(item.id)) return
+      touch(item.id, {
+        bytesDownloaded: last.bytesDownloaded,
+        speedBps: last.speedBps,
+        ...(last.totalBytes !== null ? { totalBytes: last.totalBytes } : {}),
+      })
+      persistSoon()
+    })
+    handle.onClose((code) => onProcessClose(item.id, code, parser.lastError()))
+  }
+
   async function startDownload(item: DownloadItem, resume: boolean): Promise<void> {
-    const handle = spawnCurl(item, resume)
-    startPolling(item.id, item.filePath, handle)
+    if (item.engine === 'aria2') {
+      spawnAria2(item, resume)
+    } else {
+      const handle = spawnCurl(item, resume)
+      startPolling(item.id, item.filePath, handle)
+    }
     touch(item.id, { status: 'downloading', error: null })
     persist()
   }
+
+  /** Whether aria2c can be run; a found one is remembered, a missing one checked again. */
+  let aria2Found = false
+  async function hasAria2(): Promise<boolean> {
+    if (aria2Found) return true
+    try {
+      aria2Found = (await core.shell.exec('aria2c', ['--version'])).code === 0
+    } catch {
+      aria2Found = false
+    }
+    return aria2Found
+  }
+
+  let choices: AddChoices | null = null
+  const choicesLoaded = core.storage
+    .read<AddChoices>(CHOICES_FILE)
+    .then((saved) => {
+      choices ??= saved
+    })
+    .catch(() => undefined)
+
+  function rememberChoice(engine: Engine, connections: number, dir: string | undefined): void {
+    const recentDirs = choices?.recentDirs ?? []
+    const trimmed = dir?.trim()
+    choices = {
+      engine,
+      connections,
+      recentDirs: trimmed
+        ? [trimmed, ...recentDirs.filter((d) => d !== trimmed)].slice(0, MAX_RECENT_DIRS)
+        : recentDirs,
+    }
+    void core.storage.write(CHOICES_FILE, choices)
+  }
+
+  core.ipc.handle('addDefaults', async (): Promise<AddDefaults> => {
+    await choicesLoaded
+    const aria2 = await hasAria2()
+    const dir = ((await core.settings.read<string>('downloadDir')) ?? '').trim() || '~/Downloads'
+    const folders: string[] = []
+    const seen = new Set<string>()
+    const offer = (folder: string): void => {
+      const key = resolveDownloadDir(core, folder)
+      if (seen.has(key)) return
+      seen.add(key)
+      folders.push(folder)
+    }
+    offer(dir)
+    for (const recent of choices?.recentDirs ?? []) offer(recent)
+    for (const standard of STANDARD_DIRS) {
+      const stat = await core.fs.stat(resolveDownloadDir(core, standard)).catch(() => null)
+      if (stat?.isDir) offer(standard)
+    }
+    const engine: Engine = aria2 && (choices?.engine ?? 'aria2') === 'aria2' ? 'aria2' : 'curl'
+    return {
+      engine,
+      connections: clampConnections(choices?.connections ?? 8),
+      dir,
+      aria2,
+      folders,
+    }
+  })
 
   async function restoreQueue(): Promise<void> {
     const saved = await core.storage.read<DownloadItem[]>(QUEUE_FILE)
@@ -252,7 +376,14 @@ export function register(core: CoreContext): void {
   }
 
   async function queueDownload(payload: unknown): Promise<DownloadItem> {
-    const { url: rawUrl, fileName } = payload as AddDownloadPayload
+    const {
+      url: rawUrl,
+      fileName,
+      dir,
+      engine,
+      connections,
+      totalBytes,
+    } = payload as AddDownloadPayload
 
     let parsed: URL
     try {
@@ -264,8 +395,15 @@ export function register(core: CoreContext): void {
       throw new Error('Invalid URL: only http/https are supported')
     }
 
-    const downloadDirSetting = (await core.settings.read<string>('downloadDir')) ?? '~/Downloads'
-    const downloadDir = resolveDownloadDir(core, downloadDirSetting)
+    const useAria2 = engine === 'aria2'
+    if (useAria2 && !(await hasAria2())) {
+      throw new Error('Multipart downloads need aria2c; install the aria2 package')
+    }
+    const parts = clampConnections(connections)
+
+    const downloadDir = dir?.trim()
+      ? resolveChosenDir(core, dir)
+      : resolveDownloadDir(core, (await core.settings.read<string>('downloadDir')) ?? '~/Downloads')
     await core.fs.mkdir(downloadDir, { recursive: true })
 
     const safeName = await claimFileName(
@@ -282,50 +420,80 @@ export function register(core: CoreContext): void {
       filePath,
       status: 'queued',
       bytesDownloaded: 0,
-      totalBytes: null,
+      totalBytes:
+        typeof totalBytes === 'number' && Number.isFinite(totalBytes) && totalBytes > 0
+          ? totalBytes
+          : null,
       speedBps: 0,
       error: null,
       createdAt: now,
       updatedAt: now,
       thumbnail: null,
+      ...(useAria2 ? { engine: 'aria2' as const, connections: parts } : {}),
     }
     items.set(item.id, item)
     claimedPaths.delete(filePath)
     persist()
+    if (engine) {
+      await choicesLoaded
+      rememberChoice(
+        useAria2 ? 'aria2' : 'curl',
+        useAria2 ? parts : (choices?.connections ?? 8),
+        dir
+      )
+    }
 
     await startDownload(item, false)
     core.logger.info(`Queued download: ${item.url} -> ${item.filePath}`)
     return items.get(item.id) as DownloadItem
   }
 
-  core.ipc.handle('eval', async (payload: unknown): Promise<{ items: unknown[] }> => {
-    const text = (payload as { text?: string } | null | undefined)?.text ?? ''
-    const trimmed = text.trim()
-    if (!isHttpUrl(trimmed)) return { items: [] }
-
-    return {
-      items: [
-        {
-          id: 'com.nuxy.download-manager',
-          title: core.i18n.t('provider.download', { url: trimmed }),
-          subtitle: core.i18n.t('provider.subtitle'),
-          execute: { channel: 'add_from_provider', payload: { url: trimmed } },
-        },
-      ],
-    }
-  })
-
+  // Public: the shell calls it for the omnibar's Tool actions group.
   core.ipc.handle(
-    'add_from_provider',
-    async (payload: unknown): Promise<{ toolId: string; query: string }> => {
-      await queueDownload(payload)
-      return { toolId: 'com.nuxy.download-manager', query: '' }
-    }
+    'eval',
+    async (payload: unknown): Promise<{ items: unknown[] }> => {
+      const text = (payload as { text?: string } | null | undefined)?.text ?? ''
+      const trimmed = text.trim()
+      if (!isHttpUrl(trimmed)) return { items: [] }
+
+      return {
+        items: [
+          {
+            id: 'com.nuxy.download-manager',
+            title: core.i18n.t('provider.download', { url: trimmed }),
+            subtitle: core.i18n.t('provider.subtitle'),
+            icon: 'download',
+            // Opens the tool on the url: its New download form asks how and where first.
+            isTool: true,
+            initialQuery: trimmed,
+          },
+        ],
+      }
+    },
+    { expose: 'public' }
   )
 
   // Private: the tool asks before starting a download opened by a deeplink (see utils/confirm.ts).
   core.ipc.handle('getConfirmMode', async (): Promise<ConfirmMode> => {
     return parseConfirmMode(await core.settings.read<string>('confirmDeeplinks'))
+  })
+
+  // Private: what the new-download form shows about a link before it is downloaded.
+  core.ipc.handle('probeLink', async (payload: unknown): Promise<LinkInfo> => {
+    return links.probe(String((payload as { url?: unknown } | null)?.url ?? ''))
+  })
+
+  core.ipc.handle('probeMedia', async (payload: unknown): Promise<MediaPreview> => {
+    return links.media(String((payload as { url?: unknown } | null)?.url ?? ''))
+  })
+
+  core.ipc.handle('freeSpace', async (payload: unknown): Promise<number | null> => {
+    const dir = String((payload as { dir?: unknown } | null)?.dir ?? '')
+    try {
+      return await links.freeSpace(resolveChosenDir(core, dir))
+    } catch {
+      return null
+    }
   })
 
   core.ipc.handle('add', async (payload: unknown): Promise<DownloadItem> => {
@@ -390,8 +558,10 @@ export function register(core: CoreContext): void {
     const a = active.get(id)
     a?.handle.kill()
     stopPolling(id)
-    if (await core.fs.fileExists(item.filePath)) {
-      await core.fs.rm(item.filePath)
+    const partials =
+      item.engine === 'aria2' ? [item.filePath, `${item.filePath}.aria2`] : [item.filePath]
+    for (const path of partials) {
+      if (await core.fs.fileExists(path)) await core.fs.rm(path)
     }
     touch(id, { status: 'cancelled', speedBps: 0 })
     persist()

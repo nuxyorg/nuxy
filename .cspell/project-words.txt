@@ -43,10 +43,12 @@ lzjb
 metahub
 mgmt
 mimeapps
+mjpeg
 mktemp
 modalias
 mpegurl
 mpvqt
+msdownload
 muxed
 networkmanager
 neue
@@ -73,6 +75,8 @@ radeon
 recenters
 recents
 recognised
+redir
+redirs
 referrerpolicy
 retarget
 retargets
@@ -96,6 +100,7 @@ usagea
 usageab
 vcodec
 veth
+vorbis
 webrtc
 wezterm
 wireplumber

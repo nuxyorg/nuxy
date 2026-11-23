@@ -1,4 +1,7 @@
 import type { IpcChannelMap } from '@nuxyorg/extension-sdk'
+import type { AddDefaults, Engine } from './utils/add-form.ts'
+import type { LinkInfo } from './utils/link-probe.ts'
+import type { MediaPreview } from './utils/link-service.ts'
 
 export type DownloadStatus =
   | 'queued'
@@ -48,11 +51,31 @@ export interface DownloadItem {
   group?: DownloadGroupInfo
   /** Set by the owner while it merges the parts (status stays `downloading`). */
   phase?: 'merging' | null
+  /** Program that downloads it (absent: curl, for items saved before the choice existed). */
+  engine?: Engine
+  /** Connections aria2c opens for it. */
+  connections?: number
 }
 
 export interface AddDownloadPayload {
   url: string
   fileName?: string
+  /** Destination folder, `~/…` or absolute (default: the `downloadDir` setting). */
+  dir?: string
+  /** Default: curl. */
+  engine?: Engine
+  /** Connections for aria2c (1–16). */
+  connections?: number
+  /** Size found by the form's link probe (shows a percentage from the start). */
+  totalBytes?: number | null
+}
+
+/** Last choices of the new-download form (storage `add-choices.json`). */
+export interface AddChoices {
+  engine: Engine
+  connections: number
+  /** Folders downloaded to, most recent first. */
+  recentDirs: string[]
 }
 
 export interface DownloadIdPayload {
@@ -93,6 +116,10 @@ export interface RemoveExternalPayload {
 export interface IpcChannels extends IpcChannelMap {
   list: { input: void; output: DownloadItem[] }
   add: { input: AddDownloadPayload; output: DownloadItem }
+  addDefaults: { input: void; output: AddDefaults }
+  probeLink: { input: { url: string }; output: LinkInfo }
+  probeMedia: { input: { url: string }; output: MediaPreview }
+  freeSpace: { input: { dir: string }; output: number | null }
   pause: { input: DownloadIdPayload; output: void }
   resume: { input: DownloadIdPayload; output: void }
   cancel: { input: DownloadIdPayload; output: void }

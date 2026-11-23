@@ -1,18 +1,43 @@
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
 import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
-import { logCaughtError } from '@nuxyorg/core'
+import { logCaughtError, removeToken, setToken, valueToken } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { parseAddDeeplink } from './utils/parse-deeplink.ts'
 import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
 import { orderLinked } from './utils/linked.ts'
 import { isVideoItem } from './utils/preview-clip.ts'
+import {
+  ADD_SPEC,
+  cycleOption,
+  formRows,
+  parseAddQuery,
+  type AddDefaults,
+  type AddDraft,
+  type FormRow,
+} from './utils/add-form.ts'
 import type { DownloadItem, PendingDownload } from './types.ts'
+import type { LinkInfo } from './utils/link-probe.ts'
+import type { MediaPreview } from './utils/link-service.ts'
+import { linkNotes, type LinkNote, type LinkProbeState } from './utils/link-notes.ts'
 
 const EXT_ID = 'com.nuxy.download-manager'
 const POLL_INTERVAL_MS = 1000
 /** A preview clip is requested once the selection rests this long (cutting one runs ffmpeg). */
 const CLIP_SETTLE_MS = 400
+/** A link is probed once the search bar rests this long (typing a url probes nothing). */
+const PROBE_SETTLE_MS = 400
+/** Free space is measured once the folder choice rests this long. */
+const SPACE_SETTLE_MS = 250
+
+/** Until the backend answers `addDefaults`: one curl connection into the default folder. */
+const FALLBACK_DEFAULTS: AddDefaults = {
+  engine: 'curl',
+  connections: 8,
+  dir: '~/Downloads',
+  aria2: false,
+  folders: [],
+}
 
 export interface DownloadManagerState {
   items: DownloadItem[]
@@ -24,6 +49,20 @@ export interface DownloadManagerState {
   pending: PendingDownload[]
   /** Preview clip urls by download id; null when the download has none. */
   clips: Record<string, string | null>
+  /** What the new-download form starts from (null until loaded). */
+  addDefaults: AddDefaults | null
+  /** Active row of the new-download form; -1 while the search bar has focus. */
+  formRow: number
+  /** Form row whose input has the keyboard (Enter on the folder or file name row). */
+  editingRow: 'dir' | 'name' | null
+  /** Last row stepped with ←→ or a chevron, and which way (the stepper slides that way). */
+  lastStep: { row: FormRow; direction: 1 | -1 } | null
+  /** Headers of the form's link (see `utils/link-probe.ts`); null without a form. */
+  linkProbe: (LinkProbeState & { url: string }) | null
+  /** Media facts and thumbnail of the form's link, for videos, audio and pictures. */
+  linkMedia: { url: string; status: 'loading' | 'ready'; preview: MediaPreview | null } | null
+  /** Free bytes where the form's folder is; `bytes` null while unknown. */
+  freeSpace: { dir: string; bytes: number | null } | null
 }
 
 export class DownloadManagerController extends BaseExtensionController<DownloadManagerState> {
@@ -32,6 +71,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   private clipTimer: ReturnType<typeof setTimeout> | null = null
   private clipTargetId: string | null = null
   private requestedClips = new Set<string>()
+  private probeTimer: ReturnType<typeof setTimeout> | null = null
+  private spaceTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -44,12 +85,130 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         checkedIds: new Set(),
         pending: [],
         clips: {},
+        addDefaults: null,
+        formRow: -1,
+        editingRow: null,
+        lastStep: null,
+        linkProbe: null,
+        linkMedia: null,
+        freeSpace: null,
       },
       onUpdate
     )
   }
 
+  /**
+   * What the form starts from: the backend defaults, with one connection when the
+   * probe found that the server cannot send parts (aria2 would gain nothing).
+   */
+  get formDefaults(): AddDefaults {
+    const base = this.state.addDefaults ?? FALLBACK_DEFAULTS
+    const info = this.linkInfo
+    return info && !info.resumable ? { ...base, engine: 'curl' } : base
+  }
+
+  /** The download a link in the search bar describes (the new-download form), or null. */
+  get draft(): AddDraft | null {
+    return parseAddQuery(this.state.query, this.formDefaults)
+  }
+
+  /** Probed headers of the form's link, once known. */
+  get linkInfo(): LinkInfo | null {
+    const probe = this.state.linkProbe
+    return probe?.status === 'ready' ? probe.info : null
+  }
+
+  /** File name the download gets without a typed one: the server's, else the url's. */
+  get suggestedFileName(): string | null {
+    return this.linkInfo?.fileName ?? null
+  }
+
+  /** What the form points out about the link (errors first). */
+  get linkNotes(): LinkNote[] {
+    const space = this.state.freeSpace
+    const draft = this.draft
+    const free = space && draft && space.dir === draft.dir ? space.bytes : null
+    return linkNotes(this.state.linkProbe, free)
+  }
+
+  /** Starts, or drops, the probe of the form's link and the free-space check. */
+  private syncLink(): void {
+    const draft = parseAddQuery(this.state.query, this.state.addDefaults ?? FALLBACK_DEFAULTS)
+    const url = draft?.url ?? null
+    if (url !== (this.state.linkProbe?.url ?? null)) {
+      if (this.probeTimer !== null) clearTimeout(this.probeTimer)
+      this.probeTimer = null
+      this.store.setState({
+        linkProbe: url ? { url, status: 'loading', info: null, error: null } : null,
+        linkMedia: null,
+      })
+      if (url) {
+        this.probeTimer = setTimeout(() => {
+          this.probeTimer = null
+          void this.probeLink(url)
+        }, PROBE_SETTLE_MS)
+      }
+    }
+    const dir = draft?.dir ?? null
+    if (dir !== (this.state.freeSpace?.dir ?? null)) {
+      if (this.spaceTimer !== null) clearTimeout(this.spaceTimer)
+      this.spaceTimer = null
+      this.store.setState({ freeSpace: dir ? { dir, bytes: null } : null })
+      if (dir) {
+        this.spaceTimer = setTimeout(() => {
+          this.spaceTimer = null
+          void this.measureFreeSpace(dir)
+        }, SPACE_SETTLE_MS)
+      }
+    }
+  }
+
+  private async probeLink(url: string): Promise<void> {
+    let info: LinkInfo | null = null
+    let error: string | null = null
+    try {
+      info = await invoke<LinkInfo>('probeLink', { url })
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    }
+    // A newer link replaced this one meanwhile.
+    if (this.state.linkProbe?.url !== url) return
+    this.store.setState({
+      linkProbe: { url, status: info ? 'ready' : 'failed', info, error },
+    })
+    window.core?.shell?.refreshShellActions()
+    if (info && (info.kind === 'video' || info.kind === 'audio' || info.kind === 'image')) {
+      void this.loadLinkMedia(url)
+    }
+  }
+
+  private async loadLinkMedia(url: string): Promise<void> {
+    this.store.setState({ linkMedia: { url, status: 'loading', preview: null } })
+    const preview = await invoke<MediaPreview>('probeMedia', { url }).catch((err) => {
+      logCaughtError(EXT_ID, err, 'probeMedia')
+      return null
+    })
+    if (this.state.linkProbe?.url !== url) return
+    this.store.setState({ linkMedia: { url, status: 'ready', preview } })
+  }
+
+  private async measureFreeSpace(dir: string): Promise<void> {
+    const bytes = await invoke<number | null>('freeSpace', { dir }).catch(() => null)
+    if (this.state.freeSpace?.dir !== dir) return
+    this.store.setState({ freeSpace: { dir, bytes } })
+  }
+
+  /** The form row ←→ acts on, or null while the search bar has focus. */
+  get activeFormRow(): FormRow | null {
+    const draft = this.draft
+    if (!draft || this.state.formRow < 0) return null
+    const rows = formRows(draft)
+    return rows[Math.min(this.state.formRow, rows.length - 1)] ?? null
+  }
+
   get filteredItems(): DownloadItem[] {
+    // The form replaces the list while the search bar holds a link.
+    if (this.draft) return []
     const q = this.state.query.trim().toLowerCase()
     const items = q
       ? this.state.items.filter((item) => item.fileName.toLowerCase().includes(q))
@@ -59,7 +218,9 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: -1 })
+    const keepRow = parseAddQuery(query, this.state.addDefaults ?? FALLBACK_DEFAULTS) !== null
+    this.store.setState({ query, selectedIndex: -1, formRow: keepRow ? this.state.formRow : -1 })
+    this.syncLink()
     window.core?.shell?.refreshShellActions()
     this.scheduleClip()
   }
@@ -105,11 +266,16 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   connect(): void {
     this.syncSearchPlaceholder()
     void this.refresh()
+    void this.loadAddDefaults()
     this.pollTimer = setInterval(() => void this.refresh(), POLL_INTERVAL_MS)
     this.bindActions()
   }
 
   disconnect(): void {
+    if (this.probeTimer !== null) clearTimeout(this.probeTimer)
+    if (this.spaceTimer !== null) clearTimeout(this.spaceTimer)
+    this.probeTimer = null
+    this.spaceTimer = null
     if (this.pollTimer !== null) {
       clearInterval(this.pollTimer)
       this.pollTimer = null
@@ -213,6 +379,111 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     this.store.setState(next)
     window.core?.shell?.refreshShellActions()
     this.scheduleClip()
+  }
+
+  async loadAddDefaults(): Promise<void> {
+    const addDefaults = await invoke<AddDefaults>('addDefaults').catch((err) => {
+      logCaughtError(EXT_ID, err, 'addDefaults')
+      return null
+    })
+    if (!addDefaults) return
+    this.store.setState({ addDefaults })
+    this.syncLink()
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private setOmniBar(value: string): void {
+    window.core?.shell?.controlOmniBar?.({ type: 'set', value })
+  }
+
+  private moveFormRow(step: 1 | -1): void {
+    const draft = this.draft
+    if (!draft) return
+    const last = formRows(draft).length - 1
+    const current = Math.min(this.state.formRow, last)
+    const next = Math.max(-1, Math.min(last, current + step))
+    if (current < 0 && next >= 0) window.core?.shell?.controlOmniBar('hide')
+    if (current >= 0 && next < 0) window.core?.shell?.controlOmniBar('show')
+    this.store.setState({ formRow: next, editingRow: null })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Moves the keyboard to form row `index` (a click on the row). */
+  selectFormRow(index: number): void {
+    if (!this.draft || index < 0) return
+    if (this.state.formRow < 0) window.core?.shell?.controlOmniBar('hide')
+    this.store.setState({ formRow: index, editingRow: null })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private cycleFormOption(step: 1 | -1): void {
+    const row = this.activeFormRow
+    if (row) this.stepRow(row, step)
+  }
+
+  /** Steps `row`'s choice (←→, or the stepper's chevrons). */
+  stepRow(row: FormRow, step: 1 | -1): void {
+    this.store.setState({ lastStep: { row, direction: step } })
+    const next = cycleOption(this.state.query, row, step, this.formDefaults)
+    if (next !== this.state.query) this.setOmniBar(next)
+  }
+
+  /** Enter on the folder or file name row: its input takes the keyboard. */
+  editActiveRow(): void {
+    const row = this.activeFormRow
+    if (row !== 'dir' && row !== 'name') return
+    this.store.setState({ editingRow: row })
+  }
+
+  /**
+   * Writes an edited folder or file name into the search bar (an empty one goes back
+   * to the default) and gives the keyboard back to the form.
+   */
+  commitField(row: 'dir' | 'name', value: string): void {
+    const clean = value.trim().replace(/"/g, '')
+    const query = clean
+      ? setToken(this.state.query, valueToken(row, clean), ADD_SPEC)
+      : removeToken(this.state.query, row, ADD_SPEC)
+    this.store.setState({ editingRow: null })
+    if (query !== this.state.query) {
+      this.setQuery(query)
+      this.setOmniBar(query)
+    }
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Escape in the input: the value stays as it was. */
+  cancelEdit(): void {
+    if (this.state.editingRow === null) return
+    this.store.setState({ editingRow: null })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Starts the form's download and empties the search bar (back to the list). */
+  async startDraft(): Promise<void> {
+    const draft = this.draft
+    if (!draft) return
+    const fileName = draft.fileName ?? this.suggestedFileName
+    const size = this.linkInfo?.size ?? null
+    await invoke<DownloadItem>('add', {
+      url: draft.url,
+      ...(fileName ? { fileName } : {}),
+      ...(size ? { totalBytes: size } : {}),
+      dir: draft.dir,
+      engine: draft.engine,
+      ...(draft.engine === 'aria2' ? { connections: draft.connections } : {}),
+    })
+      .then(() => {
+        if (this.state.formRow >= 0) window.core?.shell?.controlOmniBar('show')
+        this.store.setState({ formRow: -1, editingRow: null })
+        this.setOmniBar('')
+      })
+      .catch((err: unknown) => {
+        logCaughtError(EXT_ID, err, 'add')
+        window.UI?.toast?.(err instanceof Error ? err.message : String(err), { type: 'error' })
+      })
+    await this.refresh()
+    void this.loadAddDefaults()
   }
 
   async addUrl(url: string, fileName?: string): Promise<DownloadItem> {
@@ -421,8 +692,41 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         : t('actions.removeFromList')
 
     const pendingCount = this.state.pending.length
+    const draft = this.draft
 
     return [
+      // The new-download form (a link in the search bar) comes first: Enter starts it.
+      {
+        id: 'dm-add-start',
+        key: 'Enter',
+        label: draft
+          ? t(draft.engine === 'aria2' ? 'add.startParts' : 'add.start', {
+              count: draft.connections,
+            })
+          : t('add.start'),
+        hint: '↵',
+        activeOn: () =>
+          this.draft !== null && this.activeFormRow !== 'dir' && this.activeFormRow !== 'name',
+        handler: () => void this.startDraft(),
+      },
+      {
+        id: 'dm-add-edit',
+        key: 'Enter',
+        label: t('add.edit'),
+        hint: '↵',
+        activeOn: () => this.activeFormRow === 'dir' || this.activeFormRow === 'name',
+        handler: () => this.editActiveRow(),
+      },
+      {
+        id: 'dm-add-start-any',
+        key: 'Enter',
+        modifiers: ['ctrl'],
+        label: t('add.start'),
+        hint: ['⌃', '↵'],
+        activeOn: () =>
+          this.draft !== null && (this.activeFormRow === 'dir' || this.activeFormRow === 'name'),
+        handler: () => void this.startDraft(),
+      },
       // Held deeplink downloads come first so Enter / Delete act on them
       // before any list action bound to the same key.
       {
@@ -505,6 +809,22 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
             return prev
           })
         },
+      }),
+      // Form rows: after the list's ↑↓, which is inactive while the form shows.
+      pairedKeyAction({
+        id: 'dm-add-rows',
+        label: t('add.rows'),
+        activeOn: () => this.draft !== null,
+        negative: () => this.moveFormRow(-1),
+        positive: () => this.moveFormRow(1),
+      }),
+      pairedKeyAction({
+        id: 'dm-add-option',
+        axis: 'horizontal',
+        label: t('add.change'),
+        activeOn: () => this.activeFormRow !== null && this.activeFormRow !== 'name',
+        negative: () => this.cycleFormOption(-1),
+        positive: () => this.cycleFormOption(1),
       }),
       {
         id: 'dm-enter',
