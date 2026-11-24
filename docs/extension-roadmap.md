@@ -22,11 +22,11 @@ Her birinin klasörü `extensions/` altında açıldı ve içinde yalnızca `REA
 | 2   | Port & Process Finder | `extensions/port-finder`         | tool + provider                  | **Aşama 1–2 bitti** (aşama 3 sonra)                 | —       |
 | 3   | Dev Toolkit           | `extensions/dev-toolkit`         | tool + provider                  | **Aşama 1–3 bitti** (QR ve diff kapsam dışı)        | —       |
 | 4   | System Monitor        | `extensions/system-monitor`      | tool + glance                    | **Aşama 1–3 bitti**                                 | —       |
-| 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | README                                              | Orta    |
+| 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | **Aşama 1–3 bitti**                                 | —       |
 | 6   | Regex Tester          | `extensions/regex-tester`        | tool                             | **Aşama 1–3 bitti**                                 | —       |
 | 7   | Color Tool            | `extensions/color-tool`          | tool + provider (metin ve resim) | **Aşama 1–3 bitti**                                 | —       |
-| 8   | Symbols & Emoji       | `extensions/symbols`             | tool + provider                  | README                                              | Orta    |
-| 9   | Döviz çevirisi        | `extensions/calculator` (mevcut) | provider                         | README bölümü                                       | Orta    |
+| 8   | Symbols & Emoji       | `extensions/symbols`             | tool + provider                  | **0.1.0 bitti** (lazy yükleme, trie sonra)          | —       |
+| 9   | Döviz çevirisi        | `extensions/calculator` (mevcut) | provider                         | **Aşama 1 bitti** (⇧Enter / kripto sonra)           | —       |
 
 ## Önerilen sıra
 
@@ -47,7 +47,7 @@ Bunlar birden çok README'de geçen ihtiyaçlar. İlgili uzantıyla birlikte yap
 | B   | `extensions/shared/process.ts`: durdurma planı (sinyal, süreç grubu, systemd unit, container), korunan süreçler listesi, komut satırı maskeleme, `pkexec` yolu | Port Finder, System Monitor                        | **Yapıldı (2026-11-24).** Plan veri olarak döner, çalıştırma ayrı. Testleri `extensions/shared/tests/`                                                                                                    |
 | C   | `nuxy-sparkline` (ui-default): 60 noktalık satır içi grafik                                                                                                    | System Monitor, Network Doctor (watch), Speed Test | **Yapıldı (2026-11-24).** SVG polyline, tema tokenlarıyla. UI Gallery'ye eklenecek                                                                                                                        |
 | D   | `core.fs.readMany(paths)` (kernel API)                                                                                                                         | System Monitor                                     | **Yapıldı (2026-11-24).** `/proc` dosyalarını tek host çağrısında okur. Bu olmazsa geçici çözüm `sh -c` ile toplu `cat`                                                                                   |
-| E   | EXTENSION_GUIDE'da izinli alt klasörler                                                                                                                        | Symbols (`data/`, `scripts/`)                      | Ya kural güncellenir ya veri `utils/` altına taşınır                                                                                                                                                      |
+| E   | EXTENSION_GUIDE'da izinli alt klasörler                                                                                                                        | Symbols (`data/`, `scripts/`)                      | **Yapıldı (2026-11-24).** EXTENSION_GUIDE `data/` ve `scripts/` klasörlerine izin veriyor                                                                                                                 |
 | F   | İkon paketi                                                                                                                                                    | Hepsi                                              | Şimdilik mevcut ikonlar kullanılıyor (`globe`, `link`, `code`, `chip`, `archive`, `scan-text`, `contrast`, `smile`). Eklenecekler: `activity`, `hard-drive`, `palette`, `regex`, `network`, `stethoscope` |
 
 ## Ortak ilkeler
