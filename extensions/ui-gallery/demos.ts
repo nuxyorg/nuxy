@@ -267,6 +267,24 @@ export const DEMOS: Record<string, () => TemplateResult> = {
       </nuxy-list>`
     )}
     ${ex(
+      'compact',
+      html`<nuxy-list compact active-index="0" style="max-width:9.5rem">
+        ${[
+          ['😀', 'Smileys'],
+          ['🐻', 'Nature'],
+          ['🍕', 'Food'],
+          ['✈️', 'Travel'],
+        ].map(
+          ([icon, label], i) =>
+            html`<nuxy-list-item ?active=${i === 0}>
+              <nuxy-list-item-body>
+                <nuxy-list-item-text>${icon} ${label}</nuxy-list-item-text>
+              </nuxy-list-item-body>
+            </nuxy-list-item>`
+        )}
+      </nuxy-list>`
+    )}
+    ${ex(
       t('example.growingRow'),
       html`<nuxy-list active-index="1">
         ${['Pending', 'Downloading', 'Done'].map(

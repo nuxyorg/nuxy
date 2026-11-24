@@ -37,6 +37,10 @@
   transition: width 0.3s ease;
 }
 
+.nuxy-progress[data-instant] .nuxy-progress__fill {
+  transition: none;
+}
+
 .nuxy-progress__segments {
   display: flex;
   gap: 2px;

@@ -27,6 +27,17 @@ describe('nuxy-progress-bar', () => {
     expect(el.shadowRoot!.querySelector('.nuxy-progress__segment')).toBeNull()
   })
 
+  it('instant reflects and disables the width transition', async () => {
+    const el = await mount(
+      html`<nuxy-progress-bar instant value="40" max="100"></nuxy-progress-bar>`
+    )
+    expect(el.hasAttribute('instant')).toBe(true)
+    const sheet = el.shadowRoot!.adoptedStyleSheets?.[0]
+    const css = sheet ? [...sheet.cssRules].map((r) => r.cssText).join('\n') : ''
+    expect(css).toContain(':host([instant])')
+    expect(css).toMatch(/transition:\s*none/)
+  })
+
   it('segments: one section per part, each filled on its own', async () => {
     const segments = JSON.stringify([
       { value: 1, max: 1 },

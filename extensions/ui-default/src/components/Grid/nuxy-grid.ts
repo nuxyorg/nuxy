@@ -312,6 +312,12 @@ export class NuxyGridItemElement extends LitElement {
       transition: background 0.1s;
     }
 
+    :host([square]) .nuxy-grid-item {
+      aspect-ratio: 1;
+      height: auto;
+      padding: var(--space-1);
+    }
+
     :host(:not([active])) .nuxy-grid-item:hover {
       background: var(--syntax-comment);
     }
@@ -319,6 +325,9 @@ export class NuxyGridItemElement extends LitElement {
 
   @property({ type: Boolean, reflect: true })
   declare active: boolean
+  /** When set, cell height follows width (1:1). */
+  @property({ type: Boolean, reflect: true })
+  declare square: boolean
   @property({ type: Boolean })
   declare disabled: boolean
   @property({ type: String })

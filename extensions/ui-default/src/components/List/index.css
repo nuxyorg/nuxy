@@ -10,3 +10,17 @@
 .nuxy-list--max-h-md {
   max-height: 320px;
 }
+
+.nuxy-list--compact {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  --nuxy-list-indicator-inset: var(--space-2);
+}
+
+.nuxy-list--compact .nuxy-list-item {
+  --nuxy-list-item-padding-block: var(--space-3);
+  --nuxy-list-item-padding-inline: var(--space-3);
+  --nuxy-list-item-gap: var(--space-3);
+  --nuxy-list-item-body-padding-end: 0;
+}

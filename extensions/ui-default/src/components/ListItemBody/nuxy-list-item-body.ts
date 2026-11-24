@@ -9,7 +9,11 @@ export class NuxyListItemBodyElement extends LitElement {
       gap: var(--space-0);
       flex: 1;
       min-width: 0;
-      padding-right: var(--space-3);
+      padding-right: var(--nuxy-list-item-body-padding-end, var(--space-3));
+    }
+
+    :host-context(nuxy-list[compact]) {
+      --nuxy-list-item-body-padding-end: 0;
     }
   `
 

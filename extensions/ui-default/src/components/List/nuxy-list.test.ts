@@ -294,3 +294,17 @@ describe('nuxy-list current-index', () => {
     expect(fresh.hasAttribute('current')).toBe(true)
   })
 })
+
+describe('nuxy-list compact', () => {
+  it('reflects the compact attribute', async () => {
+    const list = document.createElement('nuxy-list') as NuxyListElement
+    document.body.appendChild(list)
+    expect(list.hasAttribute('compact')).toBe(false)
+    list.compact = true
+    await list.updateComplete
+    expect(list.hasAttribute('compact')).toBe(true)
+    list.compact = false
+    await list.updateComplete
+    expect(list.hasAttribute('compact')).toBe(false)
+  })
+})

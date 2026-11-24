@@ -7,6 +7,8 @@ export interface GridProps extends Record<string, unknown> {
 }
 export interface GridItemProps extends Record<string, unknown> {
   active?: boolean
+  /** When true, cell height follows width (1:1). */
+  square?: boolean
   title?: string
   className?: string
   children?: unknown

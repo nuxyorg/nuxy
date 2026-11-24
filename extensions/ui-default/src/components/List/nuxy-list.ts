@@ -31,6 +31,12 @@ export class NuxyListElement extends LitElement {
   /** When true, slotted list items share a fixed row height (single-line label + meta). */
   @property({ type: Boolean, attribute: 'uniform-items', reflect: true })
   declare uniformItems: boolean
+  /**
+   * Dense rows for narrow side rails (icon + short label). Tightens host padding and
+   * the slotted items' padding/gap via `--nuxy-list-item-*` variables.
+   */
+  @property({ type: Boolean, reflect: true })
+  declare compact: boolean
 
   private _indicatorState: ListIndicatorState = createListIndicatorState()
   private _visibilityObserver: IntersectionObserver | null = null
@@ -122,6 +128,19 @@ export class NuxyListElement extends LitElement {
       overflow: hidden;
     }
 
+    :host([compact]) {
+      padding-block: var(--space-2);
+      padding-inline: var(--space-2);
+      gap: var(--space-1);
+      --nuxy-list-indicator-inset: var(--space-2);
+    }
+
+    :host([compact]) ::slotted(nuxy-list-item) {
+      --nuxy-list-item-padding-block: var(--space-3);
+      --nuxy-list-item-padding-inline: var(--space-3);
+      --nuxy-list-item-gap: var(--space-3);
+    }
+
     ::slotted(nuxy-list-item) {
       transition: opacity 120ms;
     }
@@ -132,8 +151,8 @@ export class NuxyListElement extends LitElement {
 
     .indicator {
       position: absolute;
-      left: var(--space-2);
-      right: var(--space-2);
+      left: var(--nuxy-list-indicator-inset, var(--space-2));
+      right: var(--nuxy-list-indicator-inset, var(--space-2));
       top: 0;
       box-sizing: border-box;
       background-color: var(--highlight-bg, var(--syntax-comment));

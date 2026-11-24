@@ -21,11 +21,12 @@ export class NuxyListItemElement extends LitElement {
 
   static styles = css`
     :host {
-      padding: calc(var(--space-4) - 2px) var(--space-5);
+      padding: var(--nuxy-list-item-padding-block, calc(var(--space-4) - 2px))
+        var(--nuxy-list-item-padding-inline, var(--space-5));
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: var(--space-4);
+      gap: var(--nuxy-list-item-gap, var(--space-4));
       cursor: pointer;
       position: relative;
     }
@@ -35,8 +36,8 @@ export class NuxyListItemElement extends LitElement {
       position: absolute;
       top: 0;
       bottom: 0;
-      left: var(--space-2);
-      right: var(--space-2);
+      left: var(--nuxy-list-item-padding-inline, var(--space-2));
+      right: var(--nuxy-list-item-padding-inline, var(--space-2));
       box-sizing: border-box;
       background-color: var(--highlight-bg, var(--syntax-comment));
       border: 1px solid var(--highlight-border, transparent);

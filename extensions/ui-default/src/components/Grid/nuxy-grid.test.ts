@@ -130,6 +130,33 @@ describe('nuxy-grid indicator', () => {
     expect(grid.style.gridTemplateColumns).toBe('repeat(auto-fill, minmax(min(150px, 100%), 1fr))')
   })
 
+  it('keeps square cells at 1:1 when the square attribute is set', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    render(
+      html`
+        <nuxy-grid cols="2" gap="4">
+          <nuxy-grid-item square>A</nuxy-grid-item>
+          <nuxy-grid-item>B</nuxy-grid-item>
+        </nuxy-grid>
+      `,
+      container
+    )
+
+    const items = Array.from(container.querySelectorAll('nuxy-grid-item')) as NuxyGridItemElement[]
+    await items[0].updateComplete
+    await items[1].updateComplete
+
+    const squareBtn = items[0].shadowRoot!.querySelector('.nuxy-grid-item') as HTMLElement
+    const defaultBtn = items[1].shadowRoot!.querySelector('.nuxy-grid-item') as HTMLElement
+    expect(getComputedStyle(squareBtn).aspectRatio).toBe('1 / 1')
+    // happy-dom reports unset aspect-ratio as "" rather than "auto"
+    expect(getComputedStyle(defaultBtn).aspectRatio).not.toBe('1 / 1')
+    expect(items[0].hasAttribute('square')).toBe(true)
+    expect(items[1].hasAttribute('square')).toBe(false)
+  })
+
   it('hides the indicator when active-index is -1', async () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

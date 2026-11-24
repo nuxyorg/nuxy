@@ -95,6 +95,11 @@ export class NuxyProgressBarElement extends LitElement {
       transition: width 0.3s ease;
     }
 
+    /* Snap width changes (e.g. switching list selection) — no fill/drain animation. */
+    :host([instant]) .nuxy-progress__fill {
+      transition: none;
+    }
+
     .nuxy-progress__segments {
       display: flex;
       gap: 2px;
@@ -135,6 +140,12 @@ export class NuxyProgressBarElement extends LitElement {
   declare label: string
   @property({ attribute: 'show-value', type: Boolean })
   declare showValue: boolean
+  /**
+   * When set, width updates apply immediately (no 0.3s fill animation).
+   * Use when the same bar is reused for different values (list selection).
+   */
+  @property({ type: Boolean, reflect: true })
+  declare instant: boolean
   /**
    * JSON `[{ value, max, color? }]`: one equal-width section per part, each filled on
    * its own. Each part gets its own color (`color`, else the next theme palette color).
