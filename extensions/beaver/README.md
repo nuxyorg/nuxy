@@ -67,10 +67,10 @@ None. Download folder and extra yt-dlp arguments are Video Downloader settings.
 
 ## Permissions
 
-| Permission | Why                                                  |
-| ---------- | ---------------------------------------------------- |
-| `storage`  | The pairing key (`pairing.json`, owner-only `0600`). |
-| `network`  | Previews: images, covers and text (≤ 8 MB / 64 KB).  |
+| Permission | Why                                                                          |
+| ---------- | ---------------------------------------------------------------------------- |
+| `storage`  | Pairing key (`pairing.json`) and tab list (`tabs.json`, no cookies/headers). |
+| `network`  | Previews: images, covers and text (≤ 8 MB / 64 KB).                          |
 
 Calls Video Downloader (`getFormats`, `downloadMedia`) through `core.extensions.invoke` (`capabilities.caller`).
 
@@ -79,7 +79,7 @@ Calls Video Downloader (`getFormats`, `downloadMedia`) through `core.extensions.
 ## Security
 
 - Packets are AES-256-GCM encrypted with the pairing key; the path is bound as additional data. Unknown keys, failed authentication, packets older than ±5 minutes, replayed IVs and malformed packets are rejected and logged with path and reason only.
-- Cookies and headers stay in memory, per media item and from that item's own packet. A tab is forgotten on `tab-closed` or after 30 minutes without a packet; at most 500 media per tab.
+- Cookies and headers stay in memory only, per media item and from that item's own packet (never written to `tabs.json`). The tab list itself is restored after a reload. A tab is forgotten on `tab-closed` or after 30 minutes without a packet; at most 500 media per tab.
 - The frontend never receives cookies, headers or full URLs (only on an explicit "copy URL"). Previews are fetched by the backend and sent as `data:` URLs or text; the cookie and the media's own headers go only to the media host, never to a cover on another host.
 - Background packets never start a download.
 

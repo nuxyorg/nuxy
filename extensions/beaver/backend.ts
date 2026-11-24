@@ -32,6 +32,7 @@ import { TabStore } from './utils/tabs.ts'
 export const BEAVER_ID = 'com.nuxy.beaver'
 const VIDEO_DOWNLOADER_ID = 'com.nuxy.video-downloader'
 const PAIRING_FILE = 'pairing.json'
+const TABS_FILE = 'tabs.json'
 const SWEEP_INTERVAL_MS = 60_000
 const PATHS = new Set(['media', 'tab-closed'])
 /** Fetched previews kept in memory (by URL); the oldest go first. */
@@ -123,9 +124,28 @@ export function register(core: CoreContext): void {
     return p
   }
 
+  /** Writes tab snapshot after every mutation; writes run in order. */
+  let savingTabs: Promise<void> = Promise.resolve()
+  function persistTabs(): Promise<void> {
+    savingTabs = savingTabs
+      .then(() => core.storage.write(TABS_FILE, store.snapshot()))
+      .catch((err) =>
+        core.logger.warn(
+          'Failed to persist Beaver tabs',
+          err instanceof Error ? err.message : String(err)
+        )
+      )
+    return savingTabs
+  }
+
   const ready: Promise<Pairing> = (async () => {
     const stored = await core.storage.read<StoredPairing>(PAIRING_FILE).catch(() => null)
     pairing = (stored && (await toPairing(stored))) || (await newPairing())
+    const tabs = await core.storage.read<unknown>(TABS_FILE).catch(() => null)
+    const kept = store.restore(tabs, Date.now())
+    if (kept > 0) core.logger.silly(`Beaver restored ${kept} tab(s) from storage`)
+    // Drop expired entries that were still on disk.
+    if (store.sweep(Date.now()) > 0) await persistTabs()
     return pairing
   })()
 
@@ -169,6 +189,7 @@ export function register(core: CoreContext): void {
       if (verdict !== 'ok') return reject(path, replayReason(verdict))
       store.closeTab(parsed.packet.tab.id)
     }
+    await persistTabs()
 
     // The current key is still the one this packet used (no re-pair meanwhile).
     if (pairing === p && p.pairedAt === null) {
@@ -193,7 +214,9 @@ export function register(core: CoreContext): void {
       )
   })
 
-  setInterval(() => store.sweep(Date.now()), SWEEP_INTERVAL_MS)
+  setInterval(() => {
+    if (store.sweep(Date.now()) > 0) void persistTabs()
+  }, SWEEP_INTERVAL_MS)
 
   async function listResult(): Promise<ListResult> {
     await queue
@@ -377,6 +400,7 @@ export function register(core: CoreContext): void {
       ...requestContext(m),
     })
     store.markStarted(ref.tabId, ref.mediaId)
+    await persistTabs()
     return result
   })
 
@@ -384,6 +408,7 @@ export function register(core: CoreContext): void {
     const ref = asRef(payload)
     await queue
     store.remove(ref.tabId, ref.mediaId)
+    await persistTabs()
     return listResult()
   })
 

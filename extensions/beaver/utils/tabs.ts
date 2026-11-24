@@ -1,5 +1,8 @@
-/** In-memory tab/media state of the Beaver backend. Nothing here is ever persisted. */
+/** Tab/media state of the Beaver backend. Disk snapshots omit cookies and headers. */
 import type {
+  AudioOption,
+  MediaGroup,
+  MediaKind,
   MediaPacket,
   MediaRowView,
   PageSubtitle,
@@ -14,6 +17,31 @@ import { previewTypeOf } from './preview.ts'
 export const TAB_TTL_MS = 30 * 60_000
 
 const MANIFEST_KINDS = new Set(['hls', 'dash', 'flv', 'ts'])
+const MEDIA_KINDS = new Set<MediaKind>([
+  'hls',
+  'dash',
+  'flv',
+  'ts',
+  'video',
+  'audio',
+  'image',
+  'subtitle',
+])
+
+/** Disk shape: same as memory, but cookies/headers are never written. */
+export interface PersistedMedia extends Omit<StoredMedia, 'cookie' | 'headers'> {
+  cookie: null
+  headers: Record<string, never>
+}
+
+export interface PersistedTab {
+  id: number
+  url: string | null
+  title: string
+  browser: string
+  lastSeen: number
+  media: PersistedMedia[]
+}
 
 function hostOf(url: string | null): string {
   if (!url) return ''
@@ -125,6 +153,38 @@ export class TabStore {
     this.tabs.clear()
   }
 
+  /** JSON-safe copy for `core.storage` — cookies and headers stripped. */
+  snapshot(): PersistedTab[] {
+    return [...this.tabs.values()].map((tab) => ({
+      id: tab.id,
+      url: tab.url,
+      title: tab.title,
+      browser: tab.browser,
+      lastSeen: tab.lastSeen,
+      media: [...tab.media.values()].map((m) => ({
+        ...m,
+        cookie: null,
+        headers: {},
+      })),
+    }))
+  }
+
+  /**
+   * Replaces in-memory state from a previous {@link snapshot}. Expired tabs are
+   * dropped. Returns how many tabs were kept. Junk input is ignored.
+   */
+  restore(raw: unknown, now: number): number {
+    this.tabs.clear()
+    if (!Array.isArray(raw)) return 0
+    for (const entry of raw) {
+      const tab = parsePersistedTab(entry)
+      if (!tab) continue
+      if (now - tab.lastSeen > TAB_TTL_MS) continue
+      this.tabs.set(tab.id, tab)
+    }
+    return this.tabs.size
+  }
+
   /** Drops tabs idle for longer than {@link TAB_TTL_MS}; returns how many. */
   sweep(now: number): number {
     let dropped = 0
@@ -185,5 +245,104 @@ export class TabStore {
         hasSeparateAudio: m.audioUrl !== null,
         preview: previewTypeOf(m),
       }))
+  }
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+function asString(v: unknown): string | null {
+  return typeof v === 'string' ? v : null
+}
+
+function asNumber(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function parseGroup(raw: unknown): MediaGroup | null {
+  if (!isRecord(raw)) return null
+  const role = raw.role
+  if (role !== 'master' && role !== 'variant' && role !== 'audio' && role !== 'subtitle') {
+    return null
+  }
+  const id = asString(raw.id)
+  if (!id) return null
+  return {
+    id,
+    role,
+    label: asString(raw.label),
+    masterId: asString(raw.masterId),
+    bandwidth: asNumber(raw.bandwidth),
+  }
+}
+
+function parseAudioOption(raw: unknown): AudioOption | null {
+  if (!isRecord(raw)) return null
+  const url = asString(raw.url)
+  const label = asString(raw.label)
+  if (!url || label === null) return null
+  return { url, label }
+}
+
+function parsePersistedMedia(raw: unknown): StoredMedia | null {
+  if (!isRecord(raw)) return null
+  const id = asString(raw.id)
+  const kind = raw.kind
+  const url = asString(raw.url)
+  if (!id || !url || typeof kind !== 'string' || !MEDIA_KINDS.has(kind as MediaKind)) return null
+  const audioOptions = Array.isArray(raw.audioOptions)
+    ? raw.audioOptions.flatMap((o) => {
+        const parsed = parseAudioOption(o)
+        return parsed ? [parsed] : []
+      })
+    : []
+  return {
+    id,
+    kind: kind as MediaKind,
+    url,
+    audioUrl: asString(raw.audioUrl),
+    audioOptions,
+    mime: asString(raw.mime),
+    size: asNumber(raw.size),
+    width: asNumber(raw.width),
+    height: asNumber(raw.height),
+    duration: asNumber(raw.duration),
+    title: asString(raw.title),
+    isLive: raw.isLive === true,
+    group: parseGroup(raw.group),
+    coverUrl: asString(raw.coverUrl),
+    referer: asString(raw.referer),
+    origin: asString(raw.origin),
+    headers: {},
+    cookieDomain: asString(raw.cookieDomain),
+    cookie: null,
+    userAgent: asString(raw.userAgent),
+    addedAt: asNumber(raw.addedAt) ?? 0,
+    updatedAt: asNumber(raw.updatedAt) ?? 0,
+    started: raw.started === true,
+  }
+}
+
+function parsePersistedTab(raw: unknown): StoredTab | null {
+  if (!isRecord(raw)) return null
+  const id = asNumber(raw.id)
+  const lastSeen = asNumber(raw.lastSeen)
+  const title = asString(raw.title)
+  const browser = asString(raw.browser)
+  if (id === null || lastSeen === null || title === null || browser === null) return null
+  if (!Array.isArray(raw.media)) return null
+  const media = new Map<string, StoredMedia>()
+  for (const entry of raw.media) {
+    const m = parsePersistedMedia(entry)
+    if (m) media.set(m.id, m)
+  }
+  return {
+    id,
+    url: asString(raw.url),
+    title,
+    browser,
+    lastSeen,
+    media,
   }
 }

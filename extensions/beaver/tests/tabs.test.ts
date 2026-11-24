@@ -108,6 +108,41 @@ describe('TabStore', () => {
     expect(s.remove(1, 'zzz')).toBe(false)
   })
 
+  describe('snapshot / restore', () => {
+    it('round-trips tabs without cookies or headers', () => {
+      const s = new TabStore()
+      s.applyMedia(packet([item('a'), item('b')]), now)
+      s.markStarted(1, 'a')
+      const snap = s.snapshot()
+      expect(JSON.stringify(snap)).not.toContain('COOKIE')
+      expect(JSON.stringify(snap)).not.toContain('SECRET')
+      expect(snap[0].media[0].cookie).toBeNull()
+      expect(snap[0].media[0].headers).toEqual({})
+
+      const other = new TabStore()
+      expect(other.restore(snap, now)).toBe(1)
+      expect(other.tabCount).toBe(1)
+      expect(other.get(1, 'a')?.title).toBe('Video a')
+      expect(other.get(1, 'a')?.url).toContain('master.m3u8')
+      expect(other.get(1, 'a')?.started).toBe(true)
+      expect(other.get(1, 'a')?.cookie).toBeNull()
+      expect(other.get(1, 'a')?.headers).toEqual({})
+      expect(other.get(1, 'b')?.id).toBe('b')
+    })
+
+    it('restore drops expired tabs and ignores junk', () => {
+      const s = new TabStore()
+      s.applyMedia(packet([item('a')]), now)
+      const snap = s.snapshot()
+      snap.push({ id: 'bad' } as never)
+      const other = new TabStore()
+      expect(other.restore(snap, now + TAB_TTL_MS + 1)).toBe(0)
+      expect(other.tabCount).toBe(0)
+      expect(other.restore(null, now)).toBe(0)
+      expect(other.restore('x', now)).toBe(0)
+    })
+  })
+
   describe('view', () => {
     it('contains no cookies, headers, user agent, referer or full URLs', () => {
       const s = new TabStore()

@@ -265,9 +265,13 @@ describe('beaver backend', () => {
 
     it('drops tabs after 30 minutes without a packet (sweep every minute)', async () => {
       await deeplink('media', mediaPacket())
-      await vi.advanceTimersByTimeAsync(30 * 60_000)
+      // Wait for the packet (and its persist) before moving the clock.
       expect((await list()).tabs).toHaveLength(1)
-      await vi.advanceTimersByTimeAsync(61_000)
+      // One sweep short of expiry — tab must still be there.
+      await vi.advanceTimersByTimeAsync(30 * 60_000 - 60_000)
+      expect((await list()).tabs).toHaveLength(1)
+      // Past TTL, then a full sweep period so the interval runs after expiry.
+      await vi.advanceTimersByTimeAsync(60_000 + 60_000)
       expect((await list()).tabs).toHaveLength(0)
     })
 
@@ -276,9 +280,42 @@ describe('beaver backend', () => {
       await deeplink('media', mediaPacket({}, { cookieDomain: 'nope.example' }))
       await list()
       expect(JSON.stringify(stored)).not.toContain('TOPSECRET')
+      expect(JSON.stringify(stored)).not.toContain('HEADERSECRET')
       expect(allLogs()).not.toContain('TOPSECRET')
       expect(allLogs()).not.toContain('HEADERSECRET')
       expect(allLogs()).not.toContain('SIGNED')
+    })
+
+    it('keeps tabs across a backend reload', async () => {
+      await deeplink('media', mediaPacket())
+      expect((await list()).tabs).toHaveLength(1)
+      expect(stored['tabs.json']).toBeDefined()
+      ;({ core, handlers } = createMockCore({
+        storage: {
+          read: vi.fn(async (file: string) => stored[file] ?? null),
+          write: vi.fn(async (file: string, data: unknown) => {
+            stored[file] = data
+          }),
+        },
+        deeplinks: {
+          onBackground: vi.fn((fn: (p: DeeplinkPayload) => void) => {
+            onBackground = fn
+            return () => {}
+          }),
+        },
+        extensions: {
+          invoke: vi.fn(async () => ({ jobId: 'job-1' })),
+        },
+      }))
+      register(core)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const after = await list()
+      expect(after.tabs).toHaveLength(1)
+      expect(after.tabs[0].id).toBe(412)
+      expect(after.tabs[0].rows[0].id).toBe('412:7')
+      expect(JSON.stringify(stored)).not.toContain('TOPSECRET')
+      expect(JSON.stringify(stored)).not.toContain('HEADERSECRET')
     })
 
     it('ignores paths it does not handle', async () => {
