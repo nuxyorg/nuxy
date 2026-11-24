@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "defaultFlags",
+      "label": "Default flags",
+      "type": "text",
+      "default": "gm",
+      "placeholder": "gm",
+      "description": "Flags when the pattern has no /…/flags. JavaScript flags: d g i m s u v y."
+    },
+    {
+      "key": "timeoutMs",
+      "label": "Time limit",
+      "type": "select",
+      "default": "200",
+      "options": [
+        { "value": "100", "label": "100 ms" },
+        { "value": "200", "label": "200 ms" },
+        { "value": "500", "label": "500 ms" },
+        { "value": "1000", "label": "1 s" }
+      ],
+      "description": "Matching time limit per keystroke. A slower pattern reports that it took too long."
+    },
+    {
+      "key": "defaultFlavour",
+      "label": "Default flavour",
+      "type": "select",
+      "default": "js",
+      "options": [
+        { "value": "js", "label": "JavaScript" },
+        { "value": "pcre", "label": "PCRE" },
+        { "value": "py", "label": "Python" },
+        { "value": "go", "label": "Go (RE2)" }
+      ]
+    },
+    {
+      "key": "codeLanguage",
+      "label": "Code language",
+      "type": "select",
+      "default": "js",
+      "options": [
+        { "value": "js", "label": "JavaScript" },
+        { "value": "ts", "label": "TypeScript" },
+        { "value": "py", "label": "Python" },
+        { "value": "go", "label": "Go" },
+        { "value": "rust", "label": "Rust" },
+        { "value": "php", "label": "PHP" },
+        { "value": "java", "label": "Java" },
+        { "value": "csharp", "label": "C#" }
+      ],
+      "description": "Default language in the Code panel."
+    }
+  ]
+}

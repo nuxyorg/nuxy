@@ -1,0 +1,23 @@
+{
+  "id": "com.nuxy.regex-tester",
+  "name": "Regex Tester",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "developer",
+  "icon": "scan-text",
+  "permissions": ["clipboard", "storage", "shell", "fs"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-regex-tester",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

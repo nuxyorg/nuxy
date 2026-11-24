@@ -1,0 +1,299 @@
+{
+  "search": {
+    "placeholder": "Desen, /desen/bayraklar veya /desen/g → yerine (py:, pcre:, go:)",
+    "editing": "Test metni düzenleniyor (⏎ = satır sonu) · desene dönmek için Ctrl+E",
+    "library": "Desen kütüphanesinde ara · desene dönmek için Ctrl+L"
+  },
+  "error": {
+    "flagUnknown": "Bilinmeyen bayrak “{flag}”",
+    "flagDuplicate": "“{flag}” bayrağı iki kez verilmiş",
+    "flagsUV": "u ve v bayrakları birlikte kullanılamaz",
+    "unterminated": "/…/ ifadesinin kapanış eğik çizgisi yok"
+  },
+  "parse": {
+    "unclosedGroup": "{offset} konumunda açılan grup kapanmamış",
+    "unmatchedParen": "{offset} konumunda eşi olmayan )",
+    "unclosedClass": "{offset} konumunda açılan karakter sınıfı kapanmamış",
+    "nothingToRepeat": "{offset} konumunda tekrarlanacak bir şey yok"
+  },
+  "status": {
+    "running": "Eşleştiriliyor…",
+    "timeout": "Desen bu metinde çok uzun sürdü",
+    "unsafe": "Çalıştırılmadı: bu desen takılabilir ve onu durduracak bir worker yok",
+    "error": "Hata: {message}",
+    "missing": "Gerekli: {list}",
+    "none": "Eşleşme yok",
+    "count": {
+      "one": "{count} eşleşme",
+      "other": "{count} eşleşme"
+    },
+    "truncated": "İlk {count} eşleşme gösteriliyor",
+    "partial": "arayüz donmasın diye erken durduruldu",
+    "grepOnly": "grep -P: gruplar için pcre2test kurun"
+  },
+  "mode": {
+    "editing": "Test metni düzenleniyor"
+  },
+  "text": {
+    "empty": "Test metni yok. Bir metin kopyalayıp Ctrl+V'ye basın ya da yazmak için Ctrl+E."
+  },
+  "matches": {
+    "empty": "Eşleşmeleri görmek için bir desen yazın.",
+    "unset": "undefined",
+    "group": "Grup {label}"
+  },
+  "replace": {
+    "none": "Değiştirmeyi önizlemek için desenin ardına “→ yerine” ekleyin."
+  },
+  "code": {
+    "title": "{language} kodu"
+  },
+  "redos": {
+    "title": "Bu desen bazı girdilerde üstel süre alabilir",
+    "nested": "Tekrarın içindeki tekrar aynı metni çok sayıda farklı şekilde bölebilir.",
+    "alternation": "Aynı metni eşleyen seçenekler tekrarlanınca çok sayıda sırayla denenebilir.",
+    "fix": "Önerilen yazım: {fix} (Ctrl+R)",
+    "exclusive": "Seçenekleri birbirini dışlayacak hale getirin ya da PCRE veya Python'da atomik grup (?>…) kullanın."
+  },
+  "notes": {
+    "title": "Motor farkları",
+    "unsupported": "Desteklemeyen: {list}",
+    "possessive": "Sahiplenici niceleyiciler (a++)",
+    "atomic": "Atomik gruplar (?>…)",
+    "textAnchors": "\\A, \\Z, \\z ve \\G çapaları (\\Z farklıdır: PCRE'de son satır sonundan önce, Python'da metnin sonu)",
+    "inlineFlags": "Satır içi bayraklar (?i)",
+    "recursion": "Özyineleme (?R)",
+    "pythonNamed": "Python tarzı adlı gruplar (?P<ad>…) ve (?P=ad)",
+    "lookaround": "İleri ve geri bakış",
+    "backref": "Geri başvurular"
+  },
+  "actions": {
+    "copied": "Kopyalandı",
+    "use": "Kullan",
+    "copyMatch": "Eşleşmeyi kopyala",
+    "copyResult": "Sonucu kopyala",
+    "copySnippet": "Kodu kopyala",
+    "copyPattern": "Deseni kopyala",
+    "navigate": "Gezin",
+    "language": "Dil",
+    "pasteText": "Test metni olarak yapıştır",
+    "editText": "Test metnini düzenle",
+    "editPattern": "Deseni düzenle",
+    "library": "Desen kütüphanesi",
+    "closeLibrary": "Kütüphaneyi kapat",
+    "flavour": "Motor: {flavour}",
+    "applyFix": "Önerilen yazımı kullan"
+  },
+  "panel": {
+    "matches": "Eşleşmeler",
+    "explain": "Açıklama",
+    "replace": "Değiştir",
+    "code": "Kod"
+  },
+  "flavour": {
+    "js": "JavaScript",
+    "pcre": "PCRE",
+    "py": "Python",
+    "go": "Go (RE2)"
+  },
+  "language": {
+    "js": "JavaScript",
+    "ts": "TypeScript",
+    "py": "Python",
+    "go": "Go",
+    "rust": "Rust",
+    "php": "PHP",
+    "java": "Java",
+    "csharp": "C#"
+  },
+  "category": {
+    "contact": "İletişim",
+    "network": "Ağ",
+    "time": "Zaman",
+    "code": "Kod",
+    "local": "Yerel biçimler",
+    "files": "Dosyalar ve metin"
+  },
+  "library": {
+    "recent": "Son kullanılanlar",
+    "samples": "Örnekler",
+    "limits": "Sınırlar",
+    "email": {
+      "name": "E-posta adresi",
+      "limits": "Pratik, RFC 5322 değil: tırnaklı yerel kısım ve IP adresi yok."
+    },
+    "url": {
+      "name": "URL (http, https)",
+      "limits": "Boşluğa kadar sürer; cümle sonundaki noktalama da dahil olur."
+    },
+    "domain": {
+      "name": "Alan adı",
+      "limits": "Yalnızca ASCII; IDN'ler punycode olmalı. TLD listesini denetlemez."
+    },
+    "ipv4": {
+      "name": "IPv4 adresi",
+      "limits": "0–255 arası sekizliler, baştaki sıfır olmadan."
+    },
+    "ipv6": {
+      "name": "IPv6 adresi",
+      "limits": "Yaygın kısaltılmış biçimler; gömülü IPv4 ve bölge kimliği yok."
+    },
+    "mac": {
+      "name": "MAC adresi",
+      "limits": "İki nokta ya da tire ile ayrılmış; karışık ayırıcılar kabul edilir."
+    },
+    "isoDate": {
+      "name": "ISO tarih",
+      "limits": "YYYY-AA-GG; aydaki gün sayısını denetlemez (2026-02-31 geçer)."
+    },
+    "time": {
+      "name": "Saat (24 saat)",
+      "limits": "SS:DD veya SS:DD:ss, iki haneli saat."
+    },
+    "isoDateTime": {
+      "name": "ISO 8601 tarih ve saat",
+      "limits": "T ile genişletilmiş biçim; saniye, kesir ve fark isteğe bağlı."
+    },
+    "hexColor": {
+      "name": "Onaltılık renk",
+      "limits": "#rgb, #rgba, #rrggbb, #rrggbbaa."
+    },
+    "uuid": {
+      "name": "UUID",
+      "limits": "Her sürüm; yalnızca tireli biçim."
+    },
+    "semver": {
+      "name": "Anlamsal sürüm",
+      "limits": "Başında v olmadan SemVer 2.0."
+    },
+    "phoneTr": {
+      "name": "Türkiye cep telefonu",
+      "limits": "Yalnızca cep (5xx) numaraları, isteğe bağlı +90 veya 0, boşluk olabilir."
+    },
+    "tcKimlik": {
+      "name": "TC kimlik no",
+      "limits": "Yalnızca biçim: 0 ile başlamayan 11 hane. Sağlama denetlenmez."
+    },
+    "iban": {
+      "name": "IBAN",
+      "limits": "Yalnızca biçim: ülke, kontrol haneleri, dörtlü gruplar. Sağlama denetlenmez."
+    },
+    "creditCard": {
+      "name": "Kredi kartı numarası",
+      "limits": "Yalnızca biçim (16 hane, Amex için 15). Doğrulamak için Luhn kontrolü kullanın."
+    },
+    "slug": {
+      "name": "URL slug",
+      "limits": "Küçük ASCII harfler ve rakamlar, tek tire."
+    },
+    "posixPath": {
+      "name": "Dosya yolu (POSIX)",
+      "limits": "Mutlak yollar; boşluğa izin verildiği için satır sonuna kadar sürer."
+    },
+    "windowsPath": {
+      "name": "Dosya yolu (Windows)",
+      "limits": "Sürücü harfli, ters eğik çizgili yollar; UNC yolları yok."
+    },
+    "nginxLog": {
+      "name": "nginx erişim günlüğü",
+      "limits": "Combined biçimi; gruplar: IP, kullanıcı, zaman, yöntem, yol, protokol, durum, boyut, referrer, istemci."
+    },
+    "journald": {
+      "name": "journald / syslog satırı",
+      "limits": "short-iso kapsanmaz; gruplar: zaman, makine, program, PID, ileti."
+    },
+    "apacheLog": {
+      "name": "Apache hata günlüğü",
+      "limits": "Apache 2.4 biçimi; gruplar: zaman, modül:düzey, PID, ileti."
+    }
+  },
+  "explain": {
+    "char": "“{char}” karakteri",
+    "text": "“{text}” metni",
+    "quoted": "“{char}”",
+    "dot": "satır sonu dışında herhangi bir karakter",
+    "dotAll": "herhangi bir karakter",
+    "emptyClass": "hiçbir şey (boş sınıf hiç eşleşmez)",
+    "class": "şunlardan biri: {items}",
+    "notClass": "şunlar dışında herhangi bir karakter: {items}",
+    "backref": "{ref}. grupla aynı metin",
+    "backrefNamed": "“{name}” grubuyla aynı metin",
+    "property": "Unicode özelliği “{name}”",
+    "notProperty": "Unicode özelliği “{name}” olmayan",
+    "propertyChar": "Unicode özelliği “{name}” olan bir karakter",
+    "notPropertyChar": "Unicode özelliği “{name}” olmayan bir karakter",
+    "posix": "POSIX sınıfı “{name}”",
+    "notPosix": "POSIX sınıfı “{name}” olmayan",
+    "inlineFlags": "buradan sonra “{flags}” bayrakları",
+    "inlineFlagsOff": "buradan sonra “{on}” açık, “{off}” kapalı",
+    "recursion": "tüm desen yeniden (özyineleme)",
+    "subroutine": "{ref}. grup yeniden (alt yordam çağrısı)",
+    "comment": "yorum: {text}",
+    "alternation": "şu seçeneklerden biri:",
+    "alternative": "{n}. seçenek:",
+    "nothing": "hiçbir şey",
+    "empty": "hiçbir şey (her yerde boş metinle eşleşir)",
+    "escape": {
+      "digit": "bir rakam (0–9)",
+      "notDigit": "rakam dışında herhangi bir karakter",
+      "word": "bir sözcük karakteri (harf, rakam veya _)",
+      "notWord": "sözcük karakteri dışında herhangi bir karakter",
+      "space": "bir boşluk karakteri",
+      "notSpace": "boşluk dışında herhangi bir karakter"
+    },
+    "anchor": {
+      "lineStart": "satır başı",
+      "lineEnd": "satır sonu",
+      "textStart": "metnin başı",
+      "textEnd": "metnin sonu",
+      "textEndNewline": "metnin sonu (son satır sonundan önce)",
+      "wordBoundary": "sözcük sınırı",
+      "notWordBoundary": "sözcük sınırı olmayan yer",
+      "matchStart": "önceki eşleşmenin bittiği yer"
+    },
+    "control": {
+      "newline": "satır besleme",
+      "tab": "sekme",
+      "carriageReturn": "satır başı karakteri",
+      "formFeed": "sayfa besleme",
+      "verticalTab": "dikey sekme",
+      "null": "null karakteri",
+      "backspace": "geri silme karakteri"
+    },
+    "group": {
+      "capture": "{index}. grup:",
+      "named": "“{name}” adlı grup:",
+      "noncapture": "grup (yakalanmaz):",
+      "lookahead": "ardından gelen:",
+      "negLookahead": "ardından gelmeyen:",
+      "lookbehind": "öncesinde olan:",
+      "negLookbehind": "öncesinde olmayan:",
+      "atomic": "atomik grup (içine geri dönülmez):",
+      "flags": "“{flags}” bayraklarıyla:"
+    },
+    "q": {
+      "star": "sıfır veya daha çok kez",
+      "plus": "bir veya daha çok kez",
+      "optional": "isteğe bağlı",
+      "exactly": "tam {n} kez",
+      "atLeast": "{n} veya daha çok kez",
+      "between": "{min} ile {max} kez arası",
+      "lazy": " (tembel: olabildiğince az)",
+      "possessive": " (sahiplenici: geri vermez)"
+    }
+  },
+  "settings": {
+    "defaultFlags": {
+      "label": "Varsayılan bayraklar"
+    },
+    "timeoutMs": {
+      "label": "Süre sınırı"
+    },
+    "defaultFlavour": {
+      "label": "Varsayılan motor"
+    },
+    "codeLanguage": {
+      "label": "Kod dili"
+    }
+  }
+}

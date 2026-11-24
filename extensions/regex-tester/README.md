@@ -4,12 +4,12 @@
 
 > Write a regular expression in the omnibar and watch it match, group by group, as you type. It explains the pattern in plain words, previews replacements, warns about patterns that can hang, and exports the result as code for your language.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: phases 1–3 done** (2026-11-24). See [Decisions](#decisions) for what changed from the plan, and [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
 
 **Type:** `tool`
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.regex-tester`
-**Permissions:** `clipboard` `storage` `shell`
+**Permissions:** `clipboard` `storage` `shell` `fs`
 
 ---
 
@@ -65,7 +65,7 @@ Select **Regex Tester**, or type `regex` / `regexp`. The test text starts as the
 - **Matches:** one row per match: index, `line:col`, the matched text (whitespace made visible), then each group (`1`, `2` or the group name → value, `undefined` shown distinctly from an empty string).
 - **Explain:** the pattern as a token tree. `(?<year>\d{4})` → "named group _year_: a digit, exactly 4 times". Built from a parser of the pattern, not from a lookup of common examples.
 - **Replace:** the full text after replacement, with the changed spans highlighted.
-- **Code:** the pattern as a snippet in JavaScript, TypeScript, Python, Go, Rust, PHP, Java or C#, with the correct escaping and flags. For example, a JS `/\d+/g` → Python `re.findall(r"\d+", text)`.
+- **Code:** the pattern as a snippet in JavaScript, TypeScript, Python, Go, Rust, PHP, Java or C#, with the correct escaping and flags. For example, a JS `/\d+/g` → Python `pattern = re.compile(r"\d+")` and `pattern.findall(text)`.
 
 ### Flavour differences
 
@@ -90,8 +90,9 @@ With a `pcre:` / `py:` / `go:` prefix the test runs in that engine (see [Require
 | `Tab`       | Cycle the right panel: Matches → Explain → Replace → Code                        |
 | `Enter`     | Copy the selected match (in Code: copy the snippet; in Replace: copy the result) |
 | `⇧` `Enter` | Copy the pattern as a literal for the current flavour                            |
-| `Ctrl` `V`  | Replace the test text with the clipboard                                         |
-| `Ctrl` `E`  | Edit the test text (see [Open Questions](#open-questions))                       |
+| `Ctrl` `V`  | Replace the test text with the clipboard (while a pattern is typed)              |
+| `Ctrl` `E`  | Edit the test text in the omnibar, and back (see [Decisions](#decisions))        |
+| `Ctrl` `R`  | Use the suggested rewrite of a pattern that can hang                             |
 | `Ctrl` `L`  | Pattern library                                                                  |
 | `Ctrl` `F`  | Cycle flavour: JS → PCRE → Python → Go                                           |
 
@@ -137,7 +138,8 @@ Choosing an entry puts it in the omnibar and its samples in the test text. Patte
 | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `clipboard` | Reading the clipboard as the test text                                                                   |
 | `storage`   | Recent patterns                                                                                          |
-| `shell`     | Running other flavours (`pcre2grep` or `grep -P`, `python3`, `go`), only when a non-JS flavour is chosen |
+| `shell`     | Running other flavours (`pcre2test` or `grep -P`, `python3`, `go`), only when a non-JS flavour is chosen |
+| `fs`        | The private temp directory for the pattern and text (`core.fs.mkdtemp`), and the cached Go helper        |
 
 ---
 
@@ -180,8 +182,8 @@ All platforms supported by Nuxy for JavaScript. Other flavours depend on the eng
 | Requirement                  | Used for           | Notes                                      |
 | ---------------------------- | ------------------ | ------------------------------------------ |
 | —                            | JavaScript flavour | Built in                                   |
-| `pcre2grep` or GNU `grep -P` | PCRE flavour       | `pcre2` package                            |
-| `python3`                    | Python flavour     | `re` module; `regex` module when installed |
+| `pcre2test` or GNU `grep -P` | PCRE flavour       | `pcre2` package; `grep -P` gives no groups |
+| `python3`                    | Python flavour     | `re` module                                |
 | `go`                         | Go / RE2 flavour   | Compiles a tiny cached helper on first use |
 
 ---
@@ -198,13 +200,16 @@ regex-tester/
     redos.ts             static catastrophic-backtracking check (star height, overlapping alternation)
     flavour-notes.ts     constructs that differ between engines
     to-code.ts           pattern + flags → snippet per language (escaping rules)
-    match-worker.ts      Web Worker body: run, collect matches and groups (with `d` indices)
+    match-kernel.ts      Web Worker body (one self-contained function): matches, groups (`d` indices), replacement
+    matcher.ts           worker lifecycle: time limit, terminate and recreate, main-thread fallback
+    text.ts              highlighting, line:col, offset conversion, omnibar text for Ctrl+E
     engines/             pcre.ts  python.ts  go.ts  (subprocess runners + output parsers)
-    library.ts
+    library.ts           curated patterns with samples
+    settings.ts  ipc.ts
 ```
 
 - **Worker:** the frontend creates the matcher with `new Worker(URL.createObjectURL(blob))` and terminates it on timeout. A main-thread fallback with a smaller time slice is used if workers are unavailable.
-- **IPC (private):** `runFlavour({ flavour, source, flags, text })` → matches (non-JS flavours, backend subprocess); `recents`, `addRecent`.
+- **IPC (private):** `runFlavour({ flavour, source, flags, text, replacement })` → matches (non-JS flavours, backend subprocess); `settings`, `clipboardText`, `recents`, `addRecent`.
 
 ---
 
@@ -229,19 +234,23 @@ regex-tester/
 
 ---
 
-## Open Questions
+## Decisions
 
-- **Editing the test text:** extensions must not draw their own inputs (EXTENSION_GUIDE §5.4). Options:
-  - (a) `Ctrl E` swaps the omnibar to edit the test text, with a visible mode indicator.
-  - (b) A plain-text mode for `nuxy-markdown-editor` in ui-default.
+Resolved at implementation (2026-11-24):
 
-  (a) needs no UI-kit change; (b) is nicer for multi-line text. Decide at implementation.
+- **Editing the test text: option (a).** `Ctrl E` puts the test text in the omnibar (line breaks shown as `⏎`, turned back into line breaks), shows an "Editing test text" tag and a placeholder hint, and the same key puts the pattern back. It uses the shell's `controlOmniBar({ type: 'set' })`, as Dev Toolkit's chaining does; no ui-default change. A typed `⏎` cannot be entered from the keyboard, so new lines come from `Ctrl V` or the library.
+- **Web Workers: blob URL, `data:` URL fallback.** The worker body is one self-contained function (`createMatchKernel` in `utils/match-kernel.ts`), so its source survives the esbuild bundling that `nuxy-ext://` applies (a test bundles it with colliding names and runs it in a real thread). The renderer sets no CSP, so `new Worker(blobUrl)` is expected to work; if it throws, the factory retries with a `data:` URL, and if the worker fails to load it falls back to the main thread. The main-thread fallback checks the clock between matches (50 ms slice) and refuses patterns the static check flags (a single catastrophic `exec` cannot be interrupted). Confirm the blob path in `pnpm dev` (see below).
+- **`Ctrl V` only while a pattern is typed.** On an empty omnibar (the start of a session, when the test text already is the clipboard) `Ctrl V` pastes natively, so a pattern from a forum can be pasted (Example 3). `Ctrl ⇧ V` always pastes into the omnibar.
+- **PCRE engine: `pcre2test`, then `grep -P`.** `pcre2test` reads the pattern in hex and the text as one escaped subject line from a temp file; it prints no offsets, so matches are placed from the printed after-text. Group offsets are not available from `pcre2test` (no group underlines for PCRE). `grep -P -z -o -b` is the fallback and reports matches only. PCRE's own match limit ("match limit exceeded") is reported as "took too long".
+- **Python: `re` only.** The `regex` module is not used even when installed (deferred).
+- **Go: a cached helper.** `regex-helper-v1.go` is built once with `go build` (120 s limit) into the extension cache directory (`core.fs.cacheDir`, hence the `fs` permission) and reused.
+- **Subprocesses** run under `timeout -k 1 3` (3 s). The README asked for killing them when the tool closes; `core.shell.exec` has no kill handle, so the hard time limit bounds them instead.
+- **Replacement preview for other flavours** is computed in JavaScript from the engine's match spans with the JS replacement syntax (`$1`, `$<name>`), so the preview syntax is the same in every flavour; the Code panel converts it per language.
+- **Library:** `Ctrl L` puts the omnibar in library-search mode (recents first, then entries by category); `Enter` loads the entry's pattern and its samples (matching ones first) as the test text; `Ctrl L` again restores the pattern.
+- **Code languages:** `←` `→` change the language while the Code panel is shown. Python snippets use `re.compile`; PHP replacements refer to named groups by number.
+- **Static ReDoS check** is a heuristic: it flags nested unbounded repetition over overlapping characters and repeated overlapping alternatives (exponential cases), not polynomial ones such as `\d+\d+$`. Fixes: `(X+)+` → `X+`, `(X+Y?)*` → `(?:X+Y)*X*` when `X` and `Y` do not overlap, an atomic group for PCRE / Python alternations; otherwise advice.
 
-- **Web Workers from a blob URL:** check that the renderer's security settings allow them. The main window sets no CSP today, so they should.
-
----
-
-## Manifest Reference (planned)
+## Manifest Reference
 
 ```json
 {
@@ -251,7 +260,7 @@ regex-tester/
   "type": "tool",
   "category": "developer",
   "icon": "scan-text",
-  "permissions": ["clipboard", "storage", "shell"],
+  "permissions": ["clipboard", "storage", "shell", "fs"],
   "capabilities": { "callable": false, "caller": false },
   "entry": {
     "backend": "backend.ts",

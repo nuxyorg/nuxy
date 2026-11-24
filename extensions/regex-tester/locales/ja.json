@@ -1,0 +1,299 @@
+{
+  "search": {
+    "placeholder": "パターン、/パターン/フラグ、または /パターン/g → 置換 (py:, pcre:, go:)",
+    "editing": "テスト文字列を編集中 (⏎ = 改行) · Ctrl+E でパターンに戻る",
+    "library": "パターンライブラリを検索 · Ctrl+L でパターンに戻る"
+  },
+  "error": {
+    "flagUnknown": "不明なフラグ「{flag}」",
+    "flagDuplicate": "フラグ「{flag}」が重複しています",
+    "flagsUV": "u と v のフラグは同時に使えません",
+    "unterminated": "/…/ リテラルを閉じるスラッシュがありません"
+  },
+  "parse": {
+    "unclosedGroup": "位置 {offset} で開いたグループが閉じていません",
+    "unmatchedParen": "位置 {offset} に対応しない ) があります",
+    "unclosedClass": "位置 {offset} で開いた文字クラスが閉じていません",
+    "nothingToRepeat": "位置 {offset} に繰り返す対象がありません"
+  },
+  "status": {
+    "running": "照合中…",
+    "timeout": "このテキストではパターンの処理に時間がかかりすぎました",
+    "unsafe": "実行しませんでした: このパターンは停止しない恐れがあり、止めるワーカーがありません",
+    "error": "エラー: {message}",
+    "missing": "必要: {list}",
+    "none": "一致なし",
+    "count": {
+      "one": "{count} 件の一致",
+      "other": "{count} 件の一致"
+    },
+    "truncated": "最初の {count} 件を表示しています",
+    "partial": "UI を止めないよう途中で打ち切りました",
+    "grepOnly": "grep -P: グループには pcre2test をインストールしてください"
+  },
+  "mode": {
+    "editing": "テスト文字列を編集中"
+  },
+  "text": {
+    "empty": "テスト文字列がありません。テキストをコピーして Ctrl+V、または Ctrl+E で入力してください。"
+  },
+  "matches": {
+    "empty": "パターンを入力すると一致が表示されます。",
+    "unset": "undefined",
+    "group": "グループ {label}"
+  },
+  "replace": {
+    "none": "置換をプレビューするには、パターンの後に「→ 置換」を追加してください。"
+  },
+  "code": {
+    "title": "{language} のコード"
+  },
+  "redos": {
+    "title": "このパターンは入力によって指数時間かかる恐れがあります",
+    "nested": "繰り返しの中の繰り返しが、同じテキストを非常に多くの方法で分割できます。",
+    "alternation": "同じテキストに一致する選択肢を繰り返すと、非常に多くの順序で試されます。",
+    "fix": "書き換え案: {fix} (Ctrl+R)",
+    "exclusive": "選択肢が互いに重ならないようにするか、PCRE や Python ではアトミックグループ (?>…) を使ってください。"
+  },
+  "notes": {
+    "title": "エンジンの違い",
+    "unsupported": "非対応: {list}",
+    "possessive": "強欲な量指定子 (a++)",
+    "atomic": "アトミックグループ (?>…)",
+    "textAnchors": "\\A、\\Z、\\z、\\G アンカー (\\Z は異なります: PCRE では最後の改行の前、Python ではテキストの末尾)",
+    "inlineFlags": "インラインフラグ (?i)",
+    "recursion": "再帰 (?R)",
+    "pythonNamed": "Python 形式の名前付きグループ (?P<name>…) と (?P=name)",
+    "lookaround": "先読みと後読み",
+    "backref": "後方参照"
+  },
+  "actions": {
+    "copied": "コピーしました",
+    "use": "使う",
+    "copyMatch": "一致をコピー",
+    "copyResult": "結果をコピー",
+    "copySnippet": "コードをコピー",
+    "copyPattern": "パターンをコピー",
+    "navigate": "移動",
+    "language": "言語",
+    "pasteText": "テスト文字列として貼り付け",
+    "editText": "テスト文字列を編集",
+    "editPattern": "パターンを編集",
+    "library": "パターンライブラリ",
+    "closeLibrary": "ライブラリを閉じる",
+    "flavour": "エンジン: {flavour}",
+    "applyFix": "書き換え案を使う"
+  },
+  "panel": {
+    "matches": "一致",
+    "explain": "説明",
+    "replace": "置換",
+    "code": "コード"
+  },
+  "flavour": {
+    "js": "JavaScript",
+    "pcre": "PCRE",
+    "py": "Python",
+    "go": "Go (RE2)"
+  },
+  "language": {
+    "js": "JavaScript",
+    "ts": "TypeScript",
+    "py": "Python",
+    "go": "Go",
+    "rust": "Rust",
+    "php": "PHP",
+    "java": "Java",
+    "csharp": "C#"
+  },
+  "category": {
+    "contact": "連絡先",
+    "network": "ネットワーク",
+    "time": "日時",
+    "code": "コード",
+    "local": "地域の形式",
+    "files": "ファイルとテキスト"
+  },
+  "library": {
+    "recent": "最近使ったもの",
+    "samples": "サンプル",
+    "limits": "制限",
+    "email": {
+      "name": "メールアドレス",
+      "limits": "実用的な形式で RFC 5322 準拠ではありません: 引用符付きローカル部や IP アドレスは不可。"
+    },
+    "url": {
+      "name": "URL (http, https)",
+      "limits": "空白まで一致します。文末の句読点も含まれます。"
+    },
+    "domain": {
+      "name": "ドメイン名",
+      "limits": "ASCII のみ。IDN は punycode で。TLD の一覧は確認しません。"
+    },
+    "ipv4": {
+      "name": "IPv4 アドレス",
+      "limits": "各オクテット 0–255、先頭ゼロなし。"
+    },
+    "ipv6": {
+      "name": "IPv6 アドレス",
+      "limits": "一般的な省略形。IPv4 埋め込みやゾーン ID は不可。"
+    },
+    "mac": {
+      "name": "MAC アドレス",
+      "limits": "コロンまたはハイフン区切り。混在も受け付けます。"
+    },
+    "isoDate": {
+      "name": "ISO 日付",
+      "limits": "YYYY-MM-DD。月の日数は確認しません (2026-02-31 も通ります)。"
+    },
+    "time": {
+      "name": "時刻 (24 時間)",
+      "limits": "HH:MM または HH:MM:SS、時は 2 桁。"
+    },
+    "isoDateTime": {
+      "name": "ISO 8601 日時",
+      "limits": "T 付きの拡張形式。秒、小数部、オフセットは省略可。"
+    },
+    "hexColor": {
+      "name": "16 進カラー",
+      "limits": "#rgb、#rgba、#rrggbb、#rrggbbaa。"
+    },
+    "uuid": {
+      "name": "UUID",
+      "limits": "全バージョン。ハイフン付き形式のみ。"
+    },
+    "semver": {
+      "name": "セマンティックバージョン",
+      "limits": "先頭の v なしの SemVer 2.0。"
+    },
+    "phoneTr": {
+      "name": "トルコの携帯電話番号",
+      "limits": "携帯 (5xx) 番号のみ。+90 または 0 は省略可、空白可。"
+    },
+    "tcKimlik": {
+      "name": "トルコ国民 ID (TC kimlik no)",
+      "limits": "形式のみ: 0 以外で始まる 11 桁。チェックディジットは確認しません。"
+    },
+    "iban": {
+      "name": "IBAN",
+      "limits": "形式のみ: 国コード、検査数字、4 文字ずつのグループ。チェックサムは確認しません。"
+    },
+    "creditCard": {
+      "name": "クレジットカード番号",
+      "limits": "形式のみ (16 桁、Amex は 15 桁)。検証には Luhn チェックを使ってください。"
+    },
+    "slug": {
+      "name": "URL スラッグ",
+      "limits": "小文字の ASCII 英数字と単一のハイフン。"
+    },
+    "posixPath": {
+      "name": "ファイルパス (POSIX)",
+      "limits": "絶対パス。空白を許すため行末まで一致します。"
+    },
+    "windowsPath": {
+      "name": "ファイルパス (Windows)",
+      "limits": "ドライブ文字とバックスラッシュのパス。UNC パスは不可。"
+    },
+    "nginxLog": {
+      "name": "nginx アクセスログ",
+      "limits": "combined 形式。グループ: IP、ユーザー、時刻、メソッド、パス、プロトコル、ステータス、サイズ、リファラー、エージェント。"
+    },
+    "journald": {
+      "name": "journald / syslog の行",
+      "limits": "short-iso は対象外。グループ: 時刻、ホスト、プログラム、PID、メッセージ。"
+    },
+    "apacheLog": {
+      "name": "Apache エラーログ",
+      "limits": "Apache 2.4 形式。グループ: 時刻、モジュール:レベル、PID、メッセージ。"
+    }
+  },
+  "explain": {
+    "char": "文字「{char}」",
+    "text": "文字列「{text}」",
+    "quoted": "「{char}」",
+    "dot": "改行以外の任意の文字",
+    "dotAll": "任意の文字",
+    "emptyClass": "なし (空の文字クラスは一致しません)",
+    "class": "次のいずれか: {items}",
+    "notClass": "次以外の任意の文字: {items}",
+    "backref": "グループ {ref} と同じ文字列",
+    "backrefNamed": "グループ「{name}」と同じ文字列",
+    "property": "Unicode プロパティ「{name}」",
+    "notProperty": "Unicode プロパティ「{name}」以外",
+    "propertyChar": "Unicode プロパティ「{name}」を持つ文字",
+    "notPropertyChar": "Unicode プロパティ「{name}」を持たない文字",
+    "posix": "POSIX クラス「{name}」",
+    "notPosix": "POSIX クラス「{name}」以外",
+    "inlineFlags": "ここからフラグ「{flags}」",
+    "inlineFlagsOff": "ここからフラグ「{on}」をオン、「{off}」をオフ",
+    "recursion": "パターン全体をもう一度 (再帰)",
+    "subroutine": "グループ {ref} をもう一度 (サブルーチン呼び出し)",
+    "comment": "コメント: {text}",
+    "alternation": "次のいずれか:",
+    "alternative": "選択肢 {n}:",
+    "nothing": "なし",
+    "empty": "なし (あらゆる位置で空文字列に一致)",
+    "escape": {
+      "digit": "数字 (0–9)",
+      "notDigit": "数字以外の任意の文字",
+      "word": "単語文字 (英字、数字、_)",
+      "notWord": "単語文字以外の任意の文字",
+      "space": "空白文字",
+      "notSpace": "空白以外の任意の文字"
+    },
+    "anchor": {
+      "lineStart": "行頭",
+      "lineEnd": "行末",
+      "textStart": "テキストの先頭",
+      "textEnd": "テキストの末尾",
+      "textEndNewline": "テキストの末尾 (最後の改行の前)",
+      "wordBoundary": "単語の境界",
+      "notWordBoundary": "単語の境界以外",
+      "matchStart": "前回の一致が終わった位置"
+    },
+    "control": {
+      "newline": "改行 (LF)",
+      "tab": "タブ",
+      "carriageReturn": "復帰 (CR)",
+      "formFeed": "改ページ",
+      "verticalTab": "垂直タブ",
+      "null": "NULL 文字",
+      "backspace": "バックスペース"
+    },
+    "group": {
+      "capture": "グループ {index}:",
+      "named": "名前付きグループ「{name}」:",
+      "noncapture": "グループ (キャプチャなし):",
+      "lookahead": "直後に続く:",
+      "negLookahead": "直後に続かない:",
+      "lookbehind": "直前にある:",
+      "negLookbehind": "直前にない:",
+      "atomic": "アトミックグループ (内部へのバックトラックなし):",
+      "flags": "フラグ「{flags}」付き:"
+    },
+    "q": {
+      "star": "0 回以上",
+      "plus": "1 回以上",
+      "optional": "省略可",
+      "exactly": "ちょうど {n} 回",
+      "atLeast": "{n} 回以上",
+      "between": "{min} 回から {max} 回",
+      "lazy": " (最短一致)",
+      "possessive": " (強欲: 戻さない)"
+    }
+  },
+  "settings": {
+    "defaultFlags": {
+      "label": "既定のフラグ"
+    },
+    "timeoutMs": {
+      "label": "制限時間"
+    },
+    "defaultFlavour": {
+      "label": "既定のエンジン"
+    },
+    "codeLanguage": {
+      "label": "コードの言語"
+    }
+  }
+}
