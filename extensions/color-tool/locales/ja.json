@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "name": "カラーツール",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "色（#ff8800、oklch(…)、tomato、orange-500）または 2 色: #222 on #fff"
+  },
+  "provider": {
+    "pair": "{ratio} · {verdict}",
+    "palette": "この画像のパレット",
+    "paletteHint": "カラーツールで開く",
+    "required": "必要: {program}"
+  },
+  "section": {
+    "image": "画像のパレット",
+    "favourite": "お気に入り",
+    "recent": "最近の色",
+    "formats": "形式",
+    "names": "名前",
+    "contrast": "コントラスト",
+    "palette": "濃淡",
+    "harmony": "配色",
+    "export": "書き出し",
+    "vision": "色覚",
+    "theme": "テーマのトークン"
+  },
+  "format": {
+    "hex": "Hex",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "hwb": "HWB",
+    "oklch": "OKLCH",
+    "oklab": "OKLab",
+    "lab": "Lab",
+    "lch": "LCH",
+    "p3": "Display P3",
+    "android": "Android",
+    "swift": "Swift",
+    "flutter": "Flutter",
+    "mapped": "sRGB に収めました",
+    "outOfSrgb": "sRGB の範囲外"
+  },
+  "names": {
+    "css": "CSS 名",
+    "tailwind": "Tailwind v{version}",
+    "near": "≈ {name}（ΔE {delta}）"
+  },
+  "contrast": {
+    "onWhite": "白の上",
+    "onBlack": "黒の上",
+    "onBg": "{bg} の上",
+    "white": "白",
+    "black": "黒",
+    "passes": "{levels} に適合",
+    "fails": "AA 不適合",
+    "meta": "{verdict} · APCA Lc {lc}",
+    "fix": "{bg} の上で {level} にする修正",
+    "fixMeta": "{ratio} · 明度 {delta}"
+  },
+  "palette": {
+    "shade": "濃淡 {step}",
+    "current": "現在の色"
+  },
+  "harmony": {
+    "complementary": "補色",
+    "analogousMinus": "類似色 −30°",
+    "analogousPlus": "類似色 +30°",
+    "triadic1": "トライアド +120°",
+    "triadic2": "トライアド +240°",
+    "split1": "分裂補色 +150°",
+    "split2": "分裂補色 +210°"
+  },
+  "export": {
+    "css": "CSS 変数（--brand-50 … 950）",
+    "tailwind": "Tailwind v{version} の設定",
+    "gradient": "CSS グラデーション"
+  },
+  "cvd": {
+    "protanopia": "1 型色覚（赤なし）",
+    "deuteranopia": "2 型色覚（緑なし）",
+    "tritanopia": "3 型色覚（青なし）",
+    "achromatopsia": "全色盲（色なし）"
+  },
+  "theme": {
+    "closest": "最も近いテーマのトークン"
+  },
+  "empty": {
+    "title": "色を入力するか選んでください",
+    "message": "Hex、rgb()、hsl()、oklch()、CSS 名や Tailwind 名、または 2 色: #222 on #fff。Ctrl+P で画面から選べます。",
+    "invalid": "色ではありません"
+  },
+  "image": {
+    "loading": "画像を読み込み中…",
+    "failed": "この画像を読み込めません",
+    "required": "この形式の画像には {program}（{pkg}）が必要です"
+  },
+  "pick": {
+    "required": "必要: {programs}",
+    "failed": "カラーピッカーが失敗しました: {message}"
+  },
+  "actions": {
+    "copy": "コピー",
+    "use": "この色を使う",
+    "navigate": "移動",
+    "nextSection": "次のセクション",
+    "prevSection": "前のセクション",
+    "pick": "画面から選ぶ",
+    "favourite": "お気に入りに追加",
+    "unfavourite": "お気に入りから削除",
+    "swap": "色を入れ替える",
+    "gradient": "グラデーションをコピー",
+    "copied": "コピーしました",
+    "nothingToCopy": "コピーするものがありません"
+  },
+  "settings": {
+    "hexCase": {
+      "label": "Hex の大文字・小文字"
+    },
+    "defaultFormat": {
+      "label": "コピーする形式"
+    },
+    "tailwindVersion": {
+      "label": "Tailwind のパレット"
+    },
+    "picker": {
+      "label": "画面のピッカー"
+    }
+  }
+}

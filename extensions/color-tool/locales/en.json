@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "name": "Color Tool",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "A color (#ff8800, oklch(…), tomato, orange-500) or two: #222 on #fff"
+  },
+  "provider": {
+    "pair": "{ratio} · {verdict}",
+    "palette": "Palette of this image",
+    "paletteHint": "Open in Color Tool",
+    "required": "required: {program}"
+  },
+  "section": {
+    "image": "Image palette",
+    "favourite": "Favourites",
+    "recent": "Recent",
+    "formats": "Formats",
+    "names": "Names",
+    "contrast": "Contrast",
+    "palette": "Shades",
+    "harmony": "Harmonies",
+    "export": "Export",
+    "vision": "Color vision",
+    "theme": "Theme tokens"
+  },
+  "format": {
+    "hex": "Hex",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "hwb": "HWB",
+    "oklch": "OKLCH",
+    "oklab": "OKLab",
+    "lab": "Lab",
+    "lch": "LCH",
+    "p3": "Display P3",
+    "android": "Android",
+    "swift": "Swift",
+    "flutter": "Flutter",
+    "mapped": "mapped into sRGB",
+    "outOfSrgb": "outside sRGB"
+  },
+  "names": {
+    "css": "CSS name",
+    "tailwind": "Tailwind v{version}",
+    "near": "≈ {name} (ΔE {delta})"
+  },
+  "contrast": {
+    "onWhite": "On white",
+    "onBlack": "On black",
+    "onBg": "On {bg}",
+    "white": "white",
+    "black": "black",
+    "passes": "passes {levels}",
+    "fails": "fails AA",
+    "meta": "{verdict} · APCA Lc {lc}",
+    "fix": "Fix for {level} on {bg}",
+    "fixMeta": "{ratio} · lightness {delta}"
+  },
+  "palette": {
+    "shade": "Shade {step}",
+    "current": "current color"
+  },
+  "harmony": {
+    "complementary": "Complementary",
+    "analogousMinus": "Analogous −30°",
+    "analogousPlus": "Analogous +30°",
+    "triadic1": "Triadic +120°",
+    "triadic2": "Triadic +240°",
+    "split1": "Split complementary +150°",
+    "split2": "Split complementary +210°"
+  },
+  "export": {
+    "css": "CSS variables (--brand-50 … 950)",
+    "tailwind": "Tailwind v{version} config",
+    "gradient": "CSS gradient"
+  },
+  "cvd": {
+    "protanopia": "Protanopia (no red)",
+    "deuteranopia": "Deuteranopia (no green)",
+    "tritanopia": "Tritanopia (no blue)",
+    "achromatopsia": "Achromatopsia (no color)"
+  },
+  "theme": {
+    "closest": "Closest theme token"
+  },
+  "empty": {
+    "title": "Type or pick a color",
+    "message": "Hex, rgb(), hsl(), oklch(), a CSS or Tailwind name, or two colors: #222 on #fff. Ctrl+P picks from the screen.",
+    "invalid": "Not a color"
+  },
+  "image": {
+    "loading": "Reading the image…",
+    "failed": "Could not read this image",
+    "required": "required: {program} ({pkg}) to read this image type"
+  },
+  "pick": {
+    "required": "required: {programs}",
+    "failed": "The color picker failed: {message}"
+  },
+  "actions": {
+    "copy": "Copy",
+    "use": "Use this color",
+    "navigate": "Navigate",
+    "nextSection": "Next section",
+    "prevSection": "Previous section",
+    "pick": "Pick from screen",
+    "favourite": "Favourite",
+    "unfavourite": "Remove favourite",
+    "swap": "Swap colors",
+    "gradient": "Copy gradient",
+    "copied": "Copied",
+    "nothingToCopy": "Nothing to copy"
+  },
+  "settings": {
+    "hexCase": {
+      "label": "Hex case"
+    },
+    "defaultFormat": {
+      "label": "Copied format"
+    },
+    "tailwindVersion": {
+      "label": "Tailwind palette"
+    },
+    "picker": {
+      "label": "Screen picker"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "com.nuxy.color-tool",
+  "name": "Color Tool",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "developer",
+  "icon": "contrast",
+  "description": "Every format of a color, WCAG and APCA contrast with a fix, OKLCH palettes, color-vision previews, the screen picker and the palette of a pasted image.",
+  "providerAccepts": ["image"],
+  "permissions": ["shell", "storage", "fs"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "palette:open"],
+    "samples": {
+      "eval": { "text": "#ff8800" },
+      "palette:open": {}
+    }
+  },
+  "deeplinks": { "schemes": [":color"] },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-color-tool",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

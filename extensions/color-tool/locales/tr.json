@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "name": "Renk Aracı",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "Bir renk (#ff8800, oklch(…), tomato, orange-500) ya da iki renk: #222 on #fff"
+  },
+  "provider": {
+    "pair": "{ratio} · {verdict}",
+    "palette": "Bu resmin paleti",
+    "paletteHint": "Renk Aracı'nda aç",
+    "required": "gerekli: {program}"
+  },
+  "section": {
+    "image": "Resim paleti",
+    "favourite": "Favoriler",
+    "recent": "Son kullanılanlar",
+    "formats": "Biçimler",
+    "names": "Adlar",
+    "contrast": "Kontrast",
+    "palette": "Tonlar",
+    "harmony": "Uyumlar",
+    "export": "Dışa aktar",
+    "vision": "Renk görme",
+    "theme": "Tema değişkenleri"
+  },
+  "format": {
+    "hex": "Hex",
+    "rgb": "RGB",
+    "hsl": "HSL",
+    "hwb": "HWB",
+    "oklch": "OKLCH",
+    "oklab": "OKLab",
+    "lab": "Lab",
+    "lch": "LCH",
+    "p3": "Display P3",
+    "android": "Android",
+    "swift": "Swift",
+    "flutter": "Flutter",
+    "mapped": "sRGB'ye sığdırıldı",
+    "outOfSrgb": "sRGB dışında"
+  },
+  "names": {
+    "css": "CSS adı",
+    "tailwind": "Tailwind v{version}",
+    "near": "≈ {name} (ΔE {delta})"
+  },
+  "contrast": {
+    "onWhite": "Beyaz üzerinde",
+    "onBlack": "Siyah üzerinde",
+    "onBg": "{bg} üzerinde",
+    "white": "beyaz",
+    "black": "siyah",
+    "passes": "{levels} geçer",
+    "fails": "AA geçmez",
+    "meta": "{verdict} · APCA Lc {lc}",
+    "fix": "{bg} üzerinde {level} için düzeltme",
+    "fixMeta": "{ratio} · açıklık {delta}"
+  },
+  "palette": {
+    "shade": "Ton {step}",
+    "current": "geçerli renk"
+  },
+  "harmony": {
+    "complementary": "Tamamlayıcı",
+    "analogousMinus": "Komşu −30°",
+    "analogousPlus": "Komşu +30°",
+    "triadic1": "Üçlü +120°",
+    "triadic2": "Üçlü +240°",
+    "split1": "Bölünmüş tamamlayıcı +150°",
+    "split2": "Bölünmüş tamamlayıcı +210°"
+  },
+  "export": {
+    "css": "CSS değişkenleri (--brand-50 … 950)",
+    "tailwind": "Tailwind v{version} yapılandırması",
+    "gradient": "CSS geçişi"
+  },
+  "cvd": {
+    "protanopia": "Protanopi (kırmızı yok)",
+    "deuteranopia": "Döteranopi (yeşil yok)",
+    "tritanopia": "Tritanopi (mavi yok)",
+    "achromatopsia": "Akromatopsi (renk yok)"
+  },
+  "theme": {
+    "closest": "En yakın tema değişkeni"
+  },
+  "empty": {
+    "title": "Bir renk yazın ya da seçin",
+    "message": "Hex, rgb(), hsl(), oklch(), bir CSS ya da Tailwind adı veya iki renk: #222 on #fff. Ctrl+P ekrandan seçer.",
+    "invalid": "Renk değil"
+  },
+  "image": {
+    "loading": "Resim okunuyor…",
+    "failed": "Bu resim okunamadı",
+    "required": "gerekli: {program} ({pkg}), bu resim türünü okumak için"
+  },
+  "pick": {
+    "required": "gerekli: {programs}",
+    "failed": "Renk seçici başarısız oldu: {message}"
+  },
+  "actions": {
+    "copy": "Kopyala",
+    "use": "Bu rengi kullan",
+    "navigate": "Gezin",
+    "nextSection": "Sonraki bölüm",
+    "prevSection": "Önceki bölüm",
+    "pick": "Ekrandan seç",
+    "favourite": "Favorilere ekle",
+    "unfavourite": "Favorilerden çıkar",
+    "swap": "Renkleri değiştir",
+    "gradient": "Geçişi kopyala",
+    "copied": "Kopyalandı",
+    "nothingToCopy": "Kopyalanacak bir şey yok"
+  },
+  "settings": {
+    "hexCase": {
+      "label": "Hex harf büyüklüğü"
+    },
+    "defaultFormat": {
+      "label": "Kopyalanan biçim"
+    },
+    "tailwindVersion": {
+      "label": "Tailwind paleti"
+    },
+    "picker": {
+      "label": "Ekran seçici"
+    }
+  }
+}

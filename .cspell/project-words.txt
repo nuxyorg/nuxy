@@ -1,8 +1,11 @@
+achromatopsia
 acodec
 alsa
 amdgpu
 angrysearch
 aorus
+apca
+argb
 audiovideo
 basılı
 bestaudio
@@ -29,9 +32,12 @@ diskstats
 dotless
 elfhosted
 evals
+favourite
+favourites
 flowpick
 fwupd
 fwupdmgr
+gdbus
 geoclue
 ghostty
 gobject
@@ -40,6 +46,7 @@ handsfree
 hotspot
 hwmon
 hyprctl
+hyprpicker
 impls
 konsole
 kswapd
@@ -53,6 +60,7 @@ libva
 logi
 logind
 lzjb
+magick
 mbps
 metahub
 mgmt
@@ -73,6 +81,8 @@ niri
 nmcli
 nvme
 obex
+oklab
+oklch
 ollama
 optimise
 pacman
@@ -108,6 +118,7 @@ redirs
 referrerpolicy
 retarget
 retargets
+rrggbb
 ryzen
 røde
 segoe
@@ -127,6 +138,7 @@ tesseract
 trackpad
 tvdb
 uevent
+unfavourite
 unpair
 unparseable
 uppercases
@@ -138,11 +150,13 @@ vcodec
 veth
 vorbis
 vxlan
+wcag
 webrtc
 wezterm
 wireplumber
 wlan
 wpctl
+xcolor
 youtu
 ytdlp
 zenpower

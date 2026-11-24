@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "hexCase",
+      "label": "Hex case",
+      "type": "select",
+      "default": "lower",
+      "options": [
+        { "value": "lower", "label": "#ff8800" },
+        { "value": "upper", "label": "#FF8800" }
+      ]
+    },
+    {
+      "key": "defaultFormat",
+      "label": "Copied format",
+      "type": "select",
+      "default": "hex",
+      "options": [
+        { "value": "hex", "label": "Hex" },
+        { "value": "rgb", "label": "rgb()" },
+        { "value": "hsl", "label": "hsl()" },
+        { "value": "oklch", "label": "oklch()" }
+      ],
+      "description": "Format the omnibar answer and color rows (shades, fixes, recents) copy."
+    },
+    {
+      "key": "tailwindVersion",
+      "label": "Tailwind palette",
+      "type": "select",
+      "default": "4",
+      "options": [
+        { "value": "3", "label": "v3 (hex)" },
+        { "value": "4", "label": "v4 (OKLCH)" }
+      ],
+      "description": "Palette for names such as orange-500, the nearest shade, and the config export."
+    },
+    {
+      "key": "picker",
+      "label": "Screen picker",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Automatic" },
+        { "value": "portal", "label": "Desktop portal (GNOME, KDE)" },
+        { "value": "hyprpicker", "label": "hyprpicker" },
+        { "value": "grim", "label": "grim + slurp" },
+        { "value": "xcolor", "label": "xcolor (X11)" }
+      ],
+      "description": "Program used by Ctrl+P. Automatic picks by session and falls back when a program is missing."
+    }
+  ]
+}
