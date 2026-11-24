@@ -60,6 +60,7 @@ disablepictureinpicture
 diskstats
 dotless
 DUPLOYAN
+EAQI
 edns
 efivarfs
 elfhosted
@@ -81,6 +82,7 @@ fwupd
 fwupdmgr
 GARAY
 gdbus
+generationtime
 geoclue
 getent
 ghostty
@@ -113,6 +115,7 @@ KAWI
 keycap
 keycaps
 KHITAN
+kilometres
 KMGTP
 konsole
 Kopyala
@@ -125,10 +128,12 @@ libasound
 libfoo
 libgweather
 libpod
+libsecret
 libva
 libx
 linkdown
 localised
+localtime
 logi
 logind
 lzjb
@@ -205,6 +210,8 @@ poweroff
 powerprofiles
 powerprofilesctl
 ppid
+Precip
+precip
 preg
 premiumize
 printables
@@ -238,6 +245,7 @@ RTNETLINK
 rtts
 ryzen
 røde
+saltysalt
 scpt
 segoe
 Sembol
@@ -279,6 +287,7 @@ twofactor
 uevent
 umbrela
 unfavourite
+unixepoch
 unknownentity
 unpair
 unparseable
@@ -286,6 +295,7 @@ uppercases
 urlopen
 usagea
 usageab
+USAQI
 utime
 vcodec
 veryfast
@@ -295,7 +305,9 @@ virbr
 VITHKUQI
 vnet
 vorbis
+vscdb
 vxlan
+WAAPI
 wcag
 webrtc
 wezterm
