@@ -25,7 +25,9 @@
     "searching": "都市を検索中…",
     "noResults": "「{query}」に一致する都市はありません",
     "hourly": "24 時間",
-    "daily": "7 日間"
+    "daily": "7 日間",
+    "airQuality": "大気質",
+    "tempChart": "今後24時間 · 気温"
   },
   "item": {
     "default": "既定",
@@ -46,12 +48,32 @@
     "sunrise": "日の出",
     "sunset": "日の入り",
     "today": "今日",
-    "highLow": "最高 {max} / 最低 {min}"
+    "highLow": "最高 {max} / 最低 {min}",
+    "dewPoint": "露点",
+    "windGusts": "最大瞬間風速",
+    "pressure": "気圧",
+    "visibility": "視程",
+    "precipSum": "降水量",
+    "aqi": {
+      "european": "欧州 AQI",
+      "us": "米国 AQI",
+      "pm25": "PM2.5",
+      "pm10": "PM10",
+      "o3": "オゾン",
+      "no2": "二酸化窒素",
+      "good": "良い",
+      "fair": "まずまず",
+      "moderate": "普通",
+      "poor": "悪い",
+      "veryPoor": "非常に悪い",
+      "extremelyPoor": "極めて悪い"
+    },
+    "addHint": "Enter を押すか、一覧の都市をクリックして保存します。"
   },
   "empty": {
     "noLocations": "保存された地点はありません。都市名（例: 東京）を入力して追加します。",
     "noMatching": "「{query}」に一致する地点はありません",
-    "hint": "@hourly、@daily、@units:f を試してください"
+    "hint": "都市名を入力して追加 · @hourly @daily @units:f"
   },
   "error": {
     "load": "地点を読み込めませんでした: {error}",
@@ -79,7 +101,12 @@
     "moveUp": "上へ移動",
     "moveDown": "下へ移動",
     "reorder": "並べ替え",
-    "refresh": "更新"
+    "refresh": "更新",
+    "map": "地図を開く",
+    "scrollDetail": "予報をスクロール",
+    "scrollPage": "予報をページ送り",
+    "focusDetail": "予報パネル",
+    "focusList": "場所リスト"
   },
   "menu": {
     "show": "表示",
@@ -95,7 +122,8 @@
     "clear": "フィルターを解除"
   },
   "units": {
-    "wind": "{speed} km/h {dir}"
+    "wind": "{speed} km/h {dir}",
+    "gusts": "{speed} km/h"
   },
   "settings": {
     "units": {

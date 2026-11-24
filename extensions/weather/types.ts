@@ -36,12 +36,20 @@ export interface CurrentConditions {
   windSpeed: number
   /** Degrees, meteorological (where the wind comes from). */
   windDirection: number
+  /** km/h */
+  windGusts: number
   /** WMO weather code. */
   code: number
   isDay: boolean
   /** mm */
   precipitation: number
   uv: number
+  /** hPa (mean sea level). */
+  pressure: number
+  /** metres */
+  visibility: number
+  /** °C */
+  dewPoint: number
 }
 
 export interface HourlyPoint {
@@ -51,6 +59,8 @@ export interface HourlyPoint {
   code: number
   /** Precipitation probability, %. */
   precipProb: number
+  /** Precipitation amount, mm. */
+  precipMm: number
   isDay: boolean
 }
 
@@ -61,10 +71,27 @@ export interface DailyPoint {
   max: number
   min: number
   precipProb: number
+  /** Total precipitation for the day, mm. */
+  precipSum: number
   /** Location wall time. */
   sunrise: string
   sunset: string
   uvMax: number
+}
+
+/** Open-Meteo air-quality `current` block (optional on a forecast). */
+export interface AirQuality {
+  /** European AQI (0–100+). */
+  european: number
+  /** US AQI. */
+  us: number
+  /** µg/m³ */
+  pm25: number
+  pm10: number
+  co: number
+  no2: number
+  so2: number
+  o3: number
 }
 
 export interface Forecast {
@@ -75,6 +102,8 @@ export interface Forecast {
   hourly: HourlyPoint[]
   /** Daily points starting today (location time). */
   daily: DailyPoint[]
+  /** Present when the air-quality request succeeded. */
+  airQuality?: AirQuality
 }
 
 /** One cached forecast (`cache.json` in `core.storage`). */

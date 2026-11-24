@@ -119,3 +119,39 @@ export function formatClock(epochMs: number, locale: string): string {
     hourCycle: 'h23',
   }).format(new Date(epochMs))
 }
+
+/** `1013 hPa` — mean sea level pressure. */
+export function formatPressure(hPa: number): string {
+  return `${Math.round(hPa)} hPa`
+}
+
+/** Metres under 1 km stay as `m`; otherwise kilometres. */
+export function formatVisibility(metres: number): string {
+  if (metres >= 1000) return `${Math.round(metres / 1000)} km`
+  return `${Math.round(metres)} m`
+}
+
+/** `1.4 mm` — one decimal when needed. */
+export function formatPrecipMm(mm: number): string {
+  const n = Math.round(mm * 10) / 10
+  return `${Number.isInteger(n) ? n : n.toFixed(1)} mm`
+}
+
+/** European AQI band key for i18n (`detail.aqi.good`, …). */
+export type AqiBand = 'good' | 'fair' | 'moderate' | 'poor' | 'veryPoor' | 'extremelyPoor'
+
+export function aqiBand(european: number): AqiBand {
+  if (european < 20) return 'good'
+  if (european < 40) return 'fair'
+  if (european < 60) return 'moderate'
+  if (european < 80) return 'poor'
+  if (european < 100) return 'veryPoor'
+  return 'extremelyPoor'
+}
+
+/** OpenStreetMap pin for a location (opened via `core.shell.open`). */
+export function osmMapUrl(lat: number, lon: number): string {
+  const la = lat.toFixed(2)
+  const lo = lon.toFixed(2)
+  return `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=11/${la}/${lo}`
+}

@@ -26,7 +26,9 @@
     "searching": "Şehirler aranıyor…",
     "noResults": "“{query}” için şehir bulunamadı",
     "hourly": "Sonraki 24 saat",
-    "daily": "7 gün"
+    "daily": "7 gün",
+    "airQuality": "Hava kalitesi",
+    "tempChart": "Sonraki 24 saat · sıcaklık"
   },
   "item": {
     "default": "Varsayılan",
@@ -47,12 +49,31 @@
     "sunrise": "Gün doğumu",
     "sunset": "Gün batımı",
     "today": "Bugün",
-    "highLow": "Y {max} / D {min}"
+    "highLow": "Y {max} / D {min}",
+    "dewPoint": "Çiğ noktası",
+    "windGusts": "Rüzgâr darbeleri",
+    "visibility": "Görüş",
+    "precipSum": "Yağış",
+    "aqi": {
+      "european": "Avrupa AQI",
+      "us": "ABD AQI",
+      "pm25": "PM2.5",
+      "pm10": "PM10",
+      "o3": "Ozon",
+      "no2": "Azot dioksit",
+      "good": "İyi",
+      "fair": "Orta",
+      "moderate": "Hassas",
+      "poor": "Kötü",
+      "veryPoor": "Çok kötü",
+      "extremelyPoor": "Aşırı kötü"
+    },
+    "addHint": "Kaydetmek için Enter’a basın veya listeden şehri tıklayın."
   },
   "empty": {
     "noLocations": "Kayıtlı konum yok. Eklemek için bir şehir adı yazın, ör. “Ankara”.",
     "noMatching": "“{query}” ile eşleşen konum yok",
-    "hint": "@hourly, @daily veya @units:f deneyin"
+    "hint": "Eklemek için bir şehir adı yazın · @hourly @daily @units:f"
   },
   "error": {
     "load": "Konumlar yüklenemedi: {error}",
@@ -82,7 +103,12 @@
     "moveUp": "Yukarı taşı",
     "moveDown": "Aşağı taşı",
     "reorder": "Sırala",
-    "refresh": "Yenile"
+    "refresh": "Yenile",
+    "map": "Haritayı aç",
+    "scrollDetail": "Tahmini kaydır",
+    "scrollPage": "Tahmin sayfası",
+    "focusDetail": "Tahmin paneli",
+    "focusList": "Konum listesi"
   },
   "menu": {
     "show": "Göster",
@@ -98,7 +124,8 @@
     "clear": "Süzgeçleri temizle"
   },
   "units": {
-    "wind": "{speed} km/sa {dir}"
+    "wind": "{speed} km/sa {dir}",
+    "gusts": "{speed} km/s"
   },
   "settings": {
     "units": {

@@ -26,11 +26,19 @@ import {
   formatWeekday,
   locationId,
   matchesLocation,
+  osmMapUrl,
   resolveAutoUnits,
 } from './utils/format.ts'
 import { parseGnomeLocations, serializeGnomeLocations } from './utils/gvariant.ts'
 import { gweatherArgs, parseGWeatherOutput } from './utils/gweather.ts'
-import { forecastUrl, geocodingUrl, parseForecast, parseGeocoding } from './utils/open-meteo.ts'
+import {
+  airQualityUrl,
+  forecastUrl,
+  geocodingUrl,
+  parseAirQuality,
+  parseForecast,
+  parseGeocoding,
+} from './utils/open-meteo.ts'
 import { parseInlineQuery } from './utils/query.ts'
 import { wmoInfo } from './utils/wmo.ts'
 
@@ -145,7 +153,14 @@ export function register(core: CoreContext): void {
   }
 
   async function fetchForecast(lat: number, lon: number): Promise<Forecast> {
-    return parseForecast(await fetchJson(forecastUrl(lat, lon)))
+    const [forecastJson, aqiJson] = await Promise.all([
+      fetchJson(forecastUrl(lat, lon)),
+      fetchJson(airQualityUrl(lat, lon)).catch(() => null),
+    ])
+    const forecast = parseForecast(forecastJson)
+    const airQuality = aqiJson ? parseAirQuality(aqiJson) : null
+    if (airQuality) forecast.airQuality = airQuality
+    return forecast
   }
 
   async function getForecast(lat: number, lon: number, force = false): Promise<ForecastResult> {
@@ -401,5 +416,14 @@ export function register(core: CoreContext): void {
     const idx = findIndex(list, (payload as SetDefaultPayload | null)?.id)
     if (idx > 0) await saveLocations([list[idx], ...list.slice(0, idx), ...list.slice(idx + 1)])
     return stateResult()
+  })
+
+  core.ipc.handle('openMap', async (payload: unknown): Promise<{ ok: true }> => {
+    const loc = (payload as { location?: Pick<WeatherLocation, 'lat' | 'lon'> } | null)?.location
+    if (typeof loc?.lat !== 'number' || typeof loc?.lon !== 'number') {
+      throw new Error('Missing coordinates')
+    }
+    await core.shell.open(osmMapUrl(loc.lat, loc.lon))
+    return { ok: true }
   })
 }

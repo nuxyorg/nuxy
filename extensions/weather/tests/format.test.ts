@@ -1,14 +1,19 @@
 // cspell:words Türkiye meteo İstanbul
 import { describe, it, expect } from 'vitest'
 import {
+  aqiBand,
   compassPoint,
   dayBar,
+  formatPrecipMm,
+  formatPressure,
   formatTemp,
+  formatVisibility,
   formatWallTime,
   formatWeekday,
   hourlyStrip,
   locationId,
   matchesLocation,
+  osmMapUrl,
   resolveAutoUnits,
   toUnit,
   weekRange,
@@ -104,5 +109,30 @@ describe('wall-time formatting', () => {
   it('formats weekdays', () => {
     expect(formatWeekday('2026-11-10', 'en')).toBe('Tue')
     expect(formatWeekday('2026-11-11', 'tr')).toBe('Çar')
+  })
+})
+
+describe('extended condition formatting', () => {
+  it('formats pressure, visibility and precip amount', () => {
+    expect(formatPressure(1013.2)).toBe('1013 hPa')
+    expect(formatVisibility(24000)).toBe('24 km')
+    expect(formatVisibility(800)).toBe('800 m')
+    expect(formatPrecipMm(0)).toBe('0 mm')
+    expect(formatPrecipMm(1.4)).toBe('1.4 mm')
+  })
+
+  it('maps European AQI to a band key', () => {
+    expect(aqiBand(10)).toBe('good')
+    expect(aqiBand(29)).toBe('fair')
+    expect(aqiBand(55)).toBe('moderate')
+    expect(aqiBand(70)).toBe('poor')
+    expect(aqiBand(90)).toBe('veryPoor')
+    expect(aqiBand(120)).toBe('extremelyPoor')
+  })
+
+  it('builds an OpenStreetMap URL for a location', () => {
+    expect(osmMapUrl(41.02, 28.96)).toBe(
+      'https://www.openstreetmap.org/?mlat=41.02&mlon=28.96#map=11/41.02/28.96'
+    )
   })
 })

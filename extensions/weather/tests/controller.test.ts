@@ -206,6 +206,66 @@ describe('WeatherController', () => {
     expect(c.selected?.loc.name).toBe('Ankara')
   })
 
+  it('clicking a search result adds it (activateRow)', async () => {
+    await query('an')
+    const idx = c.rows.findIndex((r) => r.kind === 'result')
+    expect(idx).toBeGreaterThanOrEqual(0)
+    await c.activateRow(idx)
+    expect(calls.find((x) => x.channel === 'add')?.payload.location.name).toBe('Ankara')
+    expect(names()).toContain('saved:Ankara')
+  })
+
+  it('Open map invokes openMap for the selected location', async () => {
+    const action = flattenShellActions(c.getKeyActions()).find((a) => a.id === 'weather-map')
+    expect(action).toBeDefined()
+    await action!.handler?.()
+    expect(calls.find((x) => x.channel === 'openMap')?.payload.location).toEqual({
+      lat: IST.lat,
+      lon: IST.lon,
+    })
+  })
+
+  it('→ focuses the forecast panel; ↑↓ scroll it; ← / Esc return to the list', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      frames.length = 0
+    })
+    const scroller = { scrollHeight: 800, clientHeight: 400, scrollTop: 0 }
+    c.setDetailEl(scroller as unknown as HTMLElement)
+    expect(action(c, 'PageDown')).toBeDefined()
+    expect(action(c, 'ArrowRight')).toBeDefined()
+
+    action(c, 'ArrowRight')!.handler!()
+    expect(c.state.detailFocused).toBe(true)
+    expect(action(c, 'ArrowDown')!.id).toBe('weather-scroll-line-pos')
+    action(c, 'ArrowDown')!.handler!()
+    expect(frames).toHaveLength(1)
+    // Hold: second step extends the same chase, does not start another loop.
+    action(c, 'ArrowDown')!.handler!()
+    expect(frames).toHaveLength(1)
+    frames[0]!(16)
+    expect(scroller.scrollTop).toBeGreaterThan(0)
+
+    action(c, 'Escape')!.handler!()
+    expect(c.state.detailFocused).toBe(false)
+    expect(action(c, 'ArrowDown')!.id).toBe('weather-navigate-pos')
+  })
+
+  it('changing the selected city resets detail scroll and focus', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    const scroller = { scrollHeight: 800, clientHeight: 400, scrollTop: 120 }
+    c.setDetailEl(scroller as unknown as HTMLElement)
+    c.focusDetail()
+    c.setSelectedIndex(1)
+    expect(c.state.detailFocused).toBe(false)
+    expect(scroller.scrollTop).toBe(0)
+  })
+
   it('Enter makes a saved location the default', async () => {
     c.setSelectedIndex(1)
     await press(c, 'Enter')

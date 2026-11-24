@@ -1,0 +1,33 @@
+{
+  "latitude": 41.0,
+  "longitude": 29.0,
+  "generationtime_ms": 0.1,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 16.0,
+  "current_units": {
+    "time": "iso8601",
+    "interval": "seconds",
+    "european_aqi": "EAQI",
+    "us_aqi": "USAQI",
+    "pm2_5": "\u03bcg/m\u00b3",
+    "pm10": "\u03bcg/m\u00b3",
+    "carbon_monoxide": "\u03bcg/m\u00b3",
+    "nitrogen_dioxide": "\u03bcg/m\u00b3",
+    "sulphur_dioxide": "\u03bcg/m\u00b3",
+    "ozone": "\u03bcg/m\u00b3"
+  },
+  "current": {
+    "time": "2026-11-10T19:00",
+    "interval": 3600,
+    "european_aqi": 29,
+    "us_aqi": 50,
+    "pm2_5": 9.7,
+    "pm10": 13.8,
+    "carbon_monoxide": 208.0,
+    "nitrogen_dioxide": 9.4,
+    "sulphur_dioxide": 7.1,
+    "ozone": 52.0
+  }
+}

@@ -26,7 +26,9 @@
     "searching": "Searching cities…",
     "noResults": "No city found for “{query}”",
     "hourly": "Next 24 hours",
-    "daily": "7 days"
+    "daily": "7 days",
+    "airQuality": "Air quality",
+    "tempChart": "Next 24 hours · temperature"
   },
   "item": {
     "default": "Default",
@@ -47,12 +49,32 @@
     "sunrise": "Sunrise",
     "sunset": "Sunset",
     "today": "Today",
-    "highLow": "H {max} / L {min}"
+    "highLow": "H {max} / L {min}",
+    "dewPoint": "Dew point",
+    "windGusts": "Wind gusts",
+    "pressure": "Pressure",
+    "visibility": "Visibility",
+    "precipSum": "Precipitation",
+    "aqi": {
+      "european": "European AQI",
+      "us": "US AQI",
+      "pm25": "PM2.5",
+      "pm10": "PM10",
+      "o3": "Ozone",
+      "no2": "Nitrogen dioxide",
+      "good": "Good",
+      "fair": "Fair",
+      "moderate": "Moderate",
+      "poor": "Poor",
+      "veryPoor": "Very poor",
+      "extremelyPoor": "Extremely poor"
+    },
+    "addHint": "Press Enter or click the city in the list to save it."
   },
   "empty": {
     "noLocations": "No saved locations. Type a city name, e.g. “Ankara”, to add one.",
     "noMatching": "No location matches “{query}”",
-    "hint": "Try @hourly, @daily or @units:f"
+    "hint": "Type a city name to add it · @hourly @daily @units:f"
   },
   "error": {
     "load": "Could not load locations: {error}",
@@ -82,7 +104,12 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "reorder": "Reorder",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "map": "Open map",
+    "scrollDetail": "Scroll forecast",
+    "scrollPage": "Page forecast",
+    "focusDetail": "Forecast panel",
+    "focusList": "Location list"
   },
   "menu": {
     "show": "Show",
@@ -98,7 +125,8 @@
     "clear": "Clear filters"
   },
   "units": {
-    "wind": "{speed} km/h {dir}"
+    "wind": "{speed} km/h {dir}",
+    "gusts": "{speed} km/h"
   },
   "settings": {
     "units": {

@@ -1,6 +1,6 @@
 // cspell:words meteo
 import type { CacheEntry, Forecast, ForecastCache, ForecastResult } from '../types.ts'
-import { roundCoord } from './open-meteo.ts'
+import { hasCurrentSchema, roundCoord } from './open-meteo.ts'
 
 /** Forecasts are reused for 15 minutes. */
 export const CACHE_TTL_MS = 15 * 60 * 1000
@@ -13,7 +13,12 @@ export function cacheKey(lat: number, lon: number): string {
 }
 
 export function isFresh(entry: CacheEntry | null | undefined, now: number): boolean {
-  return !!entry && now - entry.fetchedAt < CACHE_TTL_MS && now >= entry.fetchedAt
+  return (
+    !!entry &&
+    hasCurrentSchema(entry.forecast) &&
+    now - entry.fetchedAt < CACHE_TTL_MS &&
+    now >= entry.fetchedAt
+  )
 }
 
 /** Keeps the `max` most recently fetched entries. */

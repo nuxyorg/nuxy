@@ -20,6 +20,13 @@ import {
   tokensOnly,
   type ToolQuery,
 } from './utils/query.ts'
+import {
+  canScrollOverflow,
+  detailScrollStep,
+  smoothScrollDetailBy,
+  stopDetailScroll,
+  type DetailScrollMode,
+} from './utils/detail-scroll.ts'
 
 export const SEARCH_DEBOUNCE_MS = 300
 export const DETAIL_DEBOUNCE_MS = 150
@@ -51,6 +58,11 @@ export interface WeatherState {
   forecasts: Record<string, ForecastSlot>
   selectedIndex: number
   listFocused: boolean
+  /**
+   * Right panel has keyboard focus: ↑↓ scroll the forecast instead of changing
+   * the city. ← or Esc returns to the list.
+   */
+  detailFocused: boolean
   /** Checked saved-location ids (multi-select). */
   checked: string[]
 }
@@ -66,6 +78,8 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   private searchGeneration = 0
   private forecastGeneration: Record<string, number> = {}
   private connected = false
+  /** Right-slot element (`overflow-y` from `<nuxy-two-panel>`). */
+  private detailEl: HTMLElement | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -81,10 +95,18 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         forecasts: {},
         selectedIndex: 0,
         listFocused: false,
+        detailFocused: false,
         checked: [],
       },
       onUpdate
     )
+  }
+
+  /** Lit `ref` on the right slot — the panel that actually scrolls. */
+  setDetailEl(el: HTMLElement | null): void {
+    if (this.detailEl === el) return
+    this.detailEl = el
+    window.core?.shell?.refreshShellActions()
   }
 
   connect(): void {
@@ -103,6 +125,8 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
     if (this.tick) clearInterval(this.tick)
     this.searchTimer = this.detailTimer = this.tick = null
     this.searchGeneration++
+    stopDetailScroll()
+    this.detailEl = null
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this.t.destroy()
@@ -240,7 +264,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   setQuery(query: string): void {
     if (query === this.state.query) return
     const prevText = this.parsed.text
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    this.store.setState({ query, selectedIndex: 0, listFocused: false, detailFocused: false })
     const { text } = this.parsed
     if (text !== prevText) this.scheduleSearch(text)
     this.afterRowsChanged()
@@ -291,9 +315,43 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
     const max = Math.max(0, this.rows.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max), listFocused: true })
+    const next = Math.min(Math.max(raw, 0), max)
+    const changed = next !== this.state.selectedIndex
+    this.store.setState({
+      selectedIndex: next,
+      listFocused: true,
+      detailFocused: false,
+    })
+    if (changed) {
+      stopDetailScroll()
+      if (this.detailEl) this.detailEl.scrollTop = 0
+    }
     window.core?.shell?.refreshShellActions()
     this.scheduleDetail()
+  }
+
+  focusDetail(): void {
+    if (!this.selected) return
+    this.store.setState({ detailFocused: true, listFocused: false })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  blurDetail(): void {
+    if (!this.state.detailFocused) return
+    this.store.setState({ detailFocused: false, listFocused: true })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** True when the right panel has vertical overflow. */
+  canScrollDetail(): boolean {
+    return !!this.detailEl && canScrollOverflow(this.detailEl)
+  }
+
+  scrollDetail(direction: -1 | 1, mode: DetailScrollMode = 'line'): void {
+    const el = this.detailEl
+    if (!el || !canScrollOverflow(el)) return
+    // One rAF chase: key-repeat extends the target instead of stacking CSS smooth scrolls.
+    smoothScrollDetailBy(el, direction * detailScrollStep(el.clientHeight, mode))
   }
 
   private selectLocation(id: string): void {
@@ -392,6 +450,24 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
     if (await this.mutate('move', { id: row.loc.id, delta })) this.selectLocation(row.loc.id)
   }
 
+  /** Open the selected location on OpenStreetMap. */
+  async openMap(): Promise<void> {
+    const row = this.selected
+    if (!row) return
+    try {
+      await invoke('openMap', { location: { lat: row.loc.lat, lon: row.loc.lon } })
+    } catch (err) {
+      logCaughtError(EXT_ID, err, 'openMap')
+      window.UI?.toast?.(this.t.t('error.action', { error: errorText(err) }), { type: 'error' })
+    }
+  }
+
+  /** Click a search result: select it, then add it. */
+  async activateRow(index: number): Promise<void> {
+    this.setSelectedIndex(index)
+    if (this.rows[index]?.kind === 'result') await this.primaryAction()
+  }
+
   private canMove(delta: 1 | -1): boolean {
     const row = this.selected
     if (row?.kind !== 'saved') return false
@@ -479,24 +555,66 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
-    const { checked } = this.state
+    const { checked, detailFocused } = this.state
     const listFocused = this.listKeysActive
     const removeCount = this.removeTargets.length
     const onSaved = () => this.selected?.kind === 'saved'
+    const hasSelection = () => this.selected !== null
     return [
       pairedKeyAction({
         id: 'weather-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => count > 0,
+        activeOn: () => count > 0 && !detailFocused,
         negative: () => this.setSelectedIndex((p) => p - 1),
         positive: () => this.setSelectedIndex((p) => p + 1),
       }),
       pairedKeyAction({
+        id: 'weather-scroll-line',
+        label: t('actions.scrollDetail'),
+        allowRepeat: true,
+        activeOn: () => detailFocused && this.canScrollDetail(),
+        negative: () => this.scrollDetail(-1, 'line'),
+        positive: () => this.scrollDetail(1, 'line'),
+      }),
+      {
+        id: 'weather-scroll-up',
+        key: 'PageUp',
+        label: t('actions.scrollPage'),
+        hint: ['PgUp', 'PgDn'],
+        allowRepeat: true,
+        activeOn: () => this.canScrollDetail(),
+        handler: () => this.scrollDetail(-1, 'page'),
+      },
+      {
+        id: 'weather-scroll-down',
+        key: 'PageDown',
+        label: '',
+        allowRepeat: true,
+        activeOn: () => this.canScrollDetail(),
+        handler: () => this.scrollDetail(1, 'page'),
+      },
+      {
+        id: 'weather-focus-detail',
+        key: 'ArrowRight',
+        label: t('actions.focusDetail'),
+        hint: '→',
+        activeOn: () => hasSelection() && !detailFocused,
+        handler: () => this.focusDetail(),
+      },
+      {
+        id: 'weather-blur-detail',
+        key: 'ArrowLeft',
+        label: t('actions.focusList'),
+        hint: '←',
+        activeOn: () => detailFocused,
+        handler: () => this.blurDetail(),
+      },
+      pairedKeyAction({
         id: 'weather-reorder',
         label: t('actions.reorder'),
         modifiers: ['ctrl'],
-        activeOn: () => onSaved() && (this.canMove(-1) || this.canMove(1)),
+        activeOn: () => !detailFocused && onSaved() && (this.canMove(-1) || this.canMove(1)),
         negative: () => void this.move(-1),
         positive: () => void this.move(1),
       }),
@@ -505,7 +623,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         key: 'Enter',
         label: this.primaryLabel(),
         hint: '↵',
-        activeOn: () => this.selected !== null,
+        activeOn: () => this.selected !== null && !detailFocused,
         handler: () => this.primaryAction(),
       },
       {
@@ -548,10 +666,13 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
       {
         id: 'weather-escape',
         key: 'Escape',
-        label: t('actions.clearSelection'),
+        label: detailFocused ? t('actions.focusList') : t('actions.clearSelection'),
         hint: 'Esc',
-        activeOn: () => this.state.checked.length > 0,
-        handler: () => this.clearChecked(),
+        activeOn: () => detailFocused || this.state.checked.length > 0,
+        handler: () => {
+          if (this.state.detailFocused) this.blurDetail()
+          else this.clearChecked()
+        },
       },
       {
         id: 'weather-move-up',
@@ -575,6 +696,14 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         section: 'actions',
         showInMenu: true,
         handler: () => this.refresh(),
+      },
+      {
+        id: 'weather-map',
+        label: t('actions.map'),
+        section: 'actions',
+        showInMenu: this.selected !== null,
+        activeOn: () => this.selected !== null,
+        handler: () => void this.openMap(),
       },
       ...this.filterMenu(),
     ]

@@ -7,6 +7,7 @@ import { CACHE_TTL_MS } from '../utils/cache.ts'
 import enLocale from '../locales/en.json'
 import forecastFixture from './fixtures/forecast-istanbul.json'
 import geocodingFixture from './fixtures/geocoding-ankara.json'
+import aqiFixture from './fixtures/air-quality-istanbul.json'
 
 const EN = flattenTranslations(enLocale) as Record<string, string>
 function t(key: string, vars: Record<string, string | number> = {}, count?: number): string {
@@ -63,9 +64,11 @@ describe('weather backend', () => {
     gnome = ISTANBUL_RAW
     gnomeUnit = "'default'"
     gweather = GW_ANKARA
-    fetchMock = vi.fn(async (url: string) =>
-      url.includes('geocoding') ? jsonResponse(geocodingFixture) : jsonResponse(forecastFixture)
-    )
+    fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('geocoding')) return jsonResponse(geocodingFixture)
+      if (url.includes('air-quality')) return jsonResponse(aqiFixture)
+      return jsonResponse(forecastFixture)
+    })
     vi.stubGlobal('fetch', fetchMock)
     ;({ core, handlers, publicChannels } = createMockCore())
     core.i18n.t = vi.fn(t)
@@ -100,7 +103,7 @@ describe('weather backend', () => {
   const gsettingsSets = () =>
     core.shell.exec.mock.calls.filter((c: any[]) => c[0] === 'gsettings' && c[1][0] === 'set')
   const forecastFetches = () =>
-    fetchMock.mock.calls.filter((c: any[]) => String(c[0]).includes('api.open-meteo.com'))
+    fetchMock.mock.calls.filter((c: any[]) => String(c[0]).includes('https://api.open-meteo.com/'))
 
   it('registers a tool and a provider with public eval/open only', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'weather' })
@@ -189,8 +192,11 @@ describe('weather backend', () => {
       const a = await handlers.forecast({ location: istanbul })
       expect(a.stale).toBe(false)
       expect(a.forecast.current.temp).toBe(11.5)
+      expect(a.forecast.current.pressure).toBe(1013.2)
+      expect(a.forecast.airQuality?.european).toBe(29)
       expect(forecastFetches()).toHaveLength(1)
       expect(String(forecastFetches()[0][0])).toContain('latitude=41.02&longitude=28.96')
+      expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('air-quality'))).toBe(true)
 
       await handlers.forecast({ location: istanbul })
       expect(forecastFetches()).toHaveLength(1)
@@ -205,6 +211,24 @@ describe('weather backend', () => {
       await handlers.forecast({ location: istanbul })
       await handlers.forecast({ location: istanbul, force: true })
       expect(forecastFetches()).toHaveLength(2)
+    })
+
+    it('keeps the forecast when air quality fails', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.includes('air-quality')) throw new TypeError('aqi down')
+        return jsonResponse(forecastFixture)
+      })
+      const res = await handlers.forecast({ location: istanbul })
+      expect(res.forecast.current.temp).toBe(11.5)
+      expect(res.forecast.airQuality).toBeUndefined()
+    })
+
+    it('opens the location on OpenStreetMap', async () => {
+      const res = await handlers.openMap({ location: istanbul })
+      expect(res).toEqual({ ok: true })
+      expect(core.shell.open).toHaveBeenCalledWith(
+        'https://www.openstreetmap.org/?mlat=41.02&mlon=28.96#map=11/41.02/28.96'
+      )
     })
 
     it('serves stale data when offline', async () => {

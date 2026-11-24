@@ -14,12 +14,20 @@ describe('cache helpers', () => {
     expect(cacheKey(41.0213, 28.9611)).toBe('41.02,28.96')
   })
 
-  it('is fresh for 15 minutes', () => {
+  it('is fresh for 15 minutes when the schema is complete', () => {
     const entry: CacheEntry = { fetchedAt: T0, forecast }
     expect(CACHE_TTL_MS).toBe(15 * 60 * 1000)
     expect(isFresh(entry, T0 + CACHE_TTL_MS - 1)).toBe(true)
     expect(isFresh(entry, T0 + CACHE_TTL_MS)).toBe(false)
     expect(isFresh(null, T0)).toBe(false)
+  })
+
+  it('treats an older schema (no pressure / precipMm) as stale', () => {
+    const legacy = JSON.parse(JSON.stringify(forecast)) as typeof forecast
+    delete (legacy.current as { pressure?: number }).pressure
+    for (const h of legacy.hourly) delete (h as { precipMm?: number }).precipMm
+    const entry: CacheEntry = { fetchedAt: T0, forecast: legacy }
+    expect(isFresh(entry, T0 + 1000)).toBe(false)
   })
 
   it('prunes the oldest entries', () => {
