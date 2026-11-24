@@ -230,6 +230,7 @@ describe('symbols backend', () => {
     settings = { skinTone: 'dark', autoPaste: 'yes', recentCount: '7', searchLanguages: 'all' }
     expect(await handlers.settings()).toEqual({
       skinTone: 'dark',
+      emojiStyle: 'native',
       autoPaste: false,
       recentCount: 32,
       searchLanguages: 'all',

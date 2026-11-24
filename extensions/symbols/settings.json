@@ -17,6 +17,20 @@
       "description": "Applied to emoji that take a skin tone. Tab in the tool cycles it."
     },
     {
+      "key": "emojiStyle",
+      "label": "Emoji style",
+      "type": "select",
+      "default": "native",
+      "options": [
+        { "value": "native", "label": "System (native)" },
+        { "value": "apple", "label": "Apple" },
+        { "value": "google", "label": "Google" },
+        { "value": "twitter", "label": "Twitter / X" },
+        { "value": "facebook", "label": "Facebook" }
+      ],
+      "description": "How emoji look in the grid and detail panel. Non-emoji symbols always use the system font. Vendor art is loaded from a CDN."
+    },
+    {
       "key": "autoPaste",
       "label": "Paste after copying",
       "type": "toggle",

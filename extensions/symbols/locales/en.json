@@ -108,6 +108,9 @@
     "skinTone": {
       "label": "Skin tone"
     },
+    "emojiStyle": {
+      "label": "Emoji style"
+    },
     "autoPaste": {
       "label": "Paste after copying"
     },

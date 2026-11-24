@@ -123,12 +123,13 @@ Auto-paste is **off by default**. When it is on and the session cannot do it, th
 
 ## Settings
 
-| Key               | Type   | Default      | Description                                                             |
-| ----------------- | ------ | ------------ | ----------------------------------------------------------------------- |
-| `skinTone`        | select | none         | Default skin tone: none, light, medium-light, medium, medium-dark, dark |
-| `autoPaste`       | toggle | `false`      | Make Enter copy **and** paste (see the support table)                   |
-| `recentCount`     | select | `32`         | How many recent characters to keep                                      |
-| `searchLanguages` | select | UI languages | Extra languages whose keywords are searched                             |
+| Key               | Type   | Default      | Description                                                                  |
+| ----------------- | ------ | ------------ | ---------------------------------------------------------------------------- |
+| `skinTone`        | select | none         | Default skin tone: none, light, medium-light, medium, medium-dark, dark      |
+| `emojiStyle`      | select | native       | System font, or Apple / Google / Twitter / Facebook art (CDN) for emoji only |
+| `autoPaste`       | toggle | `false`      | Make Enter copy **and** paste (see the support table)                        |
+| `recentCount`     | select | `32`         | How many recent characters to keep                                           |
+| `searchLanguages` | select | UI languages | Extra languages whose keywords are searched                                  |
 
 ---
 

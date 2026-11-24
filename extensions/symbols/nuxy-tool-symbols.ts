@@ -11,17 +11,21 @@ import type { NuxyToolElement } from '@nuxyorg/core'
 import { COLS, SymbolsController } from './controller.ts'
 import type { CategoryInfo, CodepointInfo, IdentifyGrapheme, SymbolItem } from './types.ts'
 import { FILTER_IDS } from './utils/categories.ts'
+import { emojiImageUrl, isImageEmojiStyle, type EmojiStyle } from './utils/emoji-style.ts'
 import { codepointLabel } from './utils/escape.ts'
 
-const GLYPH = 'font-size:28px;line-height:44px;height:44px;display:block;text-align:center'
+const GLYPH = 'font-size:28px;line-height:1;display:block;text-align:center'
+const GLYPH_IMG =
+  'width:28px;height:28px;display:block;object-fit:contain;pointer-events:none;margin:0 auto'
 const LABEL =
-  'font-size:var(--font-size-xs);line-height:44px;height:44px;display:block;text-align:center;color:var(--text-secondary)'
+  'font-size:var(--font-size-xs);line-height:1;display:block;text-align:center;color:var(--text-secondary)'
 const BIG = 'font-size:64px;line-height:1.1;text-align:center;padding:var(--space-2) 0'
+const BIG_IMG =
+  'width:64px;height:64px;margin:var(--space-2) auto;display:block;object-fit:contain;pointer-events:none'
 const ROW = 'display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center'
 const MUTED = 'color:var(--text-secondary);font-size:var(--font-size-sm)'
 const FILL = 'box-sizing:border-box;height:100%;min-height:0;display:flex;flex-direction:column'
 const SCROLL = 'flex:1;min-height:0;overflow:auto'
-
 @customElement('nuxy-tool-symbols')
 export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElement {
   protected createRenderRoot(): this {
@@ -37,6 +41,9 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
   private _query = ''
   private formEls = new Map<number, HTMLElement>()
   private lastFormIndex = -1
+  /** Characters whose vendor PNG 404'd; fall back to the system glyph. */
+  private failedImages = new Set<string>()
+  private lastEmojiStyle: EmojiStyle | null = null
 
   get query(): string {
     return this._query
@@ -63,6 +70,7 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     this.controller?.disconnect()
     this.controller = null
     this.formEls.clear()
+    this.failedImages.clear()
   }
 
   protected updated(): void {
@@ -81,8 +89,38 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
       else this.formEls.delete(i)
     }
 
+  private onImageError = (char: string): void => {
+    if (this.failedImages.has(char)) return
+    this.failedImages.add(char)
+    this.requestUpdate()
+  }
+
+  /** System text, or a vendor PNG when the style setting asks for one. */
+  private renderGlyph(
+    char: string,
+    emoji: boolean,
+    style: EmojiStyle,
+    size: 'cell' | 'big'
+  ): TemplateResult {
+    const url =
+      emoji && isImageEmojiStyle(style) && !this.failedImages.has(char)
+        ? emojiImageUrl(char, style)
+        : null
+    if (!url) {
+      return html`<span style=${size === 'big' ? BIG : GLYPH}>${char}</span>`
+    }
+    return html`<img
+      src=${url}
+      alt=${char}
+      draggable="false"
+      style=${size === 'big' ? BIG_IMG : GLYPH_IMG}
+      @error=${() => this.onImageError(char)}
+    />`
+  }
+
   private renderCell(item: SymbolItem, i: number, active: boolean, c: SymbolsController) {
     return html`<nuxy-grid-item
+      square
       ?active=${active}
       title=${item.name || item.uname}
       @click=${() => c.select(i)}
@@ -90,7 +128,7 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     >
       ${item.label
         ? html`<span style=${LABEL}>${item.label}</span>`
-        : html`<span style=${GLYPH}>${item.char}</span>`}
+        : this.renderGlyph(item.char, item.emoji, c.state.settings.emojiStyle, 'cell')}
     </nuxy-grid-item>`
   }
 
@@ -147,7 +185,9 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
       <div
         style="flex-shrink:0;padding:var(--space-3);padding-bottom:var(--space-2);border-bottom:1px solid var(--border-color)"
       >
-        <div style=${BIG}>${item.label ?? item.char}</div>
+        ${item.label
+          ? html`<div style=${BIG}>${item.label}</div>`
+          : this.renderGlyph(item.char, item.emoji, c.state.settings.emojiStyle, 'big')}
         <nuxy-heading level="3">${name || codepointLabel(item.char)}</nuxy-heading>
         <div style="${ROW};margin-top:var(--space-2)">
           <nuxy-tag>${codepointLabel(item.char)}</nuxy-tag>
@@ -178,27 +218,40 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     return c.t.t(`category.${cat.id}`)
   }
 
+  /**
+   * Same list as Settings/Agent Usage: compact rows, active-index scroll +
+   * lookahead. The rail narrows when the grid is focused (labels clip); the
+   * wrapper is the scroll parent (`overflow-y: auto`), not `overflow: hidden`.
+   */
   private renderCategories(c: SymbolsController): TemplateResult {
     const cats = c.categories
     const active = c.categoryIndex
     const focused = c.state.focus === 'categories' && !c.state.query.trim()
-    return html`<div style="${FILL};padding:var(--space-2)">
-      <nuxy-list active-index=${focused ? active : -1}>
-        ${cats.map(
-          (cat, i) =>
-            html`<nuxy-list-item
-              ?active=${focused && i === active}
-              @click=${() => {
-                c.selectCategory(i)
-                c.enterGrid()
-              }}
-            >
-              <nuxy-list-item-body>
-                <nuxy-list-item-text>${cat.icon} ${this.categoryLabel(c, cat)}</nuxy-list-item-text>
-                <nuxy-list-item-meta>${cat.count}</nuxy-list-item-meta>
-              </nuxy-list-item-body>
-            </nuxy-list-item>`
-        )}
+    const width = focused ? '12rem' : '3.75rem'
+    return html`<div
+      style="box-sizing:border-box;height:100%;min-height:0;flex:0 0 auto;width:${width};transition:width 180ms ease;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--border-color)"
+    >
+      <nuxy-list
+        compact
+        active-index=${focused ? active : -1}
+        current-index=${active}
+        aria-label=${c.t.t('actions.categories')}
+      >
+        ${cats.map((cat, i) => {
+          const label = this.categoryLabel(c, cat)
+          return html`<nuxy-list-item
+            ?active=${focused && i === active}
+            title=${label}
+            @click=${() => {
+              c.selectCategory(i)
+              c.enterGrid()
+            }}
+          >
+            <nuxy-list-item-body>
+              <nuxy-list-item-text>${cat.icon} ${label}</nuxy-list-item-text>
+            </nuxy-list-item-body>
+          </nuxy-list-item>`
+        })}
       </nuxy-list>
     </div>`
   }
@@ -224,9 +277,35 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     </div>`
   }
 
+  private renderBrowse(
+    c: SymbolsController,
+    notice: TemplateResult | typeof nothing
+  ): TemplateResult {
+    const showSidebar = !c.state.query.trim() && c.categories.length > 0
+    const panels = html`<nuxy-two-panel min-scale="1/3" default-position="3/5">
+      <div slot="left" style=${FILL}>${this.renderGrid(c)}</div>
+      <div slot="right" style=${FILL}>${this.renderDetail(c)}</div>
+    </nuxy-two-panel>`
+
+    if (!showSidebar) {
+      return html`${notice}${panels}`
+    }
+
+    return html`${notice}
+      <div style="${FILL};flex-direction:row;min-height:0">
+        ${this.renderCategories(c)}
+        <div style="${FILL};flex:1;min-width:0">${panels}</div>
+      </div>`
+  }
+
   render(): TemplateResult | typeof nothing {
     const c = this.controller
     if (!c) return nothing
+    const style = c.state.settings.emojiStyle
+    if (style !== this.lastEmojiStyle) {
+      this.lastEmojiStyle = style
+      this.failedImages.clear()
+    }
     const t = c.t.t
     this.style.direction = c.t.dir
     const notice = c.state.notice
@@ -268,31 +347,7 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
         ></nuxy-empty-state>`
     }
 
-    const searching = !!c.state.query.trim()
-    const showSidebar = !searching && c.categories.length > 0
-
-    if (!showSidebar) {
-      return html`
-        ${notice}
-        <nuxy-two-panel min-scale="1/3" default-position="3/5">
-          <div slot="left" style=${FILL}>${this.renderGrid(c)}</div>
-          <div slot="right" style=${FILL}>${this.renderDetail(c)}</div>
-        </nuxy-two-panel>
-      `
-    }
-
-    return html`
-      ${notice}
-      <nuxy-two-panel min-scale="1/5" default-position="1/4">
-        <div slot="left" style=${FILL}>${this.renderCategories(c)}</div>
-        <div slot="right" style=${FILL}>
-          <nuxy-two-panel min-scale="1/3" default-position="3/5">
-            <div slot="left" style=${FILL}>${this.renderGrid(c)}</div>
-            <div slot="right" style=${FILL}>${this.renderDetail(c)}</div>
-          </nuxy-two-panel>
-        </div>
-      </nuxy-two-panel>
-    `
+    return this.renderBrowse(c, notice)
   }
 }
 

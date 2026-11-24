@@ -16,7 +16,7 @@ import type {
 import { DEFAULT_BROWSE_SECTION } from './utils/categories.ts'
 import { codepointLabel, escapeForms } from './utils/escape.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
-import { DEFAULT_SETTINGS } from './utils/settings.ts'
+import { DEFAULT_SETTINGS, normalizeSettings } from './utils/settings.ts'
 import { nextTone } from './utils/skin-tone.ts'
 
 /** Grid columns; ↑↓ move by one row. */
@@ -72,6 +72,20 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    const offSettings = window.core?.events?.on('extension-settings-updated', (detail) => {
+      if (detail?.extId !== EXT_ID || !detail.values) return
+      const prev = this.state.settings
+      const next = normalizeSettings({ ...prev, ...detail.values })
+      this.store.setState({ settings: next })
+      if (
+        next.skinTone !== prev.skinTone ||
+        next.recentCount !== prev.recentCount ||
+        next.searchLanguages !== prev.searchLanguages
+      ) {
+        void this.runQuery()
+      }
+    })
+    if (offSettings) this.cleanups.push(offSettings)
     void this.load()
   }
 

@@ -1,3 +1,6 @@
+import type { EmojiStyle } from './utils/emoji-style.ts'
+
+export type { EmojiStyle }
 export type Lang = 'en' | 'tr' | 'ja'
 
 export type CategoryId =
@@ -27,6 +30,8 @@ export type SkinTone = 'none' | 'light' | 'medium-light' | 'medium' | 'medium-da
 
 export interface SymbolSettings {
   skinTone: SkinTone
+  /** System font, or a vendor pack (Apple / Google / Twitter / Facebook). */
+  emojiStyle: EmojiStyle
   autoPaste: boolean
   recentCount: number
   /** `ui`: the UI language and English; `all`: English, Turkish and Japanese. */

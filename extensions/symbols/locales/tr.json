@@ -108,6 +108,9 @@
     "skinTone": {
       "label": "Ten rengi"
     },
+    "emojiStyle": {
+      "label": "Emoji stili"
+    },
     "autoPaste": {
       "label": "Kopyaladıktan sonra yapıştır"
     },

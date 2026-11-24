@@ -6,6 +6,7 @@ describe('normalizeSettings', () => {
   it('uses the defaults for unset values; auto-paste is off by default', () => {
     expect(normalizeSettings({})).toEqual({
       skinTone: 'none',
+      emojiStyle: 'native',
       autoPaste: false,
       recentCount: 32,
       searchLanguages: 'ui',
