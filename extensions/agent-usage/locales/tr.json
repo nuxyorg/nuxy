@@ -27,6 +27,16 @@
     "noLimits": "Bu ajanın plan limiti yok",
     "noSnapshot": "Henüz kayıtlı limit yok"
   },
+  "history": {
+    "title": "Son 7 gün",
+    "days": "Güne göre",
+    "tokens": "{count} token",
+    "requests": "{count} istek",
+    "none": "Son 7 günde kullanım yok"
+  },
+  "models": {
+    "title": "Modeller"
+  },
   "today": {
     "title": "Bugün",
     "tokens": "Bugün {count} token",
@@ -46,6 +56,6 @@
   },
   "empty": {
     "title": "Ajan bulunamadı",
-    "message": "Ana klasörünüzde Claude Code, Codex veya OpenCode bulunamadı."
+    "message": "Ana klasörünüzde Claude Code, Cursor, Codex veya OpenCode bulunamadı."
   }
 }

@@ -31,8 +31,26 @@ const enTranslations = flattenTranslations(enLocale)
 const RESULT: UsageResult = {
   checkedAt: 1,
   agents: [
-    { id: 'claude', plan: 'pro', windows: [], today: null, limitsAt: null, error: null },
-    { id: 'codex', plan: 'plus', windows: [], today: null, limitsAt: null, error: null },
+    {
+      id: 'claude',
+      plan: 'pro',
+      windows: [],
+      today: null,
+      history: [],
+      models: null,
+      limitsAt: null,
+      error: null,
+    },
+    {
+      id: 'codex',
+      plan: 'plus',
+      windows: [],
+      today: null,
+      history: [],
+      models: null,
+      limitsAt: null,
+      error: null,
+    },
   ],
 }
 
@@ -93,6 +111,18 @@ describe('AgentUsageController', () => {
     expect(controller.state.selectedIndex).toBe(1)
     controller.setSelectedIndex(-3)
     expect(controller.state.selectedIndex).toBe(0)
+  })
+
+  it('records which way the detail panel should slide', () => {
+    expect(controller.state.slideDir).toBeNull()
+    controller.setSelectedIndex(1)
+    expect(controller.state.slideDir).toBe(1)
+    controller.clearSlideDir()
+    expect(controller.state.slideDir).toBeNull()
+    controller.setSelectedIndex(0)
+    expect(controller.state.slideDir).toBe(-1)
+    controller.setSelectedIndex(0)
+    expect(controller.state.slideDir).toBeNull()
   })
 
   it('keeps the last result and flags the error when a refresh fails', async () => {

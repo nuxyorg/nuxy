@@ -1,5 +1,6 @@
-import type { TokenTotals, UsageWindow } from '../types.ts'
+import type { DayBucket, TokenTotals, UsageWindow } from '../types.ts'
 import { clampPercent, emptyTotals, num } from './format.ts'
+import { applyToHistory, todayFromHistory } from './history.ts'
 
 export const CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 
@@ -51,13 +52,11 @@ export function parseClaudeLimits(data: unknown): UsageWindow[] {
   return out
 }
 
-/**
- * Token usage of assistant messages at or after `since`, from Claude Code
- * transcript files (`~/.claude/projects/**.jsonl`). A message is written once
- * per streamed block, so each message id counts once.
- */
-export function sumClaudeTokens(texts: string[], since: number): TokenTotals {
-  const totals = emptyTotals()
+function walkClaudeMessages(
+  texts: string[],
+  since: number,
+  onMsg: (at: number, usage: Obj) => void
+): void {
   const seen = new Set<string>()
   for (const text of texts) {
     for (const raw of text.split('\n')) {
@@ -79,11 +78,50 @@ export function sumClaudeTokens(texts: string[], since: number): TokenTotals {
         if (seen.has(id)) continue
         seen.add(id)
       }
-      totals.input += num(usage.input_tokens)
-      totals.output += num(usage.output_tokens)
-      totals.cacheRead += num(usage.cache_read_input_tokens)
-      totals.cacheWrite += num(usage.cache_creation_input_tokens)
+      onMsg(at, usage)
     }
   }
+}
+
+function usageDelta(usage: Obj): TokenTotals {
+  return {
+    input: num(usage.input_tokens),
+    output: num(usage.output_tokens),
+    cacheRead: num(usage.cache_read_input_tokens),
+    cacheWrite: num(usage.cache_creation_input_tokens),
+    costUsd: null,
+  }
+}
+
+/**
+ * Token usage of assistant messages at or after `since`, from Claude Code
+ * transcript files (`~/.claude/projects/**.jsonl`). A message is written once
+ * per streamed block, so each message id counts once.
+ */
+export function sumClaudeTokens(texts: string[], since: number): TokenTotals {
+  const totals = emptyTotals()
+  walkClaudeMessages(texts, since, (_at, usage) => {
+    const d = usageDelta(usage)
+    totals.input += d.input
+    totals.output += d.output
+    totals.cacheRead += d.cacheRead
+    totals.cacheWrite += d.cacheWrite
+  })
   return totals
+}
+
+/**
+ * Fills `history` from the same transcripts as {@link sumClaudeTokens}.
+ * Returns today's totals from the matching bucket.
+ */
+export function bucketClaudeTokens(
+  texts: string[],
+  history: DayBucket[],
+  since: number,
+  now: number
+): TokenTotals {
+  walkClaudeMessages(texts, since, (at, usage) => {
+    applyToHistory(history, at, usageDelta(usage), 1)
+  })
+  return todayFromHistory(history, now)
 }

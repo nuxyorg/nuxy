@@ -1,9 +1,18 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
-import type { AgentUsage, TokenTotals, UsagePayload, UsageResult } from './types.ts'
-import { CLAUDE_USAGE_URL, parseClaudeLimits, sumClaudeTokens } from './utils/claude.ts'
+import type { AgentId, AgentUsage, UsagePayload, UsageResult } from './types.ts'
+import { bucketClaudeTokens, CLAUDE_USAGE_URL, parseClaudeLimits } from './utils/claude.ts'
 import { codexWindows, parseCodexSession, type CodexSession } from './utils/codex.ts'
-import { opencodeTodaySql, parseOpencodeRows } from './utils/opencode.ts'
+import {
+  CURSOR_EVENTS_MAX_PAGES,
+  CURSOR_EVENTS_URL,
+  CURSOR_USAGE_URL,
+  decryptCursorToken,
+  parseCursorEvents,
+  parseCursorLimits,
+} from './utils/cursor.ts'
+import { opencodeHistorySql, parseOpencodeHistory } from './utils/opencode.ts'
 import { dayDirParts, emptyTotals, localDayStart } from './utils/format.ts'
+import { addTotals, buildEmptyHistory, historySince, todayFromHistory } from './utils/history.ts'
 
 const CACHE_MS = 60_000
 const FETCH_TIMEOUT_MS = 10_000
@@ -46,9 +55,22 @@ export function register(core: CoreContext): void {
     }
   }
 
+  function baseUsage(id: AgentId, now: number): AgentUsage {
+    return {
+      id,
+      plan: null,
+      windows: [],
+      today: null,
+      history: buildEmptyHistory(now),
+      models: null,
+      limitsAt: null,
+      error: null,
+    }
+  }
+
   // ── Claude Code ────────────────────────────────────────────────────────────
 
-  async function claudeTodayTokens(since: number): Promise<TokenTotals> {
+  async function claudeTranscripts(since: number): Promise<string[]> {
     const root = `${home}/.claude/projects`
     const texts: string[] = []
     for (const project of await listDir(root)) {
@@ -68,19 +90,14 @@ export function register(core: CoreContext): void {
         }
       }
     }
-    return sumClaudeTokens(texts, since)
+    return texts
   }
 
-  async function claude(now: number, since: number): Promise<AgentUsage | null> {
+  async function claude(now: number, _todayStart: number): Promise<AgentUsage | null> {
     if (!(await exists(`${home}/.claude`))) return null
-    const usage: AgentUsage = {
-      id: 'claude',
-      plan: null,
-      windows: [],
-      today: await claudeTodayTokens(since),
-      limitsAt: null,
-      error: null,
-    }
+    const since = historySince(now)
+    const usage = baseUsage('claude', now)
+    usage.today = bucketClaudeTokens(await claudeTranscripts(since), usage.history, since, now)
 
     let token: string | null = null
     let expiresAt: number | null = null
@@ -157,24 +174,23 @@ export function register(core: CoreContext): void {
   async function codex(now: number): Promise<AgentUsage | null> {
     const root = `${home}/.codex/sessions`
     if (!(await exists(`${home}/.codex`))) return null
-
-    const [y, m, d] = dayDirParts(now)
-    const todayDir = `${root}/${y}/${m}/${d}`
-    const today = emptyTotals()
-    let sawToday = false
+    const usage = baseUsage('codex', now)
     const parsed = new Map<string, CodexSession | null>()
-    for (const f of await listDir(todayDir)) {
-      if (f.isDir || !f.name.endsWith('.jsonl')) continue
-      const path = `${todayDir}/${f.name}`
-      const session = await codexReadSession(path)
-      parsed.set(path, session)
-      if (!session?.totals) continue
-      sawToday = true
-      today.input += session.totals.input
-      today.output += session.totals.output
-      today.cacheRead += session.totals.cacheRead
-      today.cacheWrite += session.totals.cacheWrite
+
+    for (const bucket of usage.history) {
+      const [y, m, d] = dayDirParts(bucket.at)
+      const dayDir = `${root}/${y}/${m}/${d}`
+      for (const f of await listDir(dayDir)) {
+        if (f.isDir || !f.name.endsWith('.jsonl')) continue
+        const path = `${dayDir}/${f.name}`
+        const session = await codexReadSession(path)
+        parsed.set(path, session)
+        if (!session?.totals) continue
+        addTotals(bucket.totals, session.totals)
+        bucket.requests = (bucket.requests ?? 0) + 1
+      }
     }
+    usage.today = todayFromHistory(usage.history, now)
 
     let latest: CodexSession | null = null
     let checked = 0
@@ -188,38 +204,153 @@ export function register(core: CoreContext): void {
     }
 
     const limits = latest?.rateLimits ?? null
-    return {
-      id: 'codex',
-      plan: typeof limits?.plan_type === 'string' ? limits.plan_type : null,
-      windows: codexWindows(limits, now),
-      today: sawToday ? today : emptyTotals(),
-      limitsAt: latest?.limitsAt ?? null,
-      error: null,
+    usage.plan = typeof limits?.plan_type === 'string' ? limits.plan_type : null
+    usage.windows = codexWindows(limits, now)
+    usage.limitsAt = latest?.limitsAt ?? null
+    return usage
+  }
+
+  // ── Cursor ─────────────────────────────────────────────────────────────────
+
+  const cursorStateDb = () => `${home}/.config/Cursor/User/globalStorage/state.vscdb`
+
+  async function cursorReadAuth(): Promise<{ token: string | null; plan: string | null }> {
+    const db = cursorStateDb()
+    const sql =
+      "SELECT key, value FROM ItemTable WHERE key IN ('cursorAuth/accessToken','cursorAuth/stripeMembershipType');"
+    try {
+      const res = await core.shell.exec('sqlite3', ['-readonly', '-json', db, sql])
+      if (res.code !== 0) return { token: null, plan: null }
+      const rows = JSON.parse(res.stdout || '[]') as { key?: string; value?: string }[]
+      let token: string | null = null
+      let plan: string | null = null
+      for (const row of rows) {
+        if (row.key === 'cursorAuth/accessToken' && typeof row.value === 'string') token = row.value
+        if (row.key === 'cursorAuth/stripeMembershipType' && typeof row.value === 'string')
+          plan = row.value
+      }
+      return { token, plan }
+    } catch {
+      return { token: null, plan: null }
+    }
+  }
+
+  async function cursorUnlockToken(sealed: string): Promise<string | null> {
+    if (!sealed.startsWith('cursor-safe-storage:v1:')) return sealed
+    try {
+      const res = await core.shell.exec('secret-tool', ['lookup', 'application', 'cursor'])
+      if (res.code !== 0 || !res.stdout) return null
+      // secret-tool prints the password with no trailing newline when looked up this way,
+      // but trim anyway so a trailing \n from other backends cannot break PBKDF2.
+      const password = new TextEncoder().encode(res.stdout.replace(/\n$/, ''))
+      return await decryptCursorToken(sealed, password)
+    } catch {
+      return null
+    }
+  }
+
+  async function cursorPost(url: string, token: string, body: unknown): Promise<Response> {
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Connect-Protocol-Version': '1',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+  }
+
+  async function cursorFetchEvents(token: string, since: number, now: number): Promise<unknown[]> {
+    const events: unknown[] = []
+    let page = 1
+    let total = Infinity
+    while (page <= CURSOR_EVENTS_MAX_PAGES && events.length < total) {
+      const res = await cursorPost(CURSOR_EVENTS_URL, token, {
+        startDate: String(since),
+        endDate: String(now),
+        pageSize: 100,
+        page,
+      })
+      if (res.status === 401) throw Object.assign(new Error('tokenExpired'), { status: 401 })
+      if (!res.ok) {
+        core.logger.warn(`agent-usage: Cursor events endpoint answered HTTP ${res.status}`)
+        break
+      }
+      const json = (await res.json()) as {
+        usageEventsDisplay?: unknown
+        totalUsageEventsCount?: unknown
+      }
+      const batch = Array.isArray(json.usageEventsDisplay) ? json.usageEventsDisplay : []
+      events.push(...batch)
+      total =
+        typeof json.totalUsageEventsCount === 'number' ? json.totalUsageEventsCount : events.length
+      if (batch.length === 0) break
+      page++
+    }
+    return events
+  }
+
+  async function cursor(now: number, _todayStart: number): Promise<AgentUsage | null> {
+    if (!(await exists(cursorStateDb()))) return null
+    const usage = baseUsage('cursor', now)
+
+    const auth = await cursorReadAuth()
+    usage.plan = auth.plan
+    if (!auth.token) return { ...usage, error: 'notLoggedIn' }
+
+    const token = await cursorUnlockToken(auth.token)
+    if (!token) return { ...usage, error: 'unreadable' }
+
+    const since = historySince(now)
+    try {
+      const limitsRes = await cursorPost(CURSOR_USAGE_URL, token, {})
+      if (limitsRes.status === 401) return { ...usage, error: 'tokenExpired' }
+      if (!limitsRes.ok) {
+        core.logger.warn(`agent-usage: Cursor usage endpoint answered HTTP ${limitsRes.status}`)
+        return { ...usage, error: 'requestFailed' }
+      }
+      usage.windows = parseCursorLimits(await limitsRes.json())
+      usage.limitsAt = now
+
+      try {
+        const events = await cursorFetchEvents(token, since, now)
+        usage.models = parseCursorEvents(events, usage.history)
+        usage.today = todayFromHistory(usage.history, now)
+      } catch (err) {
+        if ((err as { status?: number }).status === 401) return { ...usage, error: 'tokenExpired' }
+        core.logger.warn('agent-usage: Cursor events request failed', {
+          message: err instanceof Error ? err.message : String(err),
+        })
+        usage.today = emptyTotals()
+      }
+      return usage
+    } catch (err) {
+      core.logger.warn('agent-usage: Cursor usage request failed', {
+        message: err instanceof Error ? err.message : String(err),
+      })
+      return { ...usage, error: 'requestFailed' }
     }
   }
 
   // ── OpenCode ───────────────────────────────────────────────────────────────
 
-  async function opencode(since: number): Promise<AgentUsage | null> {
+  async function opencode(now: number, _todayStart: number): Promise<AgentUsage | null> {
     const db = `${home}/.local/share/opencode/opencode.db`
     if (!(await exists(db))) return null
-    const usage: AgentUsage = {
-      id: 'opencode',
-      plan: null,
-      windows: [],
-      today: null,
-      limitsAt: null,
-      error: null,
-    }
+    const usage = baseUsage('opencode', now)
+    const since = historySince(now)
     try {
       const res = await core.shell.exec('sqlite3', [
         '-readonly',
         '-json',
         db,
-        opencodeTodaySql(since),
+        opencodeHistorySql(since),
       ])
       if (res.code !== 0) throw new Error(res.stderr?.trim() || `sqlite3 exited with ${res.code}`)
-      return { ...usage, today: parseOpencodeRows(res.stdout) }
+      usage.today = parseOpencodeHistory(res.stdout, usage.history, now)
+      return usage
     } catch (err) {
       core.logger.warn('agent-usage: could not read the OpenCode database', {
         message: err instanceof Error ? err.message : String(err),
@@ -233,7 +364,12 @@ export function register(core: CoreContext): void {
   async function collect(): Promise<UsageResult> {
     const now = Date.now()
     const since = localDayStart(now)
-    const agents = await Promise.all([claude(now, since), codex(now), opencode(since)])
+    const agents = await Promise.all([
+      claude(now, since),
+      cursor(now, since),
+      codex(now),
+      opencode(now, since),
+    ])
     return { agents: agents.filter((a): a is AgentUsage => a !== null), checkedAt: now }
   }
 

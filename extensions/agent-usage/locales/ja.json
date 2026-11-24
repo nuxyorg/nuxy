@@ -27,6 +27,16 @@
     "noLimits": "このエージェントにはプラン制限がありません",
     "noSnapshot": "記録された制限はまだありません"
   },
+  "history": {
+    "title": "過去 7 日間",
+    "days": "日別",
+    "tokens": "{count} トークン",
+    "requests": "{count} リクエスト",
+    "none": "過去 7 日間の使用はありません"
+  },
+  "models": {
+    "title": "モデル"
+  },
   "today": {
     "title": "今日",
     "tokens": "今日 {count} トークン",
@@ -46,6 +56,6 @@
   },
   "empty": {
     "title": "エージェントが見つかりません",
-    "message": "ホームフォルダーに Claude Code、Codex、OpenCode が見つかりませんでした。"
+    "message": "ホームフォルダーに Claude Code、Cursor、Codex、OpenCode が見つかりませんでした。"
   }
 }

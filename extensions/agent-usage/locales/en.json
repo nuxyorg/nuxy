@@ -27,6 +27,16 @@
     "noLimits": "This agent has no plan limits",
     "noSnapshot": "No limits recorded yet"
   },
+  "history": {
+    "title": "Last 7 days",
+    "days": "By day",
+    "tokens": "{count} tokens",
+    "requests": "{count} requests",
+    "none": "No usage in the last 7 days"
+  },
+  "models": {
+    "title": "Models"
+  },
   "today": {
     "title": "Today",
     "tokens": "{count} tokens today",
@@ -46,6 +56,6 @@
   },
   "empty": {
     "title": "No agents found",
-    "message": "Claude Code, Codex and OpenCode were not found in your home folder."
+    "message": "Claude Code, Cursor, Codex and OpenCode were not found in your home folder."
   }
 }

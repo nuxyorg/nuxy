@@ -5,7 +5,7 @@
   "type": "tool",
   "category": "ai",
   "icon": "gauge",
-  "description": "Plan limits and today's token usage of the AI coding agents on this computer (Claude Code, Codex, OpenCode).",
+  "description": "Plan limits and today's token usage of the AI coding agents on this computer (Claude Code, Cursor, Codex, OpenCode).",
   "permissions": ["fs", "network", "shell"],
   "capabilities": {
     "callable": false,

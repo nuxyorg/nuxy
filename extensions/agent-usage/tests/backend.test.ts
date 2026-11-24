@@ -84,6 +84,82 @@ const CLAUDE_API = {
   seven_day: { utilization: 10, resets_at: new Date(NOW + 86_400_000).toISOString() },
 }
 
+const CURSOR_DB = `${HOME}/.config/Cursor/User/globalStorage/state.vscdb`
+const CURSOR_JWT = 'eyJhbGciOiJIUzI1NiJ9.e30.sig'
+const CURSOR_LIMITS = {
+  billingCycleStart: String(NOW - 86_400_000),
+  billingCycleEnd: String(NOW + 2_592_000_000),
+  planUsage: {
+    totalPercentUsed: 9.5,
+    autoPercentUsed: 5,
+    apiPercentUsed: 80,
+  },
+}
+const CURSOR_EVENTS = {
+  totalUsageEventsCount: 1,
+  usageEventsDisplay: [
+    {
+      timestamp: String(TODAY),
+      model: 'default',
+      tokenUsage: {
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 50,
+        cacheWriteTokens: 10,
+        totalCents: 123,
+      },
+    },
+  ],
+}
+
+function mockShell(core: any): void {
+  core.shell.exec.mockImplementation(async (cmd: string, args: string[]) => {
+    if (cmd === 'secret-tool') return { stdout: 'test-password', code: 0 }
+    if (cmd === 'sqlite3' && args.includes(CURSOR_DB)) {
+      return {
+        stdout: JSON.stringify([
+          { key: 'cursorAuth/accessToken', value: CURSOR_JWT },
+          { key: 'cursorAuth/stripeMembershipType', value: 'pro' },
+        ]),
+        code: 0,
+      }
+    }
+    if (cmd === 'sqlite3') {
+      // OpenCode history rows (local day of NOW = 2026-11-18)
+      return {
+        stdout: JSON.stringify([
+          {
+            day: '2026-11-18',
+            input: 7,
+            output: 3,
+            cache_read: 0,
+            cache_write: 0,
+            cost: 0.5,
+            requests: 2,
+          },
+        ]),
+        code: 0,
+      }
+    }
+    return { stdout: '', code: 1 }
+  })
+}
+
+function mockFetch(): ReturnType<typeof vi.fn> {
+  return vi.fn(async (url: string) => {
+    if (String(url).includes('anthropic.com')) {
+      return new Response(JSON.stringify(CLAUDE_API), { status: 200 })
+    }
+    if (String(url).includes('GetCurrentPeriodUsage')) {
+      return new Response(JSON.stringify(CURSOR_LIMITS), { status: 200 })
+    }
+    if (String(url).includes('GetFilteredUsageEvents')) {
+      return new Response(JSON.stringify(CURSOR_EVENTS), { status: 200 })
+    }
+    return new Response('{}', { status: 404 })
+  })
+}
+
 function fullFs(): Record<string, VFile> {
   return {
     [`${HOME}/.claude/.credentials.json`]: { content: claudeCreds(), mtimeMs: TODAY },
@@ -95,10 +171,10 @@ function fullFs(): Record<string, VFile> {
       content: claudeMsg('m3', 5, 5),
       mtimeMs: TODAY,
     },
-    // Not touched today: never read.
+    // Older than the 7-day history window: never read.
     [`${HOME}/.claude/projects/p2/old.jsonl`]: {
-      content: claudeMsg('m4', 1000, 1000, YESTERDAY),
-      mtimeMs: YESTERDAY,
+      content: claudeMsg('m4', 1000, 1000, NOW - 30 * 86_400_000),
+      mtimeMs: NOW - 30 * 86_400_000,
     },
     [`${HOME}/.codex/sessions/2026/11/18/rollout-b.jsonl`]: {
       content: codexLine(500, 300, 50, CODEX_LIMITS),
@@ -125,12 +201,9 @@ describe('agent-usage backend', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     ;({ core, handlers } = createMockCore())
-    fetchMock = vi.fn(async () => new Response(JSON.stringify(CLAUDE_API), { status: 200 }))
+    fetchMock = mockFetch()
     vi.stubGlobal('fetch', fetchMock)
-    core.shell.exec.mockResolvedValue({
-      stdout: JSON.stringify([{ input: 7, output: 3, cache_read: 0, cache_write: 0, cost: 0.5 }]),
-      code: 0,
-    })
+    mockShell(core)
     mountFs(core, fullFs())
     register(core)
   })
@@ -165,6 +238,8 @@ describe('agent-usage backend', () => {
       cacheWrite: 0,
       costUsd: null,
     })
+    expect(claude.history).toHaveLength(7)
+    expect(claude.history[claude.history.length - 1].totals.input).toBe(35)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
@@ -279,5 +354,75 @@ describe('agent-usage backend', () => {
     vi.setSystemTime(NOW + 61_000)
     await usage()
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('reports Cursor plan limits, history and today’s tokens from the DashboardService', async () => {
+    mountFs(core, { ...fullFs(), [CURSOR_DB]: { content: 'sqlite', mtimeMs: TODAY } })
+    const cursor = agent(await usage({ force: true }), 'cursor')
+    expect(cursor.plan).toBe('pro')
+    expect(cursor.error).toBeNull()
+    expect(cursor.limitsAt).toBe(NOW)
+    expect(cursor.windows.map((w) => [w.id, w.usedPercent])).toEqual([
+      ['monthly', 9.5],
+      ['auto', 5],
+      ['api', 80],
+    ])
+    expect(cursor.today).toMatchObject({
+      input: 100,
+      output: 20,
+      cacheRead: 50,
+      cacheWrite: 10,
+    })
+    expect(cursor.today?.costUsd).toBeCloseTo(1.23)
+    expect(cursor.models?.[0]?.model).toBe('default')
+    expect(cursor.history[cursor.history.length - 1].totals.input).toBe(100)
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+    expect(urls.some((u) => u.includes('GetCurrentPeriodUsage'))).toBe(true)
+    expect(urls.some((u) => u.includes('GetFilteredUsageEvents'))).toBe(true)
+  })
+
+  it('decrypts a cursor-safe-storage token with the Chromium Safe Storage password', async () => {
+    const sealed =
+      'cursor-safe-storage:v1:djExgxMislcwUCy+LHdJb/OPkulSmBAWYreoFJNxyjoSt8jFjqHXi+4jTeGBvn/EkKMT'
+    core.shell.exec.mockImplementation(async (cmd: string, args: string[]) => {
+      if (cmd === 'secret-tool') return { stdout: 'test-password', code: 0 }
+      if (cmd === 'sqlite3' && args.includes(CURSOR_DB)) {
+        return {
+          stdout: JSON.stringify([
+            { key: 'cursorAuth/accessToken', value: sealed },
+            { key: 'cursorAuth/stripeMembershipType', value: 'pro' },
+          ]),
+          code: 0,
+        }
+      }
+      return { stdout: '[]', code: 0 }
+    })
+    mountFs(core, { [CURSOR_DB]: { content: 'sqlite', mtimeMs: TODAY } })
+    const cursor = agent(await usage({ force: true }), 'cursor')
+    expect(cursor.error).toBeNull()
+    const authHeader = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>
+    expect(authHeader.Authorization).toBe('Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig')
+  })
+
+  it('marks Cursor unreadable when the Safe Storage password is missing', async () => {
+    core.shell.exec.mockImplementation(async (cmd: string, args: string[]) => {
+      if (cmd === 'secret-tool') return { stdout: '', code: 1 }
+      if (cmd === 'sqlite3' && args.includes(CURSOR_DB)) {
+        return {
+          stdout: JSON.stringify([
+            {
+              key: 'cursorAuth/accessToken',
+              value: 'cursor-safe-storage:v1:djExAAAA',
+            },
+          ]),
+          code: 0,
+        }
+      }
+      return { stdout: '[]', code: 0 }
+    })
+    mountFs(core, { [CURSOR_DB]: { content: 'sqlite', mtimeMs: TODAY } })
+    const cursor = agent(await usage({ force: true }), 'cursor')
+    expect(cursor.error).toBe('unreadable')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

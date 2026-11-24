@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { opencodeTodaySql, parseOpencodeRows } from '../utils/opencode.ts'
+import {
+  opencodeHistorySql,
+  opencodeTodaySql,
+  parseOpencodeHistory,
+  parseOpencodeRows,
+} from '../utils/opencode.ts'
+import { buildEmptyHistory } from '../utils/history.ts'
 
 describe('opencodeTodaySql', () => {
   it('filters assistant messages from the given time', () => {
@@ -36,5 +42,39 @@ describe('parseOpencodeRows', () => {
 
   it('throws on output that is not JSON', () => {
     expect(() => parseOpencodeRows('Error: no such table')).toThrow()
+  })
+})
+
+describe('opencodeHistorySql / parseOpencodeHistory', () => {
+  const NOW = new Date(2026, 10, 24, 12, 0).getTime()
+
+  it('groups by local day', () => {
+    const sql = opencodeHistorySql(1_781_200_000_000)
+    expect(sql).toContain('GROUP BY day')
+    expect(sql).toContain('strftime')
+  })
+
+  it('fills history buckets from JSON rows', () => {
+    const history = buildEmptyHistory(NOW)
+    const today = history[history.length - 1].day
+    const yesterday = history[history.length - 2].day
+    const todayTotals = parseOpencodeHistory(
+      JSON.stringify([
+        { day: today, input: 10, output: 2, cache_read: 0, cache_write: 0, cost: 0.5, requests: 3 },
+        {
+          day: yesterday,
+          input: 1,
+          output: 1,
+          cache_read: 0,
+          cache_write: 0,
+          cost: 0.1,
+          requests: 1,
+        },
+      ]),
+      history,
+      NOW
+    )
+    expect(todayTotals.input).toBe(10)
+    expect(history[history.length - 2].requests).toBe(1)
   })
 })

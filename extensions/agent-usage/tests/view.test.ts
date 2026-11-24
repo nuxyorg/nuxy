@@ -9,6 +9,8 @@ import {
   statusText,
   windowTitle,
   planName,
+  limitBarSlots,
+  LIMIT_BAR_SLOTS,
 } from '../utils/view.ts'
 import type { AgentUsage, UsageWindow } from '../types.ts'
 
@@ -35,6 +37,8 @@ const agent = (over: Partial<AgentUsage> = {}): AgentUsage => ({
   plan: 'pro',
   windows: [],
   today: null,
+  history: [],
+  models: null,
   limitsAt: null,
   error: null,
   ...over,
@@ -44,7 +48,17 @@ describe('agentName', () => {
   it('uses the product names', () => {
     expect(agentName('claude')).toBe('Claude Code')
     expect(agentName('codex')).toBe('Codex')
+    expect(agentName('cursor')).toBe('Cursor')
     expect(agentName('opencode')).toBe('OpenCode')
+  })
+})
+
+describe('limitBarSlots', () => {
+  it(`always returns ${LIMIT_BAR_SLOTS} slots, padded with null`, () => {
+    expect(limitBarSlots([])).toEqual([null, null, null])
+    expect(limitBarSlots([win()]).map((w) => (w ? w.id : null))).toEqual(['w', null, null])
+    const three = [win({ id: 'a' }), win({ id: 'b' }), win({ id: 'c' }), win({ id: 'd' })]
+    expect(limitBarSlots(three).map((w) => w!.id)).toEqual(['a', 'b', 'c'])
   })
 })
 
@@ -56,6 +70,7 @@ describe('windowLabel', () => {
       'window.weeklyModel(model=Fable)'
     )
     expect(windowLabel(win({ kind: 'monthly' }), t)).toBe('window.monthly')
+    expect(windowLabel(win({ kind: 'monthly', label: 'Auto' }), t)).toBe('Auto')
     expect(windowLabel(win({ kind: 'other', windowMinutes: 90 }), t)).toBe(
       'window.other(hours=1.5)'
     )

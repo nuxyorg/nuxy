@@ -13,6 +13,11 @@ export interface AgentUsageState {
   /** The last load failed; `result` still holds the previous data. */
   failed: boolean
   selectedIndex: number
+  /**
+   * Way the detail panel should slide on the last selection change:
+   * `1` = down the list (new page from below), `-1` = up, `null` = no slide.
+   */
+  slideDir: 1 | -1 | null
   /** Clock for countdowns, moved on every load. */
   now: number
 }
@@ -23,7 +28,14 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
   constructor(onUpdate: () => void) {
     super(
       EXT_ID,
-      { result: null, loading: false, failed: false, selectedIndex: 0, now: Date.now() },
+      {
+        result: null,
+        loading: false,
+        failed: false,
+        selectedIndex: 0,
+        slideDir: null,
+        now: Date.now(),
+      },
       onUpdate
     )
   }
@@ -78,10 +90,18 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
     const max = Math.max(0, this.agents.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max) })
+    const next = Math.min(Math.max(raw, 0), max)
+    const slideDir: 1 | -1 | null = next > prev ? 1 : next < prev ? -1 : null
+    this.store.setState({ selectedIndex: next, slideDir })
     window.core?.shell?.refreshShellActions()
+  }
+
+  /** Clears the slide flag after the detail panel animation finishes. */
+  clearSlideDir(): void {
+    if (this.state.slideDir !== null) this.store.setState({ slideDir: null })
   }
 
   getKeyActions(): ShellAction[] {
