@@ -75,6 +75,7 @@ Files under `extensions/shared/` are cross-extension utilities. Import from ther
 | `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                              |
 | `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor) |
 | `extensions/shared/process.ts`                     | Stop plan, protected processes, command-line masking (Port Finder, System Monitor)         |
+| `extensions/shared/slide.ts`                       | Vertical leave/current page slide (Agent Usage, Settings); same curve as option-stepper    |
 
 ---
 
