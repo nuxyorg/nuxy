@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "skinTone",
+      "label": "Skin tone",
+      "type": "select",
+      "default": "none",
+      "options": [
+        { "value": "none", "label": "Default (yellow)" },
+        { "value": "light", "label": "Light" },
+        { "value": "medium-light", "label": "Medium-light" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "medium-dark", "label": "Medium-dark" },
+        { "value": "dark", "label": "Dark" }
+      ],
+      "description": "Applied to emoji that take a skin tone. Tab in the tool cycles it."
+    },
+    {
+      "key": "autoPaste",
+      "label": "Paste after copying",
+      "type": "toggle",
+      "default": false,
+      "description": "Enter hides Nuxy and types the character into the previous window. Needs wtype (Wayland), xdotool (X11) or ydotool; GNOME on Wayland only works with ydotool."
+    },
+    {
+      "key": "recentCount",
+      "label": "Recent characters",
+      "type": "select",
+      "default": "32",
+      "options": [
+        { "value": "16", "label": "16" },
+        { "value": "32", "label": "32" },
+        { "value": "64", "label": "64" }
+      ]
+    },
+    {
+      "key": "searchLanguages",
+      "label": "Search languages",
+      "type": "select",
+      "default": "ui",
+      "options": [
+        { "value": "ui", "label": "Interface language and English" },
+        { "value": "all", "label": "English, Turkish and Japanese" }
+      ]
+    }
+  ]
+}

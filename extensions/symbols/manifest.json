@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.symbols",
+  "name": "Symbols & Emoji",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "utilities",
+  "icon": "smile",
+  "description": "Find any emoji or symbol by name in English, Turkish or Japanese, by :shortcode: or by code point, and identify pasted characters (including invisible ones and characters that imitate others).",
+  "permissions": ["clipboard", "storage", "shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "copy"],
+    "samples": {
+      "eval": { "text": ":tada" },
+      "copy": { "char": "✓" }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-symbols",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

@@ -4,10 +4,10 @@
 
 > Find any emoji or symbol by name, in your language ("ok", "arrow", "euro", "kalp", "矢印"), and copy it with Enter. Paste any character to find out what it is, including invisible ones.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: 0.1.0.** Search, identify mode, category sidebar (all emoji per group), provider, skin tones, favourites and auto-paste work. Where the code differs from this design, see [0.1.0 differences](#010-differences-from-this-design).
 
 **Type:** `tool` (+ `provider`)
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.symbols`
 **Permissions:** `clipboard` `storage` `shell`
 
@@ -89,6 +89,7 @@ The character large, its name (in the UI language and English), codepoint(s), an
 | `←` `→` `↑` `↓` | Move through the grid (hold to repeat)                                                |
 | `Enter`         | Copy the character (and paste it, when [auto-paste](#auto-paste) is on and supported) |
 | `⇧` `Enter`     | Copy the selected escape form from the details panel                                  |
+| `Ctrl` `↑` `↓`  | Select the escape form `⇧` `Enter` copies                                             |
 | `Ctrl` `C`      | Copy the codepoint (`U+…`)                                                            |
 | `Tab`           | Choose a skin tone for emoji that have one (remembered)                               |
 | `Ctrl` `F`      | Add to / remove from favourites (pinned above recents)                                |
@@ -225,7 +226,21 @@ symbols/
     paste.ts       session → paste plan (wtype / ydotool / xdotool / unsupported)
 ```
 
-The `data/` and `scripts/` folders need an update to EXTENSION_GUIDE's allowed subdirectories (checklist, File Structure) or a move under `utils/`. Decide when implementing.
+EXTENSION_GUIDE allows `data/` and `scripts/` (updated with this extension).
+
+### 0.1.0: differences from this design
+
+The layout above is the design. The code has:
+
+- **Data as `.ts` modules.** The backend loader only transpiles `.ts`, so `data/base.ts`, `names-{en,tr,ja}.ts` and `unicode.ts` export JSON or line-based strings, parsed on first use. `data/curated.json` (category ranges, curated Turkish/Japanese keywords, the popular list) is only read by `scripts/build-data.mjs`. Rebuild with `node extensions/symbols/scripts/build-data.mjs` (downloads Unicode 18.0, Emoji 18.0, CLDR 49, gemoji and the WHATWG entities into a cache; `--offline` reuses it).
+- **Sizes:** 3 996 entries (1 923 emoji, 332 with skin tones). Search data is about 730 kB (about 190 kB gzipped). The identify tables (`unicode.ts`: about 26 000 names, blocks, scripts, confusables, entities) are about 450 kB. The names table leaves out large historic scripts (Egyptian, Cuneiform, Tangut and similar); those characters show their block and code point.
+- **Category sidebar** on an empty omnibar: favourites / recents (when non-empty), every emoji, then each Unicode group and the symbol groups. ↑↓ moves the category, → / Enter opens the grid, ← on the grid's left column returns to categories. Opening the tool lands on Smileys with the full group (not a 400-row cap); `@emoji` lists all ~1 900 emoji. Search still caps at 400 hits.
+- **Details panel:** the large glyph, name and tags stay fixed at the top; escape forms scroll underneath. Ctrl+↑↓ moves the form and scrolls it into view.
+- **No per-language lazy loading, trie or virtual grid yet.** Every language loads with the backend (about 90 ms the first time, 37 MB heap). Search is a linear scan over prepared, folded strings: 2–4 ms per query.
+- **The provider uses the full data** in the backend (not a separate shortcode table). It answers `:shortcode`, `:shortcode:` (more confident) and `sym`/`emoji`/`sembol`/`記号`/`絵文字` + words.
+- **Skin tone** is one setting cycled with Tab (no per-emoji picker, no mixed tones in multi-person emoji).
+- **Auto-paste** waits 150 ms after Nuxy hides, then tries `wtype` or `xdotool` (types the character) and `ydotool` (presses Ctrl+V). Each runs under `timeout`. On GNOME Wayland only `ydotool` is tried, and the message says why.
+- **Not done:** detecting characters the font cannot draw, and an e2e spec.
 
 ---
 
@@ -256,7 +271,7 @@ The `data/` and `scripts/` folders need an update to EXTENSION_GUIDE's allowed s
 
 ---
 
-## Manifest Reference (planned)
+## Manifest Reference
 
 ```json
 {
@@ -269,8 +284,8 @@ The `data/` and `scripts/` folders need an update to EXTENSION_GUIDE's allowed s
   "permissions": ["clipboard", "storage", "shell"],
   "capabilities": { "callable": true, "caller": false },
   "ipc": {
-    "public": ["eval"],
-    "samples": { "eval": { "text": ":check" } }
+    "public": ["eval", "copy"],
+    "samples": { "eval": { "text": ":tada" }, "copy": { "char": "✓" } }
   },
   "entry": {
     "backend": "backend.ts",

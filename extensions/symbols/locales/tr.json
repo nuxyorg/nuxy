@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "name": "Semboller ve Emoji",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "Bir ad (ok, kalp, euro), :kısakod:, @kategori, U+2713 ya da bir karakter yapıştırın"
+  },
+  "provider": {
+    "subtitle": "{name} · Enter kopyalar"
+  },
+  "toast": {
+    "copied": "{char} kopyalandı"
+  },
+  "category": {
+    "emoji": "Emoji",
+    "smileys": "Suratlar ve duygular",
+    "people": "İnsanlar ve vücut",
+    "nature": "Hayvanlar ve doğa",
+    "food": "Yiyecek ve içecek",
+    "travel": "Seyahat ve yerler",
+    "activities": "Etkinlikler",
+    "objects": "Nesneler",
+    "symbols": "Semboller",
+    "flags": "Bayraklar",
+    "arrows": "Oklar",
+    "math": "Matematik",
+    "currency": "Para birimleri",
+    "typography": "Tipografi ve noktalama",
+    "keyboard": "Klavye tuşları",
+    "box": "Kutu çizimi ve bloklar",
+    "greek": "Yunanca",
+    "super": "Üst ve alt simgeler",
+    "roman": "Roma rakamları"
+  },
+  "section": {
+    "favourite": "Favori",
+    "recent": "Son kullanılan",
+    "popular": "Popüler",
+    "result": "Sonuç",
+    "identify": "Tanımlanan"
+  },
+  "kind": {
+    "char": "Karakter",
+    "zwj": "ZWJ dizisi",
+    "flag": "Bayrak",
+    "tag": "Etiket dizisi",
+    "keycap": "Tuş",
+    "modifier": "Ten rengiyle",
+    "variation": "Varyasyon seçicili",
+    "sequence": "Dizi"
+  },
+  "form": {
+    "char": "Karakter",
+    "codepoint": "Kod noktası",
+    "html": "HTML",
+    "htmlHex": "HTML (sayısal)",
+    "css": "CSS content",
+    "js": "JavaScript",
+    "json": "JSON",
+    "python": "Python",
+    "utf8": "UTF-8 baytları",
+    "utf16": "UTF-16 birimleri"
+  },
+  "tone": {
+    "none": "varsayılan",
+    "light": "açık",
+    "medium-light": "orta açık",
+    "medium": "orta",
+    "medium-dark": "orta koyu",
+    "dark": "koyu"
+  },
+  "detail": {
+    "category": "Kategori",
+    "block": "Blok",
+    "script": "Yazı sistemi",
+    "invisible": "Görünmez",
+    "looksLike": "{char} gibi görünür ({name}, {hex})",
+    "tone": "Ten rengi: {tone} (Tab ile değişir)"
+  },
+  "paste": {
+    "gnome-wayland": "GNOME Wayland'da otomatik yapıştırma için ydotool gerekir (GNOME sanal klavye sunmaz). Karakter kopyalandı: Ctrl+V'ye basın.",
+    "no-display": "Otomatik yapıştırma bir X11 ya da Wayland oturumu bulamadı. Karakter kopyalandı: Ctrl+V'ye basın.",
+    "platform": "Otomatik yapıştırma bu sistemde desteklenmiyor. Karakter kopyalandı: Ctrl+V'ye basın.",
+    "missing-tool": "Otomatik yapıştırma için wtype (Wayland), xdotool (X11) ya da ydotool gerekir. Karakter kopyalandı: Ctrl+V'ye basın."
+  },
+  "empty": {
+    "title": "Karakter bulunamadı",
+    "message": "Başka bir kelime, bir :kısakod:, U+2713 gibi bir kod noktası deneyin ya da karakterin kendisini yapıştırın.",
+    "badFilter": "Bilinmeyen kategori",
+    "filters": "Kategoriler: {filters}",
+    "truncated": "İlk {count} sonuç gösteriliyor. Daraltmak için yazmaya devam edin."
+  },
+  "actions": {
+    "copy": "Kopyala",
+    "paste": "Kopyala ve yapıştır",
+    "copyForm": "Biçimi kopyala",
+    "navigate": "Gezin",
+    "form": "Biçim seç",
+    "tone": "Ten rengi",
+    "copyCodepoint": "Kod noktasını kopyala",
+    "favourite": "Favorilere ekle",
+    "unfavourite": "Favorilerden çıkar",
+    "openCategory": "Kategoriyi aç",
+    "categories": "Kategoriler"
+  },
+  "settings": {
+    "skinTone": {
+      "label": "Ten rengi"
+    },
+    "autoPaste": {
+      "label": "Kopyaladıktan sonra yapıştır"
+    },
+    "recentCount": {
+      "label": "Son kullanılan karakterler"
+    },
+    "searchLanguages": {
+      "label": "Arama dilleri"
+    }
+  }
+}

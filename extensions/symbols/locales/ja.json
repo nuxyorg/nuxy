@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "name": "記号と絵文字",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "名前（ハート、矢印、ユーロ）、:ショートコード:、@カテゴリ、U+2713、または文字を貼り付け"
+  },
+  "provider": {
+    "subtitle": "{name} · Enter でコピー"
+  },
+  "toast": {
+    "copied": "{char} をコピーしました"
+  },
+  "category": {
+    "emoji": "絵文字",
+    "smileys": "顔と感情",
+    "people": "人と体",
+    "nature": "動物と自然",
+    "food": "食べ物と飲み物",
+    "travel": "旅行と場所",
+    "activities": "活動",
+    "objects": "物",
+    "symbols": "記号",
+    "flags": "旗",
+    "arrows": "矢印",
+    "math": "数学",
+    "currency": "通貨",
+    "typography": "約物と組版",
+    "keyboard": "キー",
+    "box": "罫線とブロック",
+    "greek": "ギリシャ文字",
+    "super": "上付き・下付き",
+    "roman": "ローマ数字"
+  },
+  "section": {
+    "favourite": "お気に入り",
+    "recent": "最近",
+    "popular": "よく使う",
+    "result": "結果",
+    "identify": "識別"
+  },
+  "kind": {
+    "char": "文字",
+    "zwj": "ZWJ シーケンス",
+    "flag": "旗",
+    "tag": "タグシーケンス",
+    "keycap": "キーキャップ",
+    "modifier": "肌の色つき",
+    "variation": "異体字セレクタつき",
+    "sequence": "シーケンス"
+  },
+  "form": {
+    "char": "文字",
+    "codepoint": "コードポイント",
+    "html": "HTML",
+    "htmlHex": "HTML（数値）",
+    "css": "CSS content",
+    "js": "JavaScript",
+    "json": "JSON",
+    "python": "Python",
+    "utf8": "UTF-8 バイト",
+    "utf16": "UTF-16 単位"
+  },
+  "tone": {
+    "none": "標準",
+    "light": "明るい",
+    "medium-light": "やや明るい",
+    "medium": "中間",
+    "medium-dark": "やや暗い",
+    "dark": "暗い"
+  },
+  "detail": {
+    "category": "一般カテゴリ",
+    "block": "ブロック",
+    "script": "用字系",
+    "invisible": "不可視",
+    "looksLike": "{char} に似ています（{name}、{hex}）",
+    "tone": "肌の色: {tone}（Tab で変更）"
+  },
+  "paste": {
+    "gnome-wayland": "GNOME Wayland で自動貼り付けするには ydotool が必要です（GNOME は仮想キーボードを提供しません）。文字はコピー済みです。Ctrl+V を押してください。",
+    "no-display": "自動貼り付けで X11 / Wayland セッションが見つかりません。文字はコピー済みです。Ctrl+V を押してください。",
+    "platform": "このシステムでは自動貼り付けに対応していません。文字はコピー済みです。Ctrl+V を押してください。",
+    "missing-tool": "自動貼り付けには wtype（Wayland）、xdotool（X11）または ydotool が必要です。文字はコピー済みです。Ctrl+V を押してください。"
+  },
+  "empty": {
+    "title": "文字が見つかりません",
+    "message": "別の言葉、:ショートコード:、U+2713 のようなコードポイントを試すか、文字そのものを貼り付けてください。",
+    "badFilter": "不明なカテゴリ",
+    "filters": "カテゴリ: {filters}",
+    "truncated": "最初の {count} 件を表示しています。絞り込むには入力を続けてください。"
+  },
+  "actions": {
+    "copy": "コピー",
+    "paste": "コピーして貼り付け",
+    "copyForm": "形式をコピー",
+    "navigate": "移動",
+    "form": "形式を選択",
+    "tone": "肌の色",
+    "copyCodepoint": "コードポイントをコピー",
+    "favourite": "お気に入りに追加",
+    "unfavourite": "お気に入りから削除",
+    "openCategory": "カテゴリを開く",
+    "categories": "カテゴリ"
+  },
+  "settings": {
+    "skinTone": {
+      "label": "肌の色"
+    },
+    "autoPaste": {
+      "label": "コピー後に貼り付け"
+    },
+    "recentCount": {
+      "label": "最近使った文字の数"
+    },
+    "searchLanguages": {
+      "label": "検索する言語"
+    }
+  }
+}

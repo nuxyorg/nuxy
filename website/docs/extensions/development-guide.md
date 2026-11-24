@@ -78,7 +78,7 @@ Nyaa does **not** use a separate `nuxy-tool-nyaa.ts` — the element lives in `f
 
 - Extensions live strictly inside their own folder. No file may reference paths outside it.
 - Relative imports within the extension folder are allowed. The protocol server transpiles each `.ts` file on demand via `nuxy-ext://`.
-- Permitted subfolders: `utils/`, `tests/`, `dist/`, `types/`, `locales/`. No `styles/`, `components/`, or `hooks/` directories — styling uses theme tokens; UI uses `window.UI`.
+- Permitted subfolders: `utils/`, `tests/`, `dist/`, `types/`, `locales/`, `data/`, `scripts/`. No `styles/`, `components/`, or `hooks/` directories — styling uses theme tokens; UI uses `window.UI`.
 - `*-dom.ts` and `h()` rendering are **removed** — use Lit ``html`…` ``templates in the element (or`frontend.ts`).
 - `tests/` holds all test files for the extension: backend unit tests, frontend element tests, and the e2e spec. Do not scatter test files at the extension root.
 - `dist/` holds build artifacts (e.g. compiled `frontend.js` for extensions with their own build step). Add `dist/` to `.gitignore` for bundled extensions.
@@ -1625,7 +1625,7 @@ Use `const { t } = useTranslation(EXT_ID)` from `window.UI`.
 ### U. Unpermitted subdirectories or external CSS
 
 ```
-// BANNED — only utils/, tests/, dist/, types/ are permitted
+// BANNED — only utils/, tests/, dist/, types/, locales/, data/, scripts/ are permitted
 extensions/my-extension/styles/main.css
 extensions/my-extension/components/MyCard.ts
 extensions/my-extension/hooks/useData.ts
@@ -1667,7 +1667,7 @@ Before submitting or merging an extension, verify every item:
 
 **File Structure**
 
-- [ ] Subdirectories are limited to `utils/`, `tests/`, `dist/`, `types/`, `locales/` — no `styles/`, `components/`, `hooks/`, or other directories
+- [ ] Subdirectories are limited to `utils/`, `tests/`, `dist/`, `types/`, `locales/`, `data/`, `scripts/` — no `styles/`, `components/`, `hooks/`, or other directories
 - [ ] All test files (`.test.ts`, `e2e.spec.ts`) are inside `tests/`, not scattered at the extension root
 - [ ] `dist/` is gitignored if the extension has a build step
 - [ ] `types/` exports everything via `types/index.ts` when used instead of `types.ts`

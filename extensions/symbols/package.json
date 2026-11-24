@@ -1,0 +1,9 @@
+{
+  "name": "@nuxy-ext/symbols",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "dependencies": {
+    "@nuxyorg/extension-sdk": "workspace:*"
+  }
+}

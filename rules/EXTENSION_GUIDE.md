@@ -45,6 +45,8 @@ extensions/
     dist/                # build artifacts (gitignored)
     types/               # alternative to types.ts (export via types/index.ts)
       index.ts
+    data/                # optional — committed generated data (.ts modules) and its curated inputs
+    scripts/             # optional — Node scripts that regenerate data/ (never loaded at runtime)
 ```
 
 **Reference — `extensions/nyaa/` (typical Lit tool):**
@@ -66,11 +68,13 @@ Nyaa does **not** use a separate `nuxy-tool-nyaa.ts` — the element lives in `f
 
 - Extensions live strictly inside their own folder. No file may reference paths outside it.
 - Relative imports within the extension folder are allowed. The protocol server transpiles each `.ts` file on demand via `nuxy-ext://`.
-- Permitted subfolders: `utils/`, `tests/`, `dist/`, `types/`, `locales/`. No `styles/`, `components/`, or `hooks/` directories — styling uses theme tokens; UI uses `window.UI`.
+- Permitted subfolders: `utils/`, `tests/`, `dist/`, `types/`, `locales/`, `data/`, `scripts/`. No `styles/`, `components/`, or `hooks/` directories — styling uses theme tokens; UI uses `window.UI`.
 - `*-dom.ts` and `h()` rendering are **removed** — use Lit `html\`\``templates in the element (or`frontend.ts`).
 - `tests/` holds all test files for the extension: backend unit tests, frontend element tests, and the e2e spec. Do not scatter test files at the extension root.
 - `dist/` holds build artifacts (e.g. compiled `frontend.js` for extensions with their own build step). Add `dist/` to `.gitignore` for bundled extensions.
 - `types/` replaces the single `types.ts` when an extension has many type modules. It must export everything through `types/index.ts` so consumers always import from `./types/index.ts` (or `./types.ts` for simple extensions — both are valid).
+- `data/` holds large committed data the extension ships (word lists, Unicode tables). The backend loader only transpiles `.ts`, so store it as `.ts` modules that export strings (parsed with `JSON.parse` on first use); JSON inputs that only a script reads may stay `.json`. Keep it offline: the extension must work without fetching it at runtime. Example: `extensions/symbols/data/`.
+- `scripts/` holds Node scripts that regenerate `data/` (for example from Unicode or CLDR downloads). They run on a developer machine, never inside Nuxy, so they may use `fs` and the network; nothing at runtime imports them.
 - `preload.ts` runs directly in the main window's Electron preload context. It must contain the background listeners (like clipboard watchers), default settings initializers, and other early setup tasks.
 - `backend.ts` must export a named `register` function (`export function register(core: CoreContext): void`).
 - All extension-specific types belong in `types.ts` or `types/index.ts` inside the extension folder — not in shared packages.
@@ -2000,7 +2004,7 @@ Use `const { t } = useTranslation(EXT_ID)` from `window.UI`.
 ### V. Unpermitted subdirectories or external CSS
 
 ```
-// BANNED — only utils/, tests/, dist/, types/ are permitted
+// BANNED — only utils/, tests/, dist/, types/, locales/, data/, scripts/ are permitted
 extensions/my-extension/styles/main.css
 extensions/my-extension/components/MyCard.ts
 extensions/my-extension/hooks/useData.ts
@@ -2042,7 +2046,7 @@ Before submitting or merging an extension, verify every item:
 
 **File Structure**
 
-- [ ] Subdirectories are limited to `utils/`, `tests/`, `dist/`, `types/`, `locales/` — no `styles/`, `components/`, `hooks/`, or other directories
+- [ ] Subdirectories are limited to `utils/`, `tests/`, `dist/`, `types/`, `locales/`, `data/`, `scripts/` — no `styles/`, `components/`, `hooks/`, or other directories
 - [ ] All test files (`.test.ts`, `e2e.spec.ts`) are inside `tests/`, not scattered at the extension root
 - [ ] `dist/` is gitignored if the extension has a build step
 - [ ] `types/` exports everything via `types/index.ts` when used instead of `types.ts`

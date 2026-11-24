@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "name": "Symbols & Emoji",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "A name (ok, arrow, euro), :shortcode:, @category, U+2713, or paste a character"
+  },
+  "provider": {
+    "subtitle": "{name} · Enter copies"
+  },
+  "toast": {
+    "copied": "Copied {char}"
+  },
+  "category": {
+    "emoji": "Emoji",
+    "smileys": "Smileys & emotion",
+    "people": "People & body",
+    "nature": "Animals & nature",
+    "food": "Food & drink",
+    "travel": "Travel & places",
+    "activities": "Activities",
+    "objects": "Objects",
+    "symbols": "Symbols",
+    "flags": "Flags",
+    "arrows": "Arrows",
+    "math": "Math",
+    "currency": "Currency",
+    "typography": "Typography & punctuation",
+    "keyboard": "Keyboard keys",
+    "box": "Box drawing & blocks",
+    "greek": "Greek",
+    "super": "Superscripts & subscripts",
+    "roman": "Roman numerals"
+  },
+  "section": {
+    "favourite": "Favourite",
+    "recent": "Recent",
+    "popular": "Popular",
+    "result": "Result",
+    "identify": "Identified"
+  },
+  "kind": {
+    "char": "Character",
+    "zwj": "ZWJ sequence",
+    "flag": "Flag",
+    "tag": "Tag sequence",
+    "keycap": "Keycap",
+    "modifier": "With skin tone",
+    "variation": "With variation selector",
+    "sequence": "Sequence"
+  },
+  "form": {
+    "char": "Character",
+    "codepoint": "Code point",
+    "html": "HTML",
+    "htmlHex": "HTML (numeric)",
+    "css": "CSS content",
+    "js": "JavaScript",
+    "json": "JSON",
+    "python": "Python",
+    "utf8": "UTF-8 bytes",
+    "utf16": "UTF-16 units"
+  },
+  "tone": {
+    "none": "default",
+    "light": "light",
+    "medium-light": "medium-light",
+    "medium": "medium",
+    "medium-dark": "medium-dark",
+    "dark": "dark"
+  },
+  "detail": {
+    "category": "Category",
+    "block": "Block",
+    "script": "Script",
+    "invisible": "Invisible",
+    "looksLike": "Looks like {char} ({name}, {hex})",
+    "tone": "Skin tone: {tone} (Tab changes it)"
+  },
+  "paste": {
+    "gnome-wayland": "Auto-paste needs ydotool on GNOME Wayland (GNOME offers no virtual keyboard). The character is copied: press Ctrl+V.",
+    "no-display": "Auto-paste found no X11 or Wayland session. The character is copied: press Ctrl+V.",
+    "platform": "Auto-paste is not supported on this system. The character is copied: press Ctrl+V.",
+    "missing-tool": "Auto-paste needs wtype (Wayland), xdotool (X11) or ydotool. The character is copied: press Ctrl+V."
+  },
+  "empty": {
+    "title": "No characters found",
+    "message": "Try another word, a :shortcode:, a code point such as U+2713, or paste the character itself.",
+    "badFilter": "Unknown category",
+    "filters": "Categories: {filters}",
+    "truncated": "Showing the first {count}. Type more to narrow it down."
+  },
+  "actions": {
+    "copy": "Copy",
+    "paste": "Copy and paste",
+    "copyForm": "Copy form",
+    "navigate": "Navigate",
+    "form": "Choose form",
+    "tone": "Skin tone",
+    "copyCodepoint": "Copy code point",
+    "favourite": "Favourite",
+    "unfavourite": "Remove favourite",
+    "openCategory": "Open category",
+    "categories": "Categories"
+  },
+  "settings": {
+    "skinTone": {
+      "label": "Skin tone"
+    },
+    "autoPaste": {
+      "label": "Paste after copying"
+    },
+    "recentCount": {
+      "label": "Recent characters"
+    },
+    "searchLanguages": {
+      "label": "Search languages"
+    }
+  }
+}
