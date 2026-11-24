@@ -1,15 +1,22 @@
 import { execFile, spawn as nodeSpawn } from 'child_process'
+import { StringDecoder } from 'string_decoder'
 import type { CoreContext, SpawnHandle } from '@nuxyorg/core'
 
 function createSpawnHandle(cmd: string, args: string[]): SpawnHandle {
-  const proc = nodeSpawn(cmd, args)
+  // stdin and stderr are not exposed: an unread stderr pipe would fill up and block the child.
+  const proc = nodeSpawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] })
   let closeHandler: ((code: number | null) => void) | undefined
   proc.on('error', () => {
     closeHandler?.(1)
   })
   return {
     onData(handler) {
-      proc.stdout?.on('data', (chunk: Buffer) => handler(chunk.toString()))
+      // A multi-byte character can be split across two chunks.
+      const decoder = new StringDecoder('utf8')
+      proc.stdout?.on('data', (chunk: Buffer) => {
+        const text = decoder.write(chunk)
+        if (text) handler(text)
+      })
     },
     onClose(handler) {
       closeHandler = handler

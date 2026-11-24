@@ -82,6 +82,25 @@ describe('buildShellApi', () => {
     expect(fakeProc.kill).toHaveBeenCalledWith('SIGTERM')
   })
 
+  it('spawn decodes UTF-8 split across chunks and does not pipe stdin or stderr', () => {
+    const fakeProc = new EventEmitter() as EventEmitter & { kill: ReturnType<typeof vi.fn> }
+    ;(fakeProc as unknown as { stdout: EventEmitter }).stdout = new EventEmitter()
+    fakeProc.kill = vi.fn()
+    spawnMock.mockReturnValue(fakeProc)
+
+    const handle = api.spawn('du', ['-0'])
+    // An unread stderr pipe fills up and blocks the child: it must not be a pipe.
+    expect(spawnMock.mock.calls[0][2]).toMatchObject({ stdio: ['ignore', 'pipe', 'ignore'] })
+    const chunks: string[] = []
+    handle.onData((c) => chunks.push(c))
+    const bytes = Buffer.from('/home/ş/日本', 'utf8')
+    const stdout = (fakeProc as unknown as { stdout: EventEmitter }).stdout
+    stdout.emit('data', bytes.subarray(0, 8))
+    stdout.emit('data', bytes.subarray(8, 13))
+    stdout.emit('data', bytes.subarray(13))
+    expect(chunks.join('')).toBe('/home/ş/日本')
+  })
+
   it('spawn forwards process errors to onClose instead of crashing the worker', () => {
     const fakeProc = new EventEmitter() as EventEmitter & { kill: ReturnType<typeof vi.fn> }
     ;(fakeProc as unknown as { stdout: EventEmitter }).stdout = new EventEmitter()
