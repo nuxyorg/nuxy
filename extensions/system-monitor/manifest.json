@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.system-monitor",
+  "name": "System Monitor",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "chip",
+  "providerGlance": true,
+  "permissions": ["fs", "shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "open"],
+    "samples": {
+      "eval": { "text": "cpu" },
+      "open": {}
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-system-monitor",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

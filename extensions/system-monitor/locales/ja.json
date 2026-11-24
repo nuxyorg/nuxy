@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "name": "システムモニター"
+  },
+  "search": {
+    "placeholder": "アプリとプロセスを絞り込む"
+  },
+  "loading": "システムを読み込み中…",
+  "provider": {
+    "title": "システムモニター",
+    "subtitle": "マシンを遅くしているものとそのアプリ"
+  },
+  "glance": {
+    "normal": "負荷 {load} · RAM {used}/{total} GB",
+    "cpu": "CPU 混雑 · {pct} %",
+    "memory": "メモリ不足 · {pct} %",
+    "io": "ディスク混雑 · IO {pct} %",
+    "subtitle": "システムモニター"
+  },
+  "verdict": {
+    "calm": "システムを妨げているものはありません。",
+    "cpu": "CPU がボトルネックです: 直近 10 秒の {pct} % でタスクが待たされました。",
+    "cpuBusy": "CPU が混雑しています: 直近 10 秒の {pct} % でタスクが待たされました。",
+    "memory": "メモリが不足しています: 空き {available}。",
+    "memoryBusy": "メモリが少なくなっています: 空き {available}。",
+    "io": "ディスクがボトルネックです: 直近 10 秒の {pct} % でタスクが待たされました。",
+    "ioBusy": "ディスクが混雑しています: 直近 10 秒の {pct} % でタスクが待たされました。",
+    "cpuFallback": "CPU {pct}。",
+    "memoryFallback": "メモリが不足しています: 空き {available}。",
+    "ioFallback": "ディスクが混雑しています: {disk} {pct}。",
+    "heat": "高温です: {sensor} {temp}。",
+    "throttling": "高温のため CPU がクロックを下げています: {sensor} {temp}。",
+    "top": "最大: {name}、CPU {cpu}",
+    "biggest": "最大: {name} ({memory})",
+    "growing": "最大: {name} ({memory}、増加中)",
+    "reader": "最も読み書きしているもの: {name} ({rate})",
+    "system": "システムプロセス ({disk} {busy} 使用中)",
+    "swapping": "スワップイン {rate}。",
+    "noPsi": "このカーネルには負荷情報 (PSI) がありません: CPU 使用率、空きメモリ、ディスク活動から判断します。",
+    "waiting": "I/O 待ち: {name} ({count} プロセス)",
+    "stalled": "どのディスクも忙しくありません: 待ちは別の場所です (ネットワーク共有、FUSE マウント、応答しないデバイス)。"
+  },
+  "level": {
+    "calm": "平常",
+    "busy": "混雑",
+    "bottleneck": "ボトルネック"
+  },
+  "meter": {
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "swap": "スワップ",
+    "disk": "ディスク",
+    "network": "ネットワーク",
+    "temperatures": "温度",
+    "gpu": "GPU",
+    "battery": "バッテリー",
+    "load": "負荷",
+    "clock": "クロック",
+    "cores": "コア",
+    "used": "使用中",
+    "swapIn": "スワップ入 / 出",
+    "read": "読み込み",
+    "write": "書き込み",
+    "busy": "使用率",
+    "down": "受信",
+    "up": "送信",
+    "vram": "VRAM",
+    "draw": "消費電力",
+    "toEmpty": "残り時間",
+    "toFull": "満充電まで",
+    "asleep": "スリープ中"
+  },
+  "kind": {
+    "app": "アプリ",
+    "service": "サービス",
+    "container": "コンテナー",
+    "exe": "プログラム",
+    "kernel": "カーネル"
+  },
+  "group": {
+    "kernel": "カーネルスレッド",
+    "container": "コンテナー {name}"
+  },
+  "row": {
+    "processes": {
+      "one": "{count} プロセス",
+      "other": "{count} プロセス"
+    },
+    "pid": "PID {pid}",
+    "cause": "原因",
+    "io": "IO {rate}"
+  },
+  "sort": {
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "io": "IO"
+  },
+  "actions": {
+    "navigate": "移動",
+    "expand": "展開",
+    "toggle": "プロセス",
+    "sort": "並べ替え: {sort}",
+    "byApp": "アプリごとにまとめる",
+    "byProcess": "プロセスを一覧表示",
+    "stop": "停止",
+    "stopAdmin": "管理者として停止",
+    "forceStop": "強制停止",
+    "pause": "一時停止",
+    "resume": "再開",
+    "copyPid": "PID をコピー",
+    "copyPids": "PID をコピー",
+    "copied": "コピーしました"
+  },
+  "status": {
+    "stopping": "停止中…",
+    "stopped": "停止しました",
+    "gone": "既に終了しています",
+    "blocked": "停止しませんでした",
+    "missing": "必要: {program} (パッケージ {pkg})",
+    "permission": "権限がありません: もう一度長押しすると管理者として停止します",
+    "cancelled": "キャンセルしました",
+    "failed": "失敗しました: {message}"
+  },
+  "blocked": {
+    "init": "PID 1 (init システム) は停止できません",
+    "kernel": "カーネルスレッドは停止できません",
+    "self": "これは Nuxy 自身です",
+    "session": "停止するとデスクトップセッションが終了します",
+    "unit-protected": "システムの中核サービスです",
+    "runtime": "コンテナーランタイムです: 代わりにコンテナーを停止してください",
+    "no-force": "アプリは systemd で停止します。1 つのプロセスを強制停止するには展開してください",
+    "needs-pkexec": "他のユーザーのプロセスを停止するには pkexec (polkit) が必要です",
+    "unknown-owner": "このプロセスの所有者が見えません",
+    "group": "互いに無関係なプロセスです: 展開して 1 つずつ停止してください"
+  },
+  "detail": {
+    "command": "コマンド",
+    "user": "ユーザー",
+    "stop": "停止",
+    "force": "強制"
+  },
+  "empty": {
+    "noMatch": "「{query}」に一致するアプリやプロセスはありません。",
+    "none": "プロセスがありません。"
+  },
+  "paused": "一時停止中 · Space で再開"
+}

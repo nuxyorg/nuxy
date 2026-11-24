@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "name": "System Monitor"
+  },
+  "search": {
+    "placeholder": "Filter apps and processes"
+  },
+  "loading": "Reading the system…",
+  "provider": {
+    "title": "System Monitor",
+    "subtitle": "What is slowing the machine down, and which app"
+  },
+  "glance": {
+    "normal": "Load {load} · RAM {used}/{total} GB",
+    "cpu": "CPU busy · {pct} %",
+    "memory": "Memory tight · {pct} %",
+    "io": "Disk busy · IO {pct} %",
+    "subtitle": "System Monitor"
+  },
+  "verdict": {
+    "calm": "Nothing is holding the system back.",
+    "cpu": "CPU is the bottleneck: tasks waited {pct} % of the last 10 s.",
+    "cpuBusy": "CPU is busy: tasks waited {pct} % of the last 10 s.",
+    "memory": "Memory is tight: {available} available.",
+    "memoryBusy": "Memory is getting tight: {available} available.",
+    "io": "Disk is the bottleneck: tasks waited {pct} % of the last 10 s.",
+    "ioBusy": "Disk is busy: tasks waited {pct} % of the last 10 s.",
+    "cpuFallback": "CPU at {pct}.",
+    "memoryFallback": "Memory is tight: {available} available.",
+    "ioFallback": "Disk is busy: {disk} at {pct}.",
+    "heat": "Running hot: {sensor} at {temp}.",
+    "throttling": "Running hot, the CPU is throttling: {sensor} at {temp}.",
+    "top": "Top: {name}, {cpu} CPU",
+    "biggest": "Biggest: {name} ({memory})",
+    "growing": "Biggest: {name} ({memory}, growing)",
+    "reader": "Biggest reader: {name} ({rate})",
+    "system": "A system process ({disk} {busy} busy)",
+    "swapping": "Swapping in {rate}.",
+    "noPsi": "This kernel has no pressure information (PSI): the verdict uses CPU %, free memory and disk activity.",
+    "waiting": "Waiting on I/O: {name} ({count} processes)",
+    "stalled": "No disk is busy: the wait is elsewhere (a network share, a FUSE mount or a stuck device)."
+  },
+  "level": {
+    "calm": "Calm",
+    "busy": "Busy",
+    "bottleneck": "Bottleneck"
+  },
+  "meter": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "swap": "Swap",
+    "disk": "Disk",
+    "network": "Network",
+    "temperatures": "Temperatures",
+    "gpu": "GPU",
+    "battery": "Battery",
+    "load": "Load",
+    "clock": "Clock",
+    "cores": "Cores",
+    "used": "Used",
+    "swapIn": "Swap in / out",
+    "read": "Read",
+    "write": "Write",
+    "busy": "Busy",
+    "down": "Down",
+    "up": "Up",
+    "vram": "VRAM",
+    "draw": "Draw",
+    "toEmpty": "Empty in",
+    "toFull": "Full in",
+    "asleep": "asleep"
+  },
+  "kind": {
+    "app": "App",
+    "service": "Service",
+    "container": "Container",
+    "exe": "Program",
+    "kernel": "Kernel"
+  },
+  "group": {
+    "kernel": "Kernel threads",
+    "container": "Container {name}"
+  },
+  "row": {
+    "processes": {
+      "one": "{count} process",
+      "other": "{count} processes"
+    },
+    "pid": "PID {pid}",
+    "cause": "Cause",
+    "io": "IO {rate}"
+  },
+  "sort": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "io": "IO"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "expand": "Expand",
+    "toggle": "Processes",
+    "sort": "Sort: {sort}",
+    "byApp": "Group by app",
+    "byProcess": "List processes",
+    "stop": "Stop",
+    "stopAdmin": "Stop as admin",
+    "forceStop": "Force stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "copyPid": "Copy PID",
+    "copyPids": "Copy PIDs",
+    "copied": "Copied"
+  },
+  "status": {
+    "stopping": "Stopping…",
+    "stopped": "Stopped",
+    "gone": "Already gone",
+    "blocked": "Not stopped",
+    "missing": "Required: {program} (package {pkg})",
+    "permission": "Not allowed: hold again to stop as admin",
+    "cancelled": "Cancelled",
+    "failed": "Failed: {message}"
+  },
+  "blocked": {
+    "init": "PID 1 (the init system) is never stopped",
+    "kernel": "Kernel threads cannot be stopped",
+    "self": "This is Nuxy itself",
+    "session": "Stopping this would end the desktop session",
+    "unit-protected": "A core system service",
+    "runtime": "The container runtime: stop the container instead",
+    "no-force": "Apps are stopped through systemd; expand to force-stop one process",
+    "needs-pkexec": "Needs pkexec (polkit) to stop another user's process",
+    "unknown-owner": "The owner of this process is not visible",
+    "group": "Unrelated processes: expand and stop one"
+  },
+  "detail": {
+    "command": "Command",
+    "user": "User",
+    "stop": "Stop",
+    "force": "Force"
+  },
+  "empty": {
+    "noMatch": "No app or process matches “{query}”.",
+    "none": "No processes."
+  },
+  "paused": "Paused · Space to resume"
+}

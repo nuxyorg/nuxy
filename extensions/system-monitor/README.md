@@ -1,13 +1,13 @@
-<!-- cspell:words amdgpu baloo coretemp cpufreq diskstats hwmon kworker loadavg noheader nounits powermetrics sistem sparkline sparklines sysfs yavaş -->
+<!-- cspell:words amdgpu baloo coretemp cpufreq diskstats hwmon kworker loadavg noheader nounits powermetrics sistem sparkline sparklines sysfs yavaş DIMM spd5118 vte ghostty -->
 
 # System Monitor
 
 > Tells you what is slowing the machine down right now: CPU, memory, disk or heat, and which app is responsible. Then it lets you stop that app from the keyboard.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: phases 1–3 done (0.1.0).** See [Decisions](#decisions) for what differs from the first draft, and [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
 
 **Type:** `tool` (+ home glance)
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.system-monitor`
 **Permissions:** `fs` `shell`
 
@@ -35,10 +35,10 @@ Verdict and meters on the left, the app / process list on the right.
 
 With an empty omnibar, the home page can show one short line:
 
-- `CPU 12 % · RAM 6.1/16 GB` normally.
-- `Disk busy · qbittorrent` when a pressure is high.
+- `Load 2.56 · RAM 12.7/62.0 GB` normally.
+- `Disk busy · IO 78 %` when a pressure is a bottleneck (`CPU busy`, `Memory tight` likewise).
 
-The glance reads `/proc/loadavg`, `/proc/meminfo` and `/proc/pressure/*` once (no sampling, no process scan) and answers in a few ms. Clicking it opens the tool.
+The glance reads `/proc/loadavg`, `/proc/meminfo` and `/proc/pressure/*` in one `core.fs.readMany` (no sampling, no process scan, no shell; 0.6 ms on the development machine). It therefore shows the load average instead of a CPU %, and names no app (see [Decisions](#decisions)). Clicking it opens the tool.
 
 ---
 
@@ -80,7 +80,7 @@ Without PSI (kernels built without it), the verdict falls back to CPU %, memory 
 | GPU                    | AMD: `/sys/class/drm/card*/device/gpu_busy_percent`, `mem_info_vram_used`. NVIDIA: `nvidia-smi --query-gpu=utilization.gpu,memory.used,temperature.gpu --format=csv,noheader,nounits` | NVIDIA polled at most every 2 s (`nvidia-smi` takes ~30 ms)                                                                      |
 | Battery                | `/sys/class/power_supply/BAT*`                                                                                                                                                        | %, draw in W, time to empty                                                                                                      |
 
-Each meter keeps the last 60 samples for a sparkline. This needs a small `nuxy-sparkline` element in ui-default (see [Open Questions](#open-questions)).
+Each meter keeps the last 60 samples for a `<nuxy-sparkline>` (ui-default).
 
 ### Apps and processes
 
@@ -130,10 +130,10 @@ The query filters by app name, process name or command line.
 
 ## Permissions
 
-| Permission | Used for                                                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fs`       | Reading `/proc` and `/sys` (single files: meters, PSI, sensors)                                                                                |
-| `shell`    | One batched read of all process stats per sample (see [Performance](#performance)); `kill`, `systemctl --user stop`; `nvidia-smi` when present |
+| Permission | Used for                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fs`       | Reading `/proc` and `/sys` with `core.fs.readMany` (meters, PSI, sensors, every process), `.desktop` names                                      |
+| `shell`    | Stopping (`kill`, `systemctl --user stop`, `docker stop`, `pkexec`), all under `timeout`; `nvidia-smi` when an NVIDIA card is present and awake |
 
 ---
 
@@ -147,14 +147,15 @@ The query filters by app name, process name or command line.
 
 ## Performance
 
-- **Process stats in one call.** Reading `/proc/<pid>/stat`, `/status` and `/io` per process through `core.fs` would be ~1 500 host calls per second for 500 processes. Instead, one call per sample:
-  - `core.shell.exec('sh', ['-c', 'for p in /proc/[0-9]*; do …; done'])` prints the needed fields of every process in one stream (≈ 3–6 ms, ≈ 150 kB).
-  - The parser is pure and fixture-tested.
-  - A kernel API for batched file reads (`core.fs.readMany`) would be the cleaner long-term answer (see [Open Questions](#open-questions)).
-- **Meters** are six small files per sample, read in one batch as well.
-- **Budget:** under 10 ms of work per sample, no allocations kept beyond the 60-sample rings.
+- **Process stats in one call.** Reading `/proc/<pid>/stat`, `/status` and `/io` through `core.fs.readFile` would be ~1 500 calls per second for 500 processes. Instead each sample is one `core.fs.readMany` (kernel API added for this tool, see [Decisions](#decisions)):
+  - every process's `stat` and `io`, plus the meters, PSI, sensors, cpufreq, GPU and battery files;
+  - `status`, `cgroup` and `cmdline` only for processes not seen before (cached by PID and start time);
+  - `readMany` reads synchronously in the extension's own worker: nothing reaches the Electron main thread.
+- **Slow sensors.** Some hwmon reads are bus transactions: the NVMe composite temperature took 9 ms, DIMM (`spd5118`) and Wi-Fi sensors 1–3 ms each. DIMM, Wi-Fi and USB-controller sensors are not read at all; the NVMe sensor at most every 5 s.
+- **Measured** on the development machine (32 threads, ~840 processes): one steady snapshot is ~17 ms wall / ~20 ms CPU in the worker, of which ~10 ms are the `/proc` reads (`stat` + `io` of every process: the floor) and ~3 ms building rows and stop plans; the rest is the `nvidia-smi` spawn every 2 s. The first snapshot after opening adds hardware discovery and a 250 ms warm-up sample so its rates are real. Above the 10 ms first budget; acceptable since it only runs while the tool is open.
+- **NVIDIA:** `nvidia-smi` at most every 2 s, under `timeout 2`, only when a card is bound to the `nvidia` driver, and never when its runtime PM status is `suspended` (it would wake a laptop's sleeping dGPU). Not installed: tried once per session.
 - **Lifecycle:**
-  - Sampling stops when the tool closes or the window hides.
+  - The backend has no timer. The frontend polls `snapshot` at `intervalMs` while the tool is connected, not paused and the window is visible; `disconnect()` clears the timer and calls `stop`, which drops every sample and cache.
   - The glance never samples.
   - The lesson from the clipboard incident (see changelog 2026-11-24) applies: **no periodic expensive work while the user is not looking.**
 
@@ -189,8 +190,8 @@ None beyond the kernel. `nvidia-smi` is used when present (NVIDIA driver).
 
 ## Cross-Extension Integration
 
-- **Port Finder:** shares `extensions/shared/process.ts` (stop plans, protected list, masking). The details panel lists the process's listening ports, with "Open in Port Finder".
-- **Disk Usage:** when the disk is nearly full and IO pressure is high, the verdict links to Disk Usage.
+- **Port Finder:** shares `extensions/shared/process.ts` (stop plans, protected list, masking). Planned: the details list the process's listening ports, with "Open in Port Finder".
+- **Disk Usage** (planned): when the disk is nearly full and IO pressure is high, the verdict links to Disk Usage.
 
 ---
 
@@ -200,54 +201,95 @@ None beyond the kernel. `nvidia-smi` is used when present (NVIDIA driver).
 system-monitor/
   backend.ts  controller.ts  frontend.ts  nuxy-tool-system-monitor.ts  types.ts
   utils/
-    sample.ts         one batched read → RawSample
-    parse-stat.ts     /proc/stat → per-CPU jiffies
-    parse-meminfo.ts  parse-vmstat.ts  parse-diskstats.ts  parse-net-dev.ts
-    parse-psi.ts      /proc/pressure/* → { some: {avg10, avg60, avg300, total}, full: … }
-    parse-proc.ts     batched per-process stream → ProcSample[]
-    parse-hwmon.ts    sensors → { label, value, crit }
+    sampler.ts        hardware discovery + one batched readMany per sample → RawSample
+    parse-stat.ts     /proc/stat → per-CPU jiffies; /proc/loadavg
+    parse-meminfo.ts  /proc/meminfo, /proc/vmstat
+    parse-diskstats.ts  parse-net-dev.ts
+    parse-psi.ts      /proc/pressure/* → { some: {avg10, avg60, avg300, total}, full }
+    parse-proc.ts     /proc/<pid>/stat, status, io, cmdline
+    parse-hwmon.ts    sensors → { label, kind, celsius, crit }; CPU package; key sensors
+    parse-gpu.ts      AMD sysfs, nvidia-smi CSV
+    parse-battery.ts  power_supply uevent (system battery only)
     rates.ts          two samples → rates (counter wrap, CPU hot-plug, PID reuse by start time)
-    group.ts          processes → apps (scope, desktop file, exe)
-    verdict.ts        PSI + rates + apps → Verdict
+    group.ts          cgroup → app / service / container / executable; .desktop names
+    rows.ts           app and process rows, sort, filter, pin, stop plans (shared/process.ts)
+    verdict.ts        PSI + rates + apps + sensors → Verdict
     ring.ts           fixed-size sample history
+    format.ts  ipc.ts
 ```
 
-- **IPC (private):** `start` / `stop` (begin or end sampling), `snapshot` → latest `View`, polled at the sampling interval while open; `stopProcess({ target, force })`. Public: `eval` (glance).
-- **PID reuse:** a PID is matched with its start time (`/proc/<pid>/stat` field 22), so a recycled PID never inherits another process's counters.
+- **IPC (private):** `start` (new session), `snapshot({ query, sort, groupByApp, expanded })` → `View` (samples on demand), `stop` (drop the session), `stopProcess({ target, force })`. **Public:** `eval` (glance and omnibar keywords), `open`.
+- **PID reuse:** a PID is matched with its start time (`/proc/<pid>/stat` field 22), so a recycled PID never inherits another process's counters, and `stopProcess` re-reads the start time right before signalling.
 
 ---
 
 ## Implementation Phases
 
-| Phase | Scope                                                                           | Done when                                                                                             |
-| ----- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 1     | CPU, memory, PSI verdict, process list (flat), sort, stop, glance               | The verdict names the right resource when a CPU hog, a memory hog and a big `dd` run in turn (manual) |
-| 2     | Group by app, disk, network, temperatures, IO per process, throttling detection | Firefox shows as one row                                                                              |
-| 3     | GPU (AMD sysfs, NVIDIA), battery, sparklines (`nuxy-sparkline` in ui-default)   | —                                                                                                     |
+| Phase | Scope                                                                           | Done when                                                                   |
+| ----- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1     | CPU, memory, PSI verdict, process list (flat), sort, stop, glance               | **Done.** Manual check left: a CPU hog, a memory hog and a big `dd` in turn |
+| 2     | Group by app, disk, network, temperatures, IO per process, throttling detection | **Done.** Firefox shows as one row (tested with GNOME scopes)               |
+| 3     | GPU (AMD sysfs, NVIDIA), battery, sparklines (`nuxy-sparkline` in ui-default)   | **Done**                                                                    |
 
 ---
 
 ## Test Plan
 
-- **Parsers:** fixture files from real machines (AMD + NVIDIA desktop, Intel laptop, a VM without hwmon, a kernel without PSI).
-- **`rates`:** counter wrap-around, a CPU going offline, a process exiting between samples, PID reuse.
-- **`group`:** scopes from GNOME and KDE, Flatpak (`app-flatpak-*.scope`), Snap, a terminal-launched process (groups under its terminal scope, then falls back to exe), kernel threads.
-- **`verdict`:**
-  - One case per resource: PSI only, no PSI, all calm, heat and throttling.
-  - Ties: memory pressure beats CPU when both are high, because swapping causes CPU stalls.
-- **Lifecycle:** no sampling timer exists after `disconnect()`. The glance does not start sampling.
-- **Stop:** the protected list, scope stop via `systemctl --user stop`.
+Fixtures are real files from the development machine (AMD desktop with an AMD iGPU and an NVIDIA card, GNOME, Docker, ghostty), trimmed, plus hand-made variants for the cases this machine cannot show (Intel laptop battery and `coretemp`, a kernel without PSI, KDE and Flatpak scopes).
+
+- **Parsers** (`tests/parse.test.ts`):
+  - `/proc/stat`: aggregate and per-core busy/total jiffies; per-core index survives an offline CPU (`cpu0`, `cpu2`).
+  - `/proc/meminfo`, `/proc/vmstat`: used = `MemTotal − MemAvailable`; swap; `pswpin` / `pswpout`.
+  - `/proc/diskstats`: whole disks only (`sda`, `nvme0n1`, `vda`, `mmcblk0`); partitions, `loop`, `zram`, `dm-` hidden.
+  - `/proc/net/dev`: real interfaces only; `lo`, `veth*`, `br-*`, `docker0`, `virbr0` hidden; `wg0` kept.
+  - `/proc/pressure/*`: `some` and `full` lines; `full` missing (old CPU file); a missing file is "no PSI".
+  - `/proc/<pid>/stat`: a `comm` with spaces and parentheses (`(sd-pam)`, `tmux: server`), utime + stime, start time, RSS pages, ppid / pgid / sid.
+  - `/proc/<pid>/status` (UID, `VmRSS`), `/proc/<pid>/io`, `/proc/<pid>/cmdline` (NUL-separated, empty for kernel threads).
+  - hwmon: sensor kind from the chip (`k10temp`, `coretemp` → CPU; `amdgpu` → GPU; `nvme`; `nct*` → board), the CPU package sensor (`Tctl`, `Package id 0`), `_crit` when present.
+  - GPU: AMD sysfs (`gpu_busy_percent`, VRAM), `nvidia-smi` CSV (decimal temperature, `[N/A]` fields, several GPUs).
+  - Battery: `uevent` of a laptop battery (`POWER_NOW` or `CURRENT_NOW × VOLTAGE_NOW`, energy or charge); a mouse battery (`SCOPE=Device`) is not "the battery".
+- **`rates`** (`tests/rates.test.ts`): CPU % from jiffy deltas (total and per core); counter wrap-around gives 0, never a negative rate; a CPU going offline between samples; a process exiting between samples; PID reuse (same PID, new start time → no rate from the old process); disk busy % from `io_ticks`; swap-in bytes per second.
+- **`group`** (`tests/group.test.ts`): GNOME `app-gnome-firefox-1234.scope`, escaped ids (`app-gnome-org.gnome.Nautilus-5.scope`, `\x2d`), KDE `app-org.kde.konsole@a1b2.service` and `app-org.kde.dolphin-a1b2c3.scope`, Flatpak `app-flatpak-org.mozilla.firefox-77.scope`, Snap `snap.firefox.firefox-<uuid>.scope`, a terminal-launched process (ghostty `app-ghostty-surface-transient-*.scope`, GNOME Terminal `vte-spawn-*.scope` → grouped by executable), user and system services, Docker / Podman containers, kernel threads, cgroup v1 `name=systemd` lines; `.desktop` `Name=` with a localized `Name[tr]=`.
+- **`verdict`** (`tests/verdict.test.ts`):
+  - One case per resource from PSI (CPU, memory, IO), with its culprit.
+  - No PSI: CPU %, memory available, disk busy % fallbacks.
+  - All calm.
+  - Heat: a sensor within 5 °C of its critical value; throttling (hot and the clock well below its maximum) wins over a busy resource.
+  - Ties: memory pressure beats CPU when both are high (swapping causes CPU stalls); memory beats IO.
+  - IO from other users' processes: "a system process" with the busiest disk.
+  - Memory culprit: the group whose RSS grows, else the largest.
+- **`ring`**: fixed size 60, oldest dropped, `values()` oldest first.
+- **Rows** (`tests/rows.test.ts`): group and flat views, sort by CPU / memory / IO, filter by app name, process name or command line, culprit pinned first, kernel threads hidden by default, command lines masked, stop blocked for a group that contains a protected process (Nuxy's own scope, the session).
+- **Sampler** (`tests/sampler.test.ts`): the whole sample is a fixed number of `core.fs.readMany` calls whatever the number of processes (no host call per process); identity files (`status`, `cgroup`, `cmdline`) are read once per process, not every sample.
+- **Backend** (`tests/backend.test.ts`):
+  - Lifecycle: no timer exists in the backend; `snapshot` samples on demand, `stop` drops the state. The glance does not sample processes (only `loadavg`, `meminfo`, `pressure/*` in one `readMany`) and answers with no shell call.
+  - Stop: SIGTERM / SIGKILL through `extensions/shared/process.ts`; an app scope or a user service is stopped with `systemctl --user stop`; a container with `docker stop`; the protected list (PID 1, Nuxy, the session, kernel threads) is refused; every command runs under `timeout`.
+  - NVIDIA: `nvidia-smi` runs only when an NVIDIA card is bound to the `nvidia` driver and awake, at most every 2 s, under `timeout`.
+- **Controller** (`tests/controller.test.ts`): polls only while connected and visible, Space pauses, no timer after `disconnect()`; Tab cycles the sort, Ctrl+G toggles grouping, → / ← expand and collapse, stop actions are `trigger: 'hold'`.
+- **Locales**: tr and ja have every English key; every block reason has a message.
+- **Smoke** (manual, `node` script): parse this machine's real `/proc`, PSI, cgroups and sysfs and print the verdict, the top app groups, GPU and battery detection. Never signals a process.
 
 ---
 
-## Open Questions
+## Decisions
 
-- **Batched reads:** should `core.fs` get a `readMany(paths)` kernel API, so extensions like this one do not need `sh -c` to batch `/proc` reads?
-- **`nuxy-sparkline`:** a 60-point inline chart in ui-default. Tiny (an SVG polyline) and reusable by Speed Test and Network Doctor's watch mode.
+- **`core.fs.readMany(paths, { maxBytes })`: yes** (kernel API). One call returns every file, in order, with a per-path `error` instead of failing the call; at most 4096 paths, each cut at `maxBytes` (default 64 KiB, at most 1 MiB, `truncated: true`). Gated on the `fs` permission. It reads **in the extension's worker**, like `core.fs.readFile`, not through a main-process host channel: 3 276 `/proc` reads cost ~20 ms synchronously, or ~60 ms wall / 130 ms CPU with async reads, and either would land on the Electron main thread every second. There is therefore no host channel and no main-process permission entry for it.
+- **`nuxy-sparkline`: yes**, in ui-default (shadow DOM like `nuxy-progress-bar`, the other drawn primitive). 60 points by default, right-aligned, `null` breaks the line, theme token color, optional fill. Listed in the UI Gallery.
+- **Sampling is pull-based:** the backend samples when the frontend asks (`snapshot`), so no backend timer can outlive the tool. A previous sample older than 10 s is not used for rates.
+- **Verdict priority:** the highest level wins; at the same level memory beats IO beats CPU. A throttling CPU (hot and below 70 % of its maximum clock) wins over everything; a hot sensor without throttling is reported when nothing is a bottleneck. Hot = within 5 °C of `_crit`, or 95 °C for a CPU / GPU sensor without one (AMD `Tctl`).
+- **Fallback without PSI:** CPU % (busy ≥ 70, bottleneck ≥ 90), used memory (> 85 / > 95 %), busiest disk (≥ 50 / ≥ 90 %).
+- **IO culprit:** the biggest visible reader / writer (≥ 512 KB/s); else the app with processes in state D; else "a system process" with the busiest disk. When IO pressure is high but no disk is above 10 % busy, the verdict says the wait is elsewhere (network share, FUSE mount, stuck device). This is the case on the development machine: PSI IO ~85 % with idle disks and no process in state D.
+- **Memory culprit:** the app whose RSS grew ≥ 64 MB over the last 10 samples, else the largest.
+- **Grouping:** `app[-<launcher>]-<id>-<random>.scope` / `app-<id>@<random>.service` (GNOME, KDE, Flatpak), `snap.<name>.*.scope`, then services (user and system), Docker / Podman containers, kernel threads; everything else, including terminal surfaces (`app-ghostty-surface-transient-*`, `vte-spawn-*`) and login sessions, groups by executable (`comm`). App names come from the `.desktop` file (localized `Name[xx]`); icons from `.desktop` files are not shown (they are theme icons, not icon-pack names).
+- **Stopping a whole app** goes through what holds it: `systemctl --user stop <scope>` (or the user / system service, `pkexec` for a system one), `docker stop` / `podman stop` for a container. Force-stopping a scope or service is refused (`no-force`): expand it and force-stop one process. A group by executable is not stoppable as a whole (unrelated processes), unless it has a single process. A group that contains any protected process (Nuxy's own scope, the session) is refused. All plans come from `extensions/shared/process.ts`; every command runs under `timeout` (5 s signal, 30 s unit, 40 s container, 120 s `pkexec`). The stop does not wait for the process to exit; the next sample shows the result.
+- **Glance:** load average instead of CPU % (a CPU % needs two samples), and no app name (that needs a process scan). Shows a pressure only at the bottleneck level.
+- **Space** pauses only while the list has focus or the query is empty (otherwise it types). **Ctrl+G** grouping is per session; the setting is the default.
+- **Battery:** `type=Battery` and not `scope=Device` (a wireless mouse is not the system battery).
+- **Deferred:** listening ports in a details panel and "Open in Port Finder", the Disk Usage link, `.desktop` icons, macOS.
 
 ---
 
-## Manifest Reference (planned)
+## Manifest Reference
 
 ```json
 {
@@ -261,8 +303,8 @@ system-monitor/
   "permissions": ["fs", "shell"],
   "capabilities": { "callable": true, "caller": false },
   "ipc": {
-    "public": ["eval"],
-    "samples": { "eval": { "text": "cpu" } }
+    "public": ["eval", "open"],
+    "samples": { "eval": { "text": "cpu" }, "open": {} }
   },
   "entry": {
     "backend": "backend.ts",

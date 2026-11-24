@@ -1,0 +1,147 @@
+{
+  "meta": {
+    "name": "Sistem İzleyici"
+  },
+  "search": {
+    "placeholder": "Uygulama ve süreçleri süz"
+  },
+  "loading": "Sistem okunuyor…",
+  "provider": {
+    "title": "Sistem İzleyici",
+    "subtitle": "Makineyi ne yavaşlatıyor, hangi uygulama"
+  },
+  "glance": {
+    "normal": "Yük {load} · RAM {used}/{total} GB",
+    "cpu": "CPU meşgul · %{pct}",
+    "memory": "Bellek dar · %{pct}",
+    "io": "Disk meşgul · IO %{pct}",
+    "subtitle": "Sistem İzleyici"
+  },
+  "verdict": {
+    "calm": "Sistemi yavaşlatan bir şey yok.",
+    "cpu": "Darboğaz CPU: görevler son 10 sn'nin %{pct}'inde bekledi.",
+    "cpuBusy": "CPU meşgul: görevler son 10 sn'nin %{pct}'inde bekledi.",
+    "memory": "Bellek dar: {available} boş.",
+    "memoryBusy": "Bellek daralıyor: {available} boş.",
+    "io": "Darboğaz disk: görevler son 10 sn'nin %{pct}'inde bekledi.",
+    "ioBusy": "Disk meşgul: görevler son 10 sn'nin %{pct}'inde bekledi.",
+    "cpuFallback": "CPU {pct}.",
+    "memoryFallback": "Bellek dar: {available} boş.",
+    "ioFallback": "Disk meşgul: {disk} {pct}.",
+    "heat": "Sistem ısınmış: {sensor} {temp}.",
+    "throttling": "Sistem ısınmış, CPU yavaşlatılıyor: {sensor} {temp}.",
+    "top": "En çok: {name}, {cpu} CPU",
+    "biggest": "En büyük: {name} ({memory})",
+    "growing": "En büyük: {name} ({memory}, büyüyor)",
+    "reader": "En çok okuyan: {name} ({rate})",
+    "system": "Bir sistem süreci ({disk} {busy} meşgul)",
+    "swapping": "Takastan okuma {rate}.",
+    "noPsi": "Bu çekirdekte basınç bilgisi (PSI) yok: hüküm CPU %, boş bellek ve disk etkinliğinden çıkarılıyor.",
+    "waiting": "G/Ç bekleyen: {name} ({count} süreç)",
+    "stalled": "Hiçbir disk meşgul değil: bekleme başka yerde (ağ paylaşımı, FUSE bağlantısı ya da takılmış bir aygıt)."
+  },
+  "level": {
+    "calm": "Sakin",
+    "busy": "Meşgul",
+    "bottleneck": "Darboğaz"
+  },
+  "meter": {
+    "cpu": "CPU",
+    "memory": "Bellek",
+    "swap": "Takas",
+    "disk": "Disk",
+    "network": "Ağ",
+    "temperatures": "Sıcaklıklar",
+    "gpu": "GPU",
+    "battery": "Pil",
+    "load": "Yük",
+    "clock": "Saat hızı",
+    "cores": "Çekirdekler",
+    "used": "Kullanılan",
+    "swapIn": "Takas giriş / çıkış",
+    "read": "Okuma",
+    "write": "Yazma",
+    "busy": "Meşgul",
+    "down": "İndirme",
+    "up": "Yükleme",
+    "vram": "VRAM",
+    "draw": "Tüketim",
+    "toEmpty": "Bitmesine",
+    "toFull": "Dolmasına",
+    "asleep": "uykuda"
+  },
+  "kind": {
+    "app": "Uygulama",
+    "service": "Servis",
+    "container": "Konteyner",
+    "exe": "Program",
+    "kernel": "Çekirdek"
+  },
+  "group": {
+    "kernel": "Çekirdek iş parçacıkları",
+    "container": "Konteyner {name}"
+  },
+  "row": {
+    "processes": {
+      "one": "{count} süreç",
+      "other": "{count} süreç"
+    },
+    "pid": "PID {pid}",
+    "cause": "Neden",
+    "io": "IO {rate}"
+  },
+  "sort": {
+    "cpu": "CPU",
+    "memory": "Bellek",
+    "io": "IO"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "expand": "Aç",
+    "toggle": "Süreçler",
+    "sort": "Sıralama: {sort}",
+    "byApp": "Uygulamaya göre grupla",
+    "byProcess": "Süreçleri listele",
+    "stop": "Durdur",
+    "stopAdmin": "Yönetici olarak durdur",
+    "forceStop": "Zorla durdur",
+    "pause": "Duraklat",
+    "resume": "Sürdür",
+    "copyPid": "PID'i kopyala",
+    "copyPids": "PID'leri kopyala",
+    "copied": "Kopyalandı"
+  },
+  "status": {
+    "stopping": "Durduruluyor…",
+    "stopped": "Durduruldu",
+    "gone": "Zaten kapanmış",
+    "blocked": "Durdurulmadı",
+    "missing": "Gerekli: {program} ({pkg} paketi)",
+    "permission": "İzin yok: yönetici olarak durdurmak için yine basılı tut",
+    "cancelled": "İptal edildi",
+    "failed": "Başarısız: {message}"
+  },
+  "blocked": {
+    "init": "PID 1 (init sistemi) asla durdurulmaz",
+    "kernel": "Çekirdek iş parçacıkları durdurulamaz",
+    "self": "Bu Nuxy'nin kendisi",
+    "session": "Bunu durdurmak masaüstü oturumunu kapatır",
+    "unit-protected": "Temel bir sistem servisi",
+    "runtime": "Konteyner çalışma zamanı: onun yerine konteyneri durdur",
+    "no-force": "Uygulamalar systemd ile durdurulur; tek bir süreci zorla durdurmak için aç",
+    "needs-pkexec": "Başka bir kullanıcının sürecini durdurmak için pkexec (polkit) gerekli",
+    "unknown-owner": "Bu sürecin sahibi görünmüyor",
+    "group": "Birbirinden bağımsız süreçler: aç ve birini durdur"
+  },
+  "detail": {
+    "command": "Komut",
+    "user": "Kullanıcı",
+    "stop": "Durdurma",
+    "force": "Zorla"
+  },
+  "empty": {
+    "noMatch": "“{query}” ile eşleşen uygulama ya da süreç yok.",
+    "none": "Süreç yok."
+  },
+  "paused": "Duraklatıldı · sürdürmek için Space"
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "intervalMs",
+      "label": "Sampling interval",
+      "type": "select",
+      "default": "1000",
+      "options": [
+        { "value": "500", "label": "Every half second" },
+        { "value": "1000", "label": "Every second" },
+        { "value": "2000", "label": "Every 2 seconds" }
+      ],
+      "description": "How often the meters and the process list refresh while the tool is open. Nothing is sampled while it is closed."
+    },
+    {
+      "key": "groupByApp",
+      "label": "Group processes by app",
+      "type": "toggle",
+      "default": true,
+      "description": "One row per desktop app (from the app's systemd scope), expandable to its processes. Ctrl+G switches in the tool."
+    },
+    {
+      "key": "showGlance",
+      "label": "Show on the home page",
+      "type": "toggle",
+      "default": true,
+      "description": "A one-line summary (load and memory, or the resource under pressure) in the home glance row. It reads five small files once and never samples."
+    },
+    {
+      "key": "temperatureUnit",
+      "label": "Temperature unit",
+      "type": "select",
+      "default": "c",
+      "options": [
+        { "value": "c", "label": "Celsius (°C)" },
+        { "value": "f", "label": "Fahrenheit (°F)" }
+      ]
+    },
+    {
+      "key": "showKernelThreads",
+      "label": "Show kernel threads",
+      "type": "toggle",
+      "default": false,
+      "description": "Include kernel threads ([kworker/…]) in the process list."
+    }
+  ]
+}
