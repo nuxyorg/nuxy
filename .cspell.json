@@ -63,6 +63,8 @@
     "extensions/gradient/gradient.ts",
     "extensions/file-transfer/utils/transfer-code.ts",
     "extensions/network-doctor/tests/fixtures/**",
+    "extensions/symbols/data/**",
+    "extensions/symbols/tests/**",
     "website/**",
     "docs/**",
     "CLAUDE.md",
