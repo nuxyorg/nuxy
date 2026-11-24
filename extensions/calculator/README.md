@@ -7,7 +7,7 @@
 **Type:** `provider`
 **Version:** 1.0.0
 **ID:** `com.nuxy.calculator`
-**Permissions:** None
+**Permissions:** `network`, `storage` (currency rates)
 
 ---
 
@@ -63,9 +63,9 @@ Type `what is 2 to the power of 8` in natural language — the AI Orchestrator r
 
 ---
 
-## Planned: Currency Conversion
+## Currency Conversion
 
-> **Status: planned** (see [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md) §9). Nothing below is implemented yet.
+> **Status: phase 1 implemented** (`currency.ts`, `rates.ts`; see [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md) §9). Still planned: **⇧Enter** (reverse conversion and 30-day range), crypto (phase 2), and currency names in the locale files (the aliases currently live in the `CURRENCIES` table in `currency.ts`).
 
 Currency conversion belongs here rather than in a separate extension. `100 usd to try` uses exactly the syntax of the existing unit conversion (`100 km to mi`, `units.ts`), and two providers answering the same query would compete in the results.
 
@@ -121,7 +121,10 @@ Currency conversion belongs here rather than in a separate extension. `100 usd t
 
 ## Permissions
 
-None required.
+| Permission | Why                                                              |
+| ---------- | ---------------------------------------------------------------- |
+| `network`  | Fetch exchange rates, only when a currency query is typed        |
+| `storage`  | Cache the rates for 6 hours and serve the last ones when offline |
 
 ---
 
@@ -176,7 +179,7 @@ const result = await core.extensions.invoke('com.nuxy.calculator', 'eval', { tex
   "type": "provider",
   "icon": "calculator",
   "providerType": "result",
-  "permissions": [],
+  "permissions": ["network", "storage"],
   "capabilities": {
     "callable": true,
     "caller": false

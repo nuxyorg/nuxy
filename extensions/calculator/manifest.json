@@ -5,7 +5,7 @@
   "type": "provider",
   "icon": "calculator",
   "providerType": "result",
-  "permissions": [],
+  "permissions": ["network", "storage"],
   "capabilities": {
     "callable": true,
     "caller": false

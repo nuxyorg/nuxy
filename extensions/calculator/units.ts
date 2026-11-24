@@ -179,10 +179,19 @@ export function lookupUnit(name: string): UnitRef | null {
 // otherwise a decimal comma ("1,5").
 const THOUSANDS = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?`
 const DECIMAL = String.raw`\d+(?:[.,]\d+)?|\.\d+`
+/** An unsigned number in either decimal style; shared with currency.ts. */
+export const NUMBER = String.raw`${THOUSANDS}|${DECIMAL}`
 const QUERY = new RegExp(
-  String.raw`^\s*(-?(?:${THOUSANDS}|${DECIMAL}))\s*(.+?)(?:\s+(?:to|in|into)\s+|\s*(?:->|→)\s*)(.+?)\s*$`,
+  String.raw`^\s*(-?(?:${NUMBER}))\s*(.+?)(?:\s+(?:to|in|into)\s+|\s*(?:->|→)\s*)(.+?)\s*$`,
   'i'
 )
+
+/** Reads a number matched by `NUMBER` (optionally signed). */
+export function parseNumber(raw: string): number {
+  return Number(
+    new RegExp(`^-?(?:${THOUSANDS})$`).test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.')
+  )
+}
 
 export interface Conversion {
   value: number
@@ -194,10 +203,7 @@ export interface Conversion {
 export function parseConversion(text: string): Conversion | null {
   const m = QUERY.exec(text)
   if (!m) return null
-  const raw = m[1]
-  const value = Number(
-    new RegExp(`^-?(?:${THOUSANDS})$`).test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.')
-  )
+  const value = parseNumber(m[1])
   if (!Number.isFinite(value)) return null
   const from = lookupUnit(m[2])
   const to = lookupUnit(m[3])
