@@ -600,3 +600,54 @@ describe('SettingsController priority-list rows', () => {
     controller.disconnect()
   })
 })
+
+describe('SettingsController section slide', () => {
+  let ipcInvoke: ReturnType<typeof vi.fn>
+
+  beforeEach(async () => {
+    ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    ipcInvoke.mockReset()
+    ipcInvoke.mockImplementation(async (_ext: string, channel: string) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
+      }
+      if (channel === 'getSettings') {
+        return { success: true, data: {} }
+      }
+      if (channel === 'listInstalledExtensions') {
+        return { success: true, data: [] }
+      }
+      if (channel === 'getExtensionSettingsSchemas') {
+        return { success: true, data: [] }
+      }
+      return { success: true, data: null }
+    })
+    ;(window.core!.themes!.list as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(window.core!.icons!.listPacks as ReturnType<typeof vi.fn>).mockResolvedValue([])
+  })
+
+  it('records which way the detail panel should slide between sections', async () => {
+    const controller = new SettingsController(() => {})
+    controller.connect()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const sections = controller.computedMeta!.sectionsToRender
+    expect(sections.length).toBeGreaterThan(1)
+    expect(controller.state.slideDir).toBeNull()
+
+    controller.setSelectedSection(sections[1].id)
+    expect(controller.state.slideDir).toBe(1)
+    expect(controller.state.focusedPanel).toBe('right')
+    controller.clearSlideDir()
+    expect(controller.state.slideDir).toBeNull()
+
+    controller.setSelectedSection(sections[0].id, { focusRight: false })
+    expect(controller.state.slideDir).toBe(-1)
+    expect(controller.state.focusedPanel).toBe('right')
+
+    controller.setSelectedSection(sections[0].id)
+    expect(controller.state.slideDir).toBeNull()
+
+    controller.disconnect()
+  })
+})

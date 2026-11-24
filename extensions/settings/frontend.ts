@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing, customElement, property, ref } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import { prefersReducedMotion, SLIDE_MS, slidePages } from '../shared/slide.ts'
 import { SettingsController } from './controller.ts'
 import { handleSettingsInputKeydown, handleListAddInputKeydown } from './utils/input-keydown.ts'
 import { isBooleanRow, resolveExtInputType } from './utils/settings-options.ts'
@@ -26,6 +27,25 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     nuxy-two-panel {
       flex: 1;
       min-height: 0;
+    }
+
+    .nuxy-settings-viewport {
+      display: grid;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      align-content: start;
+    }
+
+    .nuxy-settings-page {
+      grid-area: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      will-change: transform, opacity;
+    }
+
+    .nuxy-settings-page--leaving {
+      pointer-events: none;
     }
 
     nuxy-scroll-area {
@@ -74,6 +94,14 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
   private controller: SettingsController | null = null
   private _query = ''
   private _deeplinkApplied = false
+  /** Section whose page is sliding out; kept until the animation ends. */
+  private leaving: RenderSection | null = null
+  /** Consumed in `updated` so a mid-slide reload does not restart the WAAPI. */
+  private pendingSlide: 1 | -1 | null = null
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null
+  private lastSection: RenderSection | null = null
+  private currentPageEl: HTMLElement | null = null
+  private leavingPageEl: HTMLElement | null = null
 
   get query(): string {
     return this._query
@@ -88,7 +116,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
 
   connectedCallback(): void {
     super.connectedCallback()
-    this.controller = new SettingsController(() => this.requestUpdate())
+    this.controller = new SettingsController(() => this.onControllerUpdate())
     this.controller.connect()
     if (this._query) this.controller.setFilterQuery(this._query)
     if (this.committedQuery) {
@@ -98,8 +126,34 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    if (this.leaveTimer !== null) clearTimeout(this.leaveTimer)
+    this.leaveTimer = null
+    this.leaving = null
+    this.pendingSlide = null
+    this.lastSection = null
     this.controller?.disconnect()
     this.controller = null
+  }
+
+  private onControllerUpdate(): void {
+    const c = this.controller
+    if (!c) return
+    const nextId = c.effectiveSectionId
+    const sections = c.computedMeta?.sectionsToRender ?? []
+    const next = sections.find((s) => s.id === nextId) ?? null
+    const dir = c.state.slideDir
+    if (
+      dir !== null &&
+      next &&
+      this.lastSection &&
+      this.lastSection.id !== next.id &&
+      !prefersReducedMotion()
+    ) {
+      this.leaving = this.lastSection
+      this.pendingSlide = dir
+    }
+    this.lastSection = next
+    this.requestUpdate()
   }
 
   /**
@@ -117,6 +171,18 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     if (this.committedQuery && this.controller && !this._deeplinkApplied) {
       this._deeplinkApplied = this.controller.selectPanelFromDeeplinkPath(this.committedQuery)
     }
+    const c = this.controller
+    const dir = this.pendingSlide
+    if (!c || !this.leaving || dir === null) return
+    this.pendingSlide = null
+    slidePages(this.currentPageEl, this.leavingPageEl, dir)
+    if (this.leaveTimer !== null) clearTimeout(this.leaveTimer)
+    this.leaveTimer = setTimeout(() => {
+      this.leaveTimer = null
+      this.leaving = null
+      c.clearSlideDir()
+      this.requestUpdate()
+    }, SLIDE_MS)
   }
 
   render() {
@@ -153,14 +219,35 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
             )}
           </nuxy-list>
         </div>
-        <nuxy-scroll-area>
-          ${selectedSection ? this.renderSection(selectedSection) : nothing}
-        </nuxy-scroll-area>
+        <div class="nuxy-settings-viewport">
+          ${selectedSection
+            ? html`<nuxy-scroll-area
+                class="nuxy-settings-page"
+                ${ref((el) => {
+                  this.currentPageEl = el as HTMLElement | null
+                })}
+              >
+                ${this.renderSection(selectedSection, false)}
+              </nuxy-scroll-area>`
+            : nothing}
+          ${this.leaving
+            ? html`<nuxy-scroll-area
+                class="nuxy-settings-page nuxy-settings-page--leaving"
+                aria-hidden="true"
+                ${ref((el) => {
+                  this.leavingPageEl = el as HTMLElement | null
+                })}
+              >
+                ${this.renderSection(this.leaving, true)}
+              </nuxy-scroll-area>`
+            : nothing}
+        </div>
       </nuxy-two-panel>
     `
   }
 
-  private renderSection(section: RenderSection) {
+  /** `inert` = leaving page: no focus chrome, no input refs (current page owns those). */
+  private renderSection(section: RenderSection, inert: boolean) {
     if (!this.controller) return nothing
     const meta = this.controller.computedMeta
     if (!meta) return nothing
@@ -169,7 +256,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     const start = meta.sectionStartIndex[section.id] ?? 0
     const end = start + section.resolvedRows.length
     const sectionActiveIndex =
-      activePriorityList !== null
+      inert || activePriorityList !== null
         ? -1
         : selectedRow >= start && selectedRow < end
           ? selectedRow - start
@@ -177,7 +264,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
 
     return html`
       <nuxy-list active-index=${sectionActiveIndex} scroll-speed="0.15">
-        ${section.resolvedRows.map((row, i) => this.renderSettingRow(section, row, i))}
+        ${section.resolvedRows.map((row, i) => this.renderSettingRow(section, row, i, inert))}
       </nuxy-list>
       ${section.id === 'language'
         ? html`
@@ -187,7 +274,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     `
   }
 
-  private renderSettingRow(section: RenderSection, row: AnyRow, i: number) {
+  private renderSettingRow(section: RenderSection, row: AnyRow, i: number, inert: boolean) {
     if (!this.controller) return nothing
 
     const meta = this.controller.computedMeta
@@ -212,8 +299,8 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
       !isPriorityListRow &&
       (isLanguageRow || !row.isExtension || row.type === 'select')
 
-    const isActive = globalIdx === selectedRow && activeSelect === null
-    const isPriorityEditing = activePriorityList === row.key
+    const isActive = !inert && globalIdx === selectedRow && activeSelect === null
+    const isPriorityEditing = !inert && activePriorityList === row.key
 
     if (isPriorityListRow) {
       const priorityItems = resolvePriorityListItems(
@@ -269,23 +356,25 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
               type="text"
               placeholder=${row.placeholder || ''}
               class="nuxy-settings-input--text"
-              ${ref((el) => {
-                const nuxyInput = el as NuxyInputElement | null
-                if (nuxyInput) {
-                  const input = nuxyInput.nativeInput
-                  if (this.controller) {
-                    this.controller.inputRefs[row.key] = input
-                    if (input) {
-                      input.onkeydown = (e: KeyboardEvent) =>
-                        handleListAddInputKeydown(e, input, (value) =>
-                          this.controller?.handleListAdd(row, value)
-                        )
+              ${inert
+                ? nothing
+                : ref((el) => {
+                    const nuxyInput = el as NuxyInputElement | null
+                    if (nuxyInput) {
+                      const input = nuxyInput.nativeInput
+                      if (this.controller) {
+                        this.controller.inputRefs[row.key] = input
+                        if (input) {
+                          input.onkeydown = (e: KeyboardEvent) =>
+                            handleListAddInputKeydown(e, input, (value) =>
+                              this.controller?.handleListAdd(row, value)
+                            )
+                        }
+                      }
+                    } else if (this.controller) {
+                      this.controller.inputRefs[row.key] = null
                     }
-                  }
-                } else if (this.controller) {
-                  this.controller.inputRefs[row.key] = null
-                }
-              })}
+                  })}
             ></nuxy-input>
           </nuxy-list-item-actions>
         </nuxy-list-item>
@@ -315,7 +404,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
                   <nuxy-select-box
                     options=${JSON.stringify(options)}
                     value=${currentValue !== undefined ? String(currentValue) : ''}
-                    ?open=${activeSelect === row.key}
+                    ?open=${!inert && activeSelect === row.key}
                     focused-index=${selectFocused}
                     scroll-lookahead="48"
                     scroll-speed="0.25"
@@ -341,27 +430,27 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
                       class=${row.type === 'color'
                         ? 'nuxy-settings-input--color'
                         : 'nuxy-settings-input--text'}
-                      ${ref((el) => {
-                        const nuxyInput = el as NuxyInputElement | null
-                        if (nuxyInput) {
-                          const input = nuxyInput.nativeInput
-                          if (this.controller) {
-                            this.controller.inputRefs[row.key] = input
-                            if (input) {
-                              input.oninput = () =>
-                                this.controller?.handleExtInputChange(row, input.value)
-                              input.onblur = () =>
-                                this.controller?.handleExtInputBlur(row, input.value)
-                              input.onkeydown = (e: KeyboardEvent) =>
-                                handleSettingsInputKeydown(e, input)
+                      ${inert
+                        ? nothing
+                        : ref((el) => {
+                            const nuxyInput = el as NuxyInputElement | null
+                            if (nuxyInput) {
+                              const input = nuxyInput.nativeInput
+                              if (this.controller) {
+                                this.controller.inputRefs[row.key] = input
+                                if (input) {
+                                  input.oninput = () =>
+                                    this.controller?.handleExtInputChange(row, input.value)
+                                  input.onblur = () =>
+                                    this.controller?.handleExtInputBlur(row, input.value)
+                                  input.onkeydown = (e: KeyboardEvent) =>
+                                    handleSettingsInputKeydown(e, input)
+                                }
+                              }
+                            } else if (this.controller) {
+                              this.controller.inputRefs[row.key] = null
                             }
-                          }
-                        } else {
-                          if (this.controller) {
-                            this.controller.inputRefs[row.key] = null
-                          }
-                        }
-                      })}
+                          })}
                     ></nuxy-input>
                   `
                 : nothing}

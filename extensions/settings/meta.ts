@@ -358,11 +358,16 @@ export function filterSettingsByQuery(meta: SettingsMeta, query: string): Settin
   const trimmed = query.trim()
   if (!trimmed) return meta
 
+  const needle = trimmed.toLowerCase()
   const sectionsToRender = meta.sectionsToRender
-    .map((section) => ({
-      ...section,
-      resolvedRows: section.resolvedRows.filter((row) => rowMatchesQuery(row, trimmed)),
-    }))
+    .map((section) => {
+      // Section/nav label match → keep the whole section (all rows).
+      if (section.label.toLowerCase().includes(needle)) return section
+      return {
+        ...section,
+        resolvedRows: section.resolvedRows.filter((row) => rowMatchesQuery(row, trimmed)),
+      }
+    })
     .filter((section) => section.resolvedRows.length > 0)
 
   const allRows = sectionsToRender.flatMap((section) => section.resolvedRows)

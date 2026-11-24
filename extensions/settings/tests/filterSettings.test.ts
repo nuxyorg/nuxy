@@ -82,4 +82,50 @@ describe('filterSettingsByQuery', () => {
     expect(filtered.navSections.map((s) => s.id)).toEqual(['window'])
     expect(filtered.sectionStartIndex.window).toBe(0)
   })
+
+  it('keeps all rows when the section label matches', () => {
+    const meta = makeMeta([
+      {
+        id: 'language',
+        label: 'Language',
+        isExtension: false,
+        resolvedRows: [row('Add Language'), row('English'), row('Turkish')],
+      },
+      {
+        id: 'general',
+        label: 'General',
+        isExtension: false,
+        resolvedRows: [row('Theme')],
+      },
+    ])
+    const filtered = filterSettingsByQuery(meta, 'language')
+    expect(filtered.sectionsToRender.map((s) => s.id)).toEqual(['language'])
+    expect(filtered.sectionsToRender[0]?.resolvedRows.map((r) => r.label)).toEqual([
+      'Add Language',
+      'English',
+      'Turkish',
+    ])
+    expect(filtered.allRows).toHaveLength(3)
+    expect(filtered.navSections[0]?.itemCount).toBe(3)
+  })
+
+  it('still row-filters when only a row matches and the section label does not', () => {
+    const meta = makeMeta([
+      {
+        id: 'language',
+        label: 'Language',
+        isExtension: false,
+        resolvedRows: [row('Add Language'), row('English')],
+      },
+      {
+        id: 'general',
+        label: 'General',
+        isExtension: false,
+        resolvedRows: [row('Theme'), row('Font')],
+      },
+    ])
+    const filtered = filterSettingsByQuery(meta, 'theme')
+    expect(filtered.sectionsToRender.map((s) => s.id)).toEqual(['general'])
+    expect(filtered.sectionsToRender[0]?.resolvedRows.map((r) => r.label)).toEqual(['Theme'])
+  })
 })

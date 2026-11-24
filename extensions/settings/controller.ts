@@ -32,6 +32,11 @@ export interface SettingsUIState {
   priorityFocused: number
   selectedSectionId: string | null
   focusedPanel: 'left' | 'right'
+  /**
+   * Way the detail panel should slide on the last section change:
+   * `1` = down the list (new page from below), `-1` = up, `null` = no slide.
+   */
+  slideDir: 1 | -1 | null
 }
 
 export interface SettingsControllerState extends SettingsDataState, SettingsUIState {}
@@ -57,6 +62,7 @@ export class SettingsController extends BaseExtensionController<SettingsControll
         priorityFocused: 0,
         selectedSectionId: null,
         focusedPanel: 'right',
+        slideDir: null,
       },
       onUpdate
     )
@@ -191,14 +197,25 @@ export class SettingsController extends BaseExtensionController<SettingsControll
     return sections[0].id
   }
 
-  setSelectedSection(id: string): void {
+  setSelectedSection(id: string, opts?: { focusRight?: boolean }): void {
+    const sections = this.meta?.sectionsToRender ?? []
+    const prev = sections.findIndex((s) => s.id === this.effectiveSectionId)
+    const next = sections.findIndex((s) => s.id === id)
+    const slideDir: 1 | -1 | null =
+      prev >= 0 && next >= 0 && next !== prev ? (next > prev ? 1 : -1) : null
     this.store.setState({
       selectedSectionId: id,
       selectedRow: -1,
       activeSelect: null,
       activePriorityList: null,
-      focusedPanel: 'right',
+      slideDir,
+      ...(opts?.focusRight === false ? {} : { focusedPanel: 'right' as const }),
     })
+  }
+
+  /** Clears the slide flag after the detail panel animation finishes. */
+  clearSlideDir(): void {
+    if (this.state.slideDir !== null) this.store.setState({ slideDir: null })
   }
 
   /**
@@ -223,6 +240,7 @@ export class SettingsController extends BaseExtensionController<SettingsControll
         activeSelect: null,
         activePriorityList: null,
         focusedPanel: 'right',
+        slideDir: null,
       })
     }
     return sectionId !== null
@@ -305,22 +323,12 @@ export class SettingsController extends BaseExtensionController<SettingsControll
         allowRepeat: true,
         negative: () => {
           if (currentIdx > 0) {
-            this.store.setState({
-              selectedSectionId: sections[currentIdx - 1].id,
-              selectedRow: -1,
-              activeSelect: null,
-              activePriorityList: null,
-            })
+            this.setSelectedSection(sections[currentIdx - 1].id, { focusRight: false })
           }
         },
         positive: () => {
           if (currentIdx < sections.length - 1) {
-            this.store.setState({
-              selectedSectionId: sections[currentIdx + 1].id,
-              selectedRow: -1,
-              activeSelect: null,
-              activePriorityList: null,
-            })
+            this.setSelectedSection(sections[currentIdx + 1].id, { focusRight: false })
           }
         },
       }),
