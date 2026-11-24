@@ -24,7 +24,7 @@ Her birinin klasörü `extensions/` altında açıldı ve içinde yalnızca `REA
 | 4   | System Monitor        | `extensions/system-monitor`      | tool + glance                    | **Aşama 1–3 bitti**                                 | —       |
 | 5   | Disk Usage            | `extensions/disk-usage`          | tool                             | README                                              | Orta    |
 | 6   | Regex Tester          | `extensions/regex-tester`        | tool                             | README                                              | Orta    |
-| 7   | Color Tool            | `extensions/color-tool`          | tool + provider (metin ve resim) | README                                              | Orta    |
+| 7   | Color Tool            | `extensions/color-tool`          | tool + provider (metin ve resim) | **Aşama 1–3 bitti**                                 | —       |
 | 8   | Symbols & Emoji       | `extensions/symbols`             | tool + provider                  | README                                              | Orta    |
 | 9   | Döviz çevirisi        | `extensions/calculator` (mevcut) | provider                         | README bölümü                                       | Orta    |
 
