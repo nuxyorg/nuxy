@@ -1,0 +1,228 @@
+{
+  "meta": {
+    "name": "Disk Kullanımı"
+  },
+  "search": {
+    "placeholder": "Ada göre süz"
+  },
+  "loading": "Diskler okunuyor…",
+  "required": "Gerekli: {program} ({pkg})",
+  "view": {
+    "largest": "En büyük dosyalar",
+    "reclaimable": "Boşaltılabilir"
+  },
+  "header": {
+    "partitions": "Bölümler",
+    "reclaimable": "≈ {size} boşaltılabilir",
+    "canFree": "≈ {size} boşaltılabilir",
+    "reading": "okunuyor: {path}",
+    "scanning": "Taranıyor…",
+    "scanned": "{age} tarandı"
+  },
+  "row": {
+    "reclaimable": "Boşaltılabilir",
+    "reclaimableSize": "Boşaltılabilir · ≈ {size} boşaltılabilir",
+    "reclaimableHint": "Önbellekler, eski node_modules, çöp kutusu, günlükler",
+    "probing": "Ölçülüyor…",
+    "homeHint": "Ev klasörünüz",
+    "partition": "{size} alanın {used} kadarı dolu (% {pct}) · {fstype}"
+  },
+  "age": {
+    "s": "{n} sn önce",
+    "min": "{n} dk önce",
+    "h": "{n} sa önce",
+    "d": "{n} gün önce",
+    "mo": "{n} ay önce",
+    "y": "{n} yıl önce"
+  },
+  "scan": {
+    "failed": "Tarama başarısız oldu: {error}",
+    "cancelled": "Tarama iptal edildi: sayılar eksik",
+    "partial": "Bazı klasörler okunamadı: boyutlar en az bu kadar"
+  },
+  "gap": {
+    "title": "df {used} dolu diyor, klasörlerin toplamı {scanned} ({gap} açıklanamıyor).",
+    "snapshots": "btrfs anlık görüntüleri değişen dosyaların eski kopyalarını tutuyor olabilir.",
+    "snapshotsCount": "btrfs anlık görüntüleri değişen dosyaların eski kopyalarını tutuyor (snapper: {count} anlık görüntü).",
+    "deletedOpen": "Silinmiş ama hâlâ açık dosyalar {size} tutuyor: {who}. Süreçler kapanınca alan geri gelir.",
+    "reserved": "{size} root için ayrılmış (ext4).",
+    "shared": "Aynı aygıt şuraya da bağlı: {mounts}.",
+    "unreadable": "Bu kullanıcının okuyamadığı klasörler sayılmadı."
+  },
+  "empty": {
+    "none": "Dosya sistemi bulunamadı",
+    "folder": "Bu klasör boş",
+    "noLargeFiles": "Burada 50 MB'tan büyük dosya yok",
+    "nothingToFree": "Boşaltılacak bir şey yok",
+    "probing": "Önbellekler ve artıklar ölçülüyor…",
+    "noMatch": "{query} ile eşleşen bir şey yok"
+  },
+  "outcome": {
+    "done": "Tamam",
+    "blocked": "İzin verilmiyor",
+    "cancelled": "İptal edildi",
+    "permission": "Yetki yok",
+    "gone": "Zaten yok",
+    "failed": "Başarısız: {message}"
+  },
+  "blocked": {
+    "invalid": "Geçerli bir yol değil",
+    "root": "Kök klasör asla çöpe atılmaz",
+    "system": "Sistem klasörü asla çöpe atılmaz",
+    "home": "Ev klasörünüz asla çöpe atılmaz",
+    "outside-home": "Yalnızca ev klasörünüzdeki dosyalar çöpe atılabilir",
+    "mount": "Bağlama noktası asla çöpe atılmaz",
+    "contains-mount": "İçinde bir bağlama noktası var",
+    "home-protected": "Oturumunuz bu klasöre ihtiyaç duyuyor",
+    "trash-dir": "Bu, çöp kutusunun kendisi",
+    "symlink": "Korunan bir yere giden bağlantı üzerinden"
+  },
+  "candidate": {
+    "trash": {
+      "title": "Çöp kutusu",
+      "what": "Çöp kutusunda {count} öge",
+      "cost": "Dosyalar kalıcı olarak silinir"
+    },
+    "user-caches": {
+      "title": "Uygulama önbellekleri",
+      "what": "~/.cache içinde {count} uygulama önbelleği",
+      "cost": "Uygulamalar önbelleklerini yeniden oluşturur; ilk açılışlar yavaşlar"
+    },
+    "node-modules": {
+      "title": "Eski node_modules",
+      "what": "{days} gündür dokunulmamış {count} proje",
+      "cost": "pnpm install / npm ci geri getirir"
+    },
+    "rust-target": {
+      "title": "Rust target klasörleri",
+      "what": "{days} gündür dokunulmamış {count} crate",
+      "cost": "Sonraki cargo build baştan derler"
+    },
+    "pnpm-store": {
+      "title": "pnpm deposu",
+      "what": "Artık hiçbir projenin kullanmadığı paketler",
+      "cost": "Gerektiğinde pnpm silinen sürümü yeniden indirir"
+    },
+    "npm-cache": {
+      "title": "npm önbelleği",
+      "what": "npm indirme önbelleği",
+      "cost": "Paketler yeniden indirilir"
+    },
+    "yarn-cache": {
+      "title": "Yarn önbelleği",
+      "what": "Yarn indirme önbelleği",
+      "cost": "Paketler yeniden indirilir"
+    },
+    "bun-cache": {
+      "title": "Bun önbelleği",
+      "what": "Bun kurulum önbelleği",
+      "cost": "Paketler yeniden indirilir"
+    },
+    "cargo-registry": {
+      "title": "Cargo kayıt deposu",
+      "what": "İndirilmiş crate'ler ve kaynakları",
+      "cost": "Crate'ler yeniden indirilir"
+    },
+    "go-modcache": {
+      "title": "Go modül önbelleği",
+      "what": "İndirilmiş Go modülleri",
+      "cost": "Modüller yeniden indirilir"
+    },
+    "pip-cache": {
+      "title": "pip önbelleği",
+      "what": "pip indirme ve wheel önbelleği",
+      "cost": "Paketler yeniden indirilir ya da derlenir"
+    },
+    "gradle-cache": {
+      "title": "Gradle önbellekleri",
+      "what": "Bağımlılıklar ve derleme önbellekleri",
+      "cost": "Yeniden indirilir; sonraki derleme yavaşlar"
+    },
+    "old-downloads": {
+      "title": "Eski indirmeler",
+      "what": "İndirilenler'de {days} günden eski {count} öge",
+      "cost": "Tek tek gözden geçirin: Enter listeler"
+    },
+    "journal": {
+      "title": "Sistem günlükleri",
+      "what": "systemd günlüğü",
+      "cost": "İki haftadan eski günlükler silinir"
+    },
+    "coredumps": {
+      "title": "Çökme dökümleri",
+      "what": "{count} çekirdek dökümü",
+      "cost": "Hata ayıklama için çökme verileri kaybolur"
+    },
+    "flatpak": {
+      "title": "Kullanılmayan Flatpak çalışma ortamları",
+      "what": "Hiçbir uygulamanın kullanmadığı {count} çalışma ortamı (tahmini)",
+      "cost": "Neyin kullanılmadığına Flatpak karar verir; gerekince uygulamalar yeniden kurar"
+    },
+    "docker": {
+      "title": "Docker",
+      "what": "Durmuş konteynerler, sahipsiz imajlar, derleme önbelleği (kullanılmayan imajlarla {allBytes})",
+      "cost": "Kullanılmayan imajlar yeniden indirilir; derleme önbelleği yeniden oluşur"
+    },
+    "package-cache": {
+      "title": "Paket önbelleği",
+      "what": "İndirilmiş paketler ({manager})",
+      "cost": "Sürüm düşürmek için indirme gerekir"
+    },
+    "snapshots": {
+      "title": "Anlık görüntüler",
+      "what": "{tool} anlık görüntüleri değişen dosyaların eski kopyalarını tutar",
+      "cost": "Geri dönüş noktaları kaybolur: buradan asla silinmez"
+    }
+  },
+  "candidateError": {
+    "permission": "Docker servisi bu kullanıcıyı reddetti"
+  },
+  "detail": {
+    "mount": "Bağlama noktası",
+    "device": "Aygıt",
+    "fstype": "Dosya sistemi",
+    "size": "Boyut",
+    "used": "Dolu",
+    "free": "Boş",
+    "sharedWith": "Ayrıca bağlı",
+    "path": "Yol",
+    "type": "Tür",
+    "folder": "Klasör",
+    "file": "Dosya",
+    "modified": "Son değişiklik",
+    "protected": "Korumalı",
+    "trash": "Del (basılı tut)",
+    "what": "Nedir",
+    "cost": "Bedeli",
+    "command": "Del (basılı tut)",
+    "altCommand": "⇧ Del (basılı tut)",
+    "howTo": "Nasıl",
+    "elevated": "Parolanızı sorar (pkexec)",
+    "required": "Gerekli",
+    "error": "Hata",
+    "items": "Ögeler (Enter)"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "open": "Aç",
+    "back": "Geri",
+    "switchView": "Görünümü değiştir",
+    "trash": "Çöpe at",
+    "cleanup": "Temizle",
+    "cleanupAdmin": "Yönetici olarak temizle",
+    "cleanupAll": "Daha fazla temizle",
+    "cancelScan": "Taramayı iptal et",
+    "reveal": "Dosya yöneticisinde göster",
+    "copyPath": "Yolu kopyala",
+    "rescan": "Yeniden tara",
+    "copied": "Kopyalandı"
+  },
+  "provider": {
+    "title": "Disk Kullanımı",
+    "subtitle": "Diski ne dolduruyor, ne boşaltılabilir"
+  },
+  "glance": {
+    "low": "{mount} % {pct} dolu",
+    "free": "{free} boş · Disk Kullanımı nelerin silinebileceğini gösterir"
+  }
+}

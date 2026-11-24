@@ -334,6 +334,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/extension-sdk
 
+  extensions/disk-usage:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/file-transfer:
     devDependencies:
       '@nuxyorg/ext-devserver':
@@ -469,6 +475,12 @@ importers:
       '@nuxyorg/ext-devserver':
         specifier: workspace:*
         version: link:../../packages/ext-devserver
+
+  extensions/symbols:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
 
   extensions/system-monitor:
     dependencies:

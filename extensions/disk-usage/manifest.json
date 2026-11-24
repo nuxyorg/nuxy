@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.disk-usage",
+  "name": "Disk Usage",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "archive",
+  "providerGlance": true,
+  "permissions": ["fs", "shell", "storage"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "open"],
+    "samples": {
+      "eval": { "text": "disk" },
+      "open": {}
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-disk-usage",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

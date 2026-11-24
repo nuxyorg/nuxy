@@ -1,0 +1,228 @@
+{
+  "meta": {
+    "name": "Disk Usage"
+  },
+  "search": {
+    "placeholder": "Filter by name"
+  },
+  "loading": "Reading the disks…",
+  "required": "Required: {program} ({pkg})",
+  "view": {
+    "largest": "Largest files",
+    "reclaimable": "Reclaimable"
+  },
+  "header": {
+    "partitions": "Partitions",
+    "reclaimable": "≈ {size} can be freed",
+    "canFree": "≈ {size} can be freed",
+    "reading": "reading {path}",
+    "scanning": "Scanning…",
+    "scanned": "scanned {age}"
+  },
+  "row": {
+    "reclaimable": "Reclaimable",
+    "reclaimableSize": "Reclaimable · ≈ {size} can be freed",
+    "reclaimableHint": "Caches, old node_modules, the trash, logs",
+    "probing": "Measuring…",
+    "homeHint": "Your home folder",
+    "partition": "{used} of {size} used ({pct} %) · {fstype}"
+  },
+  "age": {
+    "s": "{n} s ago",
+    "min": "{n} min ago",
+    "h": "{n} h ago",
+    "d": "{n} days ago",
+    "mo": "{n} months ago",
+    "y": "{n} years ago"
+  },
+  "scan": {
+    "failed": "The scan failed: {error}",
+    "cancelled": "Scan cancelled: the numbers are incomplete",
+    "partial": "Some folders could not be read: the sizes are a lower bound"
+  },
+  "gap": {
+    "title": "df reports {used} used, the folders add up to {scanned} ({gap} unaccounted for).",
+    "snapshots": "btrfs snapshots may hold old copies of changed files.",
+    "snapshotsCount": "btrfs snapshots hold old copies of changed files (snapper: {count} snapshots).",
+    "deletedOpen": "Deleted files still open hold {size}: {who}. The space returns when they exit.",
+    "reserved": "{size} are reserved for root (ext4).",
+    "shared": "The same device is also mounted at {mounts}.",
+    "unreadable": "Folders this user cannot read are not counted."
+  },
+  "empty": {
+    "none": "No filesystems found",
+    "folder": "This folder is empty",
+    "noLargeFiles": "No files over 50 MB here",
+    "nothingToFree": "Nothing to free",
+    "probing": "Measuring caches and leftovers…",
+    "noMatch": "Nothing matches {query}"
+  },
+  "outcome": {
+    "done": "Done",
+    "blocked": "Not allowed",
+    "cancelled": "Cancelled",
+    "permission": "Not permitted",
+    "gone": "Already gone",
+    "failed": "Failed: {message}"
+  },
+  "blocked": {
+    "invalid": "Not a valid path",
+    "root": "The root folder is never trashed",
+    "system": "A system folder is never trashed",
+    "home": "Your home folder is never trashed",
+    "outside-home": "Only files in your home folder can be trashed",
+    "mount": "A mount point is never trashed",
+    "contains-mount": "Contains a mount point",
+    "home-protected": "Your session needs this folder",
+    "trash-dir": "This is the trash itself",
+    "symlink": "Reached through a link into a protected place"
+  },
+  "candidate": {
+    "trash": {
+      "title": "Trash",
+      "what": "{count} items in the trash",
+      "cost": "The files are gone for good"
+    },
+    "user-caches": {
+      "title": "App caches",
+      "what": "{count} app caches in ~/.cache",
+      "cost": "Apps rebuild their caches; first starts are slower"
+    },
+    "node-modules": {
+      "title": "Stale node_modules",
+      "what": "{count} projects untouched for {days} days",
+      "cost": "pnpm install / npm ci brings them back"
+    },
+    "rust-target": {
+      "title": "Rust target folders",
+      "what": "{count} crates untouched for {days} days",
+      "cost": "The next cargo build is a full rebuild"
+    },
+    "pnpm-store": {
+      "title": "pnpm store",
+      "what": "Packages no project references any more",
+      "cost": "pnpm downloads a removed version again when needed"
+    },
+    "npm-cache": {
+      "title": "npm cache",
+      "what": "npm's download cache",
+      "cost": "Packages are downloaded again"
+    },
+    "yarn-cache": {
+      "title": "Yarn cache",
+      "what": "Yarn's download cache",
+      "cost": "Packages are downloaded again"
+    },
+    "bun-cache": {
+      "title": "Bun cache",
+      "what": "Bun's install cache",
+      "cost": "Packages are downloaded again"
+    },
+    "cargo-registry": {
+      "title": "Cargo registry",
+      "what": "Downloaded crates and their sources",
+      "cost": "Crates are downloaded again"
+    },
+    "go-modcache": {
+      "title": "Go module cache",
+      "what": "Downloaded Go modules",
+      "cost": "Modules are downloaded again"
+    },
+    "pip-cache": {
+      "title": "pip cache",
+      "what": "pip's download and wheel cache",
+      "cost": "Packages are downloaded or built again"
+    },
+    "gradle-cache": {
+      "title": "Gradle caches",
+      "what": "Dependencies and build caches",
+      "cost": "Downloaded again; the next build is slower"
+    },
+    "old-downloads": {
+      "title": "Old downloads",
+      "what": "{count} entries in Downloads older than {days} days",
+      "cost": "Review them one by one: Enter lists them"
+    },
+    "journal": {
+      "title": "System logs",
+      "what": "The systemd journal",
+      "cost": "Logs older than two weeks are lost"
+    },
+    "coredumps": {
+      "title": "Crash dumps",
+      "what": "{count} core dumps",
+      "cost": "Crash data for debugging is lost"
+    },
+    "flatpak": {
+      "title": "Unused Flatpak runtimes",
+      "what": "{count} runtimes no installed app uses (estimate)",
+      "cost": "Flatpak decides what is unused; apps install them again when needed"
+    },
+    "docker": {
+      "title": "Docker",
+      "what": "Stopped containers, dangling images, build cache ({allBytes} with unused images)",
+      "cost": "Unused images are downloaded again; the build cache is rebuilt"
+    },
+    "package-cache": {
+      "title": "Package cache",
+      "what": "Downloaded packages ({manager})",
+      "cost": "Downgrading needs a download"
+    },
+    "snapshots": {
+      "title": "Snapshots",
+      "what": "{tool} snapshots hold old copies of changed files",
+      "cost": "Rollback points are lost: never removed from here"
+    }
+  },
+  "candidateError": {
+    "permission": "The Docker daemon refused this user"
+  },
+  "detail": {
+    "mount": "Mount point",
+    "device": "Device",
+    "fstype": "Filesystem",
+    "size": "Size",
+    "used": "Used",
+    "free": "Free",
+    "sharedWith": "Also mounted at",
+    "path": "Path",
+    "type": "Type",
+    "folder": "Folder",
+    "file": "File",
+    "modified": "Last modified",
+    "protected": "Protected",
+    "trash": "Del (hold)",
+    "what": "What",
+    "cost": "Cost",
+    "command": "Del (hold)",
+    "altCommand": "⇧ Del (hold)",
+    "howTo": "How to",
+    "elevated": "Asks for your password (pkexec)",
+    "required": "Required",
+    "error": "Error",
+    "items": "Items (Enter)"
+  },
+  "actions": {
+    "navigate": "Move",
+    "open": "Open",
+    "back": "Back",
+    "switchView": "Switch view",
+    "trash": "Move to trash",
+    "cleanup": "Clean up",
+    "cleanupAdmin": "Clean up as administrator",
+    "cleanupAll": "Clean up more",
+    "cancelScan": "Cancel scan",
+    "reveal": "Show in file manager",
+    "copyPath": "Copy path",
+    "rescan": "Rescan",
+    "copied": "Copied"
+  },
+  "provider": {
+    "title": "Disk Usage",
+    "subtitle": "What fills the disk, and what can be freed"
+  },
+  "glance": {
+    "low": "{mount} is {pct} % full",
+    "free": "{free} free · Disk Usage shows what can go"
+  }
+}

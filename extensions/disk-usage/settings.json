@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "staleDays",
+      "label": "Stale after",
+      "type": "select",
+      "default": "30",
+      "options": [
+        { "value": "14", "label": "2 weeks" },
+        { "value": "30", "label": "30 days" },
+        { "value": "60", "label": "60 days" },
+        { "value": "90", "label": "90 days" },
+        { "value": "180", "label": "6 months" }
+      ],
+      "description": "Age after which a project's node_modules or target folder counts as reclaimable. The age is that of the project's own sources."
+    },
+    {
+      "key": "oldDownloadsDays",
+      "label": "Old downloads after",
+      "type": "select",
+      "default": "90",
+      "options": [
+        { "value": "30", "label": "30 days" },
+        { "value": "60", "label": "60 days" },
+        { "value": "90", "label": "90 days" },
+        { "value": "180", "label": "6 months" },
+        { "value": "365", "label": "1 year" }
+      ],
+      "description": "Files and folders in Downloads older than this are listed for review."
+    },
+    {
+      "key": "crossFilesystems",
+      "label": "Follow mount points",
+      "type": "toggle",
+      "default": false,
+      "description": "Include other filesystems mounted inside a scanned folder."
+    },
+    {
+      "key": "showHidden",
+      "label": "Show hidden folders",
+      "type": "toggle",
+      "default": true,
+      "description": "List dot-folders. They always count in the folder's total."
+    },
+    {
+      "key": "lowSpaceWarning",
+      "label": "Low space warning",
+      "type": "toggle",
+      "default": true,
+      "description": "When the launcher opens, show a line if a disk is more than 95 % full (once per disk per day, one df call)."
+    }
+  ]
+}

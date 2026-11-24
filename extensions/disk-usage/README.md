@@ -4,10 +4,10 @@
 
 > Shows what fills the disk, lets you walk folders biggest-first from the keyboard, and finds the space you can safely get back: caches, old `node_modules`, forgotten downloads, the trash, container images, snapshots.
 
-> **Status: planned.** Only this README exists. See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
+> **Status: phases 1–3 implemented** (the low-space notice is a provider glance, not a notification). See [`docs/extension-roadmap.md`](../../docs/extension-roadmap.md).
 
 **Type:** `tool`
-**Version:** 0.1.0 (planned)
+**Version:** 0.1.0
 **ID:** `com.nuxy.disk-usage`
 **Permissions:** `fs` `shell` `storage`
 
@@ -107,13 +107,13 @@ The query filters the current list by name.
 
 ## Settings
 
-| Key                | Type   | Default | Description                                                                           |
-| ------------------ | ------ | ------- | ------------------------------------------------------------------------------------- |
-| `staleDays`        | select | `30`    | Age after which `node_modules` / `target` count as reclaimable                        |
-| `oldDownloadsDays` | select | `90`    | Age for "old downloads"                                                               |
-| `crossFilesystems` | toggle | `false` | Follow mount points inside a scanned folder                                           |
-| `showHidden`       | toggle | `true`  | Include dot-folders                                                                   |
-| `lowSpaceWarning`  | toggle | `false` | Notify when a partition passes 95 % (checked once per hour with `df`, which is cheap) |
+| Key                | Type   | Default | Description                                                                                   |
+| ------------------ | ------ | ------- | --------------------------------------------------------------------------------------------- |
+| `staleDays`        | select | `30`    | Age after which `node_modules` / `target` count as reclaimable                                |
+| `oldDownloadsDays` | select | `90`    | Age for "old downloads"                                                                       |
+| `crossFilesystems` | toggle | `false` | Follow mount points inside a scanned folder                                                   |
+| `showHidden`       | toggle | `true`  | Include dot-folders                                                                           |
+| `lowSpaceWarning`  | toggle | `true`  | A launcher glance line when a partition passes 95 % (one `df -l` call, once per disk per day) |
 
 ---
 

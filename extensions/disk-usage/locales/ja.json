@@ -1,0 +1,228 @@
+{
+  "meta": {
+    "name": "ディスク使用量"
+  },
+  "search": {
+    "placeholder": "名前で絞り込み"
+  },
+  "loading": "ディスクを読み込み中…",
+  "required": "必要: {program}（{pkg}）",
+  "view": {
+    "largest": "大きいファイル",
+    "reclaimable": "解放できる領域"
+  },
+  "header": {
+    "partitions": "パーティション",
+    "reclaimable": "約 {size} を解放できます",
+    "canFree": "約 {size} を解放できます",
+    "reading": "{path} を読み込み中",
+    "scanning": "スキャン中…",
+    "scanned": "{age}にスキャン"
+  },
+  "row": {
+    "reclaimable": "解放できる領域",
+    "reclaimableSize": "解放できる領域 · 約 {size}",
+    "reclaimableHint": "キャッシュ、古い node_modules、ゴミ箱、ログ",
+    "probing": "計測中…",
+    "homeHint": "ホームフォルダー",
+    "partition": "{size} 中 {used} 使用（{pct} %）· {fstype}"
+  },
+  "age": {
+    "s": "{n} 秒前",
+    "min": "{n} 分前",
+    "h": "{n} 時間前",
+    "d": "{n} 日前",
+    "mo": "{n} か月前",
+    "y": "{n} 年前"
+  },
+  "scan": {
+    "failed": "スキャンに失敗しました: {error}",
+    "cancelled": "スキャンを中止しました: 数値は不完全です",
+    "partial": "読めないフォルダーがありました: サイズは下限値です"
+  },
+  "gap": {
+    "title": "df の使用量は {used}、フォルダーの合計は {scanned}（{gap} が不明）。",
+    "snapshots": "btrfs のスナップショットが変更前のファイルを保持している可能性があります。",
+    "snapshotsCount": "btrfs のスナップショットが変更前のファイルを保持しています（snapper: {count} 件）。",
+    "deletedOpen": "削除済みで開いたままのファイルが {size} を使用: {who}。プロセス終了時に解放されます。",
+    "reserved": "{size} は root 用に予約されています（ext4）。",
+    "shared": "同じデバイスが {mounts} にもマウントされています。",
+    "unreadable": "このユーザーが読めないフォルダーは数えていません。"
+  },
+  "empty": {
+    "none": "ファイルシステムが見つかりません",
+    "folder": "このフォルダーは空です",
+    "noLargeFiles": "50 MB を超えるファイルはありません",
+    "nothingToFree": "解放できるものはありません",
+    "probing": "キャッシュや残りものを計測中…",
+    "noMatch": "{query} に一致するものはありません"
+  },
+  "outcome": {
+    "done": "完了",
+    "blocked": "許可されていません",
+    "cancelled": "キャンセルしました",
+    "permission": "権限がありません",
+    "gone": "既にありません",
+    "failed": "失敗: {message}"
+  },
+  "blocked": {
+    "invalid": "有効なパスではありません",
+    "root": "ルートフォルダーはゴミ箱に移しません",
+    "system": "システムフォルダーはゴミ箱に移しません",
+    "home": "ホームフォルダーはゴミ箱に移しません",
+    "outside-home": "ゴミ箱に移せるのはホームフォルダー内のファイルだけです",
+    "mount": "マウントポイントはゴミ箱に移しません",
+    "contains-mount": "マウントポイントを含んでいます",
+    "home-protected": "セッションに必要なフォルダーです",
+    "trash-dir": "ゴミ箱そのものです",
+    "symlink": "保護された場所へのリンク経由です"
+  },
+  "candidate": {
+    "trash": {
+      "title": "ゴミ箱",
+      "what": "ゴミ箱に {count} 項目",
+      "cost": "ファイルは完全に削除されます"
+    },
+    "user-caches": {
+      "title": "アプリのキャッシュ",
+      "what": "~/.cache 内の {count} 個のアプリキャッシュ",
+      "cost": "アプリがキャッシュを作り直すため、初回起動が遅くなります"
+    },
+    "node-modules": {
+      "title": "古い node_modules",
+      "what": "{days} 日間触れていない {count} 個のプロジェクト",
+      "cost": "pnpm install / npm ci で元に戻せます"
+    },
+    "rust-target": {
+      "title": "Rust の target フォルダー",
+      "what": "{days} 日間触れていない {count} 個のクレート",
+      "cost": "次の cargo build はフルビルドになります"
+    },
+    "pnpm-store": {
+      "title": "pnpm ストア",
+      "what": "どのプロジェクトも参照していないパッケージ",
+      "cost": "必要になると pnpm が再ダウンロードします"
+    },
+    "npm-cache": {
+      "title": "npm キャッシュ",
+      "what": "npm のダウンロードキャッシュ",
+      "cost": "パッケージを再ダウンロードします"
+    },
+    "yarn-cache": {
+      "title": "Yarn キャッシュ",
+      "what": "Yarn のダウンロードキャッシュ",
+      "cost": "パッケージを再ダウンロードします"
+    },
+    "bun-cache": {
+      "title": "Bun キャッシュ",
+      "what": "Bun のインストールキャッシュ",
+      "cost": "パッケージを再ダウンロードします"
+    },
+    "cargo-registry": {
+      "title": "Cargo レジストリ",
+      "what": "ダウンロード済みのクレートとソース",
+      "cost": "クレートを再ダウンロードします"
+    },
+    "go-modcache": {
+      "title": "Go モジュールキャッシュ",
+      "what": "ダウンロード済みの Go モジュール",
+      "cost": "モジュールを再ダウンロードします"
+    },
+    "pip-cache": {
+      "title": "pip キャッシュ",
+      "what": "pip のダウンロードと wheel のキャッシュ",
+      "cost": "パッケージを再ダウンロードまたは再ビルドします"
+    },
+    "gradle-cache": {
+      "title": "Gradle キャッシュ",
+      "what": "依存関係とビルドキャッシュ",
+      "cost": "再ダウンロードし、次のビルドが遅くなります"
+    },
+    "old-downloads": {
+      "title": "古いダウンロード",
+      "what": "ダウンロード内の {days} 日より古い {count} 項目",
+      "cost": "1 つずつ確認してください: Enter で一覧表示"
+    },
+    "journal": {
+      "title": "システムログ",
+      "what": "systemd ジャーナル",
+      "cost": "2 週間より古いログが失われます"
+    },
+    "coredumps": {
+      "title": "クラッシュダンプ",
+      "what": "{count} 個のコアダンプ",
+      "cost": "デバッグ用のクラッシュ情報が失われます"
+    },
+    "flatpak": {
+      "title": "未使用の Flatpak ランタイム",
+      "what": "どのアプリも使っていない {count} 個のランタイム（推定）",
+      "cost": "未使用かどうかは Flatpak が判断します。必要になればアプリが再インストールします"
+    },
+    "docker": {
+      "title": "Docker",
+      "what": "停止したコンテナー、不要なイメージ、ビルドキャッシュ（未使用イメージを含めると {allBytes}）",
+      "cost": "未使用のイメージは再ダウンロード、ビルドキャッシュは再生成されます"
+    },
+    "package-cache": {
+      "title": "パッケージキャッシュ",
+      "what": "ダウンロード済みのパッケージ（{manager}）",
+      "cost": "ダウングレードにはダウンロードが必要になります"
+    },
+    "snapshots": {
+      "title": "スナップショット",
+      "what": "{tool} のスナップショットが変更前のファイルを保持しています",
+      "cost": "復元ポイントが失われます: ここからは削除しません"
+    }
+  },
+  "candidateError": {
+    "permission": "Docker デーモンがこのユーザーを拒否しました"
+  },
+  "detail": {
+    "mount": "マウントポイント",
+    "device": "デバイス",
+    "fstype": "ファイルシステム",
+    "size": "サイズ",
+    "used": "使用量",
+    "free": "空き",
+    "sharedWith": "他のマウント先",
+    "path": "パス",
+    "type": "種類",
+    "folder": "フォルダー",
+    "file": "ファイル",
+    "modified": "最終更新",
+    "protected": "保護",
+    "trash": "Del（長押し）",
+    "what": "内容",
+    "cost": "代償",
+    "command": "Del（長押し）",
+    "altCommand": "⇧ Del（長押し）",
+    "howTo": "手順",
+    "elevated": "パスワードを求めます（pkexec）",
+    "required": "必要",
+    "error": "エラー",
+    "items": "項目（Enter）"
+  },
+  "actions": {
+    "navigate": "移動",
+    "open": "開く",
+    "back": "戻る",
+    "switchView": "表示を切り替え",
+    "trash": "ゴミ箱に移動",
+    "cleanup": "クリーンアップ",
+    "cleanupAdmin": "管理者としてクリーンアップ",
+    "cleanupAll": "さらにクリーンアップ",
+    "cancelScan": "スキャンを中止",
+    "reveal": "ファイルマネージャーで表示",
+    "copyPath": "パスをコピー",
+    "rescan": "再スキャン",
+    "copied": "コピーしました"
+  },
+  "provider": {
+    "title": "ディスク使用量",
+    "subtitle": "ディスクを占めているものと、解放できるもの"
+  },
+  "glance": {
+    "low": "{mount} の使用率が {pct} % です",
+    "free": "空き {free} · ディスク使用量で削除できるものを確認"
+  }
+}
