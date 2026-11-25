@@ -199,6 +199,10 @@ export function createCoreProxy(
         checkPermission('clipboard', 'core.clipboard.writeFiles')
         return callHost(HostChannel.CLIPBOARD_WRITE_FILES, paths) as Promise<void>
       },
+      readFiles: () => {
+        checkPermission('clipboard', 'core.clipboard.readFiles')
+        return callHost(HostChannel.CLIPBOARD_READ_FILES) as Promise<string[]>
+      },
     },
     fs: buildFsApi(checkPermission, callHost),
     db: {

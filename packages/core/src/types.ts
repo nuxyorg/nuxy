@@ -162,7 +162,7 @@ export interface ExtensionManifest {
   placeholder?: string
   /**
    * Home-page category for tools. The shell groups tools by category on the
-   * empty-query home page (collapsed rows). Omitted → `utilities`.
+   * empty-query home page (drill-in category view). Omitted → `utilities`.
    */
   category?: ExtensionCategory
   /** Provider presentation: `list` rows (default), `result` cards (inline answers), `compare` cards. */

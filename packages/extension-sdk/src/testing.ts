@@ -146,6 +146,7 @@ export function createMockCore(overrides?: any): {
       imageSignature: vi.fn().mockResolvedValue(null),
       writeImage: vi.fn(),
       writeFiles: vi.fn(),
+      readFiles: vi.fn().mockResolvedValue([]),
     },
     fs: {
       fileExists: vi.fn().mockResolvedValue(false),

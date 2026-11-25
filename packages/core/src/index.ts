@@ -69,6 +69,8 @@ export interface CoreContext {
     imageSignature: () => Promise<string | null>
     writeImage: (dataURL: string) => Promise<void>
     writeFiles: (paths: string[]) => Promise<void>
+    /** Absolute paths from a file-manager copy, or `[]` when none. macOS/Windows: first file only. */
+    readFiles: () => Promise<string[]>
   }
   fs: {
     fileExists: (path: string) => Promise<boolean>

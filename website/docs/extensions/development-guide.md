@@ -1275,6 +1275,7 @@ core.clipboard.writeText(text)        // → Promise<void>
 core.clipboard.readImage()            // → Promise<string | null>  (data URL)
 core.clipboard.writeImage(dataURL)    // → Promise<void>
 core.clipboard.writeFiles(paths)      // → Promise<void>
+core.clipboard.readFiles()            // → Promise<string[]>  (file-manager copy; macOS/Windows: first file only)
 
 core.fs.fileExists(path)              // → Promise<boolean>
 

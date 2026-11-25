@@ -11,6 +11,8 @@ export const HostChannel = {
   MEDIA_GET_NOW_PLAYING: 'media:getNowPlaying',
   BROKER_INVOKE: 'broker:invoke',
   CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
+  /** Absolute paths from a file-manager copy (`text/uri-list` / nautilus clipboard). */
+  CLIPBOARD_READ_FILES: 'clipboard:readFiles',
   FS_FILE_EXISTS: 'fs:fileExists',
   FS_CACHE_DIR: 'fs:cacheDir',
   THEME_REGISTER: 'theme:register',

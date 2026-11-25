@@ -41,6 +41,74 @@ export interface HostCallReply {
 }
 
 /**
+ * Parse file-manager clipboard payloads (`text/uri-list`, nautilus / GNOME formats)
+ * into absolute paths. Exported for unit tests.
+ */
+export function parseClipboardFilePaths(raw: string): string[] {
+  const text = raw.replace(/^\uFEFF/, '').trim()
+  if (!text) return []
+
+  let body = text
+  const lower = text.toLowerCase()
+  if (lower.startsWith('copy\n') || lower.startsWith('cut\n')) {
+    const nl = text.indexOf('\n')
+    body = text.slice(nl + 1)
+  }
+
+  const paths: string[] = []
+  for (const line of body.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    if (!trimmed.startsWith('file:')) continue
+    try {
+      const parsed = new URL(trimmed)
+      if (parsed.protocol !== 'file:') continue
+      // file://nas/share/… names another machine — not a path this host can open.
+      if (parsed.hostname && parsed.hostname !== 'localhost') continue
+      let pathname = decodeURIComponent(parsed.pathname)
+      // Windows file URLs look like /C:/Users/...
+      if (/^\/[A-Za-z]:\//.test(pathname)) {
+        pathname = pathname.slice(1)
+      }
+      if (pathname) paths.push(pathname)
+    } catch {
+      // skip malformed URIs
+    }
+  }
+  return paths
+}
+
+/**
+ * Files copied in a file manager. Linux reads the full list (nautilus / GNOME /
+ * `text/uri-list`). macOS (`public.file-url`) and Windows (`FileNameW`) expose
+ * only the first file through Electron's clipboard API.
+ */
+function clipboardReadFiles(): string[] {
+  if (process.platform === 'darwin') {
+    const paths = parseClipboardFilePaths(clipboard.read('public.file-url') ?? '')
+    if (paths.length > 0) return paths
+  }
+  if (process.platform === 'win32') {
+    const buf = clipboard.readBuffer('FileNameW')
+    const path = buf && buf.length > 0 ? buf.toString('utf16le').replace(/\0+$/, '').trim() : ''
+    if (path) return [path]
+  }
+
+  const formats =
+    process.platform === 'linux'
+      ? ['x-special/nautilus-clipboard', 'x-special/gnome-copied-files', 'text/uri-list']
+      : ['text/uri-list']
+
+  for (const format of formats) {
+    const buf = clipboard.readBuffer(format)
+    if (!buf || buf.length === 0) continue
+    const paths = parseClipboardFilePaths(buf.toString('utf8'))
+    if (paths.length > 0) return paths
+  }
+  return []
+}
+
+/**
  * Identity of the clipboard image without encoding it. Extensions poll this every
  * second; `readImage` (PNG encode + base64 data URL of a possibly 4K image) on every
  * tick stalled the main process and churned native image memory.
@@ -141,6 +209,9 @@ export async function handleHostCall(
         }
         return { result: true }
       }
+
+      case HostChannel.CLIPBOARD_READ_FILES:
+        return { result: clipboardReadFiles() }
 
       case HostChannel.FS_FILE_EXISTS: {
         if (typeof payload !== 'string') {

@@ -17,6 +17,7 @@ vi.mock('electron', () => ({
     writeBuffer: vi.fn(),
     availableFormats: vi.fn(() => ['text/plain']),
     readBuffer: vi.fn(() => Buffer.alloc(0)),
+    read: vi.fn(() => ''),
   },
   nativeImage: {
     createFromDataURL: vi.fn(() => ({})),
@@ -33,6 +34,7 @@ vi.mock('@nuxyorg/core', () => ({
     CLIPBOARD_READ_IMAGE: 'clipboard:readImage',
     CLIPBOARD_WRITE_IMAGE: 'clipboard:writeImage',
     CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
+    CLIPBOARD_READ_FILES: 'clipboard:readFiles',
     CLIPBOARD_IMAGE_SIGNATURE: 'clipboard:imageSignature',
     FS_FILE_EXISTS: 'fs:fileExists',
     FS_CACHE_DIR: 'fs:cacheDir',
@@ -383,6 +385,78 @@ describe('handleHostCall', () => {
     expect(result).toEqual({ result: true })
 
     Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+  })
+
+  // ---------------------------------------------------------------------------
+  // clipboard:readFiles
+  // ---------------------------------------------------------------------------
+
+  it('clipboard:readFiles returns paths from nautilus clipboard on linux', async () => {
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
+
+    vi.mocked(clipboard.readBuffer).mockImplementation((format: string) => {
+      if (format === 'x-special/nautilus-clipboard') {
+        return Buffer.from('copy\nfile:///home/user/photo.png\nfile:///tmp/a.txt\n', 'utf8')
+      }
+      return Buffer.alloc(0)
+    })
+
+    const result = await handleHostCall('com.nuxy.test', 'clipboard:readFiles', undefined)
+    expect(result).toEqual({ result: ['/home/user/photo.png', '/tmp/a.txt'] })
+
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+  })
+
+  it('clipboard:readFiles falls back to text/uri-list on linux', async () => {
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
+
+    vi.mocked(clipboard.readBuffer).mockImplementation((format: string) => {
+      if (format === 'text/uri-list') {
+        return Buffer.from('file:///var/tmp/clip.webm\n', 'utf8')
+      }
+      return Buffer.alloc(0)
+    })
+
+    const result = await handleHostCall('com.nuxy.test', 'clipboard:readFiles', undefined)
+    expect(result).toEqual({ result: ['/var/tmp/clip.webm'] })
+
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+  })
+
+  it('clipboard:readFiles reads public.file-url on macOS', async () => {
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
+    vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.alloc(0))
+    vi.mocked(clipboard.read).mockImplementation((format: string) =>
+      format === 'public.file-url' ? 'file:///Users/me/My%20Clip.mov' : ''
+    )
+
+    const result = await handleHostCall('com.nuxy.test', 'clipboard:readFiles', undefined)
+    expect(result).toEqual({ result: ['/Users/me/My Clip.mov'] })
+
+    vi.mocked(clipboard.read).mockReturnValue('')
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+  })
+
+  it('clipboard:readFiles reads FileNameW (UTF-16 path) on Windows', async () => {
+    const originalPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
+    vi.mocked(clipboard.readBuffer).mockImplementation((format: string) =>
+      format === 'FileNameW' ? Buffer.from('C:\\Users\\me\\a.png\0', 'utf16le') : Buffer.alloc(0)
+    )
+
+    const result = await handleHostCall('com.nuxy.test', 'clipboard:readFiles', undefined)
+    expect(result).toEqual({ result: ['C:\\Users\\me\\a.png'] })
+
+    Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+  })
+
+  it('clipboard:readFiles returns [] when clipboard has no file URIs', async () => {
+    vi.mocked(clipboard.readBuffer).mockReturnValue(Buffer.alloc(0))
+    const result = await handleHostCall('com.nuxy.test', 'clipboard:readFiles', undefined)
+    expect(result).toEqual({ result: [] })
   })
 
   // ---------------------------------------------------------------------------
