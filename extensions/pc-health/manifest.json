@@ -1,0 +1,31 @@
+{
+  "id": "com.nuxy.pc-health",
+  "name": "PC Health",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "gauge",
+  "description": "One-shot hardware health scan: temperatures, drive wear, fans, battery, RAID, kernel errors and firmware.",
+  "permissions": ["fs", "shell", "storage"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["eval", "open"],
+    "samples": {
+      "eval": { "text": "health" },
+      "open": {}
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-pc-health",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

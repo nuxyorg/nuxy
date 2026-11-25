@@ -1,0 +1,247 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { type CoreContext } from '@nuxyorg/extension-sdk'
+import { createMockCore } from '@nuxyorg/extension-sdk/testing'
+import { register } from '../backend.ts'
+import type { HaStatusResult, RawHaState } from '../types.ts'
+
+const SAMPLE_STATES: RawHaState[] = [
+  {
+    entity_id: 'light.kitchen',
+    state: 'on',
+    attributes: { friendly_name: 'Kitchen Light' },
+  },
+  {
+    entity_id: 'switch.tapo_plug',
+    state: 'off',
+    attributes: { friendly_name: 'Tapo Plug' },
+  },
+  {
+    entity_id: 'sensor.ignored',
+    state: '21',
+    attributes: { friendly_name: 'Ignored Sensor', unit_of_measurement: '°C' },
+  },
+  {
+    entity_id: 'climate.ac',
+    state: 'cool',
+    attributes: { friendly_name: 'AC', temperature: 24, unit_of_measurement: '°C' },
+  },
+  {
+    entity_id: 'sensor.ac_humidity',
+    state: '39',
+    attributes: { friendly_name: 'AC Humidity', unit_of_measurement: '%' },
+  },
+  {
+    entity_id: 'sensor.ac_pm10',
+    state: '69',
+    attributes: { friendly_name: 'AC PM10', unit_of_measurement: 'µg/m³' },
+  },
+  {
+    entity_id: 'lock.front',
+    state: 'locked',
+    attributes: { friendly_name: 'Front Door' },
+  },
+]
+
+function makeResponse(body: unknown, opts: { ok?: boolean; status?: number } = {}) {
+  const { ok = true, status = ok ? 200 : 500 } = opts
+  return {
+    ok,
+    status,
+    text: vi.fn().mockResolvedValue(typeof body === 'string' ? body : JSON.stringify(body)),
+    json: vi.fn().mockResolvedValue(typeof body === 'string' ? {} : body),
+  }
+}
+
+function mockFetchRouter(
+  opts: { states?: RawHaState[]; probeOk?: boolean; authOk?: boolean } = {}
+): ReturnType<typeof vi.fn> {
+  const { states = SAMPLE_STATES, probeOk = true, authOk = true } = opts
+
+  const fetchMock = vi.fn().mockImplementation((url: string) => {
+    if (!authOk) return Promise.resolve(makeResponse('Unauthorized', { ok: false, status: 401 }))
+    if (String(url).endsWith('/api/')) {
+      if (!probeOk) return Promise.resolve(makeResponse('down', { ok: false, status: 503 }))
+      return Promise.resolve(makeResponse({ message: 'API running.' }))
+    }
+    if (String(url).endsWith('/api/states')) {
+      return Promise.resolve(makeResponse(states))
+    }
+    if (String(url).includes('/api/services/')) {
+      return Promise.resolve(makeResponse([]))
+    }
+    throw new Error(`Unexpected fetch: ${String(url)}`)
+  })
+
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+describe('home-assistant backend', () => {
+  let core: CoreContext
+  let handlers: Record<string, (payload?: unknown) => Promise<unknown>>
+  let publicChannels: Set<string>
+
+  beforeEach(() => {
+    ;({ core, handlers, publicChannels } = createMockCore({
+      shell: {
+        open: vi.fn().mockResolvedValue(undefined),
+      },
+      settings: {
+        read: vi.fn().mockImplementation(async (key: string) => {
+          if (key === 'host') return 'http://homeassistant.local:8123'
+          if (key === 'token') return 'test-token'
+          if (key === 'domains') return 'light,switch,climate,cover,fan,lock,input_boolean'
+          if (key === 'refreshSeconds') return '5'
+          return null
+        }),
+      },
+    }))
+    register(core)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('registers as a tool', () => {
+    expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'home-assistant' })
+  })
+
+  it('exposes only getStatus publicly', () => {
+    expect(publicChannels).toEqual(new Set(['getStatus']))
+  })
+
+  describe('getStatus', () => {
+    it('returns ready with entity count', async () => {
+      mockFetchRouter()
+      const result = (await handlers.getStatus()) as HaStatusResult
+      expect(result.state).toBe('ready')
+      expect(result.host).toBe('http://homeassistant.local:8123')
+      expect(result.entityCount).toBe(4)
+    })
+
+    it('returns auth_failed on 401', async () => {
+      mockFetchRouter({ authOk: false })
+      const result = (await handlers.getStatus()) as HaStatusResult
+      expect(result.state).toBe('auth_failed')
+    })
+
+    it('returns misconfigured when token is empty', async () => {
+      core.settings.read = vi.fn().mockImplementation(async (key: string) => {
+        if (key === 'host') return 'http://homeassistant.local:8123'
+        if (key === 'token') return ''
+        return null
+      })
+      const result = (await handlers.getStatus()) as HaStatusResult
+      expect(result.state).toBe('misconfigured')
+    })
+  })
+
+  describe('list', () => {
+    it('returns allowlisted normalized entities', async () => {
+      mockFetchRouter()
+      const result = (await handlers.list()) as Array<{
+        entityId: string
+        name: string
+        related?: Array<{ key: string; display: string }>
+      }>
+      expect(result.map((e) => e.entityId).sort()).toEqual([
+        'climate.ac',
+        'light.kitchen',
+        'lock.front',
+        'switch.tapo_plug',
+      ])
+      expect(result.find((e) => e.entityId === 'light.kitchen')?.name).toBe('Kitchen Light')
+      expect(result.find((e) => e.entityId === 'climate.ac')?.related).toEqual([
+        {
+          entityId: 'sensor.ac_pm10',
+          key: 'pm10',
+          name: 'PM10',
+          state: '69',
+          unit: 'µg/m³',
+          display: '69 µg/m³',
+        },
+        {
+          entityId: 'sensor.ac_humidity',
+          key: 'humidity',
+          name: 'Humidity',
+          state: '39',
+          unit: '%',
+          display: '39 %',
+        },
+      ])
+    })
+
+    it('filters by query payload', async () => {
+      mockFetchRouter()
+      const result = (await handlers.list({ query: 'tapo' })) as Array<{ entityId: string }>
+      expect(result.map((e) => e.entityId)).toEqual(['switch.tapo_plug'])
+    })
+  })
+
+  describe('callService', () => {
+    it('posts to the HA services endpoint', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.callService({
+        entityId: 'light.kitchen',
+        domain: 'light',
+        service: 'turn_on',
+        data: { brightness: 200 },
+      })
+      const call = fetchMock.mock.calls.find(([u]) => String(u).includes('/services/light/turn_on'))
+      expect(call?.[1]?.body).toBe(JSON.stringify({ entity_id: 'light.kitchen', brightness: 200 }))
+    })
+  })
+
+  describe('toggle / turnOn / turnOff', () => {
+    it('toggles a light via domain.toggle', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.toggle({ entityId: 'light.kitchen' })
+      expect(
+        fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/services/light/toggle'))
+      ).toBe(true)
+    })
+
+    it('unlocks a locked lock on toggle', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.toggle({ entityId: 'lock.front' })
+      expect(
+        fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/services/lock/unlock'))
+      ).toBe(true)
+    })
+  })
+
+  describe('setClimate', () => {
+    it('sets temperature', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.setClimate({ entityId: 'climate.ac', temperature: 23 })
+      const call = fetchMock.mock.calls.find(([u]) =>
+        String(u).endsWith('/api/services/climate/set_temperature')
+      )
+      expect(call?.[1]?.body).toBe(JSON.stringify({ entity_id: 'climate.ac', temperature: 23 }))
+    })
+  })
+
+  describe('getRefreshSeconds', () => {
+    it('returns the configured interval', async () => {
+      expect(await handlers.getRefreshSeconds()).toBe(5)
+    })
+  })
+
+  describe('openUi', () => {
+    it('opens the configured host in the system browser', async () => {
+      await handlers.openUi()
+      expect(core.shell.open).toHaveBeenCalledWith('http://homeassistant.local:8123')
+    })
+
+    it('strips trailing slashes from the host', async () => {
+      core.settings.read = vi.fn().mockImplementation(async (key: string) => {
+        if (key === 'host') return 'http://127.0.0.1:8123///'
+        if (key === 'token') return 'test-token'
+        return null
+      })
+      await handlers.openUi()
+      expect(core.shell.open).toHaveBeenCalledWith('http://127.0.0.1:8123')
+    })
+  })
+})

@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "name": "PC Sağlık"
+  },
+  "search": {
+    "placeholder": "Enter ile taramayı yeniden çalıştır"
+  },
+  "loading": "Yükleniyor…",
+  "provider": {
+    "title": "PC sağlığını kontrol et",
+    "subtitle": "Sıcaklık, SSD aşınması, fan, RAID, ürün yazılımı ve daha fazlası"
+  },
+  "state": {
+    "idle": "Hazır",
+    "running": "Taranıyor…",
+    "done": "Bitti",
+    "cancelled": "Durduruldu",
+    "error": "Başarısız"
+  },
+  "grade": {
+    "great": "Harika",
+    "good": "İyi",
+    "average": "Orta",
+    "poor": "Zayıf"
+  },
+  "score": {
+    "unit": "Sağlık"
+  },
+  "check": {
+    "thermals": "Sıcaklıklar",
+    "fans": "Fanlar",
+    "battery": "Pil aşınması",
+    "drives": "Disk sağlığı",
+    "capacity": "Boş alan",
+    "raid": "RAID / md",
+    "ecc": "Bellek ECC",
+    "hardwareErrors": "Çekirdek hataları",
+    "firmware": "Ürün yazılımı"
+  },
+  "status": {
+    "running": "Kontrol",
+    "pass": "Tamam",
+    "warn": "Uyarı",
+    "fail": "Sorun",
+    "skipped": "Atlandı"
+  },
+  "reason": {
+    "missing": "{command} gerekli",
+    "needsPrivileges": "Yükseltilmiş SMART erişimi gerekli",
+    "noHardware": "Bu makinede yok",
+    "cancelled": "Durduruldu",
+    "error": "Kontrol başarısız: {message}"
+  },
+  "value": {
+    "noSensors": "Sensör yok",
+    "temp": "{label} · {c} °C",
+    "fans": "{max} RPM · {stopped} durmuş",
+    "battery": "Tasarımın %{pct}",
+    "batteryUnknown": "Var",
+    "drivesOk": "{count} disk",
+    "drivesWear": "%{used} aşınma",
+    "capacity": "{target} · %{pct} dolu",
+    "capacityUnknown": "Bilinmiyor",
+    "raid": "{count} dizi · {degraded} bozuk",
+    "ecc": "CE {ce} · UE {ue}",
+    "noErrors": "Bu açılışta yok",
+    "errors": "{count} · {tags}",
+    "firmware": "{version} · {age} y · {pending} güncelleme"
+  },
+  "verdict": {
+    "running": "Donanım taranıyor…",
+    "driveFailing": "Bir disk SMART veya aşınma sorunu bildiriyor.",
+    "raidDegraded": "Bir yazılım RAID dizisi bozuk.",
+    "thermalCritical": "{label} kritik sıcaklıkta veya üzerinde ({celsius} °C).",
+    "eccUncorrected": "Düzeltilmemiş bellek hataları sayıldı (UE {ue}).",
+    "hardwareErrors": "Çekirdek günlüklerinde donanım hataları var ({tags}).",
+    "fansStopped": "Makine sıcakken {stopped} fan durmuş.",
+    "batteryWorn": "Pil sağlığı tasarımın %{health} düzeyinde.",
+    "capacityTight": "{target} %{pct} dolu.",
+    "firmwareStale": "Ürün yazılımı eski görünüyor (yaş {age} y, {pending} güncelleme).",
+    "someWarned": "Kritik bir şey yok; bazı kontroller dikkat istiyor.",
+    "healthy": "Donanım kontrolleri iyi görünüyor."
+  },
+  "advice": {
+    "driveFailing": "Önemli verileri yedekleyin, sonra SMART ayrıntılarına bakın.",
+    "raidDegraded": "/proc/mdstat dosyasını kontrol edin ve bozuk üyeyi değiştirin.",
+    "thermalCritical": "Sistem İzleyiciyi açın; soğutma / toz kontrol edin.",
+    "eccUncorrected": "RAM’i yeniden takın veya bellek testi çalıştırın.",
+    "hardwareErrors": "Eşleşen satırlar için journalctl -k incelemesini yapın.",
+    "fansStopped": "Fan konektörlerini ve BIOS fan denetimini kontrol edin.",
+    "batteryWorn": "Daha kısa süre bekleyin; değiştirmeyi düşünün.",
+    "capacityTight": "Alan açmak için Disk Kullanımını açın.",
+    "firmwareStale": "fwupd veya üretici BIOS güncellemelerini kontrol edin.",
+    "someWarned": "Ayrıntılar için uyarılan kontrolleri genişletin.",
+    "healthy": "Bir şey ters gelirse yoğun kullanımdan sonra yeniden tarayın."
+  },
+  "detail": {
+    "status": "Durum",
+    "about": "Hakkında",
+    "yes": "Evet",
+    "no": "Hayır",
+    "count": "Sayı",
+    "nearCrit": "Kritiğe yakın",
+    "hottestC": "En sıcak °C",
+    "hottest": "En sıcak sensör",
+    "critC": "Kritik °C",
+    "stopped": "Duran fanlar",
+    "maxRpm": "Maks RPM",
+    "worstPct": "En kötü %",
+    "cycles": "Döngü",
+    "source": "Kaynak",
+    "worstUsed": "Aşınma %",
+    "warnings": "Uyarılar",
+    "device": "Aygıt",
+    "passed": "SMART geçti",
+    "reallocated": "Yeniden ayrılan",
+    "worstTarget": "Bağlama",
+    "degraded": "Bozuk",
+    "recovering": "Kurtarma",
+    "ce": "Düzeltilebilir",
+    "ue": "Düzeltilemez",
+    "tags": "Etiketler",
+    "sample": "Örnek satır",
+    "vendor": "BIOS üreticisi",
+    "version": "BIOS sürümü",
+    "date": "BIOS tarihi",
+    "ageYears": "Yaş (yıl)",
+    "pending": "Bekleyen güncellemeler",
+    "fwupdMissing": "fwupd yok",
+    "missing": "Eksik program"
+  },
+  "about": {
+    "thermals": "hwmon sıcaklık sensörlerini okur ve kritik eşiklerle karşılaştırır.",
+    "fans": "fan*_input RPM okur; sıcaken durmuş fanlar sorundur.",
+    "battery": "Dolu şarjı tasarım kapasitesiyle karşılaştırır ve döngü sayısını gösterir.",
+    "drives": "Önce NVMe sysfs sağlığını kullanır; gerekirse smartctl’e düşer.",
+    "capacity": "Kök ve ev için hafif df kontrolü.",
+    "raid": "/proc/mdstat ve md degraded bayraklarını ayrıştırır.",
+    "ecc": "Varsa EDAC düzeltilebilir / düzeltilemez sayaçlarını okur.",
+    "hardwareErrors": "Bu açılışın çekirdek hata günlüğünü donanım kalıpları için tarar.",
+    "firmware": "DMI’dan BIOS tarihi ve isteğe bağlı fwupd yükseltme sayısı."
+  },
+  "history": {
+    "title": "Geçmiş",
+    "value": "{score} · {verdict}"
+  },
+  "actions": {
+    "stop": "Durdur",
+    "again": "Yeniden tara",
+    "navigate": "Gezin",
+    "copyCommand": "Komutu kopyala",
+    "commandCopied": "Komut kopyalandı",
+    "openSuggested": "Önerilen aracı aç",
+    "elevatedSmart": "SMART’ı pkexec ile dene",
+    "systemMonitor": "Sistem İzleyici",
+    "diskUsage": "Disk Kullanımı",
+    "install": "{packages} kur",
+    "clear": "Geçmişi temizle"
+  },
+  "error": "Tarama başarısız: {message}"
+}

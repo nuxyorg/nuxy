@@ -310,6 +310,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/extension-sdk
 
+  extensions/apps:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/calculator:
     dependencies:
       '@nuxyorg/extension-sdk':
@@ -340,6 +346,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/extension-sdk
 
+  extensions/file-converter:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/file-transfer:
     devDependencies:
       '@nuxyorg/ext-devserver':
@@ -347,6 +359,12 @@ importers:
         version: link:../../packages/ext-devserver
 
   extensions/gradient: {}
+
+  extensions/home-assistant:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
 
   extensions/icon-browser:
     devDependencies:
@@ -403,6 +421,12 @@ importers:
         version: link:../../packages/extension-sdk
 
   extensions/packages:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
+  extensions/pc-health:
     dependencies:
       '@nuxyorg/extension-sdk':
         specifier: workspace:*
@@ -2642,6 +2666,7 @@ packages:
   '@xmldom/xmldom@0.9.10':
     resolution: {integrity: sha512-A9gOqLdi6cV4ibazAjcQufGj0B1y/vDqYrcuP6d/6x8P27gRS8643Dj9o1dEKtB6O7fwxb2FgBmJS2mX7gpvdw==}
     engines: {node: '>=14.6'}
+    deprecated: this version has critical issues, please update to the latest version
 
   abbrev@1.1.1:
     resolution: {integrity: sha512-nne9/IiQ/hzIhY6pdDnbBtz7DjPTKrY00P/zvPSm5pOFkl6xuGrGnXn/VtTNNfNtAfZ9/1RtehkszU9qcTii0Q==}

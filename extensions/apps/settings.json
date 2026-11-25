@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "cacheTtlMinutes",
+      "label": "Catalog Cache TTL (minutes)",
+      "type": "number",
+      "default": 60,
+      "min": 1,
+      "max": 1440,
+      "description": "How long the scanned app list stays cached before a background refresh."
+    },
+    {
+      "key": "recentCount",
+      "label": "Recent Apps",
+      "type": "number",
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "description": "Maximum number of recently launched apps to remember."
+    },
+    {
+      "key": "terminal",
+      "label": "Terminal",
+      "type": "text",
+      "default": "auto",
+      "placeholder": "auto",
+      "description": "Terminal used for uninstall. \"auto\" uses $TERMINAL or the first one found (ghostty, alacritty, kitty, ...)."
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "name": "PC Health"
+  },
+  "search": {
+    "placeholder": "Enter で再スキャン"
+  },
+  "loading": "読み込み中…",
+  "provider": {
+    "title": "PC の健康状態を確認",
+    "subtitle": "温度・SSD 摩耗・ファン・RAID・ファームウェアなど"
+  },
+  "state": {
+    "idle": "待機",
+    "running": "スキャン中…",
+    "done": "完了",
+    "cancelled": "停止",
+    "error": "失敗"
+  },
+  "grade": {
+    "great": "良好",
+    "good": "普通",
+    "average": "やや注意",
+    "poor": "不良"
+  },
+  "score": {
+    "unit": "健康度"
+  },
+  "check": {
+    "thermals": "温度",
+    "fans": "ファン",
+    "battery": "バッテリー劣化",
+    "drives": "ドライブ健全性",
+    "capacity": "空き容量",
+    "raid": "RAID / md",
+    "ecc": "メモリ ECC",
+    "hardwareErrors": "カーネルエラー",
+    "firmware": "ファームウェア"
+  },
+  "status": {
+    "running": "確認中",
+    "pass": "OK",
+    "warn": "警告",
+    "fail": "問題",
+    "skipped": "スキップ"
+  },
+  "reason": {
+    "missing": "{command} が必要",
+    "needsPrivileges": "昇格した SMART アクセスが必要",
+    "noHardware": "このマシンにはありません",
+    "cancelled": "停止",
+    "error": "チェック失敗: {message}"
+  },
+  "value": {
+    "noSensors": "センサーなし",
+    "temp": "{label} · {c} °C",
+    "fans": "{max} RPM · 停止 {stopped}",
+    "battery": "設計比 {pct} %",
+    "batteryUnknown": "あり",
+    "drivesOk": "{count} 台",
+    "drivesWear": "摩耗 {used} %",
+    "capacity": "{target} · {pct} % 使用",
+    "capacityUnknown": "不明",
+    "raid": "{count} 配列 · 劣化 {degraded}",
+    "ecc": "CE {ce} · UE {ue}",
+    "noErrors": "この起動ではなし",
+    "errors": "{count} · {tags}",
+    "firmware": "{version} · {age} 年 · 更新 {pending}"
+  },
+  "verdict": {
+    "running": "ハードウェアをスキャン中…",
+    "driveFailing": "ドライブが SMART または摩耗の問題を報告しています。",
+    "raidDegraded": "ソフトウェア RAID 配列が劣化しています。",
+    "thermalCritical": "{label} が臨界温度以上です（{celsius} °C）。",
+    "eccUncorrected": "訂正不能なメモリエラーが計上されています（UE {ue}）。",
+    "hardwareErrors": "カーネルログにハードウェアエラーがあります（{tags}）。",
+    "fansStopped": "高温時に {stopped} 個のファンが停止しています。",
+    "batteryWorn": "バッテリー健全性が設計の {health} % です。",
+    "capacityTight": "{target} が {pct} % 使用中です。",
+    "firmwareStale": "ファームウェアが古い可能性があります（経過 {age} 年、更新 {pending}）。",
+    "someWarned": "致命的ではありませんが、注意が必要な項目があります。",
+    "healthy": "ハードウェアチェックは問題なさそうです。"
+  },
+  "advice": {
+    "driveFailing": "重要データをバックアップし、SMART 詳細を確認してください。",
+    "raidDegraded": "/proc/mdstat を確認し、故障メンバーを交換してください。",
+    "thermalCritical": "System Monitor を開き、冷却やホコリを確認してください。",
+    "eccUncorrected": "RAM の挿し直しやメモリテストを検討してください。",
+    "hardwareErrors": "該当行を journalctl -k で確認してください。",
+    "fansStopped": "ファンコネクタと BIOS のファン制御を確認してください。",
+    "batteryWorn": "駆動時間の短縮を想定し、交換を検討してください。",
+    "capacityTight": "Disk Usage で空きを増やしてください。",
+    "firmwareStale": "fwupd またはベンダーの BIOS 更新を確認してください。",
+    "someWarned": "警告のチェックを展開して詳細を見てください。",
+    "healthy": "不調を感じたら負荷後に再スキャンしてください。"
+  },
+  "detail": {
+    "status": "状態",
+    "about": "説明",
+    "yes": "はい",
+    "no": "いいえ",
+    "count": "件数",
+    "nearCrit": "臨界付近",
+    "hottestC": "最高温度 °C",
+    "hottest": "最高センサー",
+    "critC": "臨界 °C",
+    "stopped": "停止ファン",
+    "maxRpm": "最大 RPM",
+    "worstPct": "最悪 %",
+    "cycles": "サイクル",
+    "source": "ソース",
+    "worstUsed": "摩耗 %",
+    "warnings": "警告",
+    "device": "デバイス",
+    "passed": "SMART 合格",
+    "reallocated": "再配置",
+    "worstTarget": "マウント",
+    "degraded": "劣化",
+    "recovering": "復旧中",
+    "ce": "訂正可能",
+    "ue": "訂正不能",
+    "tags": "タグ",
+    "sample": "サンプル行",
+    "vendor": "BIOS ベンダー",
+    "version": "BIOS 版",
+    "date": "BIOS 日付",
+    "ageYears": "経過年",
+    "pending": "保留中の更新",
+    "fwupdMissing": "fwupd なし",
+    "missing": "不足プログラム"
+  },
+  "about": {
+    "thermals": "hwmon 温度センサーを読み、臨界閾値と比較します。",
+    "fans": "fan*_input の RPM を読みます。高温時の停止は問題です。",
+    "battery": "満充電を設計容量と比較し、サイクル数を示します。",
+    "drives": "まず NVMe sysfs、必要なら smartctl にフォールバックします。",
+    "capacity": "ルートとホームの軽い df チェックです。",
+    "raid": "/proc/mdstat と md degraded フラグを解析します。",
+    "ecc": "あれば EDAC の訂正可能/不能カウンタを読みます。",
+    "hardwareErrors": "この起動のカーネルエラー日誌をハードウェアパターンで走査します。",
+    "firmware": "DMI の BIOS 日付と任意の fwupd 更新数です。"
+  },
+  "history": {
+    "title": "履歴",
+    "value": "{score} · {verdict}"
+  },
+  "actions": {
+    "stop": "停止",
+    "again": "再スキャン",
+    "navigate": "移動",
+    "copyCommand": "コマンドをコピー",
+    "commandCopied": "コマンドをコピーしました",
+    "openSuggested": "推奨ツールを開く",
+    "elevatedSmart": "pkexec で SMART を再試行",
+    "systemMonitor": "System Monitor",
+    "diskUsage": "Disk Usage",
+    "install": "{packages} をインストール",
+    "clear": "履歴を消去"
+  },
+  "error": "スキャン失敗: {message}"
+}

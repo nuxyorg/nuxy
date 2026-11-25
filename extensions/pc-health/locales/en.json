@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "name": "PC Health"
+  },
+  "search": {
+    "placeholder": "Enter runs the health scan again"
+  },
+  "loading": "Loading…",
+  "provider": {
+    "title": "Check PC health",
+    "subtitle": "Temperatures, SSD wear, fans, RAID, firmware and more"
+  },
+  "state": {
+    "idle": "Ready",
+    "running": "Scanning…",
+    "done": "Done",
+    "cancelled": "Stopped",
+    "error": "Failed"
+  },
+  "grade": {
+    "great": "Great",
+    "good": "Good",
+    "average": "Average",
+    "poor": "Poor"
+  },
+  "score": {
+    "unit": "Health"
+  },
+  "check": {
+    "thermals": "Temperatures",
+    "fans": "Fans",
+    "battery": "Battery wear",
+    "drives": "Drive health",
+    "capacity": "Free space",
+    "raid": "RAID / md",
+    "ecc": "Memory ECC",
+    "hardwareErrors": "Kernel errors",
+    "firmware": "Firmware"
+  },
+  "status": {
+    "running": "Checking",
+    "pass": "OK",
+    "warn": "Warning",
+    "fail": "Problem",
+    "skipped": "Skipped"
+  },
+  "reason": {
+    "missing": "Needs {command}",
+    "needsPrivileges": "Needs elevated SMART access",
+    "noHardware": "Not present on this machine",
+    "cancelled": "Stopped",
+    "error": "The check failed: {message}"
+  },
+  "value": {
+    "noSensors": "No sensors",
+    "temp": "{label} · {c} °C",
+    "fans": "{max} RPM · {stopped} stopped",
+    "battery": "{pct} % of design",
+    "batteryUnknown": "Present",
+    "drivesOk": "{count} drive(s)",
+    "drivesWear": "{used} % wear",
+    "capacity": "{target} · {pct} % full",
+    "capacityUnknown": "Unknown",
+    "raid": "{count} array(s) · {degraded} degraded",
+    "ecc": "CE {ce} · UE {ue}",
+    "noErrors": "None this boot",
+    "errors": "{count} · {tags}",
+    "firmware": "{version} · {age} y · {pending} updates"
+  },
+  "verdict": {
+    "running": "Scanning hardware…",
+    "driveFailing": "A drive is reporting SMART or wear problems.",
+    "raidDegraded": "A software RAID array is degraded.",
+    "thermalCritical": "{label} is at or over its critical temperature ({celsius} °C).",
+    "eccUncorrected": "Uncorrected memory errors were counted (UE {ue}).",
+    "hardwareErrors": "Kernel logs show hardware errors ({tags}).",
+    "fansStopped": "{stopped} fan(s) are stopped while the machine is hot.",
+    "batteryWorn": "Battery health is down to {health} % of design.",
+    "capacityTight": "{target} is {pct} % full.",
+    "firmwareStale": "Firmware looks stale (age {age} y, {pending} updates).",
+    "someWarned": "Nothing critical, but some checks need attention.",
+    "healthy": "Hardware checks look fine."
+  },
+  "advice": {
+    "driveFailing": "Back up important data, then inspect SMART details.",
+    "raidDegraded": "Check /proc/mdstat and replace the failed member.",
+    "thermalCritical": "Open System Monitor and check cooling / dust.",
+    "eccUncorrected": "Reseat RAM or run a memory test.",
+    "hardwareErrors": "Review journalctl -k for the matching lines.",
+    "fansStopped": "Check fan connectors and BIOS fan control.",
+    "batteryWorn": "Expect shorter runtime; consider a replacement.",
+    "capacityTight": "Open Disk Usage to free space.",
+    "firmwareStale": "Check fwupd or your vendor’s BIOS updates.",
+    "someWarned": "Expand the warned checks for details.",
+    "healthy": "Re-run after heavy use if something feels off."
+  },
+  "detail": {
+    "status": "Status",
+    "about": "About",
+    "yes": "Yes",
+    "no": "No",
+    "count": "Count",
+    "nearCrit": "Near critical",
+    "hottestC": "Hottest °C",
+    "hottest": "Hottest sensor",
+    "critC": "Critical °C",
+    "stopped": "Stopped fans",
+    "maxRpm": "Max RPM",
+    "worstPct": "Worst %",
+    "cycles": "Cycles",
+    "source": "Source",
+    "worstUsed": "Wear %",
+    "warnings": "Warnings",
+    "device": "Device",
+    "passed": "SMART passed",
+    "reallocated": "Reallocated",
+    "worstTarget": "Mount",
+    "degraded": "Degraded",
+    "recovering": "Recovering",
+    "ce": "Correctable",
+    "ue": "Uncorrectable",
+    "tags": "Tags",
+    "sample": "Sample line",
+    "vendor": "BIOS vendor",
+    "version": "BIOS version",
+    "date": "BIOS date",
+    "ageYears": "Age (years)",
+    "pending": "Pending updates",
+    "fwupdMissing": "fwupd missing",
+    "missing": "Missing program"
+  },
+  "about": {
+    "thermals": "Reads hwmon temperature sensors and compares them to critical thresholds.",
+    "fans": "Reads fan*_input RPM; stopped fans while hot are a problem.",
+    "battery": "Compares full charge to design capacity and shows cycle count.",
+    "drives": "Prefers NVMe sysfs health; falls back to smartctl when needed.",
+    "capacity": "Lightweight df check for root and home fill.",
+    "raid": "Parses /proc/mdstat and md degraded flags.",
+    "ecc": "Reads EDAC correctable / uncorrectable counters when present.",
+    "hardwareErrors": "Scans this boot’s kernel error journal for hardware patterns.",
+    "firmware": "BIOS date from DMI plus optional fwupd upgrade count."
+  },
+  "history": {
+    "title": "History",
+    "value": "{score} · {verdict}"
+  },
+  "actions": {
+    "stop": "Stop",
+    "again": "Scan again",
+    "navigate": "Move",
+    "copyCommand": "Copy command",
+    "commandCopied": "Command copied",
+    "openSuggested": "Open suggested tool",
+    "elevatedSmart": "Retry SMART with pkexec",
+    "systemMonitor": "System Monitor",
+    "diskUsage": "Disk Usage",
+    "install": "Install {packages}",
+    "clear": "Clear history"
+  },
+  "error": "Scan failed: {message}"
+}

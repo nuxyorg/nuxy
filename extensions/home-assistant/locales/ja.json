@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "name": "Home Assistant"
+  },
+  "search": {
+    "placeholder": "名前、ID、ドメインでエンティティを検索"
+  },
+  "empty": {
+    "message": "エンティティが見つかりません。",
+    "hint": "設定のドメイン許可リストを確認するか、Home Assistant でデバイスを追加してください。",
+    "noMatching": "一致するエンティティはありません。"
+  },
+  "loading": {
+    "message": "Home Assistant に接続中…",
+    "hint": "エンティティを読み込んでいます。"
+  },
+  "pending": {
+    "updating": "更新中…"
+  },
+  "climate": {
+    "room": "室温",
+    "target": "設定温度",
+    "power": "電源",
+    "mode": "モード",
+    "fan": "風量",
+    "fanAuto": "自動",
+    "preset": "プリセット",
+    "cold": "寒い",
+    "hot": "暑い",
+    "on": "オン",
+    "off": "オフ",
+    "metrics": "センサー",
+    "warning": "警告",
+    "openHint": "Enter で操作"
+  },
+  "error": {
+    "loadFailed": "Home Assistant に接続できませんでした",
+    "loadFailedHint": "設定の URL と長期アクセストークンを確認してください。",
+    "misconfigured": "Home Assistant が設定されていません",
+    "misconfiguredHint": "設定 (Ctrl+.) で Home Assistant の URL と長期アクセストークンを入力してください。",
+    "authFailed": "Home Assistant がアクセストークンを拒否しました",
+    "authFailedHint": "HA のプロフィール → セキュリティで新しい長期アクセストークンを作成し、設定 (Ctrl+.) に貼り付けてください。",
+    "unreachable": "Home Assistant に到達できません",
+    "unreachableHint": "Home Assistant が起動していることを確認し、設定 (Ctrl+.) の URL を確認してください。"
+  },
+  "actions": {
+    "navigate": "移動",
+    "toggle": "切り替え",
+    "turnOn": "オンにする",
+    "turnOff": "オフにする",
+    "lock": "施錠",
+    "unlock": "解錠",
+    "open": "開く",
+    "close": "閉じる",
+    "stop": "停止",
+    "warmer": "暖かく",
+    "cooler": "涼しく",
+    "control": "操作",
+    "apply": "適用",
+    "back": "戻る",
+    "refresh": "更新",
+    "showSensors": "センサーを表示",
+    "hideSensors": "センサーを隠す",
+    "openUi": "Home Assistant の UI を開く"
+  },
+  "settings": {
+    "host": {
+      "label": "Home Assistant の URL",
+      "placeholder": "http://homeassistant.local:8123",
+      "description": "Home Assistant インスタンスのベース URL"
+    },
+    "token": {
+      "label": "長期アクセストークン",
+      "placeholder": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+      "description": "HA のプロフィール → セキュリティ → 長期アクセストークンで作成します"
+    },
+    "domains": {
+      "label": "ドメイン許可リスト",
+      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean",
+      "description": "表示するエンティティドメインをカンマ区切りで指定(空 = 既定値)"
+    },
+    "refreshSeconds": {
+      "label": "自動更新",
+      "description": "ツールを開いている間にエンティティの状態を再読み込みする間隔",
+      "options": {
+        "0": "オフ",
+        "5": "5 秒ごと",
+        "15": "15 秒ごと",
+        "30": "30 秒ごと"
+      }
+    }
+  }
+}

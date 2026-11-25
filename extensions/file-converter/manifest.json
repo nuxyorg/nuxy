@@ -1,0 +1,47 @@
+{
+  "id": "com.nuxy.file-converter",
+  "name": "File Converter",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "utilities",
+  "icon": "refresh",
+  "description": "Convert images, audio, video, and PDFs locally from a Ctrl+V paste — no upload.",
+  "permissions": ["fs", "shell", "clipboard"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["resolveClipboard", "inspect", "preview", "convert", "reveal", "copyResult"],
+    "samples": {
+      "resolveClipboard": {},
+      "inspect": {
+        "path": "/home/user/photo.png"
+      },
+      "preview": {
+        "path": "/home/user/photo.png"
+      },
+      "convert": {
+        "path": "/home/user/photo.png",
+        "targetId": "jpeg"
+      },
+      "reveal": {
+        "path": "/home/user/photo.jpg"
+      },
+      "copyResult": {
+        "path": "/home/user/photo.jpg",
+        "mode": "path"
+      }
+    }
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-file-converter",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

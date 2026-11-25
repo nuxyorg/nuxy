@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "host",
+      "label": "Home Assistant URL",
+      "type": "text",
+      "default": "http://homeassistant.local:8123",
+      "placeholder": "http://homeassistant.local:8123",
+      "description": "Base URL of your Home Assistant instance"
+    },
+    {
+      "key": "token",
+      "label": "Long-Lived Access Token",
+      "type": "password",
+      "default": "",
+      "placeholder": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+      "description": "Create one in HA: Profile → Security → Long-Lived Access Tokens"
+    },
+    {
+      "key": "domains",
+      "label": "Domain Allowlist",
+      "type": "text",
+      "default": "light,switch,climate,cover,fan,lock,input_boolean",
+      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean",
+      "description": "Comma-separated entity domains to show (empty = defaults)"
+    },
+    {
+      "key": "refreshSeconds",
+      "label": "Auto-Refresh",
+      "type": "select",
+      "default": "0",
+      "options": [
+        { "value": "0", "label": "Off" },
+        { "value": "5", "label": "Every 5 seconds" },
+        { "value": "15", "label": "Every 15 seconds" },
+        { "value": "30", "label": "Every 30 seconds" }
+      ],
+      "description": "How often to reload entity states while the tool is open"
+    }
+  ]
+}

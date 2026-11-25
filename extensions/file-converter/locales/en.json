@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "name": "File Converter",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "Convert a file — paste with Ctrl+V"
+  },
+  "empty": {
+    "title": "Paste a file to convert",
+    "hint": "Copy files, paths, or images, then press Ctrl+V. Paste again to add more images."
+  },
+  "batch": {
+    "images": "{count} images",
+    "files": "{count} files"
+  },
+  "section": {
+    "targets": "Convert to",
+    "input": "Input",
+    "result": "Result",
+    "preview": "Preview"
+  },
+  "family": {
+    "image": "Image",
+    "audio": "Audio",
+    "video": "Video",
+    "pdf": "PDF",
+    "text": "Text",
+    "unknown": "Unknown"
+  },
+  "preview": {
+    "none": "No preview yet",
+    "missing": "File is missing",
+    "truncated": "Showing the start of the file…",
+    "tooLarge": "Image is too large to preview here.",
+    "pdfNeedsPoppler": "Install poppler (pdftoppm) to preview PDF pages.",
+    "meta": {
+      "name": "Name",
+      "type": "Type",
+      "format": "Format",
+      "size": "Size",
+      "duration": "Duration",
+      "codec": "Codec",
+      "resolution": "Resolution"
+    }
+  },
+  "actions": {
+    "paste": "Paste from clipboard",
+    "convert": "Convert",
+    "clear": "Clear files",
+    "reveal": "Show in folder",
+    "copyPath": "Copy path",
+    "copyFile": "Copy file",
+    "install": "Install {program}"
+  },
+  "status": {
+    "converting": "Converting…",
+    "done": "Saved to {path}",
+    "noTargets": "No converters for this file type."
+  },
+  "error": {
+    "emptyClipboard": "Clipboard has no file, path, or image.",
+    "missingFile": "File not found: {path}",
+    "badPath": "Invalid path.",
+    "badPayload": "Invalid convert request.",
+    "unsupported": "Cannot convert to that format.",
+    "convertFailed": "Conversion failed: {message}",
+    "noOutput": "Converter finished but wrote no output file.",
+    "missingBinary": "Install {program} to convert this file ({packages})."
+  },
+  "toast": {
+    "copied": "Copied",
+    "converted": "Converted",
+    "convertedMany": "Converted {count} files",
+    "failed": "Conversion failed",
+    "added": "Added {count} file(s)"
+  }
+}

@@ -1,0 +1,94 @@
+import type { IpcChannelMap } from '@nuxyorg/extension-sdk'
+
+export interface HaCredentials {
+  host: string
+  token: string
+}
+
+/** Raw shape returned by Home Assistant `GET /api/states`. */
+export interface RawHaState {
+  entity_id: string
+  state: string
+  attributes: Record<string, unknown>
+}
+
+/** Sensor/binary_sensor linked to a climate device (same object-id prefix). */
+export interface HaRelatedMetric {
+  entityId: string
+  key: string
+  name: string
+  state: string
+  unit?: string
+  display: string
+}
+
+export interface HaEntity {
+  entityId: string
+  domain: string
+  name: string
+  state: string
+  unit?: string
+  attributes: Record<string, unknown>
+  /** Populated for climate entities from sibling HA sensors. */
+  related?: HaRelatedMetric[]
+}
+
+export type HaConnectionState = 'ready' | 'misconfigured' | 'unreachable' | 'auth_failed' | 'error'
+
+export interface HaStatusResult {
+  state: HaConnectionState
+  message?: string
+  host?: string
+  entityCount?: number
+}
+
+export interface ListEntitiesPayload {
+  query?: string
+}
+
+export interface CallServicePayload {
+  entityId: string
+  domain: string
+  service: string
+  data?: Record<string, unknown>
+}
+
+export interface EntityIdPayload {
+  entityId: string
+}
+
+export interface SetClimatePayload {
+  entityId: string
+  temperature?: number
+  hvacMode?: string
+}
+
+export type HaActionId =
+  | 'toggle'
+  | 'turnOn'
+  | 'turnOff'
+  | 'lock'
+  | 'unlock'
+  | 'open'
+  | 'close'
+  | 'stop'
+  | 'warmer'
+  | 'cooler'
+
+export interface HaServiceCall {
+  domain: string
+  service: string
+  data: Record<string, unknown>
+}
+
+export interface IpcChannels extends IpcChannelMap {
+  getStatus: { input: void; output: HaStatusResult }
+  list: { input: ListEntitiesPayload | void; output: HaEntity[] }
+  callService: { input: CallServicePayload; output: void }
+  toggle: { input: EntityIdPayload; output: void }
+  turnOn: { input: EntityIdPayload; output: void }
+  turnOff: { input: EntityIdPayload; output: void }
+  setClimate: { input: SetClimatePayload; output: void }
+  getRefreshSeconds: { input: void; output: number }
+  openUi: { input: void; output: void }
+}

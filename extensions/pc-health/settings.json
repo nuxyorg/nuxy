@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "keepHistory",
+      "label": "Keep history",
+      "type": "toggle",
+      "default": true,
+      "description": "Keep the last 30 scan results on this computer for comparison."
+    },
+    {
+      "key": "capacityWarnPct",
+      "label": "Disk nearly-full warning (%)",
+      "type": "number",
+      "default": 90,
+      "min": 50,
+      "max": 99,
+      "description": "Warn when root or home is at least this full."
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "name": "Dosya Dönüştürücü",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "Dosya dönüştür — Ctrl+V ile yapıştır"
+  },
+  "empty": {
+    "title": "Dönüştürmek için bir dosya yapıştır",
+    "hint": "Dosya, yol veya görselleri kopyala, Ctrl+V’ye bas. Tekrar yapıştırarak görsel ekleyebilirsin."
+  },
+  "batch": {
+    "images": "{count} görsel",
+    "files": "{count} dosya"
+  },
+  "section": {
+    "targets": "Şuna dönüştür",
+    "input": "Girdi",
+    "result": "Sonuç",
+    "preview": "Önizleme"
+  },
+  "family": {
+    "image": "Görsel",
+    "audio": "Ses",
+    "video": "Video",
+    "pdf": "PDF",
+    "text": "Metin",
+    "unknown": "Bilinmeyen"
+  },
+  "preview": {
+    "none": "Henüz önizleme yok",
+    "missing": "Dosya bulunamadı",
+    "truncated": "Dosyanın başlangıcı gösteriliyor…",
+    "tooLarge": "Görsel burada önizlenemeyecek kadar büyük.",
+    "pdfNeedsPoppler": "PDF sayfalarını önizlemek için poppler (pdftoppm) kurun.",
+    "meta": {
+      "name": "Ad",
+      "type": "Tür",
+      "format": "Biçim",
+      "size": "Boyut",
+      "duration": "Süre",
+      "codec": "Kodek",
+      "resolution": "Çözünürlük"
+    }
+  },
+  "actions": {
+    "paste": "Panodan yapıştır",
+    "convert": "Dönüştür",
+    "clear": "Dosyaları temizle",
+    "reveal": "Klasörde göster",
+    "copyPath": "Yolu kopyala",
+    "copyFile": "Dosyayı kopyala",
+    "install": "{program} kur"
+  },
+  "status": {
+    "converting": "Dönüştürülüyor…",
+    "done": "{path} konumuna kaydedildi",
+    "noTargets": "Bu dosya türü için dönüştürücü yok."
+  },
+  "error": {
+    "emptyClipboard": "Panoda dosya, yol veya görsel yok.",
+    "missingFile": "Dosya bulunamadı: {path}",
+    "badPath": "Geçersiz yol.",
+    "badPayload": "Geçersiz dönüştürme isteği.",
+    "unsupported": "Bu biçime dönüştürülemiyor.",
+    "convertFailed": "Dönüştürme başarısız: {message}",
+    "noOutput": "Dönüştürücü çıktı dosyası yazmadı.",
+    "missingBinary": "Bu dosyayı dönüştürmek için {program} kurun ({packages})."
+  },
+  "toast": {
+    "copied": "Kopyalandı",
+    "converted": "Dönüştürüldü",
+    "convertedMany": "{count} dosya dönüştürüldü",
+    "failed": "Dönüştürme başarısız",
+    "added": "{count} dosya eklendi"
+  }
+}

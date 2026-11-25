@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "name": "Uygulamalar"
+  },
+  "search": {
+    "placeholder": "Uygulama ara"
+  },
+  "empty": {
+    "loading": "Uygulamalar yükleniyor…",
+    "none": "Uygulama bulunamadı.",
+    "noneHint": "Kataloğu yenileyin veya .desktop dosyalarının kurulu olduğunu kontrol edin.",
+    "noMatches": "Eşleşme yok.",
+    "noMatchesHint": "Farklı bir arama veya kategori deneyin.",
+    "noFavorites": "Henüz favori yok.",
+    "noFavoritesHint": "Favorilemek için bir uygulamada Ctrl+P'ye basın."
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "open": "Aç",
+    "favorite": "Favorile",
+    "unfavorite": "Favoriden çıkar",
+    "uninstall": "Kaldır",
+    "refresh": "Kataloğu yenile",
+    "categories": "Kategoriler",
+    "apps": "Uygulamalar"
+  },
+  "section": {
+    "favorites": "Favoriler",
+    "all": "Tümü"
+  },
+  "category": {
+    "all": "Tümü",
+    "filter": "Kategori: {name}"
+  },
+  "source": {
+    "system": "Sistem",
+    "user": "Kullanıcı",
+    "flatpak": "Flatpak",
+    "snap": "Snap"
+  },
+  "uninstall": {
+    "opening": "Kaldırmak için terminal açılıyor…",
+    "pressEnter": "Kapatmak için Enter'a basın",
+    "cannot": "Bu uygulama buradan kaldırılamaz.",
+    "snap": "Snap uygulamaları henüz Uygulamalar'dan kaldırılamaz.",
+    "noOwner": "Bu masaüstü dosyasının sahibi bir paket yok.",
+    "noTerminal": "Terminal bulunamadı. Uygulamalar ayarlarından bir tane seçin."
+  },
+  "error": {
+    "notFound": "Uygulama bulunamadı.",
+    "launchFailed": "Uygulama başlatılamadı.",
+    "invalidId": "Geçersiz uygulama kimliği."
+  },
+  "settings": {
+    "cacheTtlMinutes": {
+      "label": "Katalog önbellek süresi (dakika)",
+      "description": "Taranan uygulama listesinin yenilenmeden önce ne kadar tutulacağı."
+    },
+    "recentCount": {
+      "label": "Son uygulamalar",
+      "description": "Hatırlanacak en fazla son başlatılan uygulama sayısı."
+    },
+    "terminal": {
+      "label": "Terminal",
+      "description": "Kaldırma için kullanılan terminal. \"auto\" $TERMINAL veya bulunan ilkini kullanır."
+    }
+  }
+}

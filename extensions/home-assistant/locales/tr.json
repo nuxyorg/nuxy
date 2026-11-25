@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "name": "Home Assistant"
+  },
+  "search": {
+    "placeholder": "Ad, id veya domain ile varlık ara"
+  },
+  "empty": {
+    "message": "Varlık bulunamadı.",
+    "hint": "Ayarlardaki domain listesini kontrol edin veya Home Assistant'a cihaz ekleyin.",
+    "noMatching": "Eşleşen varlık yok."
+  },
+  "loading": {
+    "message": "Home Assistant'a bağlanılıyor…",
+    "hint": "Varlıklar yükleniyor."
+  },
+  "pending": {
+    "updating": "Güncelleniyor…"
+  },
+  "climate": {
+    "room": "Oda",
+    "target": "Hedef",
+    "power": "Güç",
+    "mode": "Mod",
+    "fan": "Fan",
+    "fanAuto": "Otomatik",
+    "preset": "Preset",
+    "cold": "Soğuk",
+    "hot": "Sıcak",
+    "on": "Açık",
+    "off": "Kapalı",
+    "metrics": "Sensörler",
+    "warning": "Uyarı",
+    "openHint": "Kontrol için Enter"
+  },
+  "error": {
+    "loadFailed": "Home Assistant'a bağlanılamadı",
+    "loadFailedHint": "Ayarlardaki URL ve uzun ömürlü erişim jetonunu kontrol edin.",
+    "misconfigured": "Home Assistant yapılandırılmamış",
+    "misconfiguredHint": "Home Assistant URL'sini ve uzun ömürlü erişim jetonunu Ayarlar'da girin (Ctrl+.).",
+    "authFailed": "Home Assistant erişim jetonunu reddetti",
+    "authFailedHint": "HA Profil → Güvenlik'ten yeni bir uzun ömürlü jeton oluşturup Ayarlar'a yapıştırın (Ctrl+.).",
+    "unreachable": "Home Assistant'a ulaşılamıyor",
+    "unreachableHint": "Home Assistant'ın çalıştığından emin olun, ardından Ayarlar'daki URL'yi kontrol edin (Ctrl+.)."
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "toggle": "Aç/Kapat",
+    "turnOn": "Aç",
+    "turnOff": "Kapat",
+    "lock": "Kilitle",
+    "unlock": "Kilidi aç",
+    "open": "Aç",
+    "close": "Kapat",
+    "stop": "Durdur",
+    "warmer": "Isıt",
+    "cooler": "Soğut",
+    "control": "Kontrol",
+    "apply": "Uygula",
+    "back": "Geri",
+    "refresh": "Yenile",
+    "showSensors": "Sensörleri göster",
+    "hideSensors": "Sensörleri gizle",
+    "openUi": "Home Assistant arayüzünü aç"
+  },
+  "settings": {
+    "host": {
+      "label": "Home Assistant URL",
+      "placeholder": "http://homeassistant.local:8123",
+      "description": "Home Assistant örneğinizin temel URL'si"
+    },
+    "token": {
+      "label": "Uzun Ömürlü Erişim Jetonu",
+      "placeholder": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+      "description": "HA'da oluşturun: Profil → Güvenlik → Long-Lived Access Tokens"
+    },
+    "domains": {
+      "label": "Domain Listesi",
+      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean",
+      "description": "Gösterilecek entity domain'leri (virgülle; boş = varsayılan)"
+    },
+    "refreshSeconds": {
+      "label": "Otomatik Yenileme",
+      "description": "Araç açıkken varlık durumlarının ne sıklıkla yenileneceği",
+      "options": {
+        "0": "Kapalı",
+        "5": "Her 5 saniye",
+        "15": "Her 15 saniye",
+        "30": "Her 30 saniye"
+      }
+    }
+  }
+}

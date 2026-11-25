@@ -1,0 +1,33 @@
+{
+  "id": "com.nuxy.home-assistant",
+  "name": "Home Assistant",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "utilities",
+  "icon": "zap",
+  "description": "Control Home Assistant lights, switches, climate, covers and locks from the launcher.",
+  "permissions": ["network", "shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "ipc": {
+    "public": ["getStatus"],
+    "samples": {
+      "getStatus": {}
+    }
+  },
+  "behavior": {
+    "onComplete": "stay"
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-home-assistant",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

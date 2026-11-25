@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "name": "Home Assistant"
+  },
+  "search": {
+    "placeholder": "Search entities by name, id, or domain"
+  },
+  "empty": {
+    "message": "No entities found.",
+    "hint": "Check the domain allowlist in Settings, or add devices in Home Assistant.",
+    "noMatching": "No matching entities."
+  },
+  "loading": {
+    "message": "Connecting to Home Assistant…",
+    "hint": "Loading your entities."
+  },
+  "pending": {
+    "updating": "Updating…"
+  },
+  "climate": {
+    "room": "Room",
+    "target": "Target",
+    "power": "Power",
+    "mode": "Mode",
+    "fan": "Fan",
+    "fanAuto": "Auto",
+    "preset": "Preset",
+    "cold": "Cold",
+    "hot": "Hot",
+    "on": "On",
+    "off": "Off",
+    "metrics": "Sensors",
+    "warning": "Alert",
+    "openHint": "Enter to control"
+  },
+  "error": {
+    "loadFailed": "Failed to connect to Home Assistant",
+    "loadFailedHint": "Check the URL and long-lived access token in Settings.",
+    "misconfigured": "Home Assistant is not configured",
+    "misconfiguredHint": "Set the Home Assistant URL and long-lived access token in Settings (Ctrl+.).",
+    "authFailed": "Home Assistant rejected the access token",
+    "authFailedHint": "Create a new long-lived access token in HA Profile → Security, then paste it in Settings (Ctrl+.).",
+    "unreachable": "Can't reach Home Assistant",
+    "unreachableHint": "Make sure Home Assistant is running, then check the URL in Settings (Ctrl+.)."
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "toggle": "Toggle",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "open": "Open",
+    "close": "Close",
+    "stop": "Stop",
+    "warmer": "Warmer",
+    "cooler": "Cooler",
+    "control": "Control",
+    "apply": "Apply",
+    "back": "Back",
+    "refresh": "Refresh",
+    "showSensors": "Show sensors",
+    "hideSensors": "Hide sensors",
+    "openUi": "Open Home Assistant UI"
+  },
+  "settings": {
+    "host": {
+      "label": "Home Assistant URL",
+      "placeholder": "http://homeassistant.local:8123",
+      "description": "Base URL of your Home Assistant instance"
+    },
+    "token": {
+      "label": "Long-Lived Access Token",
+      "placeholder": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+      "description": "Create one in HA: Profile → Security → Long-Lived Access Tokens"
+    },
+    "domains": {
+      "label": "Domain Allowlist",
+      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean",
+      "description": "Comma-separated entity domains to show (empty = defaults)"
+    },
+    "refreshSeconds": {
+      "label": "Auto-Refresh",
+      "description": "How often to reload entity states while the tool is open",
+      "options": {
+        "0": "Off",
+        "5": "Every 5 seconds",
+        "15": "Every 15 seconds",
+        "30": "Every 30 seconds"
+      }
+    }
+  }
+}

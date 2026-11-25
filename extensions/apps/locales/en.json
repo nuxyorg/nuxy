@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "name": "Apps"
+  },
+  "search": {
+    "placeholder": "Search applications"
+  },
+  "empty": {
+    "loading": "Loading applications…",
+    "none": "No applications found.",
+    "noneHint": "Refresh the catalog or check that .desktop files are installed.",
+    "noMatches": "No matches.",
+    "noMatchesHint": "Try a different search or category.",
+    "noFavorites": "No favourites yet.",
+    "noFavoritesHint": "Press Ctrl+P on an app to favourite it."
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "open": "Open",
+    "favorite": "Favourite",
+    "unfavorite": "Unfavourite",
+    "uninstall": "Uninstall",
+    "refresh": "Refresh catalog",
+    "categories": "Categories",
+    "apps": "Apps"
+  },
+  "section": {
+    "favorites": "Favourites",
+    "all": "All"
+  },
+  "category": {
+    "all": "All",
+    "filter": "Category: {name}"
+  },
+  "source": {
+    "system": "System",
+    "user": "User",
+    "flatpak": "Flatpak",
+    "snap": "Snap"
+  },
+  "uninstall": {
+    "opening": "Opening terminal to uninstall…",
+    "pressEnter": "Press Enter to close",
+    "cannot": "This app cannot be uninstalled from here.",
+    "snap": "Snap apps cannot be uninstalled from Apps yet.",
+    "noOwner": "No package owns this desktop file.",
+    "noTerminal": "No terminal found. Set one in Apps settings."
+  },
+  "error": {
+    "notFound": "Application not found.",
+    "launchFailed": "Could not launch the application.",
+    "invalidId": "Invalid application id."
+  },
+  "settings": {
+    "cacheTtlMinutes": {
+      "label": "Catalog Cache TTL (minutes)",
+      "description": "How long the scanned app list stays cached before a background refresh."
+    },
+    "recentCount": {
+      "label": "Recent Apps",
+      "description": "Maximum number of recently launched apps to remember."
+    },
+    "terminal": {
+      "label": "Terminal",
+      "description": "Terminal used for uninstall. \"auto\" uses $TERMINAL or the first one found."
+    }
+  }
+}

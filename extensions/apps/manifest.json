@@ -1,0 +1,24 @@
+{
+  "id": "com.nuxy.apps",
+  "name": "Apps",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "system",
+  "icon": "grid",
+  "description": "List, launch, favourite and uninstall installed desktop applications.",
+  "permissions": ["fs", "shell", "storage"],
+  "capabilities": {
+    "callable": true,
+    "caller": false
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-apps",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

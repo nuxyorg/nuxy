@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "name": "アプリ"
+  },
+  "search": {
+    "placeholder": "アプリを検索"
+  },
+  "empty": {
+    "loading": "アプリを読み込み中…",
+    "none": "アプリが見つかりません。",
+    "noneHint": "カタログを更新するか、.desktop ファイルがインストールされているか確認してください。",
+    "noMatches": "一致するものがありません。",
+    "noMatchesHint": "別の検索語やカテゴリを試してください。",
+    "noFavorites": "お気に入りはまだありません。",
+    "noFavoritesHint": "アプリで Ctrl+P を押してお気に入りに追加できます。"
+  },
+  "actions": {
+    "navigate": "移動",
+    "open": "開く",
+    "favorite": "お気に入り",
+    "unfavorite": "お気に入り解除",
+    "uninstall": "アンインストール",
+    "refresh": "カタログを更新",
+    "categories": "カテゴリ",
+    "apps": "アプリ"
+  },
+  "section": {
+    "favorites": "お気に入り",
+    "all": "すべて"
+  },
+  "category": {
+    "all": "すべて",
+    "filter": "カテゴリ: {name}"
+  },
+  "source": {
+    "system": "システム",
+    "user": "ユーザー",
+    "flatpak": "Flatpak",
+    "snap": "Snap"
+  },
+  "uninstall": {
+    "opening": "アンインストールのためターミナルを開いています…",
+    "pressEnter": "閉じるには Enter を押してください",
+    "cannot": "このアプリはここからアンインストールできません。",
+    "snap": "Snap アプリはまだ Apps からアンインストールできません。",
+    "noOwner": "このデスクトップファイルを所有するパッケージがありません。",
+    "noTerminal": "ターミナルが見つかりません。Apps の設定で指定してください。"
+  },
+  "error": {
+    "notFound": "アプリが見つかりません。",
+    "launchFailed": "アプリを起動できませんでした。",
+    "invalidId": "無効なアプリ ID です。"
+  },
+  "settings": {
+    "cacheTtlMinutes": {
+      "label": "カタログキャッシュ TTL（分）",
+      "description": "スキャンしたアプリ一覧を保持する時間。"
+    },
+    "recentCount": {
+      "label": "最近のアプリ",
+      "description": "記憶する最近起動したアプリの最大数。"
+    },
+    "terminal": {
+      "label": "ターミナル",
+      "description": "アンインストールに使うターミナル。\"auto\" は $TERMINAL または最初に見つかったものを使います。"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "name": "ファイル変換",
+    "direction": "ltr"
+  },
+  "search": {
+    "placeholder": "ファイルを変換 — Ctrl+V で貼り付け"
+  },
+  "empty": {
+    "title": "変換するファイルを貼り付け",
+    "hint": "ファイル・パス・画像をコピーして Ctrl+V。もう一度貼ると画像を追加できます。"
+  },
+  "batch": {
+    "images": "{count} 枚の画像",
+    "files": "{count} 個のファイル"
+  },
+  "section": {
+    "targets": "変換先",
+    "input": "入力",
+    "result": "結果",
+    "preview": "プレビュー"
+  },
+  "family": {
+    "image": "画像",
+    "audio": "音声",
+    "video": "動画",
+    "pdf": "PDF",
+    "text": "テキスト",
+    "unknown": "不明"
+  },
+  "preview": {
+    "none": "プレビューはまだありません",
+    "missing": "ファイルがありません",
+    "truncated": "ファイルの先頭を表示しています…",
+    "tooLarge": "画像が大きすぎてここではプレビューできません。",
+    "pdfNeedsPoppler": "PDF ページをプレビューするには poppler (pdftoppm) をインストールしてください。",
+    "meta": {
+      "name": "名前",
+      "type": "種類",
+      "format": "形式",
+      "size": "サイズ",
+      "duration": "長さ",
+      "codec": "コーデック",
+      "resolution": "解像度"
+    }
+  },
+  "actions": {
+    "paste": "クリップボードから貼り付け",
+    "convert": "変換",
+    "clear": "ファイルをクリア",
+    "reveal": "フォルダで表示",
+    "copyPath": "パスをコピー",
+    "copyFile": "ファイルをコピー",
+    "install": "{program} をインストール"
+  },
+  "status": {
+    "converting": "変換中…",
+    "done": "{path} に保存しました",
+    "noTargets": "この種類の変換先はありません。"
+  },
+  "error": {
+    "emptyClipboard": "クリップボードにファイル・パス・画像がありません。",
+    "missingFile": "ファイルが見つかりません: {path}",
+    "badPath": "パスが無効です。",
+    "badPayload": "変換リクエストが無効です。",
+    "unsupported": "その形式には変換できません。",
+    "convertFailed": "変換に失敗しました: {message}",
+    "noOutput": "変換は完了しましたが出力ファイルがありません。",
+    "missingBinary": "変換するには {program} をインストールしてください（{packages}）。"
+  },
+  "toast": {
+    "copied": "コピーしました",
+    "converted": "変換しました",
+    "convertedMany": "{count} 個のファイルを変換しました",
+    "failed": "変換に失敗しました",
+    "added": "{count} 個追加しました"
+  }
+}
