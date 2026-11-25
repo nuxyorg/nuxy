@@ -54,8 +54,11 @@ export type GuardReason =
 export interface Entry {
   name: string
   path: string
-  /** Disk usage in bytes (allocated blocks, like `df`). */
-  bytes: number
+  /**
+   * Disk usage in bytes (allocated blocks, like `df`).
+   * `null` while the listing is shown before the scanner has sized this entry.
+   */
+  bytes: number | null
   /** Newest modification time in the subtree (folders) or of the file, epoch ms. */
   mtimeMs: number | null
   isDir: boolean

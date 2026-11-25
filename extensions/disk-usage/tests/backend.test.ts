@@ -51,15 +51,22 @@ function setup(env: Partial<DiskUsageEnv> = {}): void {
           error: files[p] ? undefined : 'ENOENT',
         }))
       ),
-      readDir: vi.fn(async (p: string) =>
-        p === `${HOME}/proj`
-          ? [
-              { name: 'node_modules', isDir: true },
-              { name: 'README.md', isDir: false },
-              { name: '.git', isDir: true },
-            ]
-          : []
-      ),
+      readDir: vi.fn(async (p: string) => {
+        if (p === `${HOME}/proj`) {
+          return [
+            { name: 'node_modules', isDir: true },
+            { name: 'README.md', isDir: false },
+            { name: '.git', isDir: true },
+          ]
+        }
+        if (p === `${HOME}/proj/node_modules`) {
+          return [
+            { name: 'lib', isDir: true },
+            { name: 'a.js', isDir: false },
+          ]
+        }
+        return []
+      }),
       fileExists: vi.fn(async (p: string) => existing.has(p)),
       homedir: vi.fn(() => HOME),
     },
@@ -207,6 +214,94 @@ describe('disk-usage backend', () => {
       await scan({ path: `${HOME}/b` })
       expect(spawner.procs[0].kill).toHaveBeenCalled()
       expect(spawner.procs[1].kill).not.toHaveBeenCalled()
+    })
+
+    it('lists names immediately with unknown sizes, then fills them in', async () => {
+      const r = await scan({ path: `${HOME}/proj` })
+      expect(r.status.entries.map((e) => e.name)).toEqual(
+        expect.arrayContaining(['node_modules', 'README.md', '.git'])
+      )
+      expect(r.status.entries.every((e) => e.bytes === null)).toBe(true)
+      spawner.procs[0].emit(DU_FOLDER)
+      spawner.procs[0].close(0)
+      await flush()
+      const done = await status(r.jobId!)
+      expect(done.entries.find((e) => e.name === 'node_modules')?.bytes).toBe(734003200)
+    })
+
+    it('opening an unsized child cancels the parent and scans the child first', async () => {
+      const parent = await scan({ path: `${HOME}/proj` })
+      const child = await scan({ path: `${HOME}/proj/node_modules` })
+      expect(spawner.procs[0].kill).toHaveBeenCalled()
+      expect(child.jobId).not.toBe(parent.jobId)
+      expect(child.status.path).toBe(`${HOME}/proj/node_modules`)
+      expect(spawner.procs[1].args).toEqual(expect.arrayContaining([`${HOME}/proj/node_modules`]))
+    })
+
+    it('opening a child already sized by the parent keeps that job', async () => {
+      const parent = await scan({ path: `${HOME}/proj` })
+      spawner.procs[0].emit(DU_FOLDER)
+      const child = await scan({ path: `${HOME}/proj/node_modules` })
+      expect(spawner.procs[0].kill).not.toHaveBeenCalled()
+      expect(child.jobId).toBe(parent.jobId)
+      expect(child.status.path).toBe(`${HOME}/proj/node_modules`)
+      expect(child.status.entries.find((e) => e.name === 'lib')?.bytes).toBe(77824)
+      spawner.procs[0].close(0)
+      await flush()
+      expect((storage['scans.json'] as any).folders[`${HOME}/proj/node_modules`]).toBeDefined()
+      expect((storage['scans.json'] as any).folders[`${HOME}/proj/node_modules/lib`]).toBeDefined()
+    })
+
+    it('after a deep finish, a child path answers from cache without a new scan', async () => {
+      const r = await scan({ path: `${HOME}/proj` })
+      spawner.procs[0].emit(DU_FOLDER)
+      spawner.procs[0].close(0)
+      await flush()
+      now += 60_000
+      const child = await scan({ path: `${HOME}/proj/node_modules` })
+      expect(child.jobId).toBeNull()
+      expect(child.status.entries.find((e) => e.name === 'lib')?.bytes).toBe(77824)
+      expect(spawner.procs).toHaveLength(1)
+      void r
+    })
+
+    it('cache hits restore isDir from readDir so max-depth folders stay openable', async () => {
+      // A parent --max-depth scan caches leaf folders without children → isDir false.
+      storage['scans.json'] = {
+        folders: {
+          [`${HOME}/proj/node_modules`]: {
+            at: now,
+            path: `${HOME}/proj/node_modules`,
+            scanner: 'du',
+            total: 734003200,
+            elapsedMs: 1,
+            partial: false,
+            entries: [
+              {
+                name: 'lib',
+                path: `${HOME}/proj/node_modules/lib`,
+                bytes: 77824,
+                mtimeMs: null,
+                isDir: false,
+              },
+              {
+                name: 'a.js',
+                path: `${HOME}/proj/node_modules/a.js`,
+                bytes: 4096,
+                mtimeMs: null,
+                isDir: false,
+              },
+            ],
+          },
+        },
+      }
+      const child = await scan({ path: `${HOME}/proj/node_modules` })
+      expect(child.jobId).toBeNull()
+      expect(child.status.entries.find((e) => e.name === 'lib')).toMatchObject({
+        isDir: true,
+        bytes: 77824,
+      })
+      expect(child.status.entries.find((e) => e.name === 'a.js')).toMatchObject({ isDir: false })
     })
 
     it('refuses relative paths and other users’ homes', async () => {

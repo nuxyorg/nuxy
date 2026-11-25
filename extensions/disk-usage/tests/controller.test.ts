@@ -50,7 +50,7 @@ function status(path: string, entries: Entry[], state: ScanStatus['state'] = 'do
     state,
     scanner: 'du',
     entries,
-    total: entries.reduce((a, e) => a + e.bytes, 0),
+    total: entries.reduce((a, e) => a + (e.bytes ?? 0), 0),
     current: null,
     startedAt: 0,
     finishedAt: state === 'running' ? null : 1,
@@ -263,6 +263,41 @@ describe('DiskUsageController', () => {
     await settle()
     c.setQuery('vid')
     expect(c.rows.map((r) => r.kind === 'entry' && r.entry.name)).toEqual(['Videos'])
+  })
+
+  it('Del (hold) detail shows the full command; many paths become a list', () => {
+    const single = c.detailRows({
+      kind: 'candidate',
+      key: 'cand:docker',
+      name: 'Docker',
+      view: CANDS.candidates[0]!,
+    })
+    expect(single.find((r) => r.label === 'Del (hold)')?.value).toBe('docker system prune -f')
+
+    const paths = [`${HOME}/.cache/a`, `${HOME}/.cache/b`, `${HOME}/old/node_modules`]
+    const multi = c.detailRows({
+      kind: 'candidate',
+      key: 'cand:user-caches',
+      name: 'App caches',
+      view: {
+        id: 'user-caches',
+        bytes: 3e9,
+        items: [],
+        plan: {
+          kind: 'trash',
+          paths,
+          display: `gio trash -- ${paths.join(' ')}`,
+        },
+        perItem: true,
+      },
+    })
+    const cmdAt = multi.findIndex((r) => r.label === 'Del (hold)')
+    expect(multi.slice(cmdAt, cmdAt + 4)).toEqual([
+      { label: 'Del (hold)', value: 'gio trash --' },
+      { label: '', value: '~/.cache/a' },
+      { label: '', value: '~/.cache/b' },
+      { label: '', value: '~/old/node_modules' },
+    ])
   })
 
   it('closing the tool stops every scan', async () => {

@@ -60,9 +60,9 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
       return html`<nuxy-loading-state message=${t('loading')}></nuxy-loading-state>`
     }
     const header = html`
-      <nuxy-section-header label=${c.headerText}></nuxy-section-header>
       ${c.scanning ? html`<nuxy-progress-bar size="sm"></nuxy-progress-bar>` : nothing}
       ${c.notices.map((n) => html`<nuxy-alert variant=${n.variant}>${n.text}</nuxy-alert>`)}
+      <nuxy-section-header label=${c.headerText}></nuxy-section-header>
     `
     const rows = c.rows
     if (rows.length === 0) {
@@ -120,7 +120,11 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
   private panel(title: string, rows: PropRow[]): TemplateResult | typeof nothing {
     if (rows.length === 0) return nothing
     return html`<nuxy-card-body>
-      <nuxy-properties-panel title=${title} rows=${JSON.stringify(rows)}></nuxy-properties-panel>
+      <nuxy-properties-panel
+        title=${title}
+        max-lines="40"
+        rows=${JSON.stringify(rows)}
+      ></nuxy-properties-panel>
     </nuxy-card-body>`
   }
 

@@ -18,9 +18,9 @@ export function parseFindFiles(text: string): FoundFile[] {
     .filter((f): f is FoundFile => f !== null)
 }
 
-/** The `n` biggest, biggest first. */
-export function topBySize<T extends { bytes: number }>(list: readonly T[], n: number): T[] {
-  return [...list].sort((a, b) => b.bytes - a.bytes).slice(0, n)
+/** The `n` biggest, biggest first. Unknown sizes (`null`) sort after known ones. */
+export function topBySize<T extends { bytes: number | null }>(list: readonly T[], n: number): T[] {
+  return [...list].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)).slice(0, n)
 }
 
 /** `find -printf '%T@\t%p\0'` → path and mtime. */

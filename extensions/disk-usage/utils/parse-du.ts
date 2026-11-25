@@ -39,32 +39,85 @@ export interface ChildSize {
   mtimeMs: number | null
 }
 
-/** Children of one folder (depth 1) and its total, as `du --max-depth=1` finishes them. */
-export class DuFolder {
-  readonly children = new Map<string, ChildSize>()
-  total: number | null = null
+function parentOf(path: string): string {
+  const i = path.lastIndexOf('/')
+  return i <= 0 ? '/' : path.slice(0, i)
+}
+
+function baseName(path: string): string {
+  return path === '/' ? '/' : path.slice(path.lastIndexOf('/') + 1)
+}
+
+function under(root: string, path: string): boolean {
+  if (path === root) return true
+  if (root === '/') return path.startsWith('/')
+  return path.startsWith(`${root}/`)
+}
+
+/**
+ * Multi-depth `du` output: every path under the scan root is bucketed by its parent,
+ * so one scan can fill the cache for several folder levels.
+ */
+export class DuTree {
+  /** parent path → child name → size */
+  private readonly byParent = new Map<string, Map<string, ChildSize>>()
+  private readonly totals = new Map<string, number>()
+  /** Paths known to be directories (they have recorded children, or are the root). */
+  private readonly dirs = new Set<string>()
   /** The last path du finished. */
   current: string | null = null
-  private readonly prefix: string
 
   constructor(readonly root: string) {
-    this.prefix = root === '/' ? '/' : `${root}/`
+    this.dirs.add(root)
   }
 
   add(rec: DuRecord | null): void {
-    if (!rec) return
-    if (rec.path === this.root) {
-      this.total = rec.bytes
-      this.current = rec.path
-      return
-    }
-    if (!rec.path.startsWith(this.prefix)) return
-    const name = rec.path.slice(this.prefix.length)
-    if (!name || name.includes('/')) return
-    this.children.set(name, { bytes: rec.bytes, mtimeMs: rec.mtimeMs })
+    if (!rec || !under(this.root, rec.path)) return
     this.current = rec.path
+    this.totals.set(rec.path, rec.bytes)
+    if (rec.path === this.root) return
+    const parent = parentOf(rec.path)
+    const name = baseName(rec.path)
+    let kids = this.byParent.get(parent)
+    if (!kids) {
+      kids = new Map()
+      this.byParent.set(parent, kids)
+    }
+    kids.set(name, { bytes: rec.bytes, mtimeMs: rec.mtimeMs })
+    this.dirs.add(parent)
+    // A path that appears as a parent of something else is a directory.
+    if (this.byParent.has(rec.path)) this.dirs.add(rec.path)
+  }
+
+  childrenOf(path: string): Map<string, ChildSize> {
+    return this.byParent.get(path) ?? new Map()
+  }
+
+  totalOf(path: string): number | null {
+    return this.totals.get(path) ?? null
+  }
+
+  isDir(path: string): boolean {
+    return this.dirs.has(path) || this.byParent.has(path)
+  }
+
+  /** Every folder that has at least one recorded child (for multi-folder cache). */
+  folderPaths(): string[] {
+    return [...this.byParent.keys()].filter((p) => under(this.root, p) || p === this.root)
+  }
+
+  /** Depth-1 view of the scan root (compat with the old DuFolder API). */
+  get children(): Map<string, ChildSize> {
+    return this.childrenOf(this.root)
+  }
+
+  get total(): number | null {
+    return this.totalOf(this.root)
   }
 }
+
+/** @deprecated Use DuTree; kept as an alias for depth-1 callers. */
+export const DuFolder = DuTree
 
 /** `du -0 -s -B1 -- PATH…` → size per path. */
 export function parseDuTotals(text: string): Map<string, number> {

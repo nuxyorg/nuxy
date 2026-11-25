@@ -12,6 +12,7 @@ import type {
   GapReason,
   Partition,
   PartitionsReply,
+  Plan,
   ScanReply,
   ScanStatus,
 } from './types.ts'
@@ -532,7 +533,9 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
           ...st,
           entries: st.entries.filter((e) => e.path !== row.entry.path),
           total:
-            st.total === null || st.path === row.entry.path ? st.total : st.total - row.entry.bytes,
+            st.total === null || row.entry.bytes === null || st.path === row.entry.path
+              ? st.total
+              : st.total - row.entry.bytes,
         }
       this.store.setState({ folder: drop(s.folder), largest: drop(s.largest) })
     } else if (s.candidates && (row.kind === 'candidate' || row.kind === 'item')) {
@@ -707,7 +710,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
       case 'partition':
         return formatBytes(row.partition.avail)
       case 'entry':
-        return formatBytes(row.entry.bytes)
+        return row.entry.bytes === null ? '—' : formatBytes(row.entry.bytes)
       case 'candidate':
         return row.view.bytes > 0 ? formatBytes(row.view.bytes) : ''
       case 'item':
@@ -737,7 +740,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         const e = row.entry
         const parent = this.state.view === 'folder' ? this.state.folder?.total : null
         const parts = [
-          parent ? `${((e.bytes / parent) * 100).toFixed(1)} %` : null,
+          parent != null && e.bytes != null ? `${((e.bytes / parent) * 100).toFixed(1)} %` : null,
           e.mtimeMs ? this.age(e.mtimeMs) : null,
           e.blocked ? t(`blocked.${e.blocked}`) : null,
         ]
@@ -775,6 +778,20 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     return usedShare(p)
   }
 
+  /**
+   * Hold-Del command for the details panel. One path stays on one line; many
+   * paths become `gio trash --` plus a list so nothing is clipped.
+   */
+  private planRows(label: string, plan: Plan): PropRow[] {
+    if (plan.kind === 'trash' && plan.paths.length > 1) {
+      return [
+        { label, value: 'gio trash --' },
+        ...plan.paths.map((p) => ({ label: '', value: this.tilde(p) })),
+      ]
+    }
+    return [{ label, value: plan.display }]
+  }
+
   detailRows(row: Row): PropRow[] {
     const t = this.t.t
     switch (row.kind) {
@@ -799,7 +816,10 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         const e = row.entry
         const rows = [
           { label: t('detail.path'), value: e.path },
-          { label: t('detail.size'), value: formatBytes(e.bytes) },
+          {
+            label: t('detail.size'),
+            value: e.bytes === null ? '—' : formatBytes(e.bytes),
+          },
           { label: t('detail.type'), value: e.isDir ? t('detail.folder') : t('detail.file') },
         ]
         if (e.mtimeMs) rows.push({ label: t('detail.modified'), value: this.age(e.mtimeMs) })
@@ -818,12 +838,14 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         ]
         if (v.bytes > 0) rows.push({ label: t('detail.size'), value: formatBytes(v.bytes) })
         if (v.plan) {
-          rows.push({
-            label: v.plan.kind === 'info' ? t('detail.howTo') : t('detail.command'),
-            value: v.plan.display,
-          })
+          rows.push(
+            ...this.planRows(
+              v.plan.kind === 'info' ? t('detail.howTo') : t('detail.command'),
+              v.plan
+            )
+          )
         }
-        if (v.altPlan) rows.push({ label: t('detail.altCommand'), value: v.altPlan.display })
+        if (v.altPlan) rows.push(...this.planRows(t('detail.altCommand'), v.altPlan))
         if (v.plan?.kind === 'command' && v.plan.elevated)
           rows.push({ label: '', value: t('detail.elevated') })
         if (v.missing) {

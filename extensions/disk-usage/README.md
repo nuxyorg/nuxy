@@ -141,7 +141,8 @@ The optional low-space warning also needs `notifications`.
 ## Performance
 
 - **Scans are background jobs.** `du` runs through `core.shell.spawn` and streams. The list fills as directories finish, the breadcrumb shows the folder being read, and `Esc` (or leaving the tool) kills it.
-- **Depth-limited, on demand.** The first scan of a folder is `du -x -b --max-depth=1`. Deeper levels are scanned when opened. A scan result is cached (`storage`) with its time, so reopening shows the last numbers instantly ("scanned 2 min ago"), then refreshes.
+- **Deep scan, multi-folder cache.** One pass covers several levels (`du` / `dust` `--max-depth=4`; `gdu` walks the full tree). Every folder found is written to `storage`, so → into a child is often instant ("scanned 2 min ago"). Opening a child under a still-running parent keeps that job and slices its tree instead of cancelling.
+- **Async listing.** `readDir` names show immediately with unknown sizes (`—`); bytes fill in as the scanner streams.
 - **Faster scanners:** if `gdu` or `dust` is installed, they are used for the first scan (parallel, several times faster on SSDs). The output parsers are per tool.
 - **Reclaimable** runs its probes in parallel, each with a 10 s timeout.
 
@@ -220,7 +221,7 @@ disk-usage/
 - **Parsers:** `du -0` names with newlines and spaces, permission-denied lines on stderr, `df` with bind mounts, `gdu` JSON.
 - **`guard`:** every protected path, symlinks pointing into protected paths, `..` traversal, other mounts.
 - **Candidates:** probes against fake directory trees (`core.fs` mocked); the stale check uses the project's sources, not `node_modules`' own mtime; plans contain the exact expected commands.
-- **Scan:** streaming partial results, cancellation kills the process, cache invalidation by age.
+- **Scan:** streaming partial results, deep multi-folder cache, child navigate without cancelling parent, cancellation kills the process, cache invalidation by age.
 - **Discrepancy:** a btrfs fixture with snapshots, a deleted-open file from `lsof +L1` output.
 
 ---

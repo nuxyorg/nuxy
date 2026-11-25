@@ -42,7 +42,7 @@ export class ScanCache {
     private readonly store: CacheStore,
     opts: { maxFolders?: number; maxEntries?: number } = {}
   ) {
-    this.maxFolders = opts.maxFolders ?? 40
+    this.maxFolders = opts.maxFolders ?? 200
     this.maxEntries = opts.maxEntries ?? 300
   }
 

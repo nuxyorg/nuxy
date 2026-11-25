@@ -1,7 +1,7 @@
 // cspell:words nvme vfat exfat
 import { describe, it, expect } from 'vitest'
 import { parseDf, parseProcMounts } from '../utils/parse-df.ts'
-import { DuFolder, NulRecords, parseDuRecord, parseDuTotals } from '../utils/parse-du.ts'
+import { DuTree, NulRecords, parseDuRecord, parseDuTotals } from '../utils/parse-du.ts'
 import { parseFindFiles, parseFindMtimes, topBySize } from '../utils/parse-find.ts'
 import { parseDust, parseGdu } from '../utils/parse-gdu.ts'
 import {
@@ -16,6 +16,7 @@ import {
   DOCKER_DF,
   DU_FOLDER,
   DU_TOTALS,
+  DUST_DEEP_JSON,
   DUST_JSON,
   FIND_FILES,
   FLATPAK_RUNTIMES,
@@ -98,8 +99,8 @@ describe('du records', () => {
     expect(parseDuRecord('12\trelative/path', false)).toBeNull()
   })
 
-  it('DuFolder collects children, the total and the last finished entry', () => {
-    const f = new DuFolder('/home/user/proj')
+  it('DuTree collects children, the total and the last finished entry', () => {
+    const f = new DuTree('/home/user/proj')
     const r = new NulRecords()
     // Stream in odd-sized chunks.
     for (let i = 0; i < DU_FOLDER.length; i += 7) {
@@ -118,16 +119,18 @@ describe('du records', () => {
     expect(f.current).toBe('/home/user/proj')
   })
 
-  it('DuFolder ignores paths outside the root and deeper levels', () => {
-    const f = new DuFolder('/r')
+  it('DuTree keeps deeper levels under their parents and ignores outsiders', () => {
+    const f = new DuTree('/r')
     f.add({ bytes: 1, mtimeMs: null, path: '/other/x' })
     f.add({ bytes: 1, mtimeMs: null, path: '/r/a/b' })
     f.add({ bytes: 2, mtimeMs: null, path: '/r/a' })
     expect([...f.children.keys()]).toEqual(['a'])
+    expect([...f.childrenOf('/r/a').keys()]).toEqual(['b'])
+    expect(f.folderPaths().sort()).toEqual(['/r', '/r/a'])
   })
 
-  it('DuFolder works on the root folder itself', () => {
-    const f = new DuFolder('/')
+  it('DuTree works on the root folder itself', () => {
+    const f = new DuTree('/')
     f.add({ bytes: 5, mtimeMs: null, path: '/usr' })
     f.add({ bytes: 9, mtimeMs: null, path: '/' })
     expect(f.children.get('usr')?.bytes).toBe(5)
@@ -165,7 +168,7 @@ describe('find output', () => {
 })
 
 describe('gdu and dust', () => {
-  it('gdu: children of the root with their subtree sizes', () => {
+  it('gdu: children of the root with their subtree sizes, and nested folders', () => {
     const r = parseGdu(GDU_JSON, '/home/user/proj')
     expect(r).not.toBeNull()
     const byName = new Map(r!.children.map((c) => [c.name, c]))
@@ -177,6 +180,9 @@ describe('gdu and dust', () => {
     })
     expect(byName.get('.git')).toMatchObject({ bytes: 4096, isDir: true })
     expect(r!.total).toBe(4096 + 4096 + 4096 + 4096 + 73728 + 4096)
+    const nm = r!.folders.get('/home/user/proj/node_modules')
+    expect(nm?.children.map((c) => c.name).sort()).toEqual(['a.js', 'lib'])
+    expect(r!.folders.get('/home/user/proj/node_modules/lib')?.children[0]?.name).toBe('b.js')
   })
 
   it('gdu: rejects malformed output', () => {
@@ -192,6 +198,16 @@ describe('gdu and dust', () => {
       ['README.md', 4096],
     ])
     expect(parseDust('nope', '/x')).toBeNull()
+  })
+
+  it('dust: nested children fill the folders map', () => {
+    const r = parseDust(DUST_DEEP_JSON, '/home/user/proj')
+    expect(
+      r?.folders
+        .get('/home/user/proj/node_modules')
+        ?.children.map((c) => c.name)
+        .sort()
+    ).toEqual(['a.js', 'lib'])
   })
 })
 

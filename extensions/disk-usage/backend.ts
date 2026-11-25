@@ -7,6 +7,7 @@ import type {
   CandidatesReply,
   CandidateView,
   CleanupPayload,
+  Entry,
   EvalItem,
   EvalPayload,
   GapExplanation,
@@ -28,6 +29,7 @@ import type {
 } from './utils/candidates/types.ts'
 import { createProjectScanner } from './utils/projects.ts'
 import { ScanCache, type CachedScan } from './utils/cache.ts'
+import { topBySize } from './utils/parse-find.ts'
 import { explainGap, parseLsofDeleted, parseSnapperList } from './utils/discrepancy.ts'
 import { guardTrash, normalizePath } from './utils/guard.ts'
 import { DF_ARGS, DF_LOCAL_ARGS, parseDf, parseProcMounts } from './utils/parse-df.ts'
@@ -97,6 +99,10 @@ interface JobRecord {
   /** The previous scan of the folder, shown until the new one has entries. */
   cached: CachedScan | null
   gap: GapExplanation | null
+  /** Path the UI is viewing (the scan root, or a child under a deep/in-progress scan). */
+  viewPath: string
+  /** `readDir` names for `viewPath`, so the list paints before sizes arrive. */
+  listing: Entry[]
 }
 
 interface StoredCandidates {
@@ -231,9 +237,63 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
     for (const rec of jobs.values()) if (rec.job.spec.kind === kind) rec.job.cancel()
   }
 
+  /** Cancel running folder jobs that do not already cover `path`. */
+  function cancelFolderUnlessCovers(path: string): void {
+    for (const rec of jobs.values()) {
+      if (rec.job.spec.kind === 'folder' && rec.job.running && !rec.job.covers(path)) {
+        rec.job.cancel()
+      }
+    }
+  }
+
+  function findCoveringFolder(path: string): JobRecord | null {
+    for (const rec of jobs.values()) {
+      if (rec.job.spec.kind === 'folder' && rec.job.running && rec.job.covers(path)) return rec
+    }
+    return null
+  }
+
+  /** True when the running job already knows every child's size under `path`. */
+  function folderSized(job: ScanJob, path: string): boolean {
+    const slice = job.childrenOf(path)
+    if (!slice) return false
+    if (slice.entries.length === 0) return slice.total !== null
+    return slice.entries.every((e) => e.bytes !== null)
+  }
+
   function pruneJobs(): void {
     const done = [...jobs.entries()].filter(([, r]) => !r.job.running)
     for (const [id] of done.slice(0, Math.max(0, jobs.size - KEEP_JOBS))) jobs.delete(id)
+  }
+
+  function listingEntries(
+    path: string,
+    listing: ReadonlyArray<{ name: string; isDir: boolean }>
+  ): Entry[] {
+    const prefix = path === '/' ? '/' : `${path}/`
+    return listing.map((e) => ({
+      name: e.name,
+      path: prefix + e.name,
+      bytes: null,
+      mtimeMs: null,
+      isDir: e.isDir,
+    }))
+  }
+
+  /** Overlay scanner sizes onto a `readDir` listing; keep scanner-only names too. */
+  function mergeListing(listing: Entry[], sized: Entry[]): Entry[] {
+    if (listing.length === 0) return sized
+    const byName = new Map(sized.map((e) => [e.name, e]))
+    const merged = listing.map((e) => {
+      const s = byName.get(e.name)
+      return s
+        ? { ...e, bytes: s.bytes, mtimeMs: s.mtimeMs ?? e.mtimeMs, isDir: e.isDir || s.isDir }
+        : e
+    })
+    for (const s of sized) {
+      if (!listing.some((e) => e.name === s.name)) merged.push(s)
+    }
+    return topBySize(merged, merged.length)
   }
 
   function present(status: ScanStatus, showHidden: boolean, mounts: string[]): ScanStatus {
@@ -265,15 +325,25 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
   }
 
   async function statusOf(rec: JobRecord): Promise<ScanStatus> {
-    const snap = rec.job.snapshot()
-    let status: ScanStatus = { ...snap, gap: rec.gap }
-    if (rec.job.running && snap.entries.length === 0 && rec.cached) {
-      status = {
-        ...status,
-        entries: rec.cached.entries,
-        total: rec.cached.total,
-        cachedAt: rec.cached.at,
-      }
+    const snap = rec.job.snapshot(rec.viewPath)
+    let entries = mergeListing(rec.listing, snap.entries)
+    let total = snap.total
+    let cachedAt: number | undefined
+    if (rec.job.running && !entries.some((e) => e.bytes !== null) && rec.cached) {
+      entries = mergeListing(
+        rec.listing.length ? rec.listing : rec.cached.entries,
+        rec.cached.entries
+      )
+      total = rec.cached.total
+      cachedAt = rec.cached.at
+    }
+    const status: ScanStatus = {
+      ...snap,
+      path: rec.viewPath,
+      entries,
+      total,
+      gap: rec.gap,
+      ...(cachedAt !== undefined ? { cachedAt } : {}),
     }
     return present(status, await setting('showHidden', DEFAULTS.showHidden), mountsOfJobs)
   }
@@ -305,19 +375,24 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
   }
 
   async function finished(rec: JobRecord, mounts: string[]): Promise<void> {
-    const s = rec.job.snapshot()
+    const s = rec.job.snapshot(rec.job.spec.path)
     if (s.state !== 'done' || s.kind !== 'folder') return
-    await cache.put({
-      at: env.now(),
-      path: s.path,
-      scanner: s.scanner,
-      total: s.total,
-      elapsedMs: s.elapsedMs,
-      partial: s.partial === true,
-      entries: s.entries,
-    })
-    if (s.total !== null && mounts.includes(s.path)) {
-      rec.gap = await gapOf(s.path, s.total, mounts).catch(() => null)
+    const at = env.now()
+    const folders = rec.job.folderCache()
+    for (const f of folders) {
+      await cache.put({
+        at,
+        path: f.path,
+        scanner: s.scanner,
+        total: f.total,
+        elapsedMs: s.elapsedMs,
+        partial: s.partial === true,
+        entries: f.entries,
+      })
+    }
+    const rootTotal = folders.find((f) => f.path === rec.job.spec.path)?.total ?? s.total
+    if (rootTotal !== null && mounts.includes(rec.job.spec.path)) {
+      rec.gap = await gapOf(rec.job.spec.path, rootTotal, mounts).catch(() => null)
     }
   }
 
@@ -342,13 +417,14 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
             limitSecs: LIMIT.folder,
           })
         : [largestCommand(path, LIMIT.largest)]
-    // Started after the awaits: a scan asked for meanwhile is replaced too.
-    cancelKind(kind)
+    if (kind === 'folder') cancelFolderUnlessCovers(path)
+    else cancelKind(kind)
+    const seed = kind === 'folder' ? listingEntries(path, listing) : []
     const job = new ScanJob(
       { id, kind, path, commands, isDir: new Map(listing.map((e) => [e.name, e.isDir])) },
       { spawn: (cmd, args) => core.shell.spawn(cmd, args), now: env.now }
     )
-    const rec: JobRecord = { job, cached, gap: null }
+    const rec: JobRecord = { job, cached, gap: null, viewPath: path, listing: seed }
     jobs.set(id, rec)
     pruneJobs()
     job.start()
@@ -363,9 +439,39 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
     const path = scanPath(p.path)
     const cached = await cache.get(path, env.now())
     if (cached && p.force !== true && ScanCache.isFresh(cached, env.now())) {
-      const mounts = await mountPoints()
-      const showHidden = await setting('showHidden', DEFAULTS.showHidden)
-      return { status: present(cachedStatus(cached), showHidden, mounts), jobId: null }
+      const [mounts, showHidden, listing] = await Promise.all([
+        mountPoints(),
+        setting('showHidden', DEFAULTS.showHidden),
+        core.fs.readDir(path).catch(() => []),
+      ])
+      // du --max-depth leaves leaf folders with no recorded children → isDir false in
+      // the cache. Overlay readDir so Enter still opens real directories.
+      const status = present(
+        {
+          ...cachedStatus(cached),
+          entries: mergeListing(listingEntries(path, listing), cached.entries),
+        },
+        showHidden,
+        mounts
+      )
+      return { status, jobId: null }
+    }
+    if (p.force !== true) {
+      const covering = findCoveringFolder(path)
+      if (covering) {
+        const sameRoot = covering.job.spec.path === path
+        const sized = folderSized(covering.job, path)
+        // Same root, or this folder already has sizes from the parent walk: keep it.
+        // Otherwise cancel the parent and scan here so the open folder is prioritized.
+        if (sameRoot || sized) {
+          const listing = await core.fs.readDir(path).catch(() => [])
+          covering.viewPath = path
+          covering.listing = listingEntries(path, listing)
+          covering.cached = cached
+          return { status: await statusOf(covering), jobId: covering.job.spec.id }
+        }
+        covering.job.cancel()
+      }
     }
     return startJob('folder', path, cached)
   })

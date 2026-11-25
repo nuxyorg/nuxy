@@ -8,9 +8,16 @@ export interface TreeChild {
   isDir: boolean
 }
 
+export interface FolderSlice {
+  total: number
+  children: TreeChild[]
+}
+
 export interface TreeResult {
   total: number
   children: TreeChild[]
+  /** Immediate children of every directory under the scan root (including the root). */
+  folders: Map<string, FolderSlice>
 }
 
 function joinPath(root: string, name: string): string {
@@ -32,23 +39,43 @@ function own(info: NcduInfo): number {
   return d ?? a
 }
 
-/** Size and newest mtime of a ncdu node and everything below it. */
-function measure(node: NcduNode): { bytes: number; mtime: number | null } {
+function walkNcdu(
+  node: NcduNode,
+  path: string,
+  folders: Map<string, FolderSlice>
+): { bytes: number; mtime: number | null; isDir: boolean } {
   if (!Array.isArray(node)) {
-    return { bytes: own(node), mtime: typeof node.mtime === 'number' ? node.mtime : null }
+    return {
+      bytes: own(node),
+      mtime: typeof node.mtime === 'number' ? node.mtime : null,
+      isDir: false,
+    }
   }
   const [info, ...kids] = node
   let bytes = own(info)
   let mtime = typeof info.mtime === 'number' ? info.mtime : null
+  const children: TreeChild[] = []
   for (const k of kids) {
-    const m = measure(k)
+    const head = Array.isArray(k) ? k[0] : k
+    const name = typeof head?.name === 'string' ? head.name : null
+    if (!name) continue
+    const childPath = joinPath(path, name)
+    const m = walkNcdu(k, childPath, folders)
     bytes += m.bytes
     if (m.mtime !== null && (mtime === null || m.mtime > mtime)) mtime = m.mtime
+    children.push({
+      name,
+      path: childPath,
+      bytes: m.bytes,
+      mtimeMs: m.mtime === null ? null : m.mtime * 1000,
+      isDir: m.isDir,
+    })
   }
-  return { bytes, mtime }
+  folders.set(path, { total: bytes, children })
+  return { bytes, mtime, isDir: true }
 }
 
-/** gdu `-o-` export (the ncdu JSON format): the root's children with their subtree sizes. */
+/** gdu `-o-` export (the ncdu JSON format): full tree, every folder's children. */
 export function parseGdu(text: string, root: string): TreeResult | null {
   let data: unknown
   try {
@@ -57,25 +84,11 @@ export function parseGdu(text: string, root: string): TreeResult | null {
     return null
   }
   if (!Array.isArray(data) || !Array.isArray(data[3])) return null
-  const [info, ...kids] = data[3] as [NcduInfo, ...NcduNode[]]
-  if (!info || typeof info !== 'object') return null
-  const children: TreeChild[] = []
-  let total = own(info)
-  for (const k of kids) {
-    const head = Array.isArray(k) ? k[0] : k
-    const name = typeof head?.name === 'string' ? head.name : null
-    if (!name) continue
-    const m = measure(k)
-    total += m.bytes
-    children.push({
-      name,
-      path: joinPath(root, name),
-      bytes: m.bytes,
-      mtimeMs: m.mtime === null ? null : m.mtime * 1000,
-      isDir: Array.isArray(k),
-    })
-  }
-  return { total, children }
+  const folders = new Map<string, FolderSlice>()
+  const walked = walkNcdu(data[3] as NcduNode, root, folders)
+  const slice = folders.get(root)
+  if (!slice) return null
+  return { total: walked.bytes, children: slice.children, folders }
 }
 
 interface DustNode {
@@ -84,7 +97,31 @@ interface DustNode {
   children?: unknown
 }
 
-/** `dust -j -o b -d 1 -p`: the root's children. Dust's K/M/G are binary. */
+function walkDust(
+  node: DustNode,
+  path: string,
+  folders: Map<string, FolderSlice>
+): TreeChild | null {
+  if (typeof node?.name !== 'string' || typeof node.size !== 'string') return null
+  const bytes = parseHumanSize(node.size, true)
+  if (bytes === null) return null
+  const name = path === '/' ? path : path.slice(path.lastIndexOf('/') + 1)
+  const rawKids = Array.isArray(node.children) ? (node.children as DustNode[]) : []
+  const children: TreeChild[] = []
+  for (const k of rawKids) {
+    if (typeof k?.name !== 'string') continue
+    const childPath = k.name.startsWith('/')
+      ? k.name
+      : joinPath(path, k.name.slice(k.name.lastIndexOf('/') + 1))
+    const child = walkDust(k, childPath, folders)
+    if (child) children.push(child)
+  }
+  const isDir = children.length > 0 || rawKids.length > 0
+  if (isDir) folders.set(path, { total: bytes, children })
+  return { name, path, bytes, mtimeMs: null, isDir }
+}
+
+/** `dust -j -o b -d N -p`: nested children when depth > 1. */
 export function parseDust(text: string, root: string): TreeResult | null {
   let data: DustNode
   try {
@@ -93,22 +130,11 @@ export function parseDust(text: string, root: string): TreeResult | null {
     return null
   }
   if (!data || typeof data !== 'object' || typeof data.size !== 'string') return null
-  const total = parseHumanSize(data.size, true)
-  if (total === null) return null
-  const kids = Array.isArray(data.children) ? (data.children as DustNode[]) : []
-  const children: TreeChild[] = []
-  for (const k of kids) {
-    if (typeof k?.name !== 'string' || typeof k.size !== 'string') continue
-    const bytes = parseHumanSize(k.size, true)
-    if (bytes === null) continue
-    const name = k.name.slice(k.name.lastIndexOf('/') + 1)
-    children.push({
-      name,
-      path: joinPath(root, name),
-      bytes,
-      mtimeMs: null,
-      isDir: Array.isArray(k.children) && k.children.length > 0,
-    })
-  }
-  return { total, children }
+  const folders = new Map<string, FolderSlice>()
+  const top = walkDust({ ...data, name: root }, root, folders)
+  if (!top) return null
+  const slice = folders.get(root) ?? { total: top.bytes, children: [] }
+  // Leaf-only root (no children array): still a valid result.
+  if (!folders.has(root)) folders.set(root, slice)
+  return { total: top.bytes, children: slice.children, folders }
 }

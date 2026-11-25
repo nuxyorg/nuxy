@@ -25,9 +25,12 @@ tmpfs /dev/shm tmpfs rw,nosuid,nodev 0 0
 
 const nul = (records: string[]) => records.map((r) => `${r}\0`).join('')
 
-/** `du -0 -a -x -B1 --max-depth=1 --time --time-style=+%s /home/user/proj`. */
+/** `du -0 -a -x -B1 --max-depth=4 --time --time-style=+%s /home/user/proj`. */
 export const DU_FOLDER = nul([
   '4096\t1700000000\t/home/user/proj/README.md',
+  '4096\t1709000001\t/home/user/proj/node_modules/a.js',
+  '73728\t1710000000\t/home/user/proj/node_modules/lib/b.js',
+  '77824\t1710000000\t/home/user/proj/node_modules/lib',
   '734003200\t1710000000\t/home/user/proj/node_modules',
   '12288\t1700000500\t/home/user/proj/name with spaces',
   '8192\t1700000600\t/home/user/proj/line\nbreak',
@@ -35,6 +38,23 @@ export const DU_FOLDER = nul([
   '734\t1700000800\t/home/user/proj/tab\tname',
   '736080000\t1710000000\t/home/user/proj',
 ])
+
+/** Nested dust export (`-d 4`) with a grandchild. */
+export const DUST_DEEP_JSON = JSON.stringify({
+  size: '86016B',
+  name: '/home/user/proj',
+  children: [
+    {
+      size: '81920B',
+      name: '/home/user/proj/node_modules',
+      children: [
+        { size: '77824B', name: '/home/user/proj/node_modules/lib', children: [] },
+        { size: '4096B', name: '/home/user/proj/node_modules/a.js', children: [] },
+      ],
+    },
+    { size: '4K', name: '/home/user/proj/README.md', children: [] },
+  ],
+})
 
 /** `du -0 -s -B1 -- …` (no time). */
 export const DU_TOTALS = nul([
@@ -69,7 +89,7 @@ export const GDU_JSON = JSON.stringify([
   ],
 ])
 
-/** `dust -j -o b -d 1 -p …` */
+/** `dust -j -o b -d 4 -p …` (depth-1 shape still valid). */
 export const DUST_JSON = JSON.stringify({
   size: '86016B',
   name: '/home/user/proj',

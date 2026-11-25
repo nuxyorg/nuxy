@@ -15,7 +15,7 @@ beforeEach(() => {
 })
 
 describe('commands', () => {
-  it('du: one level, one filesystem, NUL-separated, bytes on disk, with times, under timeout', () => {
+  it('du: depth 4, one filesystem, NUL-separated, bytes on disk, with times, under timeout', () => {
     const [du] = folderCommands('du', '/home/user/proj', { cross: false, limitSecs: 600 })
     expect(du.cmd).toBe('timeout')
     expect(du.args).toEqual([
@@ -27,7 +27,7 @@ describe('commands', () => {
       '-a',
       '-x',
       '-B1',
-      '--max-depth=1',
+      '--max-depth=4',
       '--time',
       '--time-style=+%s',
       '--',
@@ -48,7 +48,7 @@ describe('commands', () => {
       '-o',
       'b',
       '-d',
-      '1',
+      '4',
       '-p',
       '-P',
       '-n',
@@ -98,13 +98,20 @@ describe('ScanJob', () => {
     job.start()
     expect(fake.procs).toHaveLength(1)
     const p = fake.procs[0]
-    const half = DU_FOLDER.indexOf('\0', DU_FOLDER.indexOf('node_modules')) + 1
+    // Cut after the depth-1 `node_modules` line (not the nested `node_modules/…` lines).
+    const marker = '\t/home/user/proj/node_modules\0'
+    const half = DU_FOLDER.indexOf(marker) + marker.length
     p.emit(DU_FOLDER.slice(0, half))
     let s = job.snapshot()
     expect(s.state).toBe('running')
     expect(s.total).toBeNull()
-    expect(s.entries.map((e) => e.name)).toEqual(['node_modules', 'README.md'])
+    expect(s.entries.map((e) => e.name)).toContain('node_modules')
+    expect(s.entries.map((e) => e.name)).toContain('README.md')
     expect(s.current).toBe('/home/user/proj/node_modules')
+    // Nested folder is already sized from the same stream.
+    expect(job.childrenOf('/home/user/proj/node_modules')?.entries.map((e) => e.name)).toEqual(
+      expect.arrayContaining(['lib', 'a.js'])
+    )
     now += 1500
     p.emit(DU_FOLDER.slice(half))
     p.close(0)
@@ -116,6 +123,37 @@ describe('ScanJob', () => {
     expect(s.entries.find((e) => e.name === 'README.md')?.isDir).toBe(false)
     expect(s.elapsedMs).toBe(1500)
     expect(s.scanner).toBe('du')
+    const cached = job
+      .folderCache()
+      .map((c) => c.path)
+      .sort()
+    expect(cached).toEqual(
+      expect.arrayContaining([
+        '/home/user/proj',
+        '/home/user/proj/node_modules',
+        '/home/user/proj/node_modules/lib',
+      ])
+    )
+  })
+
+  it('gdu folderCache includes nested directories from one export', async () => {
+    const job = folderJob('gdu')
+    job.start()
+    fake.procs[0].emit(GDU_JSON)
+    fake.procs[0].close(0)
+    await job.done
+    const paths = job
+      .folderCache()
+      .map((c) => c.path)
+      .sort()
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        '/home/user/proj',
+        '/home/user/proj/node_modules',
+        '/home/user/proj/node_modules/lib',
+      ])
+    )
+    expect(job.childrenOf('/home/user/proj/node_modules/lib')?.entries[0]?.name).toBe('b.js')
   })
 
   it('cancel kills the process and keeps the partial result', async () => {
