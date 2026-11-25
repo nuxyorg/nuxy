@@ -1,0 +1,23 @@
+{
+  "id": "com.nuxy.lyra",
+  "name": "Lyra",
+  "version": "1.0.0",
+  "type": "tool",
+  "category": "media",
+  "icon": "music",
+  "permissions": ["media", "island", "network"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-lyra",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  }
+}

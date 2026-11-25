@@ -1,0 +1,179 @@
+import {
+  LitElement,
+  html,
+  nothing,
+  customElement,
+  property,
+  ref,
+  type TemplateResult,
+} from '@nuxyorg/core'
+import type { NuxyToolElement } from '@nuxyorg/core'
+import { LyraController, formatTime } from './controller.ts'
+import type { LyricLine, LyraState } from './types.ts'
+
+const LINE_BASE =
+  'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color 200ms ease'
+const WORD_FILL =
+  'background:linear-gradient(90deg,var(--text-primary) var(--p),var(--text-dim) var(--p));-webkit-background-clip:text;background-clip:text;color:transparent'
+
+@customElement('nuxy-tool-lyra')
+export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
+  protected createRenderRoot(): this {
+    return this
+  }
+
+  @property({ type: String })
+  declare committedQuery: string
+  @property({ type: String })
+  declare extensionId: string
+
+  private controller: LyraController | null = null
+  private _query = ''
+  private activeLine: HTMLElement | null = null
+  private scrolledTo = -2
+
+  get query(): string {
+    return this._query
+  }
+
+  set query(value: string) {
+    this._query = value ?? ''
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback()
+    this.style.display = 'flex'
+    this.style.flexDirection = 'column'
+    this.style.flex = '1'
+    this.style.minHeight = '0'
+    this.controller = new LyraController(() => this.requestUpdate())
+    this.controller.connect()
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.controller?.disconnect()
+    this.controller = null
+  }
+
+  protected updated(): void {
+    const idx = this.controller?.activeIndex ?? -1
+    if (idx === this.scrolledTo || !this.activeLine) return
+    this.scrolledTo = idx
+    const scroll = (window as any).UI?.smoothScrollIntoViewIfNeeded
+    scroll?.(this.activeLine, { block: 'center' })
+  }
+
+  render(): TemplateResult | typeof nothing {
+    const c = this.controller
+    if (!c) return nothing
+    const t = c.t.t
+    this.style.direction = c.t.dir
+    const { data, error } = c.state
+    const alert = error ? html`<nuxy-alert variant="error">${error}</nuxy-alert>` : nothing
+    if (!data) {
+      return html`${alert}<nuxy-loading-state message=${t('loading')}></nuxy-loading-state>`
+    }
+    if (!data.track) {
+      return html`${alert}<nuxy-empty-state
+          page
+          title=${t('empty.title')}
+          message=${t('empty.message')}
+        ></nuxy-empty-state>`
+    }
+    return html`
+      ${alert} ${this.renderHeader(data)}
+      <nuxy-scroll-area axis="y" style="flex:1;min-height:0;padding-block:var(--space-3)">
+        ${this.renderLyrics(data)}
+      </nuxy-scroll-area>
+    `
+  }
+
+  private renderHeader(d: LyraState): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    const track = d.track!
+    const pos = c.position === null ? null : c.position - d.offsetMs
+    const sub = [track.artist, track.album].filter(Boolean).join(' · ')
+    const time =
+      pos !== null && track.durationMs ? `${formatTime(pos)} / ${formatTime(track.durationMs)}` : ''
+    return html`
+      <div
+        style="display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3) var(--space-4)"
+      >
+        <div style="display:flex;align-items:center;gap:var(--space-2)">
+          <nuxy-heading level="3" style="flex:1;min-width:0">${track.title ?? ''}</nuxy-heading>
+          ${track.playing
+            ? nothing
+            : html`<nuxy-tag variant="orange">${t('status.paused')}</nuxy-tag>`}
+          ${c.playerName ? html`<nuxy-tag>${c.playerName}</nuxy-tag>` : nothing}
+          ${d.source ? html`<nuxy-tag>${t(`source.${d.source}`)}</nuxy-tag>` : nothing}
+        </div>
+        ${sub ? html`<nuxy-text size="sm" variant="muted">${sub}</nuxy-text>` : nothing}
+        ${pos !== null && track.durationMs
+          ? html`<nuxy-progress-bar
+              size="sm"
+              instant
+              .value=${pos}
+              .max=${track.durationMs}
+              label=${time}
+            ></nuxy-progress-bar>`
+          : nothing}
+      </div>
+    `
+  }
+
+  private renderLyrics(d: LyraState): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    if (d.status === 'loading') {
+      return html`<nuxy-loading-state message=${t('lyrics.loading')}></nuxy-loading-state>`
+    }
+    if (d.status === 'plain') {
+      return html`${d.plain.map(
+        (l) => html`<nuxy-text style=${LINE_BASE + ';color:var(--text-secondary)'}>${l}</nuxy-text>`
+      )}`
+    }
+    if (d.status !== 'synced') {
+      return html`<nuxy-empty-state
+        title=${t('lyrics.noneTitle')}
+        message=${t('lyrics.noneMessage')}
+      ></nuxy-empty-state>`
+    }
+    const active = c.activeIndex
+    this.activeLine = null
+    return html`${d.lines.map((line, i) => this.renderLine(line, i, active))}`
+  }
+
+  private renderLine(line: LyricLine, i: number, active: number): TemplateResult {
+    if (!line.text) {
+      return html`<div style=${LINE_BASE + ';height:var(--space-3)'}></div>`
+    }
+    if (i !== active) {
+      const color = i < active ? 'var(--text-muted)' : 'var(--text-dim)'
+      return html`<div style=${`${LINE_BASE};color:${color};font-size:var(--font-md)`}>
+        ${line.text}
+      </div>`
+    }
+    const c = this.controller!
+    return html`<div
+      ${ref((el) => {
+        if (el) this.activeLine = el as HTMLElement
+      })}
+      style=${`${LINE_BASE};font-size:var(--font-lg);font-weight:var(--font-semibold)`}
+    >
+      ${line.words.map(
+        (w, j) =>
+          html`${j ? ' ' : ''}<span style=${`--p:${(c.fill(w) * 100).toFixed(1)}%;${WORD_FILL}`}
+              >${w.text}</span
+            >`
+      )}
+    </div>`
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'nuxy-tool-lyra': NuxyToolLyraElement
+  }
+}

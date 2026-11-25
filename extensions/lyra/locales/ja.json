@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "Lyra"
+  },
+  "loading": "プレーヤーを探しています…",
+  "search": {
+    "placeholder": "再生中の曲の歌詞"
+  },
+  "empty": {
+    "title": "再生中の曲はありません",
+    "message": "MPRIS 対応プレーヤー（Lyra、Spotify、ブラウザ）で曲を再生すると、歌詞がこことアイランドに表示されます。"
+  },
+  "status": {
+    "paused": "一時停止中"
+  },
+  "source": {
+    "player": "プレーヤーから",
+    "lrclib": "LRCLIB"
+  },
+  "lyrics": {
+    "loading": "歌詞を探しています…",
+    "noneTitle": "歌詞が見つかりません",
+    "noneMessage": "この曲の歌詞はプレーヤーにも LRCLIB にもありません。"
+  },
+  "island": {
+    "unknown": "不明なトラック"
+  },
+  "actions": {
+    "play": "再生",
+    "pause": "一時停止",
+    "next": "次へ",
+    "previous": "前へ",
+    "islandOn": "アイランドに歌詞を表示",
+    "islandOff": "アイランドの歌詞を隠す",
+    "previousPlayer": "前のプレーヤー",
+    "nextPlayer": "次のプレーヤー"
+  },
+  "errors": {
+    "load": "プレーヤーの状態を読み取れませんでした。",
+    "control": "プレーヤーがコマンドを受け付けませんでした。"
+  }
+}

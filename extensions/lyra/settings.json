@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "island",
+      "label": "Lyrics on the island",
+      "type": "toggle",
+      "default": true,
+      "description": "Keep the current lyric line on the dynamic island while music plays."
+    },
+    {
+      "key": "player",
+      "label": "Player",
+      "type": "text",
+      "default": "",
+      "placeholder": "lyra",
+      "description": "MPRIS player name to follow (e.g. lyra, spotify). Empty follows whichever player is playing."
+    },
+    {
+      "key": "lyricsSource",
+      "label": "Lyrics source",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Player, then LRCLIB" },
+        { "value": "player", "label": "Player only" },
+        { "value": "lrclib", "label": "LRCLIB only" }
+      ]
+    },
+    {
+      "key": "offsetMs",
+      "label": "Lyrics offset (ms)",
+      "type": "text",
+      "default": "0",
+      "placeholder": "0",
+      "description": "Positive values show lyrics earlier, negative later."
+    }
+  ]
+}

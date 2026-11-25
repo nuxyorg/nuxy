@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "Lyra"
+  },
+  "loading": "Looking for a player…",
+  "search": {
+    "placeholder": "Lyrics for what is playing"
+  },
+  "empty": {
+    "title": "Nothing is playing",
+    "message": "Start a song in an MPRIS player (Lyra, Spotify, a browser) and its lyrics appear here and on the island."
+  },
+  "status": {
+    "paused": "Paused"
+  },
+  "source": {
+    "player": "From the player",
+    "lrclib": "LRCLIB"
+  },
+  "lyrics": {
+    "loading": "Looking for lyrics…",
+    "noneTitle": "No lyrics found",
+    "noneMessage": "Neither the player nor LRCLIB has lyrics for this song."
+  },
+  "island": {
+    "unknown": "Unknown track"
+  },
+  "actions": {
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "previous": "Previous",
+    "islandOn": "Show lyrics on the island",
+    "islandOff": "Hide lyrics from the island",
+    "previousPlayer": "Previous player",
+    "nextPlayer": "Next player"
+  },
+  "errors": {
+    "load": "Could not read the player state.",
+    "control": "The player did not take the command."
+  }
+}

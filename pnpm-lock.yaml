@@ -392,6 +392,12 @@ importers:
         specifier: '*'
         version: 3.2.4(@types/debug@4.1.13)(@types/node@25.8.0)(happy-dom@20.10.2)(jiti@2.7.0)(yaml@2.9.0)
 
+  extensions/lyra:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/network-doctor:
     dependencies:
       '@nuxyorg/extension-sdk':

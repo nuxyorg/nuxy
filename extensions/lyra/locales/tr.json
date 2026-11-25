@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "Lyra"
+  },
+  "loading": "Oynatıcı aranıyor…",
+  "search": {
+    "placeholder": "Çalan şarkının sözleri"
+  },
+  "empty": {
+    "title": "Şu an bir şey çalmıyor",
+    "message": "Bir MPRIS oynatıcısında (Lyra, Spotify, tarayıcı) şarkı başlatın; sözleri burada ve adacıkta görünür."
+  },
+  "status": {
+    "paused": "Duraklatıldı"
+  },
+  "source": {
+    "player": "Oynatıcıdan",
+    "lrclib": "LRCLIB"
+  },
+  "lyrics": {
+    "loading": "Şarkı sözleri aranıyor…",
+    "noneTitle": "Şarkı sözü bulunamadı",
+    "noneMessage": "Bu şarkının sözleri ne oynatıcıda ne LRCLIB'de var."
+  },
+  "island": {
+    "unknown": "Bilinmeyen parça"
+  },
+  "actions": {
+    "play": "Oynat",
+    "pause": "Duraklat",
+    "next": "Sonraki",
+    "previous": "Önceki",
+    "islandOn": "Sözleri adacıkta göster",
+    "islandOff": "Sözleri adacıkta gizle",
+    "previousPlayer": "Önceki oynatıcı",
+    "nextPlayer": "Sonraki oynatıcı"
+  },
+  "errors": {
+    "load": "Oynatıcının durumu okunamadı.",
+    "control": "Oynatıcı komutu almadı."
+  }
+}

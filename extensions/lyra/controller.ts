@@ -1,0 +1,211 @@
+import type { ShellAction } from '@nuxyorg/core'
+import { logCaughtError } from '@nuxyorg/core'
+import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
+import type { LyraCommand, LyraState, LyricWord } from './types.ts'
+import { lineIndexAt, positionAt } from './utils/sync.ts'
+import { EXT_ID, invoke } from './utils/ipc.ts'
+
+/** Backend state refresh. */
+export const RELOAD_MS = 1000
+/** Repaint while words fill (~30 fps). */
+export const FRAME_MS = 33
+
+export interface LyraViewState {
+  data: LyraState | null
+  error: string | null
+  now: number
+}
+
+/** `m:ss`. */
+export function formatTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+export class LyraController extends BaseExtensionController<LyraViewState> {
+  private frameTimer: ReturnType<typeof setInterval> | null = null
+  private reloadTimer: ReturnType<typeof setInterval> | null = null
+  private generation = 0
+
+  constructor(onUpdate: () => void) {
+    super(EXT_ID, { data: null, error: null, now: Date.now() }, onUpdate)
+  }
+
+  syncSearchPlaceholder(): void {
+    setToolSearchPlaceholder(this.t.t, 'search.placeholder')
+  }
+
+  connect(): void {
+    this.syncSearchPlaceholder()
+    window.core?.shell?.registerShellActions(() => this.getKeyActions())
+    this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    this.reloadTimer = setInterval(() => void this.load(), RELOAD_MS)
+    this.frameTimer = setInterval(() => this.frame(), FRAME_MS)
+    void this.load()
+  }
+
+  disconnect(): void {
+    if (this.reloadTimer) clearInterval(this.reloadTimer)
+    if (this.frameTimer) clearInterval(this.frameTimer)
+    this.reloadTimer = this.frameTimer = null
+    this.generation++
+    this.cleanups.forEach((fn) => fn())
+    this.cleanups = []
+    this.t.destroy()
+  }
+
+  // ── Derived ─────────────────────────────────────────────────────────────────
+
+  /** Track position + lyrics offset (the lyrics clock), or null. */
+  get position(): number | null {
+    const d = this.state.data
+    if (!d?.track) return null
+    const pos = positionAt(d.track, this.state.now)
+    return pos === null ? null : pos + d.offsetMs
+  }
+
+  get activeIndex(): number {
+    const d = this.state.data
+    const pos = this.position
+    if (!d || pos === null || d.status !== 'synced') return -1
+    return lineIndexAt(d.lines, pos)
+  }
+
+  /** 0–1 fill of a word on the lyrics clock. */
+  fill(word: LyricWord): number {
+    const pos = this.position ?? 0
+    if (word.end <= word.start) return pos >= word.start ? 1 : 0
+    return Math.max(0, Math.min(1, (pos - word.start) / (word.end - word.start)))
+  }
+
+  /** Display name of the followed player. */
+  get playerName(): string {
+    const d = this.state.data
+    return d?.players.find((p) => p.source === d.selected)?.name ?? ''
+  }
+
+  get hasTrack(): boolean {
+    return !!this.state.data?.track
+  }
+
+  // ── Actions ─────────────────────────────────────────────────────────────────
+
+  private frame(): void {
+    const d = this.state.data
+    if (!d?.track?.playing) return
+    this.store.setState({ ...this.state, now: Date.now() })
+  }
+
+  async load(): Promise<void> {
+    const gen = this.generation
+    try {
+      const data = await invoke<LyraState>('state')
+      if (gen !== this.generation) return
+      this.store.setState({ data, error: null, now: Date.now() })
+      window.core?.shell?.refreshShellActions?.()
+    } catch (err) {
+      if (gen !== this.generation) return
+      logCaughtError('lyra', err)
+      this.store.setState({ ...this.state, error: this.t.t('errors.load') })
+    }
+  }
+
+  async command(command: LyraCommand): Promise<void> {
+    try {
+      await invoke<boolean>('control', { command })
+      setTimeout(() => void this.load(), 250)
+    } catch (err) {
+      logCaughtError('lyra', err)
+      this.store.setState({ ...this.state, error: this.t.t('errors.control') })
+    }
+  }
+
+  async selectPlayer(step: 1 | -1): Promise<void> {
+    try {
+      await invoke<string | null>('selectPlayer', { step })
+      await this.load()
+    } catch (err) {
+      logCaughtError('lyra', err)
+    }
+  }
+
+  async toggleIsland(): Promise<void> {
+    try {
+      const island = await invoke<boolean>('toggleIsland')
+      const d = this.state.data
+      if (d) this.store.setState({ ...this.state, data: { ...d, island } })
+      window.core?.shell?.refreshShellActions?.()
+    } catch (err) {
+      logCaughtError('lyra', err)
+    }
+  }
+
+  getKeyActions(): ShellAction[] {
+    const t = this.t.t
+    const playing = !!this.state.data?.track?.playing
+    const hasTrack = () => this.hasTrack
+    const severalPlayers = () => (this.state.data?.players.length ?? 0) > 1
+    return [
+      {
+        id: 'lyra-toggle',
+        key: 'Enter',
+        label: playing ? t('actions.pause') : t('actions.play'),
+        hint: '↵',
+        activeOn: hasTrack,
+        handler: () => void this.command('playPause'),
+      },
+      {
+        id: 'lyra-previous',
+        key: 'ArrowLeft',
+        modifiers: ['ctrl'],
+        label: t('actions.previous'),
+        hint: ['Ctrl', '←'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: hasTrack,
+        handler: () => void this.command('previous'),
+      },
+      {
+        id: 'lyra-next',
+        key: 'ArrowRight',
+        modifiers: ['ctrl'],
+        label: t('actions.next'),
+        hint: ['Ctrl', '→'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: hasTrack,
+        handler: () => void this.command('next'),
+      },
+      {
+        id: 'lyra-player-previous',
+        key: 'ArrowUp',
+        modifiers: ['ctrl'],
+        label: t('actions.previousPlayer'),
+        hint: ['Ctrl', '↑↓'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: severalPlayers,
+        handler: () => void this.selectPlayer(-1),
+      },
+      {
+        id: 'lyra-player-next',
+        key: 'ArrowDown',
+        modifiers: ['ctrl'],
+        label: t('actions.nextPlayer'),
+        section: 'actions',
+        showInMenu: true,
+        activeOn: severalPlayers,
+        handler: () => void this.selectPlayer(1),
+      },
+      {
+        id: 'lyra-island',
+        key: 'i',
+        modifiers: ['ctrl'],
+        label: this.state.data?.island === false ? t('actions.islandOn') : t('actions.islandOff'),
+        section: 'actions',
+        showInMenu: true,
+        handler: () => void this.toggleIsland(),
+      },
+    ]
+  }
+}
