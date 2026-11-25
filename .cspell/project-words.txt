@@ -12,6 +12,7 @@ apca
 appimage
 argb
 asize
+asus
 audiovideo
 autofs
 Ayarları
@@ -22,6 +23,7 @@ bestvideo
 bitwarden
 bluetoothctl
 bluez
+bmce
 brell
 btih
 btmh
@@ -61,6 +63,7 @@ diskstats
 dotless
 DUPLOYAN
 EAQI
+edac
 edns
 efivarfs
 elfhosted
@@ -124,6 +127,7 @@ kthreadd
 kworker
 kırmızı
 languageservice
+lerp
 libasound
 libfoo
 libgweather
@@ -140,10 +144,12 @@ lzjb
 magick
 mbps
 mdev
+mdstat
 memfd
 MEROITIC
 metahub
 mgmt
+millidegree
 millidegrees
 mimeapps
 mjpeg
@@ -159,6 +165,7 @@ msdownload
 msix
 mtimes
 muxed
+Médias
 ncdu
 neighbour
 neighbours
@@ -184,6 +191,7 @@ obex
 oklab
 oklch
 ollama
+Omarchy
 operstate
 optimise
 osascript
@@ -192,6 +200,7 @@ pacman
 pacnew
 pairable
 pcre
+pcts
 pdfinfo
 pdftoppm
 pgid
@@ -210,8 +219,8 @@ poweroff
 powerprofiles
 powerprofilesctl
 ppid
-Precip
 precip
+Precip
 preg
 premiumize
 printables
@@ -234,6 +243,7 @@ redir
 redirs
 referrerpolicy
 relatime
+Remock
 remux
 rescans
 resolv
@@ -246,6 +256,7 @@ rtts
 ryzen
 røde
 saltysalt
+sağlık
 scpt
 segoe
 Sembol
@@ -255,6 +266,8 @@ shlex
 SIGNWRITING
 simge
 singlefile
+smartctl
+smartmontools
 soname
 soundcloud
 sparkline
@@ -276,6 +289,7 @@ Tctl
 Tdie
 tesseract
 testp
+throttl
 THSP
 thumbsup
 timedatectl
@@ -319,6 +333,7 @@ wpctl
 wtype
 xcolor
 xdev
+XVCJ
 ydotool
 youtu
 ytdlp

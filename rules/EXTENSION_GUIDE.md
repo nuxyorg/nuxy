@@ -128,7 +128,7 @@ Using a `core.*` API without declaring the matching permission is a bug. The ker
 
 ### Category (home grouping)
 
-Every `tool` should declare `"category"`. The shell's home page (empty omnibar) groups tools under one collapsible row per category, in this order:
+Every `tool` should declare `"category"`. The shell's home page (empty omnibar) lists one row per category; Enter or → drills into that category's tools (Omarchy-style). Categories appear in this order:
 
 `system` | `productivity` | `media` | `ai` | `developer` | `search` | `utilities`
 
@@ -1628,6 +1628,7 @@ core.clipboard.writeText(text)        // → Promise<void>
 core.clipboard.readImage()            // → Promise<string | null>  (data URL)
 core.clipboard.writeImage(dataURL)    // → Promise<void>
 core.clipboard.writeFiles(paths)      // → Promise<void>
+core.clipboard.readFiles()            // → Promise<string[]>  (file-manager copy; macOS/Windows: first file only)
 
 core.fs.fileExists(path)              // → Promise<boolean>
 
