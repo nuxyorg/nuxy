@@ -216,32 +216,6 @@ describe('nyaa backend', () => {
     })
   })
 
-  describe('downloadTorrent', () => {
-    it('opens the correct torrent URL via shell', async () => {
-      await handlers.downloadTorrent({ id: '1234567' })
-      expect(core.shell.open).toHaveBeenCalledWith('https://nyaa.si/download/1234567.torrent')
-    })
-
-    it('opens the correct URL for any given id', async () => {
-      await handlers.downloadTorrent({ id: '9999999' })
-      expect(core.shell.open).toHaveBeenCalledWith('https://nyaa.si/download/9999999.torrent')
-    })
-  })
-
-  describe('downloadTorrents', () => {
-    it('opens shell for each id in order', async () => {
-      await handlers.downloadTorrents({ ids: ['1234567', '9999999'] })
-      expect(core.shell.open).toHaveBeenCalledTimes(2)
-      expect(core.shell.open).toHaveBeenNthCalledWith(1, 'https://nyaa.si/download/1234567.torrent')
-      expect(core.shell.open).toHaveBeenNthCalledWith(2, 'https://nyaa.si/download/9999999.torrent')
-    })
-
-    it('does nothing when ids array is empty', async () => {
-      await handlers.downloadTorrents({ ids: [] })
-      expect(core.shell.open).not.toHaveBeenCalled()
-    })
-  })
-
   describe('getActionSettings', () => {
     it('returns default priority order when no setting is saved', async () => {
       const result = await handlers.getActionSettings({})

@@ -23,11 +23,3 @@ export interface CopyMagnetsPayload {
 }
 
 export type { EnterAction } from './utils/enter-action-options.ts'
-
-export interface DownloadTorrentPayload {
-  id: string
-}
-
-export interface DownloadTorrentsPayload {
-  ids: string[]
-}

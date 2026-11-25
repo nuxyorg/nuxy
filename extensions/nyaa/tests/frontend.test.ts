@@ -59,8 +59,8 @@ describe('nyaa tool element manifest', () => {
     expect(result).toEqual({ ok: true, maxMounts: 1 })
   })
 
-  it('declares returnToShellAndHide on primary action complete', () => {
-    expect(nyaaManifest.behavior?.onComplete).toBe('returnToShellAndHide')
+  it('stays open after primary actions so handoffs can open the target tool', () => {
+    expect(nyaaManifest.behavior?.onComplete).toBe('stay')
   })
 })
 

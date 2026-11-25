@@ -5,7 +5,7 @@
   "type": "tool",
   "category": "media",
   "icon": "search",
-  "permissions": ["network", "clipboard", "shell"],
+  "permissions": ["network", "clipboard"],
   "capabilities": {
     "callable": false,
     "caller": true
@@ -14,7 +14,7 @@
     "claims": ["omnibar-portal"]
   },
   "behavior": {
-    "onComplete": "returnToShellAndHide"
+    "onComplete": "stay"
   },
   "entry": {
     "backend": "backend.ts",

@@ -1,12 +1,7 @@
-import type { ExtensionManifest, ShellAction, TemplateResult } from '@nuxyorg/core'
+import type { ShellAction, TemplateResult } from '@nuxyorg/core'
 import { logCaughtError, render, html } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
-import {
-  completeToolAction,
-  setToolSearchPlaceholder,
-  BaseExtensionController,
-} from '@nuxyorg/extension-sdk'
-import manifestJson from './manifest.json'
+import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
 import type { NyaaResult, EnterAction } from './types.ts'
 import {
   ENTER_ACTION_COPY,
@@ -22,13 +17,12 @@ import {
   handoffTorrent,
   handoffTorrents,
   isTorrentClientReady,
-  downloadTorrentViaSystem,
-  downloadTorrentsViaSystem,
+  downloadTorrentViaDownloadManager,
+  downloadTorrentsViaDownloadManager,
 } from './utils/torrent-handoff.ts'
 
 const EXT_ID = 'com.nuxy.nyaa'
 const POLL_INTERVAL_MS = 2000
-const manifest = manifestJson as ExtensionManifest
 
 export type { EnterAction } from './types.ts'
 
@@ -195,19 +189,17 @@ export class NyaaController extends BaseExtensionController<NyaaState> {
         this.store.setState({ copiedId: id })
         if (this.copiedTimer) clearTimeout(this.copiedTimer)
         this.copiedTimer = setTimeout(() => this.store.setState({ copiedId: null }), 2000)
-        completeToolAction(manifest)
       })
       .catch((err) => logCaughtError(EXT_ID, err, 'copyMagnet'))
   }
 
   handleDownloadTorrent(id: string): void {
-    void downloadTorrentViaSystem(id).then((outcome) => {
+    void downloadTorrentViaDownloadManager(id).then((outcome) => {
       if (!outcome.ok) {
         this.store.setState({ actionError: outcome.error })
         return
       }
       this.store.setState({ actionError: null })
-      completeToolAction(manifest)
     })
   }
 
@@ -219,7 +211,6 @@ export class NyaaController extends BaseExtensionController<NyaaState> {
         { magnets: items.map((i) => i.magnet) },
         { callerExtId: EXT_ID }
       )
-      .then(() => completeToolAction(manifest))
       .catch((err) => logCaughtError(EXT_ID, err, 'copyMagnets'))
   }
 
@@ -229,14 +220,13 @@ export class NyaaController extends BaseExtensionController<NyaaState> {
       .map((item) => ({ id: item.id, url: item.magnet }))
     const handoff = this.state.torrentClientReady
       ? handoffTorrents(items)
-      : downloadTorrentsViaSystem(ids)
+      : downloadTorrentsViaDownloadManager(ids)
     void handoff.then((outcome) => {
       if (!outcome.ok) {
         this.store.setState({ actionError: outcome.error })
         return
       }
       this.store.setState({ actionError: null })
-      if (outcome.via === 'system') completeToolAction(manifest)
     })
   }
 
