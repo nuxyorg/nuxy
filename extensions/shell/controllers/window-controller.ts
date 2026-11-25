@@ -24,10 +24,11 @@ const SPRING_WIDTH_TRANSITION = `max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT},
 
 /**
  * Main screen (no tool) height caps, below windowMaxHeight: it opens compact and grows
- * once the selection moves into the list; the results panel scrolls past the cap.
- * Applied to the inner wrapper via `--shell-home-max-height`, not the container's
- * max-height, so returning from a tool measures and centers on the final height at once.
- * The switch between the two is animated by the height + position springs (stays centered).
+ * once the selection moves into the list or a non-empty query is typed (search mode);
+ * the results panel scrolls past the cap. Applied to the inner wrapper via
+ * `--shell-home-max-height`, not the container's max-height, so returning from a tool
+ * measures and centers on the final height at once. The switch between the two is
+ * animated by the height + position springs (stays centered).
  */
 const HOME_COMPACT_MAX_HEIGHT = 320
 const HOME_EXPANDED_MAX_HEIGHT = 480

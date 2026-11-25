@@ -1,5 +1,5 @@
 /* cspell:ignore prefs unhides */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ShellController } from '../controller.ts'
 
 vi.hoisted(() => {
@@ -42,7 +42,8 @@ const TOOLS = [
   tool('notes', 'Notes', 'productivity'),
 ]
 
-const key = (k: string) => ({ key: k, preventDefault: vi.fn() }) as unknown as KeyboardEvent
+const key = (k: string, extra: Partial<KeyboardEvent> = {}) =>
+  ({ key: k, preventDefault: vi.fn(), ...extra }) as unknown as KeyboardEvent
 
 async function flush() {
   for (let i = 0; i < 10; i++) await Promise.resolve()
@@ -60,35 +61,132 @@ const navIds = (ctrl: ShellController) => ctrl.providers.navigableResults.map((r
 beforeEach(() => {
   vi.mocked(window.core!.ipc.invoke).mockReset()
   vi.mocked(window.core!.ipc.invoke).mockResolvedValue({ success: true, data: null })
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0)
+    return 0
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('home tool list in the controller', () => {
-  it('shows a flat alphabetical tool list on the empty home page', () => {
+  it('shows category rows on the empty home page', () => {
     const ctrl = makeCtrl()
-    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
-    expect(ctrl.state.omnibarSections.map((s) => s.id)).toEqual(['all'])
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+    expect(ctrl.state.omnibarSections.map((s) => s.id)).toEqual(['categories'])
+    expect(ctrl.activeCategory).toBeNull()
   })
 
-  it('ArrowRight/ArrowLeft do not expand or collapse anything', () => {
+  it('Enter / ArrowRight drills into a category; ArrowLeft / Backspace / Escape exits', () => {
     const ctrl = makeCtrl()
-    ctrl.setSelectedIndex(0)
-    ctrl.handleOmniKeyDown(key('ArrowRight'))
+    const esc = vi.fn()
+    ;(window as unknown as { core: { window: { esc: typeof esc } } }).core.window = { esc }
+    ctrl.setSelectedIndex(0) // system
+    ctrl.handleOmniKeyDown(key('Enter'))
+    expect(ctrl.activeCategory).toBe('system')
+    expect(navIds(ctrl)).toEqual(['packages', 'power'])
+    expect(ctrl.state.omnibarSections.map((s) => s.id)).toEqual(['category:system'])
+    expect(ctrl.store.getState().selectedIndex).toBe(0)
+    expect(ctrl.homeStatusHints.map((a) => a.id)).toEqual(['home:back'])
+
     ctrl.handleOmniKeyDown(key('ArrowLeft'))
-    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
+    expect(ctrl.activeCategory).toBeNull()
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+    expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe(
+      'category:system'
+    )
+
+    ctrl.handleOmniKeyDown(key('ArrowRight'))
+    expect(ctrl.activeCategory).toBe('system')
+    ctrl.handleOmniKeyDown(key('Backspace'))
+    expect(ctrl.activeCategory).toBeNull()
+
+    ctrl.handleOmniKeyDown(key('Enter'))
+    expect(ctrl.activeCategory).toBe('system')
+    ctrl.handleEscape()
+    expect(ctrl.activeCategory).toBeNull()
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+    expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe(
+      'category:system'
+    )
+    expect(esc).not.toHaveBeenCalled()
   })
 
-  it('Enter on a home row opens the tool', () => {
+  it('category enter/exit does not spring the home window height', () => {
     const ctrl = makeCtrl()
-    ctrl.setSelectedIndex(1)
+    const heightSpy = vi.spyOn(ctrl.win, 'animateToHeight')
+    const cancelSpy = vi.spyOn(ctrl.win, 'cancelHeightAnimation')
+    // Pretend a prior expand is still being followed.
+    ;(ctrl as unknown as { _homeFollow: { query: string; height: number } | null })._homeFollow = {
+      query: '',
+      height: 420,
+    }
+    ctrl.enterCategory('system')
+    expect(cancelSpy).toHaveBeenCalled()
+    expect(
+      (ctrl as unknown as { _homeFollow: { query: string; height: number } | null })._homeFollow
+    ).toBeNull()
+    heightSpy.mockClear()
+    cancelSpy.mockClear()
+    ctrl.exitCategory()
+    expect(cancelSpy).toHaveBeenCalled()
+    expect(heightSpy).not.toHaveBeenCalled()
+  })
+
+  it('Enter on a tool inside a category opens the tool', () => {
+    const ctrl = makeCtrl()
+    ctrl.enterCategory('system')
+    ctrl.setSelectedIndex(1) // power
     const clickSpy = vi.spyOn(ctrl, 'handleItemClick').mockResolvedValue(undefined)
     ctrl.handleOmniKeyDown(key('Enter'))
-    expect(clickSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'packages', isTool: true }))
+    expect(clickSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'power', isTool: true }))
   })
 
-  it('typing shows the flat tool list', () => {
+  it('typing leaves the category and shows the flat tool list; clear returns to root', () => {
     const ctrl = makeCtrl()
-    ctrl.setSavedQuery('p')
+    ctrl.enterCategory('system')
+    expect(ctrl.activeCategory).toBe('system')
+    ctrl.handleQueryChange('p')
+    expect(ctrl.activeCategory).toBeNull()
     expect(ctrl.state.omnibarSections[0].id).toBe('tools')
+    ctrl.handleQueryChange('')
+    expect(ctrl.activeCategory).toBeNull()
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
+  })
+
+  it('returning from a tool restores the category view and selects that tool', () => {
+    const ctrl = makeCtrl()
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    ctrl.enterCategory('system')
+    ctrl.setSelectedIndex(1) // power
+    ctrl.openTool('power')
+    expect(ctrl.tools.activeTool).toBe('power')
+    expect(ctrl.activeCategory).toBe('system')
+    ctrl.returnToShell()
+    expect(ctrl.tools.activeTool).toBeNull()
+    expect(ctrl.activeCategory).toBe('system')
+    expect(navIds(ctrl)).toEqual(['packages', 'power'])
+    expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe('power')
+  })
+
+  it('returning from a tool hidden from home stays on the root (no empty drill-in)', () => {
+    const ctrl = makeCtrl()
+    vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
+    ctrl.applyHomePrefs({ pinned: [], hidden: ['notes'] })
+    ctrl.openTool('notes')
+    ctrl.returnToShell()
+    expect(ctrl.activeCategory).toBeNull()
+    expect(navIds(ctrl)).not.toContain('notes')
+  })
+
+  it('resetForShow clears the drilled-in category', () => {
+    const ctrl = makeCtrl()
+    ctrl.enterCategory('productivity')
+    ctrl.resetForShow()
+    expect(ctrl.activeCategory).toBeNull()
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
   })
 })
 
@@ -113,7 +211,8 @@ describe('home Ctrl+K actions', () => {
 
   it('pins the selected tool, persists it and keeps the selection on it', () => {
     const ctrl = makeCtrl()
-    ctrl.setSelectedIndex(2) // power
+    ctrl.enterCategory('system')
+    ctrl.setSelectedIndex(1) // power
     const actions = ctrl.commandPaletteActions()
     expect(actions.map((a) => a.id)).toEqual(['home:pin', 'home:settings', 'home:hide'])
     actions.find((a) => a.id === 'home:pin')!.handler!()
@@ -123,9 +222,14 @@ describe('home Ctrl+K actions', () => {
       pinned: ['power'],
       hidden: [],
     })
-    expect(ctrl.state.omnibarSections[0].id).toBe('pinned')
+    // Still inside the category; pin also adds a pinned section only on root.
+    expect(ctrl.activeCategory).toBe('system')
     const sel = ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]
-    expect(sel).toMatchObject({ id: 'power', homeSection: 'pinned' })
+    expect(sel).toMatchObject({ id: 'power', homeSection: 'category' })
+
+    ctrl.exitCategory()
+    expect(ctrl.state.omnibarSections[0].id).toBe('pinned')
+    expect(navIds(ctrl)[0]).toBe('power')
   })
 
   it('moves pinned tools and hides tools from home', () => {
@@ -200,7 +304,7 @@ describe('home glance (status bar)', () => {
       glance: true,
     })
     expect(ctrl.footerGlance).toEqual(['14:32'])
-    expect(navIds(ctrl)).toEqual(['notes', 'packages', 'power'])
+    expect(navIds(ctrl)).toEqual(['category:system', 'category:productivity'])
   })
 
   it('shows the glance only while nothing is selected', async () => {

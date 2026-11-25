@@ -180,11 +180,12 @@ export class NuxyShellViewElement extends LitElement {
       border-top: 1px solid var(--syntax-comment);
     }
 
+    /* Result cards pad themselves like list rows; no extra inset (avoids box-in-box). */
     .nuxy-shell-results-section__body {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2);
-      padding: 0 var(--space-5) var(--space-2);
+      gap: 0;
+      padding: 0 0 var(--space-2);
     }
 
     .nuxy-shell-results-section__skeletons {
@@ -194,11 +195,9 @@ export class NuxyShellViewElement extends LitElement {
       padding: 0 var(--space-5) var(--space-3);
     }
 
-    nuxy-result-card[data-active],
     nuxy-compare-card[data-active] {
       border-color: rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.06);
-      transform: translateY(-1px);
     }
 
     .nuxy-shell-tool-loading {
@@ -602,7 +601,7 @@ export class NuxyShellViewElement extends LitElement {
     return html`
       ${buildProviderCardGroups(providerStates, providers).map((group) => {
         if (group.items.length === 0) {
-          const skeletonHeight = group.type === 'compare' ? 70 : 52
+          const skeletonHeight = group.type === 'compare' ? 70 : 38
           return html`
             <section class="nuxy-shell-results-section">
               ${this.renderSectionHeader(group.name, true)}
@@ -627,7 +626,6 @@ export class NuxyShellViewElement extends LitElement {
                       title=${item.title}
                       value=${item.value || nothing}
                       icon=${item.icon || nothing}
-                      provider-name=${group.name}
                       ?actionable=${Boolean(item.execute)}
                       ?copied=${copiedId === item.id}
                       ?data-active=${active}
@@ -701,8 +699,12 @@ export class NuxyShellViewElement extends LitElement {
           ? selectedIndex - sectionStart
           : -1
 
+      // `list-key` forces the highlight to snap when the section identity changes
+      // (home category drill-in reuses the same <nuxy-list> node).
       const listEl = html`
-        <nuxy-list role="presentation" active-index=${localActiveIndex}>${listItems}</nuxy-list>
+        <nuxy-list role="presentation" list-key=${section.id} active-index=${localActiveIndex}
+          >${listItems}</nuxy-list
+        >
       `
 
       const sectionLabel = section.labelKey
@@ -825,8 +827,9 @@ export class NuxyShellViewElement extends LitElement {
     const t = ctrl.t.t
     const holdWords = splitHoldTemplate(t('footer.hold'))
 
-    const hasFooterContent =
-      footerPortal != null || (activeTool != null && keyActionHints.length > 0)
+    const homeHints = activeTool ? [] : ctrl.homeStatusHints
+    const statusHints = activeTool ? keyActionHints : homeHints
+    const hasFooterContent = footerPortal != null || statusHints.length > 0
     const visibleCount = ctrl.footerVisibleCount ?? Infinity
     // Home info (updates, weather, clocks): right side, only while nothing is selected.
     const glance = activeTool ? [] : ctrl.footerGlanceChips
@@ -880,44 +883,40 @@ export class NuxyShellViewElement extends LitElement {
                       .portalElement=${footerPortal}
                     ></nuxy-portal-host>`
                   : nothing}
-                ${activeTool
-                  ? keyActionHints.map((a, i) => {
-                      const clickable = isShellActionClickable(a)
-                      return html`
-                        ${i > 0 || footerPortal
-                          ? html`<nuxy-shortcut-sep
-                              ?data-overflow=${i >= visibleCount}
-                            ></nuxy-shortcut-sep>`
-                          : nothing}
-                        <span
-                          class="nuxy-shortcut-action${clickable
-                            ? ''
-                            : ' nuxy-shortcut-action--display'}"
-                          data-hint-index=${i}
+                ${statusHints.map((a, i) => {
+                  const clickable = isShellActionClickable(a)
+                  return html`
+                    ${i > 0 || footerPortal
+                      ? html`<nuxy-shortcut-sep
                           ?data-overflow=${i >= visibleCount}
-                          @click=${clickable ? () => a.handler?.() : undefined}
-                        >
-                          ${a.trigger === 'hold' && holdWords.before
-                            ? renderHoldWords(holdWords.before, hintMatches(a, holdNudge))
-                            : nothing}
-                          ${(Array.isArray(a.hint) ? a.hint : a.hint ? [a.hint] : []).map(
-                            (k) => html`
-                              <nuxy-kbd
-                                .keys=${k}
-                                .holdMs=${holdTargetMatches(a, holdProgress)
-                                  ? holdProgress!.ms
-                                  : null}
-                              ></nuxy-kbd>
-                            `
-                          )}
-                          ${a.trigger === 'hold' && holdWords.after
-                            ? renderHoldWords(holdWords.after, hintMatches(a, holdNudge))
-                            : nothing}
-                          <span>${a.label}</span>
-                        </span>
-                      `
-                    })
-                  : nothing}
+                        ></nuxy-shortcut-sep>`
+                      : nothing}
+                    <span
+                      class="nuxy-shortcut-action${clickable
+                        ? ''
+                        : ' nuxy-shortcut-action--display'}"
+                      data-hint-index=${i}
+                      ?data-overflow=${i >= visibleCount}
+                      @click=${clickable ? () => a.handler?.() : undefined}
+                    >
+                      ${a.trigger === 'hold' && holdWords.before
+                        ? renderHoldWords(holdWords.before, hintMatches(a, holdNudge))
+                        : nothing}
+                      ${(Array.isArray(a.hint) ? a.hint : a.hint ? [a.hint] : []).map(
+                        (k) => html`
+                          <nuxy-kbd
+                            .keys=${k}
+                            .holdMs=${holdTargetMatches(a, holdProgress) ? holdProgress!.ms : null}
+                          ></nuxy-kbd>
+                        `
+                      )}
+                      ${a.trigger === 'hold' && holdWords.after
+                        ? renderHoldWords(holdWords.after, hintMatches(a, holdNudge))
+                        : nothing}
+                      <span>${a.label}</span>
+                    </span>
+                  `
+                })}
               `
             : compact
               ? html`<span

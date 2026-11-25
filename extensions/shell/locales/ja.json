@@ -15,8 +15,18 @@
     "actions": "ツールアクション",
     "pinned": "★ ピン留め",
     "recent": "最近",
+    "categories": "カテゴリ",
     "attachment": "添付",
     "image": "画像"
+  },
+  "categories": {
+    "system": "システム",
+    "productivity": "生産性",
+    "media": "メディア",
+    "ai": "AI",
+    "developer": "開発",
+    "search": "検索",
+    "utilities": "ユーティリティ"
   },
   "footer": {
     "extensionsLoaded": "{count}個の拡張機能が読み込まれました",
@@ -46,6 +56,8 @@
     "select": "選択"
   },
   "home": {
+    "more": "+{count}",
+    "back": "戻る",
     "hiddenTag": "非表示",
     "actions": {
       "pin": "ホームにピン留め",

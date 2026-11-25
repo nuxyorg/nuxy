@@ -15,8 +15,18 @@
     "actions": "Araç işlemleri",
     "pinned": "★ Sabitlenenler",
     "recent": "Son kullanılanlar",
+    "categories": "Kategoriler",
     "attachment": "Ek",
     "image": "Görsel"
+  },
+  "categories": {
+    "system": "Sistem",
+    "productivity": "Verimlilik",
+    "media": "Medya",
+    "ai": "Yapay zekâ",
+    "developer": "Geliştirici",
+    "search": "Arama",
+    "utilities": "Araçlar"
   },
   "footer": {
     "extensionsLoaded": "{count} uzantı yüklendi",
@@ -50,6 +60,8 @@
     "select": "Seç"
   },
   "home": {
+    "more": "+{count}",
+    "back": "Geri",
     "hiddenTag": "gizli",
     "actions": {
       "pin": "Ana sayfaya sabitle",

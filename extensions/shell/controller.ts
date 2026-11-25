@@ -1,6 +1,8 @@
 /* cspell:ignore prefs unhides */
 import type {
   DeeplinkSource,
+  ExtensionCategory,
+  ShellAction,
   ShellBridgeSnapshot,
   ReactiveControllerHost,
   ToolWindowSize,
@@ -45,7 +47,7 @@ import type {
 } from './types.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { resolveOmniBarPlaceholder as computeOmniBarPlaceholder } from './utils/omni-bar-placeholder.ts'
-import type { HomeOptions } from './utils/home-sections.ts'
+import { toolCategory, type HomeOptions } from './utils/home-sections.ts'
 import { overflowPaletteActions } from './utils/footer-overflow.ts'
 import {
   DEFAULT_HOME_SETTINGS,
@@ -209,6 +211,8 @@ export class ShellController {
   // Home page state (see utils/home-sections.ts)
   private _homePrefs: HomePrefs = { pinned: [], hidden: [] }
   private _homeSettings: HomeSettings = { ...DEFAULT_HOME_SETTINGS }
+  /** Drilled-in home category; kept while a tool is open so return can restore it. */
+  private _activeCategory: ExtensionCategory | null = null
   /** Set while returnToShell sizes the window; the home height animation stays out. */
   private _returningToShell = false
   /** Results panel scrollTop when the last tool was opened from the main screen. */
@@ -479,12 +483,15 @@ export class ShellController {
     this._resettingForShow = true
     try {
       this.tools.setActiveTool(null)
+      this._activeCategory = null
       this._applyPendingRecentToolIds()
       this.query.reset()
       this.navigation.reset()
       this.store.setState({
         showOmniBar: true,
       })
+      this._syncProviders()
+      this._recompute()
     } finally {
       this._resettingForShow = false
     }
@@ -614,6 +621,27 @@ export class ShellController {
 
   get homeSettings(): HomeSettings {
     return this._homeSettings
+  }
+
+  /** Drilled-in category on the empty home page, or `null` at the root. */
+  get activeCategory(): ExtensionCategory | null {
+    return this._activeCategory
+  }
+
+  /**
+   * Footer chips while a category is open: Esc / Backspace / ← go back to the root.
+   */
+  get homeStatusHints(): ShellAction[] {
+    if (!this._activeCategory || this.tools.activeTool) return []
+    return [
+      {
+        id: 'home:back',
+        label: this.t.t('home.back') || 'Back',
+        hint: ['Esc', '⌫', '←'],
+        showInMenu: false,
+        handler: () => this.exitCategory(),
+      },
+    ]
   }
 
   /**
@@ -817,7 +845,8 @@ export class ShellController {
 
   /**
    * Esc on the shell screen. With an attachment: clear the text first, then the
-   * chips, and only then hide. Without one: clear everything and hide.
+   * chips, and only then hide. Inside a home category: go back to the root.
+   * Otherwise: clear everything and hide.
    */
   handleEscape(): void {
     if (this.query.attachments.length > 0) {
@@ -829,6 +858,10 @@ export class ShellController {
       } else {
         this.clearAttachments()
       }
+      return
+    }
+    if (this._activeCategory) {
+      this.exitCategory()
       return
     }
     this.query.reset()
@@ -861,7 +894,45 @@ export class ShellController {
       pinned: this._homePrefs.pinned,
       hidden: this._homePrefs.hidden,
       showHidden: this._homeSettings.showHidden,
+      activeCategory: this._activeCategory,
+      t: (key, vars, count) => this.t.t(key, vars, count),
     }
+  }
+
+  /** Enter a home category (Omarchy-style drill-in). */
+  enterCategory(category: ExtensionCategory): void {
+    if (this._activeCategory === category) return
+    // List content swaps; don't spring the window height or slide the highlight.
+    this._stopHomeContentMotion()
+    this._activeCategory = category
+    this._recompute()
+    this.refs.selectionSource = 'nav'
+    this.navigation.setSelectedIndex(this.providers.navigableResults.length > 0 ? 0 : -1)
+  }
+
+  /** Leave the drilled-in category and reselect its root row. */
+  exitCategory(): void {
+    const leaving = this._activeCategory
+    if (!leaving) return
+    this._stopHomeContentMotion()
+    this._activeCategory = null
+    this._recompute()
+    this.refs.selectionSource = 'nav'
+    const index = this.providers.navigableResults.findIndex(
+      (r) => r.kind === 'category' && r.category === leaving
+    )
+    this.navigation.setSelectedIndex(index)
+  }
+
+  /** Drop height-follow and any in-flight height spring (category drill-in swaps). */
+  private _stopHomeContentMotion(): void {
+    this._homeFollow = null
+    this.win.cancelHeightAnimation()
+  }
+
+  /** Typing (or filling the omnibar) leaves the category view so clear → root. */
+  private _leaveCategoryForSearch(): void {
+    this._activeCategory = null
   }
 
   private _selectedItem(): ListItem | null {
@@ -962,6 +1033,7 @@ export class ShellController {
   }
 
   setSavedQuery(val: string): void {
+    if (val.trim().length > 0) this._leaveCategoryForSearch()
     this.query.setSavedQuery(val)
     this._syncProviders()
     this._recompute()
@@ -979,6 +1051,8 @@ export class ShellController {
 
   handleQueryChange(val: string): void {
     this.refs.selectionSource = 'type'
+    // Any typing leaves drill-in so clearing the query returns to the root home.
+    this._leaveCategoryForSearch()
     this.query.handleChange(val)
     this.navigation.reset()
     this._recompute()
@@ -1094,6 +1168,10 @@ export class ShellController {
   }
 
   async handleItemClick(item: ListItem): Promise<void> {
+    if (item.kind === 'category' && item.category) {
+      this.enterCategory(item.category)
+      return
+    }
     if (item.kind === 'attach') {
       if (item.value) await this.attach({ path: String(item.value) }, { clearText: true })
       return
@@ -1203,6 +1281,12 @@ export class ShellController {
       }
     }
 
+    if (emptyBackspace && this._activeCategory && this.query.attachments.length === 0) {
+      e.preventDefault()
+      this.exitCategory()
+      return
+    }
+
     if (navigableResults.length === 0) {
       if (e.key === 'Enter' && savedQuery.trim()) {
         void this.tryOrchestratorRoute()
@@ -1224,11 +1308,24 @@ export class ShellController {
         const next = prev - 1
         return next >= -1 ? next : prev
       })
+    } else if (e.key === 'ArrowLeft') {
+      if (this._activeCategory && savedQuery.trim().length === 0) {
+        e.preventDefault()
+        this.exitCategory()
+      }
     } else if (e.key === 'ArrowRight') {
       if (selectedIndex >= 0 && navigableResults[selectedIndex]) {
         e.preventDefault()
-        const title = navigableResults[selectedIndex].title
+        const item = navigableResults[selectedIndex]
+        if (item.kind === 'category' && item.category) {
+          this.enterCategory(item.category)
+          return
+        }
+        this._leaveCategoryForSearch()
+        const title = item.title
         this.store.setState({ savedQuery: title, query: title, selectedIndex: -1 })
+        this._syncProviders()
+        this._recompute()
       }
     } else if (e.key === 'Enter') {
       e.preventDefault()
@@ -1309,7 +1406,27 @@ export class ShellController {
     this._syncProviders()
     this._recompute()
 
-    const selectedIndex = this._resolveReturnSelectedIndex(exitingToolId, options?.selectedIndex)
+    // Root home only lists pinned/recent/category rows — drill into the tool's
+    // category when it is not already visible so return focus can land on it.
+    let selectedIndex = this._resolveReturnSelectedIndex(exitingToolId, options?.selectedIndex)
+    if (
+      selectedIndex < 0 &&
+      exitingToolId &&
+      options?.selectedIndex === undefined &&
+      !this._activeCategory
+    ) {
+      const tool = this.tools.tools.find((t) => t.id === exitingToolId)
+      if (tool) {
+        this._activeCategory = toolCategory(tool)
+        this._recompute()
+        selectedIndex = this._resolveReturnSelectedIndex(exitingToolId)
+        if (selectedIndex < 0) {
+          // Hidden from home: the category would not list it either — stay on the root.
+          this._activeCategory = null
+          this._recompute()
+        }
+      }
+    }
     this.refs.selectionSource = 'nav'
     this.navigation.setSelectedIndex(selectedIndex)
 
@@ -1499,9 +1616,15 @@ export class ShellController {
     this._sync.updatePosition(true, undefined, target.width, { keepY: true })
   }
 
-  /** Main screen with the selection in the list: the taller height cap applies. */
+  /**
+   * Main screen taller height cap: selection in the list, or a non-empty query
+   * (search mode). Typing already expands so ↓ into results does not flip 320→480
+   * and recenter the panel.
+   */
   private _isHomeExpanded(): boolean {
-    return !this.tools.activeTool && this.store.getState().selectedIndex >= 0
+    if (this.tools.activeTool) return false
+    const { selectedIndex, savedQuery } = this.store.getState()
+    return selectedIndex >= 0 || savedQuery.trim() !== ''
   }
 
   /**
@@ -1523,10 +1646,10 @@ export class ShellController {
   }
 
   /**
-   * The main screen grows when the selection enters the list and shrinks when it goes
-   * back to the omnibar. Height and position springs start in the same frame (same
-   * parameters), so it stays centered: it grows up and down. Only for this switch —
-   * returnToShell and the open path do their own sizing.
+   * The main screen grows when the selection enters the list (empty home) or a query
+   * is typed, and shrinks when both are cleared. Height and position springs start in
+   * the same frame (same parameters), so it stays centered: it grows up and down. Only
+   * for this switch — returnToShell and the open path do their own sizing.
    */
   private _bindHomeHeightAnimation(): void {
     let prev: boolean | null = this.tools.activeTool ? null : this._isHomeExpanded()

@@ -8,8 +8,12 @@ export interface ListRowOptions {
   onClick: (item: ListItem) => void
 }
 
-/** One results row: a tool or provider item (hidden-from-home tools get a tag). */
+/**
+ * One results row: a tool/provider item, or a home category drill-in row
+ * (icon, name, "A, B, C +N", count tag).
+ */
 export function renderListRow(item: ListItem, opts: ListRowOptions) {
+  const isCategory = item.kind === 'category'
   return html`
     <nuxy-list-item
       class=${item.hiddenFromHome ? 'nuxy-shell-row--hidden' : ''}
@@ -28,13 +32,19 @@ export function renderListRow(item: ListItem, opts: ListRowOptions) {
           ? html`<nuxy-list-item-meta>${item.subtitle}</nuxy-list-item-meta>`
           : nothing}
       </nuxy-list-item-body>
-      ${item.hiddenFromHome
+      ${isCategory
         ? html`
             <nuxy-list-item-actions>
-              <nuxy-tag>${opts.hiddenLabel}</nuxy-tag>
+              <nuxy-tag>${item.count ?? 0}</nuxy-tag>
             </nuxy-list-item-actions>
           `
-        : nothing}
+        : item.hiddenFromHome
+          ? html`
+              <nuxy-list-item-actions>
+                <nuxy-tag>${opts.hiddenLabel}</nuxy-tag>
+              </nuxy-list-item-actions>
+            `
+          : nothing}
     </nuxy-list-item>
   `
 }

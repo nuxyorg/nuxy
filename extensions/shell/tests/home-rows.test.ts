@@ -45,4 +45,27 @@ describe('home rows', () => {
     expect(row.className).toContain('nuxy-shell-row--hidden')
     expect(host.querySelector('nuxy-tag')!.textContent).toBe('hidden')
   })
+
+  it('renders a category row with subtitle and count tag', () => {
+    const onClick = vi.fn()
+    const item: ListItem = {
+      id: 'category:system',
+      kind: 'category',
+      category: 'system',
+      homeSection: 'categories',
+      title: 'System',
+      subtitle: 'Packages, Power',
+      icon: 'settings',
+      count: 2,
+    }
+    const host = mount(renderListRow(item, { active: false, hiddenLabel: 'hidden', onClick }))
+    const row = host.querySelector('nuxy-list-item')!
+    expect(row.getAttribute('data-kind')).toBe('category')
+    expect(row.textContent).toContain('System')
+    expect(row.textContent).toContain('Packages, Power')
+    expect(host.querySelector('nuxy-tag')!.textContent).toBe('2')
+    expect(host.querySelector('nuxy-icon[name^="chevron"]')).toBeNull()
+    ;(row as HTMLElement).click()
+    expect(onClick).toHaveBeenCalledWith(item)
+  })
 })

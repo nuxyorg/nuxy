@@ -15,8 +15,18 @@
     "actions": "Tool actions",
     "pinned": "★ Pinned",
     "recent": "Recent",
+    "categories": "Categories",
     "attachment": "Attachment",
     "image": "Image"
+  },
+  "categories": {
+    "system": "System",
+    "productivity": "Productivity",
+    "media": "Media",
+    "ai": "AI",
+    "developer": "Developer",
+    "search": "Search",
+    "utilities": "Utilities"
   },
   "footer": {
     "extensionsLoaded": "{count} extensions loaded",
@@ -50,6 +60,8 @@
     "select": "Select"
   },
   "home": {
+    "more": "+{count}",
+    "back": "Back",
     "hiddenTag": "hidden",
     "actions": {
       "pin": "Pin to home",

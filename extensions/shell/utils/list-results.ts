@@ -146,7 +146,7 @@ export function buildOmnibarSections(
   if (attachMode) {
     // An attachment narrows the omnibar to the providers that accept it: no tools, no home.
   } else if (home && savedQuery.trim().length === 0) {
-    // Home rows may list a tool twice (pinned + its category), so no dedupe here.
+    // Home: pinned/recent plus category rows (or a drilled-in category). No dedupe.
     sections.push(...buildHomeSections(tools, recentToolIds, home))
   } else {
     const filteredTools = dedupeItems(

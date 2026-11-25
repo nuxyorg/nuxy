@@ -10,7 +10,7 @@ const toolItem = (over: Partial<ListItem> = {}): ListItem => ({
   title: 'Notes',
   isTool: true,
   kind: 'tool',
-  homeSection: 'all',
+  homeSection: 'category',
   ...over,
 })
 

@@ -485,8 +485,9 @@ describe('ShellController returnToShell selection', () => {
 
     ctrl.returnToShell()
 
-    // Home lists every tool flat: the exiting tool's row is selected.
-    expect(ctrl.store.getState().selectedIndex).toBeGreaterThan(0)
+    // Home drills into the tool's category so its row can be selected.
+    expect(ctrl.activeCategory).toBe('utilities')
+    expect(ctrl.store.getState().selectedIndex).toBeGreaterThanOrEqual(0)
     expect(ctrl.providers.navigableResults[ctrl.store.getState().selectedIndex]?.id).toBe(
       'com.nuxy.stremio'
     )
@@ -609,14 +610,16 @@ describe('ShellController recent tools while the window stays open', () => {
     const ctrl = new ShellController(() => {})
     vi.spyOn(ctrl, 'ensureShellFocus').mockImplementation(() => {})
     ctrl.tools.setTools(tools as never[])
-    ctrl.providers.recompute(ctrl.tools.tools, '', [], {})
+    ctrl.enterCategory('utilities')
     const lastIndex = ctrl.providers.navigableResults.findIndex((r) => r.id === 'com.test.c')
+    expect(lastIndex).toBeGreaterThanOrEqual(0)
 
     ctrl.openTool('com.test.c')
     await new Promise((r) => setTimeout(r, 0))
     expect(ctrl.tools.recentToolIds).toEqual([])
 
     ctrl.returnToShell()
+    expect(ctrl.activeCategory).toBe('utilities')
     expect(ctrl.store.getState().selectedIndex).toBe(lastIndex)
 
     ctrl.resetForShow()
@@ -963,13 +966,11 @@ describe('ShellController auto-sized tools', () => {
 
   it('recenters on the settled height when results for the same query arrive after the switch', () => {
     const { ctrl, heightSpy, posSpy } = setup()
-    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
-    ctrl.store.setState({ isInitialLoad: false })
+    const measure = vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(182)
+    ctrl.store.setState({ isInitialLoad: false, selectedIndex: -1 })
     ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
-    ctrl.store.setState({ selectedIndex: 0 })
-    // Typing moves the selection back to the omnibar; async provider results are not in yet.
-    measure.mockReturnValue(182)
-    ctrl.store.setState({ query: 'Agent Usagea', selectedIndex: -1 })
+    // Typing expands search mode before providers answer (partial height).
+    ctrl.store.setState({ query: 'Agent Usagea', savedQuery: 'Agent Usagea' })
     expect(heightSpy).toHaveBeenLastCalledWith(182, 180)
     // The results land: the content grows, so the target was too small — follow it.
     measure.mockReturnValue(232)
@@ -981,7 +982,7 @@ describe('ShellController auto-sized tools', () => {
     ctrl.syncHomeFollowHeight()
     expect(heightSpy).not.toHaveBeenCalled()
     // A new query ends the switch: plain typing keeps the window where it is.
-    ctrl.store.setState({ query: 'Agent Usageab' })
+    ctrl.store.setState({ query: 'Agent Usageab', savedQuery: 'Agent Usageab' })
     measure.mockReturnValue(300)
     ctrl.syncHomeFollowHeight()
     expect(heightSpy).not.toHaveBeenCalled()
@@ -1063,12 +1064,29 @@ describe('ShellController auto-sized tools', () => {
     expect(heightSpy.mock.calls.every((c) => c[0] !== 420)).toBe(true)
   })
 
-  it('expands the main screen height cap only while the selection is in the list', () => {
+  it('expands the main screen height cap for list selection or a non-empty query', () => {
     const { ctrl } = setup()
-    ctrl.store.setState({ selectedIndex: -1 })
+    ctrl.store.setState({ selectedIndex: -1, savedQuery: '', query: '' })
     expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('320px')
     ctrl.store.setState({ selectedIndex: 0 })
     expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+    // Search mode stays expanded even with the omnibar focused — ArrowDown must not
+    // flip the 320→480 cap (that jump recenters the whole panel).
+    ctrl.store.setState({ selectedIndex: -1, savedQuery: 'la', query: 'la' })
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+    ctrl.store.setState({ selectedIndex: 0 })
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+  })
+
+  it('does not spring height when ArrowDown selects a result under an existing query', () => {
+    const { ctrl, heightSpy } = setup()
+    vi.spyOn(ctrl, 'measureHomeHeight').mockReturnValue(420)
+    ctrl.store.setState({ isInitialLoad: false, selectedIndex: -1, savedQuery: 'la', query: 'la' })
+    ;(ctrl as unknown as { _bindHomeHeightAnimation: () => void })._bindHomeHeightAnimation()
+    heightSpy.mockClear()
+    // Same as ↓ into the first result: already expanded for the query, so no grow.
+    ctrl.store.setState({ selectedIndex: 0 })
+    expect(heightSpy).not.toHaveBeenCalled()
   })
 
   it('beginShow stops motion right when the window is shown (before shell-reset arrives)', () => {

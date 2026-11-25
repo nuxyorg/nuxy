@@ -45,13 +45,13 @@ function weekdayLabel(at: Date | number, tz: string, refTz: string, ctx: CardCon
 export function clockCard(city: City, ctx: CardContext): EvalItem {
   const { now, localTz, t } = ctx
   const time = formatTime(now, city.tz, ctx.locale, ctx.hour12)
+  // Weekday · diff only — the section header names the provider; IANA zones crowd the card.
+  const title = [weekdayLabel(now, city.tz, localTz, ctx), diffLabel(now, city.tz, localTz, t)]
+    .filter(Boolean)
+    .join(' · ')
   return {
     id: `${EXT_ID}:clock`,
-    title: t('card.clockTitle', {
-      weekday: weekdayLabel(now, city.tz, localTz, ctx),
-      diff: diffLabel(now, city.tz, localTz, t),
-      tz: city.tz,
-    }),
+    title,
     value: `${city.name} ${time}`,
     icon: isDaytime(now, city.tz) ? 'sun' : 'moon',
     confidence: 0.9,

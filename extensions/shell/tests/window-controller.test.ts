@@ -169,7 +169,7 @@ describe('WindowController', () => {
       expect(style.maxWidth).toBe('none')
     })
 
-    it('opens the main screen compact, taller once the selection moves into the list', () => {
+    it('opens the main screen compact, taller once expanded (list selection or search)', () => {
       const ctrl = new WindowController(makeHost())
       const compact = ctrl.containerStyle(defaultSettings, null, false)
       expect(compact['--shell-home-max-height']).toBe('320px')

@@ -1,3 +1,4 @@
+import type { ExtensionCategory } from '@nuxyorg/core'
 import type { ExtensionManifest } from '@nuxyorg/extension-sdk'
 import type { HoldMsPreset } from './hold-ms.ts'
 
@@ -61,11 +62,16 @@ export interface ListItem {
   confidence?: number
   /**
    * Row kind. Plain tool rows and provider items leave it unset or `'tool'`;
-   * `'attach'` is the "Use as attachment" row offered for a typed image path.
+   * `'attach'` is the "Use as attachment" row offered for a typed image path;
+   * `'category'` is a home drill-in row (Enter/→ opens that category).
    */
-  kind?: 'tool' | 'attach'
-  /** Home section a tool row belongs to (pinned rows can be reordered). */
-  homeSection?: 'pinned' | 'recent' | 'all'
+  kind?: 'tool' | 'attach' | 'category'
+  /** Home section a tool/category row belongs to (pinned rows can be reordered). */
+  homeSection?: 'pinned' | 'recent' | 'categories' | 'category'
+  /** Category id for `kind: 'category'` rows and tools inside a drilled-in category. */
+  category?: ExtensionCategory
+  /** Tool count shown on a category row. */
+  count?: number
   /** Tool is hidden from home (only listed when "Show hidden tools" is on). */
   hiddenFromHome?: boolean
   /**

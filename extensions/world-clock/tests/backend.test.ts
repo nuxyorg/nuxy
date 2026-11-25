@@ -109,7 +109,7 @@ describe('world-clock backend', () => {
       const { items } = await evalText('tokyo saat')
       expect(items).toHaveLength(1)
       expect(items[0].value).toBe('Tokyo 20:32')
-      expect(items[0].title).toBe('Tue · +6 hours · Asia/Tokyo')
+      expect(items[0].title).toBe('Tue · +6 hours')
       // Shift+Enter on the card opens the tool filtered to the city.
       expect(items[0].toolQuery).toBe('Tokyo')
     })
