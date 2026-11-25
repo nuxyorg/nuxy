@@ -1449,6 +1449,27 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     expect(ctrl.state.activeTool).toBeNull()
   })
 
+  it('an internal deeplink from a tool nests the target (Nyaa → qBittorrent breadcrumb)', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openTool('com.nuxy.beaver')
+    ctrl.handleQueryChange('re zero')
+    ctrl.openToolFromDeeplink('com.nuxy.download-manager', 'add?url=x', 'internal')
+    expect(ctrl.activeToolPath).toEqual(['Beaver', 'Downloads'])
+    expect(ctrl.state.deeplinkPath).toBe('add?url=x')
+    ctrl.returnToShell()
+    expect(ctrl.state.activeTool).toBe('com.nuxy.beaver')
+    expect(ctrl.state.query).toBe('re zero')
+  })
+
+  it('an external deeplink still opens the target at the top level', () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openTool('com.nuxy.beaver')
+    ctrl.openToolFromDeeplink('com.nuxy.download-manager', 'add?url=x', 'external')
+    expect(ctrl.activeToolPath).toEqual(['Downloads'])
+  })
+
   it('opening a tool from the main screen starts a fresh path', () => {
     const ctrl = new ShellController(() => {})
     ctrl.tools.setTools(tools as never[])

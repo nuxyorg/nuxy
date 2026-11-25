@@ -1135,7 +1135,11 @@ export class ShellController {
    * up in the visible search box or be applied as a filter by the tool.
    */
   openToolFromDeeplink(toolId: string, path: string, source: DeeplinkSource): void {
-    this.openTool(toolId, '')
+    // A tool handing off to another (Nyaa → qBittorrent) keeps itself as the
+    // parent: breadcrumb shows both and Esc returns to it. OS / browser links
+    // (external) start a fresh path.
+    const nested = source === 'internal' && this.tools.activeTool !== null
+    this.openTool(toolId, '', nested ? 'nested' : 'top')
     this.store.setState({ deeplinkPath: path, deeplinkSource: source })
   }
 
