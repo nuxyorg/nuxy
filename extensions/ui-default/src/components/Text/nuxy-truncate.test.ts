@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, html } from '@nuxyorg/core'
 import { NuxyTruncateElement } from './nuxy-truncate.ts'
 
@@ -70,5 +70,45 @@ describe('nuxy-truncate', () => {
     await el.updateComplete
     el.measure()
     expect(el.hasAttribute('scrolling')).toBe(false)
+  })
+  it('re-measures when the text itself changes (long title → "Copied!")', async () => {
+    const observed: Element[] = []
+    let notify: (() => void) | null = null
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          notify = cb
+        }
+        observe(target: Element) {
+          observed.push(target)
+        }
+        disconnect() {}
+      }
+    )
+    try {
+      const el = await mount(true)
+      fakeLayout(el, 500, 200)
+      el.measure()
+      expect(el.hasAttribute('scrolling')).toBe(true)
+
+      // The text span (not only the host) is observed: its width follows the text.
+      const t = el.shadowRoot!.querySelector('.t')!
+      expect(observed).toContain(t)
+
+      fakeLayout(el, 60, 200) // "Copied!" fits
+      notify!()
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      expect(el.hasAttribute('scrolling')).toBe(false)
+      expect(el.style.getPropertyValue('--_offset')).toBe('')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('the text span sizes to its content (so a resize observer sees text changes)', () => {
+    expect(css).toMatch(/\.t\s*{[^}]*display: inline-block/)
+    expect(css).toMatch(/\.t\s*{[^}]*max-width: 100%/)
+    expect(css).toMatch(/:host\(\[scrolling\]\)\s*\.t\s*{[^}]*max-width: none/)
   })
 })

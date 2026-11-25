@@ -7,7 +7,8 @@ import type { TemplateResult } from '@nuxyorg/core'
  *
  * The `scrolling` attribute is set only after a real overflow is measured, so an
  * active row never loses its ellipsis without moving. Overflow is re-measured on
- * resize (e.g. the window's spring resize) and on slot content changes.
+ * resize (e.g. the window's spring resize), on slot content changes and when the
+ * text itself changes width.
  */
 @customElement('nuxy-truncate')
 export class NuxyTruncateElement extends LitElement {
@@ -18,15 +19,19 @@ export class NuxyTruncateElement extends LitElement {
       min-width: 0;
     }
 
+    /* inline-block + max-width: the span's width follows its text (capped at the
+       host), so the resize observer also sees content swaps like "Copied!". */
     .t {
-      display: block;
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: top;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     :host([scrolling]) .t {
-      display: inline-block;
+      max-width: none;
       overflow: visible;
       text-overflow: clip;
       animation: slide var(--_dur, 6s) ease-in-out infinite;
@@ -62,7 +67,15 @@ export class NuxyTruncateElement extends LitElement {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.scheduleMeasure())
       this.resizeObserver.observe(this)
+      // Reconnect: the span already exists (first connect: see firstUpdated).
+      if (this.textRef.value) this.resizeObserver.observe(this.textRef.value)
     }
+  }
+
+  protected firstUpdated(): void {
+    // Text changes (a row swapping its title for "Copied!") change the span's
+    // width but not the host's, and a text-node edit fires no slotchange.
+    if (this.textRef.value) this.resizeObserver?.observe(this.textRef.value)
   }
 
   disconnectedCallback(): void {
