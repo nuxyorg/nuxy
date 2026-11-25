@@ -223,6 +223,14 @@ async function bundleFrontend(cwd, manifest) {
     external: Object.values(FRONTEND_RUNTIME_ALIASES),
     logLevel: 'warning',
     loader: { '.ts': 'ts', '.tsx': 'tsx', '.json': 'json' },
+    // Same as src/electron/extensions/bundle-frontend.ts — packaging outside the
+    // monorepo (no extensions/tsconfig.json) still needs Lit experimental decorators.
+    tsconfigRaw: {
+      compilerOptions: {
+        experimentalDecorators: true,
+        useDefineForClassFields: false,
+      },
+    },
   })
 
   return bundleOut
@@ -279,14 +287,20 @@ program
 
     // 2b. Bundle the frontend (TypeScript entries → self-contained ESM)
     let frontendBundlePath = null
-    if (manifest.entry?.frontend && !shouldSkipFrontendBundle(manifest)) {
+    const needsFrontendBundle =
+      Boolean(manifest.entry?.frontend) && !shouldSkipFrontendBundle(manifest)
+    if (needsFrontendBundle) {
       info('Bundling frontend…')
       try {
         frontendBundlePath = await bundleFrontend(cwd, manifest)
-        if (frontendBundlePath) ok('Frontend bundled')
+        if (!frontendBundlePath) {
+          fail(
+            'Frontend bundling produced no artifact. Install esbuild (bundled with @nuxyorg/nxt) and retry.'
+          )
+        }
+        ok('Frontend bundled')
       } catch (err) {
-        warn(`Frontend bundling failed: ${err.message}`)
-        frontendBundlePath = null
+        fail(`Frontend bundling failed: ${err.message}`)
       }
     }
 

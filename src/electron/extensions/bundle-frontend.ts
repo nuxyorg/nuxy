@@ -48,6 +48,14 @@ export async function bundleExtensionFrontend(
     loader: { '.ts': 'ts', '.tsx': 'tsx', '.json': 'json' },
     logLevel: 'warning',
     nodePaths: [path.join(extDir, 'node_modules')],
+    // Extracted packages under ~/.nxy/extracted have no tsconfig. Without this,
+    // Lit `@query`/`@property` on `declare` fields fail ("Decorators are not valid here").
+    tsconfigRaw: {
+      compilerOptions: {
+        experimentalDecorators: true,
+        useDefineForClassFields: false,
+      },
+    },
   }
 
   if (outfile) {

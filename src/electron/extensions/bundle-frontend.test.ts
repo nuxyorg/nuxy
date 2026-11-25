@@ -47,4 +47,26 @@ export class Demo extends LitElement {
     expect(result).toBe(outfile)
     expect(fs.readFileSync(outfile, 'utf8')).toContain('ready = true')
   })
+
+  it('bundles declare-field Lit decorators without a nearby tsconfig', async () => {
+    // Extracted extensions under ~/.nxy/extracted have no tsconfig; packaging
+    // only works because esbuild walks up to extensions/tsconfig.json.
+    // Stage-3 decorators reject `@decorator declare field` — needs experimentalDecorators.
+    const entryPath = path.join(tmpDir, 'frontend.ts')
+    fs.writeFileSync(
+      entryPath,
+      `import { LitElement, html, customElement, query as queryDecorator } from '@nuxyorg/core'
+
+@customElement('nuxy-demo')
+export class Demo extends LitElement {
+  @queryDecorator('span')
+  declare private labelEl: HTMLElement
+  render() { return html\`<span></span>\` }
+}
+`
+    )
+
+    const output = await bundleExtensionFrontend(entryPath, tmpDir)
+    expect(output).toContain('nuxy-demo')
+  })
 })
