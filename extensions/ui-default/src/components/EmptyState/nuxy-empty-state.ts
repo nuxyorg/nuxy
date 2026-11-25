@@ -23,6 +23,12 @@ export class NuxyEmptyStateElement extends LitElement {
       color: var(--syntax-variable);
     }
 
+    /* Top-align in list/side-panel layouts so a leaving slide page cannot
+       center the empty copy mid-viewport then jump it to the top when removed. */
+    :host([start]) {
+      justify-content: flex-start;
+    }
+
     .nuxy-empty-state__title {
       text-wrap: balance;
       font-size: var(--font-lg);
@@ -70,6 +76,9 @@ export class NuxyEmptyStateElement extends LitElement {
   declare error: string
   @property({ type: Boolean, reflect: true })
   declare page: boolean
+  /** Pin content to the top instead of vertically centering (list panels). */
+  @property({ type: Boolean, reflect: true })
+  declare start: boolean
 
   render(): TemplateResult {
     return html`

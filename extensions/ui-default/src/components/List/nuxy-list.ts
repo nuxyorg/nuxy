@@ -18,6 +18,12 @@ export class NuxyListElement extends LitElement {
   @property({ type: Number, attribute: 'active-index' })
   declare activeIndex: number
   /**
+   * Opaque identity for the row set (e.g. home section id). When it changes the
+   * highlight snaps instead of sliding from the previous rows' positions.
+   */
+  @property({ type: String, attribute: 'list-key' })
+  declare listKey: string
+  /**
    * The row the user is "inside" while focus is in another panel (e.g. Settings'
    * section while its rows are focused). With `active-index < 0`, every other row
    * dims and this one stays full; ignored while the list itself is active.
@@ -90,6 +96,9 @@ export class NuxyListElement extends LitElement {
       this._syncCurrent()
       this._resizeTracker?.sync(this._items())
       if (this.activeIndex >= 0) {
+        // Rows were added/removed/replaced — not a keyboard move. Snap so a
+        // swapped list (home category drill-in) does not slide the highlight.
+        this._indicatorState = { wasHidden: true }
         requestAnimationFrame(() => this._updateIndicator())
       }
     })
@@ -173,11 +182,16 @@ export class NuxyListElement extends LitElement {
   `
 
   updated(changedProperties: Map<string, unknown>): void {
+    const listKeyChanged = changedProperties.has('listKey')
+    if (listKeyChanged) {
+      // New row set (e.g. home category enter/exit): snap, don't slide.
+      this._indicatorState = { wasHidden: true }
+    }
     if (changedProperties.has('activeIndex') || changedProperties.has('currentIndex')) {
       this._syncCurrent()
     }
-    if (changedProperties.has('activeIndex')) {
-      const previousActiveIndex = changedProperties.get('activeIndex') as number
+    if (changedProperties.has('activeIndex') || listKeyChanged) {
+      const previousActiveIndex = changedProperties.get('activeIndex') as number | undefined
       const scrollLookaheadPadding = Number.isFinite(this.scrollLookahead)
         ? this.scrollLookahead
         : undefined
@@ -187,7 +201,8 @@ export class NuxyListElement extends LitElement {
         scrollSpeed,
         // First active index of a freshly rendered list (e.g. back on the home page
         // with the closed tool selected): open already scrolled, don't glide there.
-        instant: previousActiveIndex === undefined,
+        // Same when list-key swaps the rows under a reused host.
+        instant: previousActiveIndex === undefined || listKeyChanged,
       })
       requestAnimationFrame(() => this._updateIndicator())
     }

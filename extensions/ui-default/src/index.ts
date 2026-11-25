@@ -60,6 +60,18 @@ export type {
 } from './components/Table'
 export type { ProgressBarProps } from './components/ProgressBar'
 export type { SparklineProps } from './components/Sparkline'
+export type { GaugeProps } from './components/Gauge'
+export {
+  GAUGE_START_DEG,
+  GAUGE_SWEEP_DEG,
+  GAUGE_SVG_ROTATE_DEG,
+  gaugeProgress,
+  gaugeAngleDeg,
+  gaugePoint,
+  gaugeArcLength,
+  gaugeTrackDash,
+  gaugeFillDash,
+} from './components/Gauge'
 export type { SpinnerProps } from './components/Spinner'
 export type { SkeletonProps } from './components/Skeleton'
 export type { LoadingStateProps } from './components/LoadingState'

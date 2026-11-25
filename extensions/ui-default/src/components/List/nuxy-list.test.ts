@@ -68,6 +68,7 @@ describe('nuxy-list indicator', () => {
 
     items[0].remove()
     Object.defineProperty(items[2], 'offsetTop', { value: 30, configurable: true })
+    await Promise.resolve()
     await new Promise((r) => requestAnimationFrame(r))
 
     const indicator = list.shadowRoot?.querySelector('.indicator') as HTMLElement | null
@@ -120,6 +121,46 @@ describe('nuxy-list indicator', () => {
 
     expect(list.uniformItems).toBe(true)
     expect(list.hasAttribute('uniform-items')).toBe(true)
+  })
+
+  it('snaps the indicator when list-key changes (no slide from old rows)', async () => {
+    const list = document.createElement('nuxy-list') as NuxyListElement
+    list.listKey = 'categories'
+    list.activeIndex = 0
+    const first = document.createElement('nuxy-list-item')
+    first.textContent = 'System'
+    list.appendChild(first)
+    document.body.appendChild(list)
+
+    Object.defineProperty(list, 'offsetHeight', { value: 60, configurable: true })
+    Object.defineProperty(first, 'offsetTop', { value: 0, configurable: true })
+    Object.defineProperty(first, 'offsetHeight', { value: 30, configurable: true })
+    await list.updateComplete
+    await new Promise((r) => requestAnimationFrame(r))
+
+    const indicator = list.shadowRoot!.querySelector('.indicator') as HTMLElement
+    const snaps: string[] = []
+    Object.defineProperty(indicator, 'offsetHeight', {
+      configurable: true,
+      get() {
+        snaps.push(indicator.style.transition)
+        return 30
+      },
+    })
+
+    first.remove()
+    const tool = document.createElement('nuxy-list-item')
+    tool.textContent = 'Power'
+    list.appendChild(tool)
+    Object.defineProperty(tool, 'offsetTop', { value: 0, configurable: true })
+    Object.defineProperty(tool, 'offsetHeight', { value: 30, configurable: true })
+    list.listKey = 'category:system'
+    list.activeIndex = 0
+    await list.updateComplete
+    await new Promise((r) => requestAnimationFrame(r))
+
+    expect(indicator.style.transform).toBe('translateY(0px)')
+    expect(snaps).toContain('none')
   })
 })
 

@@ -94,6 +94,7 @@ export const CATALOG: CatalogEntry[] = [
   entry('Feedback', 'callout', 'Callout', 'nuxy-callout'),
   entry('Feedback', 'progress-bar', 'Progress bar', 'nuxy-progress-bar'),
   entry('Feedback', 'circular-progress', 'Circular progress', 'nuxy-circular-progress'),
+  entry('Feedback', 'gauge', 'Gauge', 'nuxy-gauge'),
   entry('Feedback', 'spinner', 'Spinner', 'nuxy-spinner'),
   entry('Feedback', 'skeleton', 'Skeleton', 'nuxy-skeleton'),
   entry('Feedback', 'loading-state', 'Loading state', 'nuxy-loading-state'),

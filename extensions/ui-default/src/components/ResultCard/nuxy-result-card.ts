@@ -14,27 +14,45 @@ import '../Icon/nuxy-icon.ts'
 @customElement('nuxy-result-card')
 export class NuxyResultCardElement extends LitElement {
   static styles = css`
+    /* Flat list row — same inset highlight as nuxy-list-item, no nested box chrome. */
     :host {
       position: relative;
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: var(--radius-md);
-      padding: 12px 16px;
-      cursor: pointer;
-      transition:
-        background 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-        border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-        transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      isolation: isolate;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: var(--space-4);
+      padding: calc(var(--space-4) - 2px) var(--space-5);
+      cursor: pointer;
       overflow: hidden;
+      background: transparent;
+      border: none;
+      border-radius: 0;
     }
 
-    :host(:hover) {
-      background: rgba(255, 255, 255, 0.04);
-      border-color: rgba(255, 255, 255, 0.12);
-      transform: translateY(-1px);
+    :host::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--space-2);
+      right: var(--space-2);
+      box-sizing: border-box;
+      background-color: var(--highlight-bg, var(--syntax-comment));
+      border: 1px solid var(--highlight-border, transparent);
+      border-radius: var(--radius-md);
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    :host(:hover:not([data-active]))::before {
+      opacity: 1;
+    }
+
+    :host([data-active])::before {
+      opacity: 1;
     }
 
     .nuxy-result-card__main {
@@ -42,6 +60,7 @@ export class NuxyResultCardElement extends LitElement {
       align-items: center;
       gap: var(--space-3);
       min-width: 0;
+      flex: 1;
     }
 
     .nuxy-result-card__icon {
@@ -49,16 +68,30 @@ export class NuxyResultCardElement extends LitElement {
       color: var(--syntax-function);
     }
 
+    .nuxy-result-card__text {
+      min-width: 0;
+      flex: 1;
+    }
+
     .nuxy-result-card__value {
-      font-size: var(--font-xl);
+      font-size: var(--font-md);
       font-weight: 500;
       color: var(--syntax-variable);
+      line-height: 1.3;
     }
 
     .nuxy-result-card__title {
       font-size: var(--font-sm);
       color: var(--text-muted);
-      margin-top: 2px;
+      margin-top: 0;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nuxy-result-card__tag {
+      flex-shrink: 0;
     }
 
     .nuxy-result-card__copied {
@@ -74,6 +107,7 @@ export class NuxyResultCardElement extends LitElement {
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s;
+      z-index: 1;
     }
 
     .nuxy-result-card__copied--show {
@@ -81,7 +115,7 @@ export class NuxyResultCardElement extends LitElement {
     }
 
     @media (prefers-reduced-motion: reduce) {
-      :host {
+      :host::before {
         transition: none;
       }
     }
@@ -146,15 +180,17 @@ export class NuxyResultCardElement extends LitElement {
     return html`
       <div class="nuxy-result-card__main">
         ${this.icon
-          ? html`<nuxy-icon class="nuxy-result-card__icon" name=${this.icon} size="28"></nuxy-icon>`
+          ? html`<nuxy-icon class="nuxy-result-card__icon" name=${this.icon} size="20"></nuxy-icon>`
           : nothing}
-        <div>
+        <div class="nuxy-result-card__text">
           <div class="nuxy-result-card__value">${this.value}</div>
-          <div class="nuxy-result-card__title">${this.title}</div>
+          <div class="nuxy-result-card__title" title=${this.title || nothing}>${this.title}</div>
         </div>
       </div>
       ${this.providerName
-        ? html`<nuxy-tag variant="accent">${this.providerName}</nuxy-tag>`
+        ? html`<nuxy-tag class="nuxy-result-card__tag" variant="accent"
+            >${this.providerName}</nuxy-tag
+          >`
         : nothing}
       <div class="nuxy-result-card__copied ${this.copied ? 'nuxy-result-card__copied--show' : ''}">
         Copied!

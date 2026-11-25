@@ -570,6 +570,37 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         )}`
       )
     ),
+  gauge: () => html`
+    ${ex(
+      t('example.values'),
+      row(html`
+        <nuxy-gauge value="35" min="0" max="100" size="150" label="Download">
+          <nuxy-heading level="3">35</nuxy-heading>
+          <nuxy-text size="xs" variant="muted">Mbps</nuxy-text>
+        </nuxy-gauge>
+        <nuxy-gauge value="72" min="0" max="100" size="150" color="--syntax-green" label="Upload">
+          <nuxy-heading level="3">72</nuxy-heading>
+          <nuxy-text size="xs" variant="muted">Mbps</nuxy-text>
+        </nuxy-gauge>
+      `)
+    )}
+    ${ex(
+      t('example.default'),
+      html`<nuxy-gauge
+        value="23.5"
+        secondary="24.5"
+        min="16"
+        max="30"
+        size="180"
+        stroke-width="14"
+        color="#c45a1a"
+        label="Target temperature"
+      >
+        <nuxy-text size="sm">Heat</nuxy-text>
+        <nuxy-heading level="2">23.5°</nuxy-heading>
+      </nuxy-gauge>`
+    )}
+  `,
   spinner: () =>
     ex(
       t('example.sizes'),

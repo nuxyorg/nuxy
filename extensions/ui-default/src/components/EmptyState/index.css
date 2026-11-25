@@ -17,6 +17,10 @@
   color: var(--syntax-variable);
 }
 
+.nuxy-empty-state--start {
+  justify-content: flex-start;
+}
+
 .nuxy-empty-state__title {
   text-wrap: balance;
   font-size: var(--font-lg);
