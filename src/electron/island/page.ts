@@ -29,7 +29,12 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     --isl-title: var(--text-primary, #f5f5f5);
     --isl-body: var(--text-secondary, #a1a1aa);
     --isl-chip: var(--surface-accent, rgba(255, 255, 255, 0.1));
-    --isl-chip-hover: var(--omnibar-selection, rgba(255, 255, 255, 0.18));
+    /* Same hover as the shell's list items: light fill + 1px border. */
+    --isl-hover-bg: var(--highlight-bg, var(--syntax-comment, rgba(255, 255, 255, 0.08)));
+    --isl-hover-border: var(--highlight-border, transparent);
+    --isl-hover-radius: var(--radius-md, 8px);
+    --isl-lyric-on: var(--text-primary, #ffffff);
+    --isl-lyric-off: var(--text-dim, rgba(255, 255, 255, 0.38));
     --isl-open: cubic-bezier(0.2, 1.12, 0.35, 1);
     --isl-close: cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -137,17 +142,17 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     font-weight: 500;
     color: var(--isl-title);
     background: var(--isl-chip);
-    border: 0;
-    border-radius: var(--radius-sm, 999px);
-    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--isl-hover-radius);
+    padding: 4px 12px;
     cursor: pointer;
   }
-  .actions button:hover { background: var(--isl-chip-hover); }
+  .actions button:hover { background: var(--isl-hover-bg); border-color: var(--isl-hover-border); }
 
   .content.overview { padding: 10px 14px 10px 10px; min-width: 260px; }
-  .overview .row { padding: 4px 4px; border-radius: var(--isl-radius-inner); }
+  .overview .row { padding: 3px; border: 1px solid transparent; border-radius: var(--isl-hover-radius); }
   .overview .row + .row { margin-top: 2px; }
-  .overview .row.link:hover { background: var(--isl-chip); }
+  .overview .row.link:hover { background: var(--isl-hover-bg); border-color: var(--isl-hover-border); }
   .overview .icon { width: 30px; height: 30px; }
   .overview .icon > i { width: 16px; height: 16px; }
   .count {
@@ -162,8 +167,132 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
   }
   .clock .title { font-size: 20px; font-variant-numeric: tabular-nums; }
 
+  /* Live line: one row, words fill from --isl-lyric-off to --isl-lyric-on. */
+  .content.live { min-width: 120px; max-width: 400px; padding: 8px 10px 8px 14px; }
+  .live .row { gap: 10px; }
+  .live .icon { width: 22px; height: 22px; background: none; }
+  .live .icon > i { width: 16px; height: 16px; }
+  .live .lyric { min-width: 0; flex: 1; overflow: hidden; position: relative; }
+  .live .track {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .live .track.in { animation: lyric-in 280ms var(--isl-close); }
+  .live .track.out {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    animation: lyric-out 280ms var(--isl-close) forwards;
+  }
+  @keyframes lyric-in {
+    from { opacity: 0; translate: 0 10px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes lyric-out {
+    from { opacity: 1; translate: 0 0; }
+    to { opacity: 0; translate: 0 -10px; }
+  }
+  .live .w {
+    background: linear-gradient(90deg, var(--isl-lyric-on) var(--p, 0%), var(--isl-lyric-off) var(--p, 0%));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .live .ctl { display: flex; gap: 4px; flex: none; }
+  .live .ctl button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--isl-title);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--isl-hover-radius);
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .live .ctl button:hover { background: var(--isl-hover-bg); border-color: var(--isl-hover-border); }
+  .live .ctl button > i {
+    width: 16px;
+    height: 16px;
+    background: var(--isl-title);
+    -webkit-mask: var(--mask) center / contain no-repeat;
+  }
+
+  /* Media card: artwork + title/subtitle + buttons, the lyric line below. */
+  .pill.open.card { border-radius: min(var(--isl-radius), 12px); }
+  .content.live.card { width: 360px; min-width: 360px; max-width: 360px; padding: 10px 12px 12px 10px; }
+  .card .head { display: flex; align-items: center; gap: 10px; }
+  .card .art {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: min(var(--isl-radius-inner), 6px);
+    background: var(--isl-chip) center / cover no-repeat;
+    display: grid;
+    place-items: center;
+  }
+  .card .art > i {
+    width: 20px;
+    height: 20px;
+    background: var(--isl-dot);
+    -webkit-mask: var(--mask) center / contain no-repeat;
+  }
+  /* Lines under the cover, out of the flow (no layout shift); visible only while switching with the wheel. */
+  .card .head { position: relative; }
+  .card .pager {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    width: 44px;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    gap: 3px;
+    opacity: 0;
+    transition: opacity 240ms ease;
+    pointer-events: none;
+  }
+  .card .pager.show { opacity: 1; transition-duration: 120ms; }
+  .card .pager i {
+    width: 8px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--isl-body);
+    opacity: 0.7;
+  }
+  .card .pager i.on { width: 12px; opacity: 1; background: var(--isl-dot); }
+  .card .meta { min-width: 0; flex: 1; }
+  .card .meta .t {
+    color: var(--isl-title);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .meta .s {
+    color: var(--isl-body);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .ctl { gap: 2px; }
+  .card .ctl button { min-width: 34px; height: 34px; }
+  .card .ctl button > i { width: 18px; height: 18px; }
+  .card .lyric { display: block; margin: 10px 2px 0; }
+  .card .lyric.empty { display: none; }
+  .card .track { font-size: 13px; }
+
   @media (prefers-reduced-motion: reduce) {
-    .pill, .content { transition-duration: 1ms !important; }
+    .pill, .content, .live .track { transition-duration: 1ms !important; animation: none !important; }
   }
 </style>
 </head>
@@ -255,9 +384,280 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     tick()
   }
 
-  function build(view) {
+  // ── Live line ─────────────────────────────────────────────────────────────
+  // { key, clock, words: [{ el, start, end, v }], box, track, shift }
+  let live = null
+  let raf = 0
+  const frame = window.requestAnimationFrame
+    ? (fn) => window.requestAnimationFrame(fn)
+    : (fn) => setTimeout(fn, 16)
+  const cancelFrame = window.cancelAnimationFrame
+    ? (id) => window.cancelAnimationFrame(id)
+    : (id) => clearTimeout(id)
+
+  function stopLive() {
+    if (raf) cancelFrame(raf)
+    raf = 0
+    live = null
+  }
+
+  function clockAt(c) {
+    return c ? c.elapsed + (Date.now() - c.at) * c.rate : 0
+  }
+
+  // Long lines page half a window at a time (1-4, 3-6, 5-8, 7-10). The slide
+  // is a function of the clock, so it is never behind the words: it runs while
+  // the last fully visible word is sung and ends just before the next one.
+  const SLIDE_LEAD = 80
+  const MIN_SLIDE = 300
+
+  function planPages(words, boxW, trackW) {
+    if (!boxW || trackW <= boxW) return []
+    const max = trackW - boxW
+    const steps = []
+    let p = 0
+    let prevEnd = -Infinity
+    while (p < max) {
+      // Next page start: the word boundary nearest half a window on.
+      const target = p + boxW / 2
+      let best = null
+      for (const w of words) {
+        if (w.left <= p) continue
+        if (!best || Math.abs(w.left - target) < Math.abs(best.left - target)) best = w
+      }
+      const next = Math.min(max, best ? best.left : max)
+      if (next <= p) break
+      // Trigger: the first word the current page does not fully show.
+      const ti = words.findIndex((w) => w.right > p + boxW)
+      if (ti < 0) break
+      const trig = words[ti]
+      const prev = words[ti - 1]
+      const end = Math.max(prevEnd, trig.start - SLIDE_LEAD)
+      const begin = Math.max(prevEnd, end - Math.max(prev ? prev.end - prev.start : 0, MIN_SLIDE))
+      steps.push({ from: p, to: next, begin, end })
+      prevEnd = end
+      p = next
+    }
+    return steps
+  }
+
+  function shiftAt(steps, t) {
+    let shift = 0
+    for (const st of steps) {
+      if (t >= st.end) {
+        shift = st.to
+        continue
+      }
+      if (t > st.begin) {
+        const x = (t - st.begin) / (st.end - st.begin)
+        return st.from + (st.to - st.from) * x * x * (3 - 2 * x)
+      }
+      return st.from
+    }
+    return shift
+  }
+
+  function paint() {
+    raf = 0
+    if (!live) return
+    const t = clockAt(live.clock)
+    for (const w of live.words) {
+      const p =
+        w.end > w.start ? Math.max(0, Math.min(1, (t - w.start) / (w.end - w.start))) : t >= w.start ? 1 : 0
+      const v = (p * 100).toFixed(1) + '%'
+      if (w.v !== v) {
+        w.el.style.setProperty('--p', v)
+        w.v = v
+      }
+    }
+    // Re-plan when the measured widths change (fonts, theme, first layout).
+    const boxW = live.box.offsetWidth
+    const trackW = live.track.offsetWidth
+    const planKey = boxW + ':' + trackW
+    if (live.planKey !== planKey) {
+      const base = live.track.offsetLeft
+      for (const w of live.words) {
+        w.left = w.el.offsetLeft - base
+        w.right = w.left + w.el.offsetWidth
+      }
+      live.steps = planPages(live.words, boxW, trackW)
+      live.planKey = planKey
+    }
+    const shift = Math.round(shiftAt(live.steps, t))
+    if (shift !== live.shift) {
+      live.track.style.transform = shift ? 'translateX(' + -shift + 'px)' : ''
+      live.shift = shift
+    }
+    if (live.clock && live.clock.rate > 0) raf = frame(paint)
+  }
+
+  function schedulePaint() {
+    if (raf) cancelFrame(raf)
+    raf = frame(paint)
+  }
+
+  function liveActions(view) {
+    const ctl = document.createElement('div')
+    ctl.className = 'ctl'
+    for (const a of view.actions || []) {
+      const b = document.createElement('button')
+      b.setAttribute('aria-label', a.label)
+      b.title = a.label
+      if (a.icon) {
+        const glyph = document.createElement('i')
+        glyph.style.setProperty('--mask', 'url("' + a.icon + '")')
+        b.append(glyph)
+      } else {
+        b.textContent = a.label
+      }
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        if (currentId) bridge.interact({ id: currentId, action: a.id })
+      })
+      ctl.append(b)
+    }
+    return ctl
+  }
+
+  function lineTrack(view, animate) {
+    const hasLine = !!view.text
+    const words =
+      view.words && view.words.length ? view.words : hasLine ? [{ text: view.text, start: -1, end: -1 }] : []
+    const track = document.createElement('span')
+    track.className = animate ? 'track in' : 'track'
+    const spans = []
+    words.forEach((w, i) => {
+      if (i > 0) track.append(document.createTextNode(' '))
+      const el = document.createElement('span')
+      el.className = 'w'
+      el.textContent = w.text
+      track.append(el)
+      spans.push({ el, start: w.start, end: w.end, v: '' })
+    })
+    return { track, spans }
+  }
+
+  function lyricBox(view, animate) {
+    const box = document.createElement('div')
+    box.className = view.text ? 'lyric' : 'lyric empty'
+    const { track, spans } = lineTrack(view, animate)
+    box.append(track)
+    return { box, track, spans }
+  }
+
+  const LINE_OUT_MS = 280
+
+  /**
+   * Same card, next line: the old line leaves upwards while the new one rolls
+   * in from below; with no next line the row folds once the old one is gone.
+   */
+  function rollLine(view, lineKey, headKey) {
+    const box = live.box
+    const old = live.track
+    stopLive()
+    old.classList.remove('in')
+    old.classList.add('out')
+    setTimeout(() => old.remove(), LINE_OUT_MS)
+    const { track, spans } = lineTrack(view, true)
+    if (view.text) {
+      box.classList.remove('empty')
+      box.append(track)
+    } else {
+      setTimeout(() => {
+        if (live && live.box === box && !live.words.length) {
+          box.classList.add('empty')
+          fit()
+        }
+      }, LINE_OUT_MS)
+    }
+    content.querySelector('.ctl').replaceWith(liveActions(view))
+    live = { key: lineKey, headKey, clock: view.clock || null, words: spans, box, track, shift: 0, steps: [], planKey: '' }
+    paint()
+    if (view.text) fit()
+  }
+
+  /** Media-card header: artwork, title / subtitle, buttons. */
+  function cardHead(view) {
+    const head = document.createElement('div')
+    head.className = 'head'
+    if (view.pager && view.pager.count > 1) {
+      const pager = document.createElement('div')
+      pager.className = Date.now() < pagerUntil ? 'pager show' : 'pager'
+      for (let i = 0; i < view.pager.count; i++) {
+        const dot = document.createElement('i')
+        if (i === view.pager.index) dot.className = 'on'
+        pager.append(dot)
+      }
+      head.append(pager)
+    }
+    const art = document.createElement('div')
+    art.className = 'art'
+    // artwork is validated by the main process as a base64 png/jpeg data URL.
+    if (view.artwork) art.style.backgroundImage = 'url("' + view.artwork + '")'
+    else if (view.icon) art.style.setProperty('--mask', 'url("' + view.icon + '")')
+    if (!view.artwork && view.icon) art.append(document.createElement('i'))
+    const meta = document.createElement('div')
+    meta.className = 'meta'
+    const t = document.createElement('div')
+    t.className = 't'
+    t.textContent = view.title
+    meta.append(t)
+    if (view.subtitle) {
+      const sub = document.createElement('div')
+      sub.className = 's'
+      sub.textContent = view.subtitle
+      meta.append(sub)
+    }
+    head.append(art, meta, liveActions(view))
+    return head
+  }
+
+  function buildLive(view) {
+    const lineKey = JSON.stringify([view.text, view.words || null, view.title ? null : view.icon || null])
+    const card = !!view.title
+    const headKey = card
+      ? JSON.stringify([view.title, view.subtitle || '', view.artwork || '', view.icon || '', view.pager || null])
+      : ''
+    const isLive = live && content.classList.contains('live')
+    if (isLive && live.key === lineKey && live.headKey === headKey) {
+      // Same line: resync the clock and refresh the buttons only.
+      live.clock = view.clock || null
+      content.querySelector('.ctl').replaceWith(liveActions(view))
+      schedulePaint()
+      return
+    }
+    const animate = !!live
+    if (card && isLive && live.headKey === headKey) {
+      // Same track, new line: keep the header, roll the lyric row.
+      rollLine(view, lineKey, headKey)
+      return
+    }
+    stopLive()
     content.replaceChildren()
-    content.classList.remove('overview')
+    content.classList.remove('overview', 'card')
+    content.classList.add('live')
+    pill.classList.toggle('card', card)
+    if (card) content.classList.add('card')
+    const { box, track, spans } = lyricBox(view, animate)
+    if (card) {
+      content.append(cardHead(view), box)
+    } else {
+      const row = document.createElement('div')
+      row.className = 'row'
+      if (view.icon) row.append(iconEl(view.icon))
+      row.append(box, liveActions(view))
+      content.append(row)
+    }
+    live = { key: lineKey, headKey, clock: view.clock || null, words: spans, box, track, shift: 0, steps: [], planKey: '' }
+    paint()
+  }
+
+  function build(view) {
+    if (view.live) return buildLive(view)
+    stopLive()
+    content.replaceChildren()
+    content.classList.remove('overview', 'live', 'card')
+    pill.classList.remove('card')
     if (view.id === 'overview') return buildOverview(view)
     const row = document.createElement('div')
     row.className = 'row'
@@ -360,6 +760,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
   }
 
   function close(gen) {
+    stopLive()
     const t = ++token
     currentId = null
     content.style.opacity = '0'
@@ -371,6 +772,44 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
       later(300, t, () => bridge.closed(gen))
     })
   }
+
+  // Page dots only appear while the user switches with the wheel.
+  const PAGER_VISIBLE_MS = 1500
+  let pagerUntil = 0
+  let pagerTimer = 0
+  function showPager() {
+    pagerUntil = Date.now() + PAGER_VISIBLE_MS
+    const el = content.querySelector('.pager')
+    if (el) el.classList.add('show')
+    clearTimeout(pagerTimer)
+    pagerTimer = setTimeout(() => {
+      const dots = content.querySelector('.pager')
+      if (dots) dots.classList.remove('show')
+    }, PAGER_VISIBLE_MS)
+  }
+
+  // Wheel over a live activity: one step per gesture (trackpads send many
+  // small deltas), then a short cooldown.
+  const WHEEL_STEP = 40
+  const WHEEL_COOLDOWN_MS = 300
+  let wheelAcc = 0
+  let wheelBlockedUntil = 0
+  pill.addEventListener(
+    'wheel',
+    (e) => {
+      if (!live || !currentId) return
+      e.preventDefault()
+      const now = Date.now()
+      if (now < wheelBlockedUntil) return
+      wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * WHEEL_STEP
+      if (Math.abs(wheelAcc) < WHEEL_STEP) return
+      bridge.interact({ id: currentId, scroll: wheelAcc > 0 ? 1 : -1 })
+      wheelAcc = 0
+      wheelBlockedUntil = now + WHEEL_COOLDOWN_MS
+      showPager()
+    },
+    { passive: false }
+  )
 
   pill.addEventListener('click', (e) => {
     e.stopPropagation()

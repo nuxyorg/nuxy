@@ -788,6 +788,41 @@ await core.island.setStatus({
 
 - Always handle `available: false` with a fallback (usually `core.notifications`).
 
+**Live activity.** For state that lasts (the current lyric line, a running transfer), keep one persistent single-line activity instead of re-showing activities:
+
+```ts
+import { ISLAND_LIVE_ID } from '@nuxyorg/core'
+
+await core.island.setLive({
+  text: 'Hello bright world',
+  // Optional word-by-word fill (karaoke). start/end are ms on `clock`.
+  words: [
+    { text: 'Hello', start: 1000, end: 1400 },
+    { text: 'bright', start: 1400, end: 1900 },
+    { text: 'world', start: 1900, end: 2600 },
+  ],
+  // The island extrapolates: t = elapsed + (Date.now() - at) * rate. rate 0 = paused.
+  clock: { elapsed: positionMs, at: Date.now(), rate: playing ? 1 : 0 },
+  actions: [{ id: 'next', label: core.i18n.t('actions.next'), icon: 'skip-forward' }], // max 3
+  openTool: false, // default: a click is only reported
+})
+
+core.island.onAction((e) => {
+  if (e.id !== ISLAND_LIVE_ID) return
+  if (e.clicked) togglePlayback()
+  if (e.action === 'next') next()
+})
+
+await core.island.setLive(null) // clear
+```
+
+- One live activity per extension, no expiry. It updates in place; `show()` activities take the screen and the live activity comes back after them. It hides in fullscreen and is cleared when your worker exits.
+- The user folds it into the panel dot with a dot click and unfolds it with the next one; your updates keep arriving but stay hidden meanwhile. While a live activity exists the dot does not open the overview.
+- Send an update when the line or the play state changes, or when your clock drifted; the page animates the fill on its own. Do not send one per frame.
+- Words fill from `--text-dim` to `--text-primary`. Without `words` the whole line is drawn highlighted.
+- Media card: add `title`, `subtitle` and `artwork` (a small base64 png/jpeg data URL, e.g. from `core.media.getArtwork()`) and the island shows cover + title + buttons with the line below; `text` may then be `''`.
+- Wheel: over a live activity each wheel gesture arrives as `onAction({ id: ISLAND_LIVE_ID, scroll: 1 | -1 })`. Show where the user is with `pager: { index, count }` (dots for 2–9 items).
+
 ---
 
 ## 5. Frontend Rules
@@ -1635,7 +1670,10 @@ core.fs.fileExists(path)              // → Promise<boolean>
 core.storage.read<T>(file)            // → Promise<T | null>   (JSON, namespaced by ext id)
 core.storage.write<T>(file, data)     // → Promise<void>   (files 0600, dir 0700)
 
-core.media.getNowPlaying()            // → Promise<NowPlaying | null>
+core.media.getNowPlaying()            // → Promise<NowPlaying | null>  (positionMs/capturedAt, durationMs, trackId, lyrics when the player reports them)
+core.media.listPlayers()              // → Promise<NowPlaying[]>  every player with a track (each with `source`)
+core.media.getArtwork({ source? })    // → Promise<string | null>  96 px PNG data URL of the cover
+core.media.control(cmd, { source? })  // → Promise<boolean>  'play' | 'pause' | 'playPause' | 'next' | 'previous' (MPRIS on Linux)
 
 core.notifications.show(opts)         // → Promise<{ id }>   (needs "notifications")
 core.notifications.close(id)          // → Promise<void>
@@ -1644,6 +1682,7 @@ core.notifications.onAction(cb)       // → unsubscribe fn; cb({ id, tag?, clic
 core.island.show(opts)                // → Promise<{ id, available }>   (needs "island")
 core.island.dismiss(id)               // → Promise<void>
 core.island.setStatus(status | null)  // → Promise<void>   (dot-click overview row)
+core.island.setLive(live | null)      // → Promise<{ available }>   (persistent single line, word fill)
 core.island.onAction(cb)              // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
 
 core.deeplinks.onBackground(cb)       // → unsubscribe fn; cb(DeeplinkPayload) for deeplinks.background paths

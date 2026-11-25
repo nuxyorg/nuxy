@@ -1,6 +1,12 @@
 import { kernelLogger } from '@nuxyorg/core'
 import type { NowPlaying } from '../../types.js'
-import { parseMprisPlayer, pickBestMprisPlayer } from '../../parse-mpris.js'
+import type { MediaCommand } from '@nuxyorg/core'
+import {
+  isMediaSource,
+  mprisMethodFor,
+  parseMprisPlayer,
+  pickBestMprisEntry,
+} from '../../parse-mpris.js'
 
 const log = kernelLogger.child('Media:linux:mpris')
 
@@ -43,38 +49,84 @@ async function queryPlayer(busName: string): Promise<NowPlaying | null> {
   const bus = await getSessionBus()
   const obj = await bus.getProxyObject(busName, PLAYER_PATH)
   const props = obj.getInterface(PROPS_IFACE)
-  const [playbackStatus, metadata] = await Promise.all([
+  const [playbackStatus, metadata, position] = await Promise.all([
     props.Get(PLAYER_IFACE, 'PlaybackStatus'),
     props.Get(PLAYER_IFACE, 'Metadata'),
+    // Optional in practice: some players do not implement Position.
+    props.Get(PLAYER_IFACE, 'Position').catch(() => undefined),
   ])
-  return parseMprisPlayer(busName, metadata, playbackStatus)
+  return parseMprisPlayer(busName, metadata, playbackStatus, position, Date.now())
+}
+
+async function queryAll(players: string[]) {
+  return Promise.all(
+    players.map(async (busName) => {
+      try {
+        return { busName, nowPlaying: await queryPlayer(busName) }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err)
+        log.silly(`Skipping MPRIS player ${busName}`, { error: message })
+        return { busName, nowPlaying: null }
+      }
+    })
+  )
+}
+
+/** Calls a Player transport method on `source` (or the player getNowPlaying would pick). */
+export async function controlMpris(command: MediaCommand, source?: string): Promise<boolean> {
+  const method = mprisMethodFor(command)
+  if (!method) return false
+  if (source !== undefined && !isMediaSource(source)) return false
+  try {
+    const players = await listMprisBusNames()
+    let busName: string | undefined
+    if (source !== undefined) {
+      busName = players.find((n) => n === MPRIS_PREFIX + source)
+    } else {
+      busName = pickBestMprisEntry(await queryAll(players))?.busName
+    }
+    if (!busName) return false
+    const bus = await getSessionBus()
+    const obj = await bus.getProxyObject(busName, PLAYER_PATH)
+    const player = obj.getInterface(PLAYER_IFACE) as unknown as Record<string, () => Promise<void>>
+    await player[method]!()
+    return true
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+    log.warn(`MPRIS ${command} failed`, { error: message })
+    return false
+  }
 }
 
 /** Read now-playing metadata from the session MPRIS bus (D-Bus). */
-export async function getMprisNowPlaying(): Promise<NowPlaying | null> {
+export async function getMprisNowPlaying(source?: string): Promise<NowPlaying | null> {
+  if (source !== undefined && !isMediaSource(source)) return null
   try {
-    const players = await listMprisBusNames()
+    const all = await listMprisBusNames()
+    const players = source === undefined ? all : all.filter((n) => n === MPRIS_PREFIX + source)
     if (players.length === 0) {
       log.silly('No MPRIS media players on session bus')
       return null
     }
 
-    const results = await Promise.all(
-      players.map(async (busName) => {
-        try {
-          return { busName, nowPlaying: await queryPlayer(busName) }
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : String(err)
-          log.silly(`Skipping MPRIS player ${busName}`, { error: message })
-          return { busName, nowPlaying: null }
-        }
-      })
-    )
-
-    return pickBestMprisPlayer(results)
+    return pickBestMprisEntry(await queryAll(players))?.nowPlaying ?? null
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
     log.warn('MPRIS query failed', { error: message })
     return null
+  }
+}
+
+/** Every MPRIS player that reports a track, in bus-name order. */
+export async function listMprisPlayers(): Promise<NowPlaying[]> {
+  try {
+    const players = (await listMprisBusNames()).sort()
+    return (await queryAll(players))
+      .map((e) => e.nowPlaying)
+      .filter((np): np is NowPlaying => np !== null)
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+    log.warn('MPRIS list failed', { error: message })
+    return []
   }
 }

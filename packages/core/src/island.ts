@@ -78,6 +78,81 @@ export interface IslandStatus {
   openTool?: boolean | string
 }
 
+/** One timed word of a live line. `start` / `end` are ms on the live clock. */
+export interface IslandLiveWord {
+  text: string
+  start: number
+  end: number
+}
+
+/**
+ * Clock the island page runs the word fill on, without a message per frame:
+ * `t = elapsed + (Date.now() - at) * rate`. Send `rate: 0` while paused.
+ */
+export interface IslandLiveClock {
+  /** ms on the live clock at `at`. */
+  elapsed: number
+  /** Epoch ms. */
+  at: number
+  /** 1 = real time, 0 = frozen. Clamped to 0–4. */
+  rate: number
+}
+
+/** A button on the live activity; with an `icon` it is drawn icon-only. */
+export interface IslandLiveAction extends IslandAction {
+  /** Icon name from the active icon pack. */
+  icon?: string
+}
+
+/**
+ * A persistent, single-line activity an extension keeps on the island (one per
+ * extension), e.g. the current lyric line. It stays until cleared with
+ * `core.island.setLive(null)`, updates in place without re-opening, and steps
+ * aside while a `show()` activity is on screen. A panel-dot click folds it into
+ * the dot until the next dot click.
+ * Interaction arrives on `onAction` with `id: ISLAND_LIVE_ID`.
+ */
+export interface IslandLive {
+  /**
+   * The line; also the fallback when `words` is missing. May be empty when
+   * `title` is set (the card then shows only its header).
+   */
+  text: string
+  /**
+   * Media-card header above the line (e.g. track title). With a title the
+   * island shows two rows: artwork + title/subtitle + buttons, then the line.
+   */
+  title?: string
+  /** Second header line (e.g. artist). */
+  subtitle?: string
+  /**
+   * Square artwork as a small `data:image/png|jpeg;base64,…` URL (max 64 KB),
+   * e.g. from `core.media.getArtwork()`.
+   */
+  artwork?: string
+  /**
+   * Word-by-word fill (karaoke): each word goes from the dim to the highlight
+   * color between its `start` and `end` on `clock`. Max 64 words.
+   */
+  words?: IslandLiveWord[]
+  /** Required for the fill to move; without it every word is drawn by `start <= 0`. */
+  clock?: IslandLiveClock
+  /** Icon name from the active icon pack. */
+  icon?: string
+  /**
+   * Page dots next to the artwork when the user can scroll through several
+   * items (e.g. players); `index` is 0-based, `count` 2–9 shows dots.
+   */
+  pager?: { index: number; count: number }
+  /** Up to 3 buttons. They never open the tool. */
+  actions?: IslandLiveAction[]
+  /** What a click on the line does. Default `false`: only report it (`clicked: true`). */
+  openTool?: boolean | string
+}
+
+/** `IslandEvent.id` of interactions with the caller's live activity. */
+export const ISLAND_LIVE_ID = 'live'
+
 /** Delivered to `core.island.onAction` listeners when the user interacts. */
 export interface IslandEvent {
   id: string
@@ -86,6 +161,8 @@ export interface IslandEvent {
   clicked?: true
   /** Id of the pressed action button. */
   action?: string
+  /** Mouse wheel over a live activity: 1 = down/next, -1 = up/previous. */
+  scroll?: 1 | -1
 }
 
 /** Host → worker event message type carrying an `IslandEvent`. */

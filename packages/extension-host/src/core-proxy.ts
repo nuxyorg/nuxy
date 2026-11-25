@@ -221,6 +221,21 @@ export function createCoreProxy(
         checkPermission('media', 'core.media.getNowPlaying')
         return callHost(HostChannel.MEDIA_GET_NOW_PLAYING) as Promise<NowPlaying | null>
       },
+      control: (command, options) => {
+        checkPermission('media', 'core.media.control')
+        const payload =
+          options?.source !== undefined ? { command, source: options.source } : { command }
+        return callHost(HostChannel.MEDIA_CONTROL, payload) as Promise<boolean>
+      },
+      getArtwork: (options) => {
+        checkPermission('media', 'core.media.getArtwork')
+        const payload = options?.source !== undefined ? { source: options.source } : {}
+        return callHost(HostChannel.MEDIA_GET_ARTWORK, payload) as Promise<string | null>
+      },
+      listPlayers: () => {
+        checkPermission('media', 'core.media.listPlayers')
+        return callHost(HostChannel.MEDIA_LIST_PLAYERS) as Promise<NowPlaying[]>
+      },
     },
     storage: {
       read: <T>(file: string) => {
@@ -261,6 +276,10 @@ export function createCoreProxy(
       setStatus: (status) => {
         checkPermission('island', 'core.island.setStatus')
         return callHost(HostChannel.ISLAND_SET_STATUS, status) as Promise<void>
+      },
+      setLive: (live) => {
+        checkPermission('island', 'core.island.setLive')
+        return callHost(HostChannel.ISLAND_SET_LIVE, live) as Promise<{ available: boolean }>
       },
       onAction: (listener) => {
         checkPermission('island', 'core.island.onAction')

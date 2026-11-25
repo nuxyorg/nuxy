@@ -13,6 +13,9 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
   [HostChannel.STORAGE_READ]: 'storage',
   [HostChannel.STORAGE_WRITE]: 'storage',
   [HostChannel.MEDIA_GET_NOW_PLAYING]: 'media',
+  [HostChannel.MEDIA_CONTROL]: 'media',
+  [HostChannel.MEDIA_GET_ARTWORK]: 'media',
+  [HostChannel.MEDIA_LIST_PLAYERS]: 'media',
 
   [HostChannel.FS_FILE_EXISTS]: 'fs',
   [HostChannel.FS_CACHE_DIR]: 'fs',
@@ -23,6 +26,7 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
   [HostChannel.ISLAND_SHOW]: 'island',
   [HostChannel.ISLAND_DISMISS]: 'island',
   [HostChannel.ISLAND_SET_STATUS]: 'island',
+  [HostChannel.ISLAND_SET_LIVE]: 'island',
 }
 
 /** Default when manifest omits permissions (backward compatible). */

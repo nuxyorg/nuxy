@@ -1,11 +1,12 @@
 // cspell:words fullscreenable
 import { app, BrowserWindow, ipcMain, type IpcMainEvent } from 'electron'
-import type { IslandAction } from '@nuxyorg/core'
+import type { IslandAction, IslandLiveClock, IslandLiveWord } from '@nuxyorg/core'
 import { kernelLogger } from '@nuxyorg/core'
 import { resolvePreloadScriptPath } from '../window/preload-path.js'
 import { ISLAND_IPC, type IslandStateMessage } from '../bootstrap/island-bridge.js'
 import { ISLAND_PAGE_HTML } from './page.js'
 import { islandLayout, islandWindowSize, type IslandPageLayout } from './geometry.js'
+import { parseIslandInteract } from './validate.js'
 import type { IslandAnchor, IslandEdge } from './validate.js'
 
 const log = kernelLogger.child('IslandWindow')
@@ -41,12 +42,37 @@ export interface IslandOverviewView {
   theme: Record<string, string>
 }
 
-export type IslandView = IslandActivityView | IslandOverviewView
+/** A persistent single-line live activity (`id: 'live:<extId>'`). */
+export interface IslandLiveView {
+  id: string
+  live: true
+  text: string
+  title?: string
+  subtitle?: string
+  /** Validated `data:image/png|jpeg;base64` URL. */
+  artwork?: string
+  words?: IslandLiveWord[]
+  clock?: IslandLiveClock
+  icon?: string
+  pager?: { index: number; count: number }
+  /** `icon` is a `data:image/svg+xml` URL when it resolved. */
+  actions: Array<IslandAction & { icon?: string }>
+  edge: IslandEdge
+  layout: IslandPageLayout
+  theme: Record<string, string>
+}
+
+export type IslandView = IslandActivityView | IslandOverviewView | IslandLiveView
 
 /** The GNOME extension finds (and places) the window by this title. */
 export const ISLAND_WINDOW_TITLE = 'Nuxy Island'
 
-type InteractHandler = (payload: { id: string; action?: string; dismiss?: true }) => void
+type InteractHandler = (payload: {
+  id: string
+  action?: string
+  scroll?: 1 | -1
+  dismiss?: true
+}) => void
 
 let win: BrowserWindow | null = null
 let pageReady = false
@@ -73,10 +99,8 @@ function registerIpc(): void {
   })
   ipcMain.on(ISLAND_IPC.INTERACT, (e, payload: unknown) => {
     if (!fromIsland(e)) return
-    const p = payload as { id?: unknown; action?: unknown } | null
-    if (!p || typeof p.id !== 'string') return
-    if (p.action !== undefined && typeof p.action !== 'string') return
-    onInteract?.({ id: p.id, action: p.action as string | undefined })
+    const p = parseIslandInteract(payload)
+    if (p) onInteract?.(p)
   })
   ipcMain.on(ISLAND_IPC.DISMISS, (e) => {
     if (!fromIsland(e)) return

@@ -77,5 +77,21 @@ describe('assertHostPermission', () => {
       'PERMISSION_DENIED'
     )
     expect(assertHostPermission(ok, HostChannel.ISLAND_SET_STATUS)).toBeNull()
+    expect(assertHostPermission(base, HostChannel.ISLAND_SET_LIVE)?.code).toBe('PERMISSION_DENIED')
+    expect(assertHostPermission(ok, HostChannel.ISLAND_SET_LIVE)).toBeNull()
+  })
+
+  it('gates media control on the "media" permission', () => {
+    expect(assertHostPermission(base, HostChannel.MEDIA_CONTROL)?.code).toBe('PERMISSION_DENIED')
+    const ok = { ...base, permissions: ['media' as const] }
+    expect(assertHostPermission(ok, HostChannel.MEDIA_CONTROL)).toBeNull()
+    expect(assertHostPermission(base, HostChannel.MEDIA_GET_ARTWORK)?.code).toBe(
+      'PERMISSION_DENIED'
+    )
+    expect(assertHostPermission(ok, HostChannel.MEDIA_GET_ARTWORK)).toBeNull()
+    expect(assertHostPermission(base, HostChannel.MEDIA_LIST_PLAYERS)?.code).toBe(
+      'PERMISSION_DENIED'
+    )
+    expect(assertHostPermission(ok, HostChannel.MEDIA_LIST_PLAYERS)).toBeNull()
   })
 })

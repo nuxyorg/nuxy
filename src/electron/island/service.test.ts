@@ -2,8 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const h = vi.hoisted(() => ({
   renders: [] as any[],
-  interact: null as null | ((p: { id: string; action?: string; dismiss?: true }) => void),
+  interact: null as
+    | null
+    | ((p: { id: string; action?: string; scroll?: 1 | -1; dismiss?: true }) => void),
   workers: new Map<string, { postMessage: ReturnType<typeof import('vitest').vi.fn> }>(),
+  exitListeners: new Set<(extId: string, code: number) => void>(),
   deeplinks: [] as string[],
   deeplinkSources: [] as (string | undefined)[],
 }))
@@ -16,7 +19,10 @@ vi.mock('./window.js', () => ({
   }),
   repositionIslandWindow: vi.fn(),
 }))
-vi.mock('../spawn/active-workers.js', () => ({ activeWorkers: h.workers }))
+vi.mock('../spawn/active-workers.js', () => ({
+  activeWorkers: h.workers,
+  workerExitListeners: h.exitListeners,
+}))
 vi.mock('../deeplink/dispatch.js', () => ({
   handleDeeplinkUrl: vi.fn((url: string, source?: string) => {
     h.deeplinks.push(url)
@@ -45,6 +51,7 @@ import {
   showIsland,
   dismissIsland,
   setIslandStatus,
+  setIslandLive,
   handleIslandSocketCommand,
   resetIslandForTests,
 } from './service.js'
@@ -276,5 +283,169 @@ describe('island service', () => {
     handleIslandSocketCommand('island:bye')
     expect(lastView()).toBeNull()
     expect(showIsland('ext.a', { title: 'x' }).available).toBe(false)
+  })
+})
+
+describe('island live activity', () => {
+  const live = (text: string, extra: Record<string, unknown> = {}) => ({
+    text,
+    actions: [],
+    openTool: false as boolean | string,
+    ...extra,
+  })
+  const posted = (extId = 'ext.a') =>
+    h.workers.get(extId)!.postMessage.mock.calls.map((c: any[]) => c[0].event)
+
+  it('reports unavailable without an anchor, then shows once the anchor connects', () => {
+    expect(setIslandLive('ext.a', live('Line one'))).toEqual({ available: false })
+    expect(h.renders).toHaveLength(0)
+    handleIslandSocketCommand(anchorCmd)
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', live: true, text: 'Line one' })
+  })
+
+  it('stays on screen (no expiry) and updates in place', () => {
+    handleIslandSocketCommand(anchorCmd)
+    expect(setIslandLive('ext.a', live('One'))).toEqual({ available: true })
+    vi.advanceTimersByTime(120_000)
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'One' })
+    const words = [{ text: 'Two', start: 0, end: 500 }]
+    const clock = { elapsed: 0, at: 5, rate: 1 }
+    setIslandLive('ext.a', live('Two', { words, clock, icon: 'alarm' }))
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'Two', words, clock })
+    expect(lastView().icon).toMatch(/^data:image\/svg\+xml/)
+  })
+
+  it('passes the media-card header and artwork to the page', () => {
+    handleIslandSocketCommand(anchorCmd)
+    const artwork = 'data:image/png;base64,iVBORw0KGgo='
+    setIslandLive('ext.a', live('', { title: 'Song', subtitle: 'Band', artwork }))
+    expect(lastView()).toMatchObject({ text: '', title: 'Song', subtitle: 'Band', artwork })
+  })
+
+  it('clearing closes it', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('One'))
+    setIslandLive('ext.a', null)
+    expect(lastView()).toBeNull()
+  })
+
+  it('steps aside for a show() activity and comes back after it', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    showIsland('ext.b', { title: 'Tea', duration: 2000 })
+    expect(lastView()).toMatchObject({ title: 'Tea' })
+    vi.advanceTimersByTime(2000)
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'Lyric' })
+  })
+
+  it('a dot click collapses it into the dot; the next click brings it back', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    handleIslandSocketCommand('island:click')
+    expect(lastView()).toBeNull()
+    // Updates while collapsed stay hidden.
+    setIslandLive('ext.a', live('Next lyric'))
+    expect(lastView()).toBeNull()
+    handleIslandSocketCommand('island:click')
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'Next lyric' })
+  })
+
+  it('show() activities still appear while it is collapsed', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    handleIslandSocketCommand('island:click')
+    showIsland('ext.b', { title: 'Tea', duration: 2000 })
+    expect(lastView()).toMatchObject({ title: 'Tea' })
+    vi.advanceTimersByTime(2000)
+    expect(lastView()).toBeNull()
+  })
+
+  it('collapsing is forgotten once every live activity is cleared', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    handleIslandSocketCommand('island:click')
+    setIslandLive('ext.a', null)
+    handleIslandSocketCommand('island:click')
+    expect(lastView()).toMatchObject({ id: 'overview' })
+    handleIslandSocketCommand('island:click')
+    setIslandLive('ext.a', live('New song'))
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'New song' })
+  })
+
+  it('a click elsewhere does not dismiss it', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    handleIslandSocketCommand('island:dismiss')
+    h.interact!({ id: '', dismiss: true })
+    expect(lastView()).toMatchObject({ id: 'live:ext.a' })
+  })
+
+  it('a click is reported to the owner and only opens the tool when asked', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    h.interact!({ id: 'live:ext.a' })
+    expect(posted()).toEqual([{ id: 'live', clicked: true }])
+    expect(h.deeplinks).toEqual([])
+    expect(lastView()).toMatchObject({ id: 'live:ext.a' })
+    setIslandLive('ext.a', live('Lyric', { openTool: 'now' }))
+    h.interact!({ id: 'live:ext.a' })
+    expect(h.deeplinks).toEqual(['nuxy://ext.a/now'])
+  })
+
+  it('reports declared actions only', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric', { actions: [{ id: 'next', label: 'Next' }] }))
+    h.interact!({ id: 'live:ext.a', action: 'next' })
+    h.interact!({ id: 'live:ext.a', action: 'nope' })
+    expect(posted()).toEqual([{ id: 'live', action: 'next' }])
+  })
+
+  it('reports wheel steps over the live activity only', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric', { pager: { index: 0, count: 2 } }))
+    expect(lastView()).toMatchObject({ pager: { index: 0, count: 2 } })
+    h.interact!({ id: 'live:ext.a', scroll: 1 })
+    h.interact!({ id: 'live:ext.a', scroll: -1 })
+    expect(posted()).toEqual([
+      { id: 'live', scroll: 1 },
+      { id: 'live', scroll: -1 },
+    ])
+    const { id } = showIsland('ext.a', { title: 'Tea' })
+    h.interact!({ id, scroll: 1 })
+    expect(posted()).toHaveLength(2)
+  })
+
+  it('action icons are resolved to data URLs', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('L', { actions: [{ id: 'x', label: 'X', icon: 'alarm' }] }))
+    expect(lastView().actions[0]).toMatchObject({ id: 'x', label: 'X' })
+    expect(lastView().actions[0].icon).toMatch(/^data:image\/svg\+xml/)
+  })
+
+  it('the most recently started live activity is shown', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('A'))
+    setIslandLive('ext.b', live('B'))
+    expect(lastView()).toMatchObject({ id: 'live:ext.b' })
+    setIslandLive('ext.a', live('A2'))
+    expect(lastView()).toMatchObject({ id: 'live:ext.b' })
+    setIslandLive('ext.b', null)
+    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'A2' })
+  })
+
+  it('hides while fullscreen', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    handleIslandSocketCommand('island:fullscreen 1')
+    expect(lastView()).toBeNull()
+    handleIslandSocketCommand('island:fullscreen 0')
+    expect(lastView()).toMatchObject({ id: 'live:ext.a' })
+  })
+
+  it('is cleared when the owner worker exits', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Lyric'))
+    for (const l of h.exitListeners) l('ext.a', 0)
+    expect(lastView()).toBeNull()
   })
 })

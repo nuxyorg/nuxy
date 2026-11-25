@@ -167,11 +167,17 @@ export function createMockCore(overrides?: any): {
     },
     db: { open: vi.fn(), path: vi.fn((name: string) => `/home/user/.nxy/data/test/${name}.db`) },
     shell: { open: vi.fn(), exec: vi.fn(), spawn: vi.fn() },
-    media: { getNowPlaying: vi.fn() },
+    media: {
+      getNowPlaying: vi.fn(),
+      control: vi.fn().mockResolvedValue(false),
+      getArtwork: vi.fn().mockResolvedValue(null),
+      listPlayers: vi.fn().mockResolvedValue([]),
+    },
     island: {
       show: vi.fn().mockResolvedValue({ id: 'island-1', available: false }),
       dismiss: vi.fn().mockResolvedValue(undefined),
       setStatus: vi.fn().mockResolvedValue(undefined),
+      setLive: vi.fn().mockResolvedValue({ available: false }),
       onAction: vi.fn(() => () => {}),
     },
     deeplinks: { onBackground: vi.fn(() => () => {}) },

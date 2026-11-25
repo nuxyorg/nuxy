@@ -49,6 +49,11 @@ export class IslandQueue {
     return this.last
   }
 
+  /** True while fullscreen on the anchor's monitor hides the island. */
+  get isSuppressed(): boolean {
+    return this.suppressed
+  }
+
   has(id: string): boolean {
     return this.items.has(id)
   }

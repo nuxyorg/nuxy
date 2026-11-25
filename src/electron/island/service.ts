@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
-import { ISLAND_EVENT_TYPE, kernelLogger } from '@nuxyorg/core'
+import { ISLAND_EVENT_TYPE, ISLAND_LIVE_ID, kernelLogger } from '@nuxyorg/core'
 import type { IslandEvent, IslandOptions, IslandShowResult, IslandStatus } from '@nuxyorg/core'
-import { activeWorkers } from '../spawn/active-workers.js'
+import { activeWorkers, workerExitListeners } from '../spawn/active-workers.js'
 import { handleDeeplinkUrl } from '../deeplink/dispatch.js'
 import { openToolUrl } from '../notifications/notifier.js'
 import { getIcon } from '../icons/registry.js'
@@ -9,7 +9,12 @@ import { getConfig } from '../config/nuxyconfig.js'
 import { loadTheme } from '../themes/install.js'
 import { getDefaultThemeName } from '../themes/extension-themes.js'
 import { IslandQueue, type IslandEntry } from './queue.js'
-import { parseIslandSocketCommand, type IslandAnchor, type IslandRect } from './validate.js'
+import {
+  parseIslandSocketCommand,
+  type IslandAnchor,
+  type IslandRect,
+  type NormalizedIslandLive,
+} from './validate.js'
 import { pageLayout } from './geometry.js'
 import { playThemeSound } from '../sound/play.js'
 import { renderIslandWindow, repositionIslandWindow, type IslandView } from './window.js'
@@ -24,11 +29,16 @@ let shownId: string | null = null
 let windowRect: IslandRect | null = null
 /** extId → status row for the dot-click overview (insertion order = display order). */
 const statuses = new Map<string, IslandStatus>()
+/** extId → live activity; the last entry (most recently started) is the one shown. */
+const lives = new Map<string, NormalizedIslandLive>()
+/** The user folded the live activity into the dot (dot click); the next dot click unfolds it. */
+let liveCollapsed = false
 /** Entries whose sound already played (a re-render or an interruption must not replay it). */
 let sounded = new WeakSet<IslandEntry>()
 
 /** Queue id of the kernel-owned overview entry. */
 export const OVERVIEW_ID = 'overview'
+const LIVE_PREFIX = 'live:'
 const OVERVIEW_DURATION = 8000
 
 function iconDataUrl(name: string | undefined): string | undefined {
@@ -57,6 +67,35 @@ function themeVars(): Record<string, string> {
   } catch (err) {
     log.warn('Island: failed to load theme', err)
     return {}
+  }
+}
+
+/** The live activity to show when the queue is empty, if any. */
+function currentLive(): [string, NormalizedIslandLive] | null {
+  if (!anchor || queue.isSuppressed || liveCollapsed || lives.size === 0) return null
+  return [...lives].at(-1) ?? null
+}
+
+function liveView(extId: string, live: NormalizedIslandLive, a: IslandAnchor): IslandView {
+  return {
+    id: LIVE_PREFIX + extId,
+    live: true,
+    text: live.text,
+    ...(live.title ? { title: live.title } : {}),
+    ...(live.subtitle ? { subtitle: live.subtitle } : {}),
+    ...(live.artwork ? { artwork: live.artwork } : {}),
+    ...(live.pager ? { pager: live.pager } : {}),
+    ...(live.words ? { words: live.words } : {}),
+    ...(live.clock ? { clock: live.clock } : {}),
+    icon: iconDataUrl(live.icon),
+    actions: live.actions.map((act) => ({
+      id: act.id,
+      label: act.label,
+      ...(act.icon ? { icon: iconDataUrl(act.icon) } : {}),
+    })),
+    edge: a.edge,
+    layout: pageLayout(a, windowRect),
+    theme: themeVars(),
   }
 }
 
@@ -96,11 +135,18 @@ function refresh(): void {
   if (timer) clearTimeout(timer)
   timer = null
   const current = anchor ? queue.update(Date.now()) : null
-  const nextId = current?.id ?? null
+  const live = current ? null : currentLive()
+  const nextId = current?.id ?? (live ? LIVE_PREFIX + live[0] : null)
   if (!nextId) windowRect = null
-  if (nextId !== shownId || current) {
+  if (nextId !== shownId || current || live) {
     shownId = nextId
-    renderIslandWindow(current && anchor ? toView(current, anchor) : null, anchor, onInteract)
+    const view =
+      current && anchor
+        ? toView(current, anchor)
+        : live && anchor
+          ? liveView(live[0], live[1], anchor)
+          : null
+    renderIslandWindow(view, anchor, onInteract)
   }
   if (current?.sound && !sounded.has(current)) {
     sounded.add(current)
@@ -129,13 +175,22 @@ function dismissShown(): void {
   }
 }
 
-function onInteract(payload: { id: string; action?: string; dismiss?: true }): void {
+function onInteract(payload: {
+  id: string
+  action?: string
+  scroll?: 1 | -1
+  dismiss?: true
+}): void {
   if (payload.dismiss) {
     dismissShown()
     return
   }
   const current = queue.update(Date.now())
-  if (!current || current.id !== payload.id) return
+  if (!current) {
+    onLiveInteract(payload)
+    return
+  }
+  if (current.id !== payload.id || payload.scroll !== undefined) return
   if (current.id === OVERVIEW_ID) {
     const status = payload.action ? statuses.get(payload.action) : undefined
     if (status) {
@@ -159,6 +214,24 @@ function onInteract(payload: { id: string; action?: string; dismiss?: true }): v
   queue.dismissCurrent()
   queue.forgetLast(current.id)
   refresh()
+}
+
+function onLiveInteract(payload: { id: string; action?: string; scroll?: 1 | -1 }): void {
+  const shown = currentLive()
+  if (!shown || payload.id !== LIVE_PREFIX + shown[0]) return
+  const [extId, live] = shown
+  if (payload.scroll !== undefined) {
+    postToWorker(extId, { id: ISLAND_LIVE_ID, scroll: payload.scroll })
+    return
+  }
+  if (payload.action !== undefined) {
+    if (!live.actions.some((a) => a.id === payload.action)) return
+    postToWorker(extId, { id: ISLAND_LIVE_ID, action: payload.action })
+    return
+  }
+  postToWorker(extId, { id: ISLAND_LIVE_ID, clicked: true })
+  const url = openToolUrl(extId, live.openTool)
+  if (url) handleDeeplinkUrl(url, 'internal')
 }
 
 /** `core.island.show` — queues an activity. Nothing is shown without a connected anchor. */
@@ -198,6 +271,27 @@ export function setIslandStatus(extId: string, status: IslandStatus | null): voi
   if (shownId === OVERVIEW_ID) refresh()
 }
 
+/**
+ * `core.island.setLive` — sets or clears (`null`) the caller's persistent live
+ * activity. Kept without an anchor too; it appears once one connects.
+ */
+export function setIslandLive(
+  extId: string,
+  live: NormalizedIslandLive | null
+): { available: boolean } {
+  if (live) lives.set(extId, live)
+  else if (!lives.delete(extId)) return { available: !!anchor }
+  if (lives.size === 0) liveCollapsed = false
+  refresh()
+  return { available: !!anchor }
+}
+
+workerExitListeners.add((extId) => {
+  if (!lives.delete(extId)) return
+  if (lives.size === 0) liveCollapsed = false
+  refresh()
+})
+
 function openOverview(now: number): void {
   queue.add(
     {
@@ -221,12 +315,15 @@ export function handleIslandSocketCommand(cmd: string): boolean {
   const parsed = parseIslandSocketCommand(cmd)
   if (!parsed) return false
   switch (parsed.kind) {
-    case 'anchor':
-      if (!anchor) log.info('Island anchor connected', parsed.anchor)
+    case 'anchor': {
+      const first = !anchor
+      if (first) log.info('Island anchor connected', parsed.anchor)
       anchor = parsed.anchor
       log.silly('Anchor updated', JSON.stringify(anchor))
       repositionIslandWindow(anchor)
+      if (first && lives.size) refresh()
       break
+    }
     case 'window':
       log.silly('Island window rect', parsed.rect)
       windowRect = parsed.rect
@@ -237,8 +334,12 @@ export function handleIslandSocketCommand(cmd: string): boolean {
       refresh()
       break
     case 'click': {
+      // Dot click: close what is open; a live activity folds into the dot and
+      // the next click unfolds it; with nothing at all, show the overview.
       const now = Date.now()
       if (queue.update(now)) queue.dismissCurrent()
+      else if (lives.size && !liveCollapsed) liveCollapsed = true
+      else if (lives.size) liveCollapsed = false
       else openOverview(now)
       refresh()
       break
@@ -267,5 +368,7 @@ export function resetIslandForTests(): void {
   shownId = null
   windowRect = null
   statuses.clear()
+  lives.clear()
+  liveCollapsed = false
   sounded = new WeakSet()
 }

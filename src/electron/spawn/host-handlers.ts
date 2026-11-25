@@ -2,14 +2,15 @@ import fs from 'fs'
 import fsPromises from 'fs/promises'
 import { createHash } from 'node:crypto'
 import { clipboard, nativeImage, BrowserWindow } from 'electron'
-import { HostChannel, kernelLogger } from '@nuxyorg/core'
-import type { ThemeDefinition, IconPackDefinition } from '@nuxyorg/core'
+import { HostChannel, MEDIA_COMMANDS, kernelLogger } from '@nuxyorg/core'
+import type { ThemeDefinition, IconPackDefinition, MediaCommand } from '@nuxyorg/core'
 import { assertHostPermission } from '../config/permissions.js'
 import { resolveStoragePath } from '../config/storage-path.js'
 import { writeFileAtomic } from '../config/atomic-write.js'
 import { getExtensionById, loadedExtensions } from '../extensions/registry.js'
 import { invokeExtension } from '../ipc/broker.js'
-import { getNowPlaying } from '../media/index.js'
+import { controlMedia, getArtwork, getNowPlaying, listPlayers } from '../media/index.js'
+import { isMediaSource } from '../media/parse-mpris.js'
 import { extensionDataDir } from './migrate-data.js'
 import { extensionCacheDir } from '../protocol/extension-cache.js'
 
@@ -20,8 +21,12 @@ import {
   closeNotification,
   validateNotificationOptions,
 } from '../notifications/notifier.js'
-import { showIsland, dismissIsland, setIslandStatus } from '../island/service.js'
-import { validateIslandOptions, validateIslandStatus } from '../island/validate.js'
+import { showIsland, dismissIsland, setIslandStatus, setIslandLive } from '../island/service.js'
+import {
+  validateIslandOptions,
+  validateIslandStatus,
+  validateIslandLive,
+} from '../island/validate.js'
 
 const log = kernelLogger.child('HostHandlers')
 
@@ -264,6 +269,29 @@ export async function handleHostCall(
       case HostChannel.MEDIA_GET_NOW_PLAYING:
         return { result: await getNowPlaying() }
 
+      case HostChannel.MEDIA_LIST_PLAYERS:
+        return { result: await listPlayers() }
+
+      case HostChannel.MEDIA_GET_ARTWORK: {
+        const source = (payload as { source?: unknown } | null | undefined)?.source
+        if (source !== undefined && !isMediaSource(source)) {
+          return { error: 'MEDIA_GET_ARTWORK: source must be a NowPlaying.source string' }
+        }
+        return { result: await getArtwork(source !== undefined ? { source } : {}) }
+      }
+
+      case HostChannel.MEDIA_CONTROL: {
+        const p = payload as { command?: unknown; source?: unknown } | null
+        if (!p || !MEDIA_COMMANDS.includes(p.command as MediaCommand)) {
+          return { error: `MEDIA_CONTROL: command must be one of ${MEDIA_COMMANDS.join(' | ')}` }
+        }
+        if (p.source !== undefined && !isMediaSource(p.source)) {
+          return { error: 'MEDIA_CONTROL: source must be a NowPlaying.source string' }
+        }
+        const options = p.source !== undefined ? { source: p.source as string } : {}
+        return { result: await controlMedia(p.command as MediaCommand, options) }
+      }
+
       case HostChannel.THEME_REGISTER: {
         if (ext.manifest.type !== 'theme') {
           return { error: 'PERMISSION_DENIED: Only theme extensions can register themes' }
@@ -339,6 +367,12 @@ export async function handleHostCall(
         }
         dismissIsland(extId, id)
         return { result: true }
+      }
+
+      case HostChannel.ISLAND_SET_LIVE: {
+        const live = validateIslandLive(payload)
+        if (typeof live === 'string') return { error: live }
+        return { result: setIslandLive(extId, live) }
       }
 
       case HostChannel.ISLAND_SET_STATUS: {

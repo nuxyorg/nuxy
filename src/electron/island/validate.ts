@@ -1,5 +1,14 @@
 import { isSoundName } from '../sound/play.js'
-import type { IslandAction, IslandOptions, IslandPriority, IslandStatus } from '@nuxyorg/core'
+import type {
+  IslandAction,
+  IslandLive,
+  IslandLiveAction,
+  IslandLiveClock,
+  IslandLiveWord,
+  IslandOptions,
+  IslandPriority,
+  IslandStatus,
+} from '@nuxyorg/core'
 
 const MAX_TITLE = 120
 const MAX_BODY = 300
@@ -111,6 +120,159 @@ export function validateIslandStatus(payload: unknown): IslandStatus | null | st
     endsAt: p.endsAt as number | undefined,
     openTool: (p.openTool as boolean | string | undefined) ?? true,
   }
+}
+
+const MAX_LIVE_TEXT = 200
+const MAX_LIVE_WORDS = 64
+const MAX_WORD = 64
+const MAX_LIVE_ACTIONS = 3
+const MAX_RATE = 4
+const MAX_ARTWORK = 64 * 1024
+const MAX_PAGER = 9
+/** Base64 only: the URL ends up in a CSS url("…"), so no quotes or parens may pass. */
+const ARTWORK_RE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/
+
+export type NormalizedIslandLive = Omit<IslandLive, 'actions' | 'openTool'> & {
+  actions: IslandLiveAction[]
+  openTool: boolean | string
+}
+
+const finite = (n: unknown): n is number => typeof n === 'number' && isFinite(n)
+const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim()
+
+/** Validates an untrusted `island:setLive` payload; `null` clears the live activity. */
+export function validateIslandLive(payload: unknown): NormalizedIslandLive | null | string {
+  if (payload === null || payload === undefined) return null
+  if (typeof payload !== 'object') return 'ISLAND_SET_LIVE: payload must be an object or null'
+  const p = payload as Record<string, unknown>
+  for (const key of ['title', 'subtitle', 'artwork'] as const) {
+    if (p[key] !== undefined && typeof p[key] !== 'string') {
+      return `ISLAND_SET_LIVE: ${key} must be a string`
+    }
+  }
+  const title = typeof p.title === 'string' ? oneLine(p.title).slice(0, MAX_TITLE) : ''
+  const subtitle = typeof p.subtitle === 'string' ? oneLine(p.subtitle).slice(0, MAX_TITLE) : ''
+  const artwork = p.artwork as string | undefined
+  if (artwork !== undefined && (artwork.length > MAX_ARTWORK || !ARTWORK_RE.test(artwork))) {
+    return 'ISLAND_SET_LIVE: artwork must be a data:image/png|jpeg;base64 URL up to 64 KB'
+  }
+  if (typeof p.text !== 'string') return 'ISLAND_SET_LIVE: text must be a string'
+  const text = oneLine(p.text)
+  if (!text && !title) return 'ISLAND_SET_LIVE: text must be a non-empty string (or set a title)'
+  if (p.icon !== undefined && typeof p.icon !== 'string') {
+    return 'ISLAND_SET_LIVE: icon must be a string'
+  }
+  if (
+    p.openTool !== undefined &&
+    typeof p.openTool !== 'boolean' &&
+    typeof p.openTool !== 'string'
+  ) {
+    return 'ISLAND_SET_LIVE: openTool must be a boolean or a deeplink path string'
+  }
+
+  let words: IslandLiveWord[] | undefined
+  if (p.words !== undefined) {
+    if (!Array.isArray(p.words)) return 'ISLAND_SET_LIVE: words must be an array'
+    if (p.words.length > MAX_LIVE_WORDS) return `ISLAND_SET_LIVE: at most ${MAX_LIVE_WORDS} words`
+    words = []
+    for (const w of p.words) {
+      const word = w as Partial<IslandLiveWord> | null
+      const wordText = typeof word?.text === 'string' ? oneLine(word.text) : ''
+      if (!wordText || !finite(word?.start) || !finite(word?.end) || word.end < word.start) {
+        return 'ISLAND_SET_LIVE: words need { text, start, end } with end >= start'
+      }
+      words.push({ text: wordText.slice(0, MAX_WORD), start: word.start, end: word.end })
+    }
+  }
+
+  let clock: IslandLiveClock | undefined
+  if (p.clock !== undefined) {
+    const c = p.clock as Partial<IslandLiveClock> | null
+    if (!c || typeof c !== 'object' || !finite(c.elapsed) || !finite(c.at) || !finite(c.rate)) {
+      return 'ISLAND_SET_LIVE: clock must be { elapsed, at, rate } numbers'
+    }
+    clock = { elapsed: c.elapsed, at: c.at, rate: Math.min(MAX_RATE, Math.max(0, c.rate)) }
+  }
+
+  const actions: IslandLiveAction[] = []
+  if (p.actions !== undefined) {
+    if (!Array.isArray(p.actions)) return 'ISLAND_SET_LIVE: actions must be an array'
+    if (p.actions.length > MAX_LIVE_ACTIONS) {
+      return `ISLAND_SET_LIVE: at most ${MAX_LIVE_ACTIONS} actions`
+    }
+    for (const a of p.actions) {
+      const act = a as Partial<IslandLiveAction> | null
+      if (
+        !act ||
+        typeof act.id !== 'string' ||
+        !ACTION_ID_RE.test(act.id) ||
+        typeof act.label !== 'string' ||
+        !act.label.trim()
+      ) {
+        return 'ISLAND_SET_LIVE: each action needs an id ([A-Za-z0-9_.:-]) and a label'
+      }
+      if (act.icon !== undefined && typeof act.icon !== 'string') {
+        return 'ISLAND_SET_LIVE: action icon must be a string'
+      }
+      actions.push({
+        id: act.id,
+        label: act.label.slice(0, MAX_LABEL),
+        ...(act.icon !== undefined ? { icon: act.icon } : {}),
+      })
+    }
+  }
+
+  let pager: { index: number; count: number } | undefined
+  if (p.pager !== undefined) {
+    const pg = p.pager as { index?: unknown; count?: unknown } | null
+    const index = pg?.index
+    const count = pg?.count
+    if (
+      !pg ||
+      typeof pg !== 'object' ||
+      !Number.isInteger(index) ||
+      !Number.isInteger(count) ||
+      (count as number) < 1 ||
+      (count as number) > MAX_PAGER ||
+      (index as number) < 0 ||
+      (index as number) >= (count as number)
+    ) {
+      return `ISLAND_SET_LIVE: pager must be { index, count } integers, 0 <= index < count <= ${MAX_PAGER}`
+    }
+    pager = { index: index as number, count: count as number }
+  }
+
+  return {
+    text: text.slice(0, MAX_LIVE_TEXT),
+    ...(title ? { title } : {}),
+    ...(subtitle ? { subtitle } : {}),
+    ...(artwork ? { artwork } : {}),
+    ...(pager ? { pager } : {}),
+    ...(words ? { words } : {}),
+    ...(clock ? { clock } : {}),
+    ...(p.icon !== undefined ? { icon: p.icon as string } : {}),
+    actions,
+    openTool: (p.openTool as boolean | string | undefined) ?? false,
+  }
+}
+
+export interface IslandInteract {
+  id: string
+  action?: string
+  scroll?: 1 | -1
+}
+
+/** Validates a page → main `interact` message: a click, an action or one wheel step. */
+export function parseIslandInteract(payload: unknown): IslandInteract | null {
+  const p = payload as { id?: unknown; action?: unknown; scroll?: unknown } | null
+  if (!p || typeof p !== 'object' || typeof p.id !== 'string') return null
+  if (p.action !== undefined && typeof p.action !== 'string') return null
+  if (p.scroll !== undefined && p.scroll !== 1 && p.scroll !== -1) return null
+  if (p.action !== undefined && p.scroll !== undefined) return null
+  const out: IslandInteract = { id: p.id }
+  if (p.action !== undefined) out.action = p.action as string
+  if (p.scroll !== undefined) out.scroll = p.scroll as 1 | -1
+  return out
 }
 
 export type IslandEdge = 'top' | 'bottom' | 'left' | 'right'

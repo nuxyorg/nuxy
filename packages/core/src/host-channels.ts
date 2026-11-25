@@ -9,6 +9,9 @@ export const HostChannel = {
   STORAGE_READ: 'storage:read',
   STORAGE_WRITE: 'storage:write',
   MEDIA_GET_NOW_PLAYING: 'media:getNowPlaying',
+  MEDIA_CONTROL: 'media:control',
+  MEDIA_GET_ARTWORK: 'media:getArtwork',
+  MEDIA_LIST_PLAYERS: 'media:listPlayers',
   BROKER_INVOKE: 'broker:invoke',
   CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
   /** Absolute paths from a file-manager copy (`text/uri-list` / nautilus clipboard). */
@@ -24,6 +27,7 @@ export const HostChannel = {
   ISLAND_SHOW: 'island:show',
   ISLAND_DISMISS: 'island:dismiss',
   ISLAND_SET_STATUS: 'island:setStatus',
+  ISLAND_SET_LIVE: 'island:setLive',
 } as const
 
 export type HostChannelName = (typeof HostChannel)[keyof typeof HostChannel]

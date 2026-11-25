@@ -113,6 +113,37 @@ describe('createCoreProxy', () => {
     it('throws for media APIs without the "media" permission', () => {
       const { core } = build([])
       expect(() => core.media.getNowPlaying()).toThrow(/Permission Denied/)
+      expect(() => core.media.control('next')).toThrow(/Permission Denied/)
+      expect(() => core.media.getArtwork()).toThrow(/Permission Denied/)
+      expect(() => core.media.listPlayers()).toThrow(/Permission Denied/)
+    })
+
+    it('media.control delegates to the host with the command and source', async () => {
+      callHost.mockResolvedValueOnce(true)
+      const { core } = build(['media'])
+      await expect(core.media.control('playPause', { source: 'lyra' })).resolves.toBe(true)
+      expect(callHost).toHaveBeenCalledWith('media:control', {
+        command: 'playPause',
+        source: 'lyra',
+      })
+      await core.media.control('next')
+      expect(callHost).toHaveBeenLastCalledWith('media:control', { command: 'next' })
+    })
+
+    it('media.getArtwork delegates to the host', async () => {
+      callHost.mockResolvedValueOnce('data:image/png;base64,QQ==')
+      const { core } = build(['media'])
+      await expect(core.media.getArtwork({ source: 'lyra' })).resolves.toMatch(/^data:/)
+      expect(callHost).toHaveBeenCalledWith('media:getArtwork', { source: 'lyra' })
+      await core.media.getArtwork()
+      expect(callHost).toHaveBeenLastCalledWith('media:getArtwork', {})
+    })
+
+    it('media.listPlayers delegates to the host', async () => {
+      callHost.mockResolvedValueOnce([])
+      const { core } = build(['media'])
+      await expect(core.media.listPlayers()).resolves.toEqual([])
+      expect(callHost).toHaveBeenCalledWith('media:listPlayers')
     })
 
     it('throws for storage APIs without the "storage" permission', () => {
@@ -341,6 +372,16 @@ describe('createCoreProxy', () => {
       expect(() => core.island.dismiss('i1')).toThrow(/Permission Denied/)
       expect(() => core.island.setStatus(null)).toThrow(/Permission Denied/)
       expect(() => core.island.onAction(() => {})).toThrow(/Permission Denied/)
+      expect(() => core.island.setLive(null)).toThrow(/Permission Denied/)
+    })
+
+    it('setLive delegates to the island host channel', async () => {
+      callHost.mockResolvedValueOnce({ available: true })
+      const { core } = build(['island'])
+      await expect(core.island.setLive({ text: 'La' })).resolves.toEqual({ available: true })
+      expect(callHost).toHaveBeenCalledWith('island:setLive', { text: 'La' })
+      await core.island.setLive(null)
+      expect(callHost).toHaveBeenLastCalledWith('island:setLive', null)
     })
 
     it('show / dismiss delegate to the island host channels', async () => {

@@ -10,8 +10,12 @@ vi.mock('./platforms/index.js', () => ({
   }),
 }))
 
+const mockLoadArtwork = vi.fn<(url: string) => Promise<string | null>>()
+vi.mock('./artwork.js', () => ({ loadArtwork: mockLoadArtwork }))
+
 // Import after mock so the module picks up the mocked provider
-const { getNowPlaying, platformId, setMediaProvider } = await import('./index.js')
+const { getNowPlaying, platformId, setMediaProvider, controlMedia, getArtwork, listPlayers } =
+  await import('./index.js')
 
 describe('platformId', () => {
   it('returns the platform of the active provider', () => {
@@ -72,5 +76,60 @@ describe('setMediaProvider', () => {
   it('setting provider to unsupported returns null from getNowPlaying', async () => {
     setMediaProvider({ platform: 'unsupported', getNowPlaying: async () => null })
     await expect(getNowPlaying()).resolves.toBeNull()
+  })
+})
+
+describe('controlMedia', () => {
+  it('delegates to the provider', async () => {
+    const control = vi.fn().mockResolvedValue(true)
+    setMediaProvider({ platform: 'linux', getNowPlaying: vi.fn(), control })
+    await expect(controlMedia('next', { source: 'lyra' })).resolves.toBe(true)
+    expect(control).toHaveBeenCalledWith('next', 'lyra')
+  })
+
+  it('is false on platforms without transport control', async () => {
+    setMediaProvider({ platform: 'darwin', getNowPlaying: vi.fn() })
+    await expect(controlMedia('playPause')).resolves.toBe(false)
+  })
+})
+
+describe('getArtwork', () => {
+  it('loads the cover of the picked (or named) player', async () => {
+    const getNow = vi.fn(async () => ({ playing: true, artworkUrl: 'file:///tmp/c.png' }))
+    setMediaProvider({ platform: 'linux', getNowPlaying: getNow })
+    mockLoadArtwork.mockResolvedValue('data:image/png;base64,QQ==')
+    await expect(getArtwork({ source: 'lyra' })).resolves.toBe('data:image/png;base64,QQ==')
+    expect(getNow).toHaveBeenCalledWith('lyra')
+    expect(mockLoadArtwork).toHaveBeenCalledWith('file:///tmp/c.png')
+  })
+
+  it('is null when the track has no cover', async () => {
+    setMediaProvider({ platform: 'linux', getNowPlaying: vi.fn(async () => ({ playing: true })) })
+    await expect(getArtwork()).resolves.toBeNull()
+  })
+})
+
+describe('listPlayers', () => {
+  it('returns every player the provider lists', async () => {
+    const players = [
+      { playing: false, source: 'spotify' },
+      { playing: true, source: 'firefox.instance_1' },
+    ]
+    setMediaProvider({
+      platform: 'linux',
+      getNowPlaying: vi.fn(),
+      listPlayers: vi.fn(async () => players),
+    })
+    await expect(listPlayers()).resolves.toEqual(players)
+  })
+
+  it('falls back to the single now-playing track', async () => {
+    setMediaProvider({
+      platform: 'darwin',
+      getNowPlaying: vi.fn(async () => ({ playing: true, title: 'A' })),
+    })
+    await expect(listPlayers()).resolves.toEqual([{ playing: true, title: 'A' }])
+    setMediaProvider({ platform: 'darwin', getNowPlaying: vi.fn(async () => null) })
+    await expect(listPlayers()).resolves.toEqual([])
   })
 })

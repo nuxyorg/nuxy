@@ -41,6 +41,9 @@ vi.mock('@nuxyorg/core', () => ({
     STORAGE_READ: 'storage:read',
     STORAGE_WRITE: 'storage:write',
     MEDIA_GET_NOW_PLAYING: 'media:getNowPlaying',
+    MEDIA_CONTROL: 'media:control',
+    MEDIA_GET_ARTWORK: 'media:getArtwork',
+    MEDIA_LIST_PLAYERS: 'media:listPlayers',
     BROKER_INVOKE: 'broker:invoke',
     THEME_REGISTER: 'theme:register',
     ICONPACK_REGISTER: 'iconpack:register',
@@ -51,7 +54,9 @@ vi.mock('@nuxyorg/core', () => ({
     ISLAND_SHOW: 'island:show',
     ISLAND_DISMISS: 'island:dismiss',
     ISLAND_SET_STATUS: 'island:setStatus',
+    ISLAND_SET_LIVE: 'island:setLive',
   },
+  MEDIA_COMMANDS: ['play', 'pause', 'playPause', 'next', 'previous'],
   kernelLogger: {
     child: vi.fn(() => ({
       info: vi.fn(),
@@ -81,6 +86,9 @@ vi.mock('../ipc/broker.js', () => ({
 
 vi.mock('../media/index.js', () => ({
   getNowPlaying: vi.fn(async () => ({ title: 'Song', artist: 'Artist' })),
+  controlMedia: vi.fn(async () => true),
+  getArtwork: vi.fn(async () => 'data:image/png;base64,QQ=='),
+  listPlayers: vi.fn(async () => [{ playing: true, source: 'spotify' }]),
 }))
 
 vi.mock('./migrate-data.js', () => ({
@@ -107,6 +115,7 @@ vi.mock('../island/service.js', () => ({
   showIsland: vi.fn(() => ({ id: 'i-1', available: true })),
   dismissIsland: vi.fn(),
   setIslandStatus: vi.fn(),
+  setIslandLive: vi.fn(() => ({ available: true })),
 }))
 
 vi.mock('../config/atomic-write.js', () => ({
@@ -817,5 +826,58 @@ describe('handleHostCall', () => {
   it('ISLAND_DISMISS: rejects a payload without id', async () => {
     const result = await handleHostCall('com.nuxy.test', 'island:dismiss', {})
     expect(result.error).toMatch(/ISLAND_DISMISS/)
+  })
+
+  it('ISLAND_SET_LIVE: validates, then sets or clears the caller live activity', async () => {
+    const { setIslandLive } = await import('../island/service.js')
+    expect(await handleHostCall('com.nuxy.test', 'island:setLive', { text: 'La la' })).toEqual({
+      result: { available: true },
+    })
+    expect(setIslandLive).toHaveBeenCalledWith(
+      'com.nuxy.test',
+      expect.objectContaining({ text: 'La la', openTool: false })
+    )
+    await handleHostCall('com.nuxy.test', 'island:setLive', null)
+    expect(setIslandLive).toHaveBeenLastCalledWith('com.nuxy.test', null)
+    expect((await handleHostCall('com.nuxy.test', 'island:setLive', {})).error).toMatch(
+      /ISLAND_SET_LIVE/
+    )
+  })
+
+  it('MEDIA_CONTROL: forwards a valid command and rejects the rest', async () => {
+    const { controlMedia } = await import('../media/index.js')
+    expect(
+      await handleHostCall('com.nuxy.test', 'media:control', { command: 'next', source: 'lyra' })
+    ).toEqual({ result: true })
+    expect(controlMedia).toHaveBeenCalledWith('next', { source: 'lyra' })
+    expect(
+      await handleHostCall('com.nuxy.test', 'media:control', { command: 'playPause' })
+    ).toEqual({ result: true })
+    expect(controlMedia).toHaveBeenLastCalledWith('playPause', {})
+    expect(
+      (await handleHostCall('com.nuxy.test', 'media:control', { command: 'rm -rf' })).error
+    ).toMatch(/MEDIA_CONTROL/)
+    expect(
+      (await handleHostCall('com.nuxy.test', 'media:control', { command: 'next', source: 3 })).error
+    ).toMatch(/MEDIA_CONTROL/)
+  })
+
+  it('MEDIA_GET_ARTWORK: returns the cover, optionally for one player', async () => {
+    const { getArtwork } = await import('../media/index.js')
+    expect(await handleHostCall('com.nuxy.test', 'media:getArtwork', { source: 'lyra' })).toEqual({
+      result: 'data:image/png;base64,QQ==',
+    })
+    expect(getArtwork).toHaveBeenCalledWith({ source: 'lyra' })
+    await handleHostCall('com.nuxy.test', 'media:getArtwork', undefined)
+    expect(getArtwork).toHaveBeenLastCalledWith({})
+    expect(
+      (await handleHostCall('com.nuxy.test', 'media:getArtwork', { source: '../x' })).error
+    ).toMatch(/MEDIA_GET_ARTWORK/)
+  })
+
+  it('MEDIA_LIST_PLAYERS: returns every player', async () => {
+    expect(await handleHostCall('com.nuxy.test', 'media:listPlayers', undefined)).toEqual({
+      result: [{ playing: true, source: 'spotify' }],
+    })
   })
 })

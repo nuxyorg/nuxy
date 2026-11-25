@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { mprisBusNameToSource, parseMprisPlayer, pickBestMprisPlayer } from './parse-mpris.js'
+import {
+  isMediaSource,
+  mprisBusNameToSource,
+  mprisMethodFor,
+  parseMprisPlayer,
+  pickBestMprisEntry,
+  pickBestMprisPlayer,
+} from './parse-mpris.js'
 
 describe('mprisBusNameToSource', () => {
   it('strips the MPRIS prefix', () => {
@@ -153,5 +160,89 @@ describe('pickBestMprisPlayer', () => {
       { busName: 'b', nowPlaying: { title: 'T', playing: false, source: 'mpv' } },
     ])
     expect(picked?.source).toBe('mpv')
+  })
+})
+
+describe('parseMprisPlayer — timing, track id and lyrics', () => {
+  it('reads length (µs, bigint or number), position and the track id', () => {
+    const result = parseMprisPlayer(
+      'org.mpris.MediaPlayer2.lyra',
+      {
+        'xesam:title': { value: 'Song' },
+        'mpris:length': { value: 215_000_000n },
+        'mpris:trackid': { value: '/org/lyra/track/7' },
+      },
+      { value: 'Playing' },
+      { value: 12_345_678n },
+      1_000
+    )
+    expect(result).toMatchObject({
+      title: 'Song',
+      trackId: '/org/lyra/track/7',
+      durationMs: 215_000,
+      positionMs: 12_346,
+      capturedAt: 1_000,
+      source: 'lyra',
+    })
+    const plain = parseMprisPlayer(
+      'org.mpris.MediaPlayer2.x',
+      { 'xesam:title': 'A', 'mpris:length': 2_000_000 },
+      'Paused',
+      500_000,
+      7
+    )
+    expect(plain).toMatchObject({ durationMs: 2000, positionMs: 500, capturedAt: 7 })
+  })
+
+  it('omits timing it cannot read', () => {
+    const result = parseMprisPlayer(
+      'org.mpris.MediaPlayer2.x',
+      { 'xesam:title': 'A', 'mpris:length': 'nope' },
+      'Playing',
+      undefined
+    )
+    expect(result).not.toHaveProperty('positionMs')
+    expect(result).not.toHaveProperty('durationMs')
+    expect(result).not.toHaveProperty('capturedAt')
+  })
+
+  it('passes lyrics from xesam:asText', () => {
+    const result = parseMprisPlayer(
+      'org.mpris.MediaPlayer2.x',
+      { 'xesam:title': 'A', 'xesam:asText': { value: '[00:01.00]Hello' } },
+      'Playing'
+    )
+    expect(result?.lyrics).toBe('[00:01.00]Hello')
+  })
+})
+
+describe('pickBestMprisEntry', () => {
+  it('returns the chosen bus name with the track', () => {
+    const entries = [
+      { busName: 'org.mpris.MediaPlayer2.a', nowPlaying: { playing: false, title: 'A' } },
+      { busName: 'org.mpris.MediaPlayer2.b', nowPlaying: { playing: true, title: 'B' } },
+    ]
+    expect(pickBestMprisEntry(entries)?.busName).toBe('org.mpris.MediaPlayer2.b')
+    expect(pickBestMprisEntry([])).toBeNull()
+  })
+})
+
+describe('mprisMethodFor / isMediaSource', () => {
+  it('maps commands to MPRIS Player methods', () => {
+    expect(mprisMethodFor('play')).toBe('Play')
+    expect(mprisMethodFor('pause')).toBe('Pause')
+    expect(mprisMethodFor('playPause')).toBe('PlayPause')
+    expect(mprisMethodFor('next')).toBe('Next')
+    expect(mprisMethodFor('previous')).toBe('Previous')
+    expect(mprisMethodFor('stop' as never)).toBeNull()
+  })
+
+  it('accepts bus-name suffixes only', () => {
+    expect(isMediaSource('spotify')).toBe(true)
+    expect(isMediaSource('firefox.instance_1_101')).toBe(true)
+    expect(isMediaSource('')).toBe(false)
+    expect(isMediaSource('a b')).toBe(false)
+    expect(isMediaSource('../x')).toBe(false)
+    expect(isMediaSource(3)).toBe(false)
   })
 })

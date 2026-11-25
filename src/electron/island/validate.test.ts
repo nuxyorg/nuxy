@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   validateIslandOptions,
   validateIslandStatus,
+  validateIslandLive,
+  parseIslandInteract,
   parseIslandSocketCommand,
 } from './validate.js'
 
@@ -74,6 +76,125 @@ describe('validateIslandStatus', () => {
       endsAt: 5,
       openTool: true,
     })
+  })
+})
+
+describe('validateIslandLive', () => {
+  const words = [
+    { text: 'Hello', start: 0, end: 400 },
+    { text: 'world', start: 400, end: 900 },
+  ]
+  const clock = { elapsed: 120, at: 1_700_000_000_000, rate: 1 }
+
+  it('null / undefined clears', () => {
+    expect(validateIslandLive(null)).toBeNull()
+    expect(validateIslandLive(undefined)).toBeNull()
+  })
+
+  it('needs a non-empty single-line text', () => {
+    expect(validateIslandLive('x')).toMatch(/ISLAND_SET_LIVE/)
+    expect(validateIslandLive({})).toMatch(/text/)
+    expect(validateIslandLive({ text: '  ' })).toMatch(/text/)
+    expect(validateIslandLive({ text: 'a\nb' })).toMatchObject({ text: 'a b' })
+  })
+
+  it('applies defaults (no words, no clock, click only reported)', () => {
+    expect(validateIslandLive({ text: ' Hi ' })).toEqual({
+      text: 'Hi',
+      actions: [],
+      openTool: false,
+    })
+  })
+
+  it('keeps words and the clock', () => {
+    expect(validateIslandLive({ text: 'Hello world', words, clock, icon: 'music' })).toEqual({
+      text: 'Hello world',
+      words,
+      clock,
+      icon: 'music',
+      actions: [],
+      openTool: false,
+    })
+  })
+
+  it('rejects malformed words', () => {
+    expect(validateIslandLive({ text: 'a', words: 'x' })).toMatch(/words/)
+    expect(validateIslandLive({ text: 'a', words: [{ text: 'a', start: 'x', end: 1 }] })).toMatch(
+      /words/
+    )
+    expect(validateIslandLive({ text: 'a', words: [{ text: 'a', start: 5, end: 1 }] })).toMatch(
+      /words/
+    )
+    expect(validateIslandLive({ text: 'a', words: [{ text: '', start: 0, end: 1 }] })).toMatch(
+      /words/
+    )
+    const many = Array.from({ length: 65 }, (_, i) => ({ text: 'w', start: i, end: i + 1 }))
+    expect(validateIslandLive({ text: 'a', words: many })).toMatch(/64/)
+  })
+
+  it('rejects a malformed clock and clamps the rate', () => {
+    expect(validateIslandLive({ text: 'a', clock: { elapsed: 0, at: NaN, rate: 1 } })).toMatch(
+      /clock/
+    )
+    expect(validateIslandLive({ text: 'a', clock: { elapsed: 0, at: 1, rate: 9 } })).toMatchObject({
+      clock: { elapsed: 0, at: 1, rate: 4 },
+    })
+    expect(validateIslandLive({ text: 'a', clock: { elapsed: 0, at: 1, rate: -1 } })).toMatchObject(
+      { clock: { rate: 0 } }
+    )
+  })
+
+  it('accepts up to 3 actions with optional icons', () => {
+    const actions = [
+      { id: 'prev', label: 'Previous', icon: 'skip-back' },
+      { id: 'toggle', label: 'Pause' },
+      { id: 'next', label: 'Next', icon: 'skip-forward' },
+    ]
+    expect(validateIslandLive({ text: 'a', actions })).toMatchObject({ actions })
+    expect(validateIslandLive({ text: 'a', actions: [...actions, actions[0]] })).toMatch(/3/)
+    expect(validateIslandLive({ text: 'a', actions: [{ id: 'bad id', label: 'x' }] })).toMatch(
+      /action/
+    )
+    expect(validateIslandLive({ text: 'a', actions: [{ id: 'x', label: 'x', icon: 3 }] })).toMatch(
+      /icon/
+    )
+  })
+
+  it('keeps a media-card header; text may then be empty', () => {
+    const artwork = 'data:image/png;base64,iVBORw0KGgo='
+    expect(
+      validateIslandLive({ text: '', title: ' Song ', subtitle: 'Band', artwork })
+    ).toMatchObject({ text: '', title: 'Song', subtitle: 'Band', artwork })
+    expect(validateIslandLive({ text: '' })).toMatch(/text/)
+    expect(validateIslandLive({ text: 'a', title: 3 })).toMatch(/title/)
+    expect(validateIslandLive({ text: 'a', subtitle: 3 })).toMatch(/subtitle/)
+  })
+
+  it('accepts only a small base64 png/jpeg data URL as artwork', () => {
+    expect(validateIslandLive({ text: 'a', artwork: 'file:///x.png' })).toMatch(/artwork/)
+    expect(validateIslandLive({ text: 'a', artwork: 'data:image/svg+xml;base64,AAAA' })).toMatch(
+      /artwork/
+    )
+    expect(
+      validateIslandLive({ text: 'a', artwork: 'data:image/png;base64,AA");background:url(x' })
+    ).toMatch(/artwork/)
+    const big = 'data:image/png;base64,' + 'A'.repeat(70_000)
+    expect(validateIslandLive({ text: 'a', artwork: big })).toMatch(/artwork/)
+  })
+
+  it('keeps a valid pager and rejects a broken one', () => {
+    expect(validateIslandLive({ text: 'a', pager: { index: 1, count: 3 } })).toMatchObject({
+      pager: { index: 1, count: 3 },
+    })
+    expect(validateIslandLive({ text: 'a', pager: { index: 3, count: 3 } })).toMatch(/pager/)
+    expect(validateIslandLive({ text: 'a', pager: { index: 0, count: 10 } })).toMatch(/pager/)
+    expect(validateIslandLive({ text: 'a', pager: { index: 0.5, count: 2 } })).toMatch(/pager/)
+    expect(validateIslandLive({ text: 'a', pager: 'x' })).toMatch(/pager/)
+  })
+
+  it('keeps an explicit openTool', () => {
+    expect(validateIslandLive({ text: 'a', openTool: true })).toMatchObject({ openTool: true })
+    expect(validateIslandLive({ text: 'a', openTool: 3 })).toMatch(/openTool/)
   })
 })
 
@@ -158,5 +279,21 @@ describe('parseIslandSocketCommand', () => {
       parseIslandSocketCommand(`island:anchor ${JSON.stringify({ ...anchor, edge: 'middle' })}`)
     ).toEqual({ kind: 'invalid' })
     expect(parseIslandSocketCommand('island:dance')).toEqual({ kind: 'invalid' })
+  })
+})
+
+describe('parseIslandInteract', () => {
+  it('accepts a click, an action or a scroll step', () => {
+    expect(parseIslandInteract({ id: 'a' })).toEqual({ id: 'a' })
+    expect(parseIslandInteract({ id: 'a', action: 'next' })).toEqual({ id: 'a', action: 'next' })
+    expect(parseIslandInteract({ id: 'a', scroll: -1 })).toEqual({ id: 'a', scroll: -1 })
+  })
+
+  it('rejects anything else', () => {
+    expect(parseIslandInteract(null)).toBeNull()
+    expect(parseIslandInteract({ id: 3 })).toBeNull()
+    expect(parseIslandInteract({ id: 'a', action: 3 })).toBeNull()
+    expect(parseIslandInteract({ id: 'a', scroll: 2 })).toBeNull()
+    expect(parseIslandInteract({ id: 'a', scroll: 1, action: 'x' })).toBeNull()
   })
 })

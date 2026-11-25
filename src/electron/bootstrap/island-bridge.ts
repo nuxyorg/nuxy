@@ -4,7 +4,7 @@ import type { IpcRenderer } from 'electron'
 export const ISLAND_IPC = {
   /** main → page: `{ gen, view }` (view null = animate closed). */
   STATE: 'island:state',
-  /** page → main: `{ id, action? }` island body click or action button. */
+  /** page → main: `{ id, action?, scroll? }` click, action button or one wheel step. */
   INTERACT: 'island:interact',
   /** page → main: close animation for `gen` finished; the window may hide. */
   CLOSED: 'island:closed',
@@ -21,7 +21,7 @@ export interface IslandStateMessage {
 
 export interface IslandBridge {
   onState: (cb: (msg: IslandStateMessage) => void) => void
-  interact: (payload: { id: string; action?: string }) => void
+  interact: (payload: { id: string; action?: string; scroll?: 1 | -1 }) => void
   closed: (gen: number) => void
   ready: () => void
   dismiss: () => void

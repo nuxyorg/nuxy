@@ -1,14 +1,21 @@
-import type { NowPlaying } from './media'
+import type { NowPlaying, MediaCommand, MediaControlOptions } from './media'
 import type { IpcResult, ThemeDefinition, IconPackDefinition } from './types'
 import type {
   NotificationOptions,
   NotificationShowResult,
   NotificationEvent,
 } from './notifications'
-import type { IslandOptions, IslandShowResult, IslandEvent, IslandStatus } from './island'
+import type {
+  IslandOptions,
+  IslandShowResult,
+  IslandEvent,
+  IslandStatus,
+  IslandLive,
+} from './island'
 import type { DeeplinkPayload } from './deeplink'
 
-export type { NowPlaying } from './media'
+export type { NowPlaying, MediaCommand, MediaControlOptions } from './media'
+export { MEDIA_COMMANDS } from './media'
 
 export interface DbHandle {
   exec(sql: string): void
@@ -118,6 +125,15 @@ export interface CoreContext {
   }
   media: {
     getNowPlaying: () => Promise<NowPlaying | null>
+    /** Sends a transport command. Resolves `false` when no player took it. */
+    control: (command: MediaCommand, options?: MediaControlOptions) => Promise<boolean>
+    /**
+     * Artwork of the playing track (or of `options.source`'s track) as a small
+     * square PNG data URL (96 px), ready for `core.island.setLive({ artwork })`.
+     */
+    getArtwork: (options?: MediaControlOptions) => Promise<string | null>
+    /** Every player that reports a track, in bus order (each with its `source`). */
+    listPlayers: () => Promise<NowPlaying[]>
   }
   storage: {
     read: <T>(file: string) => Promise<T | null>
@@ -138,6 +154,8 @@ export interface CoreContext {
     dismiss: (id: string) => Promise<void>
     /** Set (or clear with `null`) this extension's status row in the dot-click overview. */
     setStatus: (status: IslandStatus | null) => Promise<void>
+    /** Set (or clear with `null`) this extension's persistent single-line live activity. */
+    setLive: (live: IslandLive | null) => Promise<{ available: boolean }>
     /** Subscribe to island clicks / action presses. Returns an unsubscribe function. */
     onAction: (listener: (event: IslandEvent) => void) => () => void
   }
@@ -310,7 +328,7 @@ export type {
   ExtensionCallerConfig,
 } from './deeplink'
 export { NOTIFICATION_EVENT_TYPE } from './notifications'
-export { ISLAND_EVENT_TYPE } from './island'
+export { ISLAND_EVENT_TYPE, ISLAND_LIVE_ID } from './island'
 export type {
   IslandPriority,
   IslandAction,
@@ -318,6 +336,10 @@ export type {
   IslandShowResult,
   IslandEvent,
   IslandStatus,
+  IslandLive,
+  IslandLiveWord,
+  IslandLiveClock,
+  IslandLiveAction,
 } from './island'
 export type {
   NotificationUrgency,
