@@ -328,8 +328,74 @@ describe('createQbitClient', () => {
       vi.stubGlobal('fetch', fetchMock)
 
       await expect(createQbitClient(getCredentials).add('magnet:?xt=urn:btih:abc')).resolves.toBe(
-        undefined
+        'added'
       )
+    })
+
+    describe('a torrent that is already in qBittorrent (HTTP 409)', () => {
+      const HASH = '8cf2252d8cd7582724ab780b878dc971156253ee'
+      const MAGNET = `magnet:?xt=urn:btih:${HASH.toUpperCase()}&dn=Re%20Zero&tr=http%3A%2F%2Fa.test%2Fannounce&tr=udp%3A%2F%2Fb.test%3A80`
+
+      function mock(addResponse: ReturnType<typeof makeResponse>, existing: RawQbitTorrent[]) {
+        const fetchMock = vi.fn().mockImplementation((url: string) => {
+          if (url.endsWith('/api/v2/auth/login')) {
+            return Promise.resolve(makeResponse('Ok.', { cookie: 'SID=sess; path=/' }))
+          }
+          if (url.endsWith('/api/v2/torrents/add')) return Promise.resolve(addResponse)
+          if (url.includes('/api/v2/torrents/info?hashes=')) {
+            return Promise.resolve(makeResponse(existing))
+          }
+          if (url.endsWith('/api/v2/torrents/addTrackers')) return Promise.resolve(makeResponse(''))
+          throw new Error(`Unexpected fetch: ${url}`)
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        return fetchMock
+      }
+
+      it('reports "existing" and adds the magnet trackers to it', async () => {
+        const getCredentials = vi.fn().mockResolvedValue(creds())
+        const fetchMock = mock(makeResponse('Conflict', { ok: false, status: 409 }), [
+          { ...SAMPLE_TORRENTS[0]!, hash: HASH },
+        ])
+
+        await expect(createQbitClient(getCredentials).add(MAGNET)).resolves.toBe('existing')
+
+        const infoCall = fetchMock.mock.calls.find(([u]) => String(u).includes('/torrents/info'))
+        expect(String(infoCall?.[0])).toContain(`hashes=${HASH}`)
+        const trackersCall = fetchMock.mock.calls.find(([u]) =>
+          String(u).endsWith('/torrents/addTrackers')
+        )
+        const body = trackersCall?.[1]?.body as URLSearchParams
+        expect(body.get('hash')).toBe(HASH)
+        expect(body.get('urls')).toBe('http://a.test/announce\nudp://b.test:80')
+      })
+
+      it('treats a "Fails." duplicate (older qBittorrent) the same way', async () => {
+        const getCredentials = vi.fn().mockResolvedValue(creds())
+        mock(makeResponse('Fails.'), [{ ...SAMPLE_TORRENTS[0]!, hash: HASH }])
+        await expect(createQbitClient(getCredentials).add(MAGNET)).resolves.toBe('existing')
+      })
+
+      it('skips addTrackers when the magnet has no trackers', async () => {
+        const getCredentials = vi.fn().mockResolvedValue(creds())
+        const fetchMock = mock(makeResponse('Conflict', { ok: false, status: 409 }), [
+          { ...SAMPLE_TORRENTS[0]!, hash: HASH },
+        ])
+        await expect(
+          createQbitClient(getCredentials).add(`magnet:?xt=urn:btih:${HASH}`)
+        ).resolves.toBe('existing')
+        expect(
+          fetchMock.mock.calls.some(([u]) => String(u).endsWith('/torrents/addTrackers'))
+        ).toBe(false)
+      })
+
+      it('still fails with a readable error when the torrent is not there', async () => {
+        const getCredentials = vi.fn().mockResolvedValue(creds())
+        mock(makeResponse('Conflict', { ok: false, status: 409 }), [])
+        await expect(createQbitClient(getCredentials).add(MAGNET)).rejects.toThrow(
+          'qBittorrent rejected the torrent'
+        )
+      })
     })
 
     it.each([

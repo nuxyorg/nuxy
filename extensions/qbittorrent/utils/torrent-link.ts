@@ -66,3 +66,51 @@ export function splitTorrentTargets(text: string): { valid: string[]; invalid: s
   }
   return { valid, invalid }
 }
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+function base32ToHex(value: string): string | null {
+  let bits = ''
+  for (const ch of value.toUpperCase()) {
+    const v = BASE32.indexOf(ch)
+    if (v < 0) return null
+    bits += v.toString(2).padStart(5, '0')
+  }
+  let hex = ''
+  for (let i = 0; i + 4 <= bits.length; i += 4)
+    hex += parseInt(bits.slice(i, i + 4), 2).toString(16)
+  return hex
+}
+
+function magnetParams(value: string): URLSearchParams | null {
+  const magnet = canonicalizeMagnet(value)
+  return magnet ? new URLSearchParams(magnet.slice('magnet:?'.length)) : null
+}
+
+/**
+ * v1 info hash (`xt=urn:btih:`) as lowercase hex — the form qBittorrent's
+ * WebAPI uses — or null. Base32 hashes (32 chars) are converted.
+ */
+export function magnetInfoHash(value: string): string | null {
+  const params = magnetParams(value)
+  if (!params) return null
+  for (const xt of params.getAll('xt')) {
+    const m = /^urn:btih:([0-9a-z]+)$/i.exec(xt.trim())
+    if (!m) continue
+    const hash = m[1]!
+    if (/^[0-9a-f]{40}$/i.test(hash)) return hash.toLowerCase()
+    if (hash.length === 32) return base32ToHex(hash)
+  }
+  return null
+}
+
+/** Decoded `tr=` tracker URLs of a magnet, in order (empty for anything else). */
+export function magnetTrackers(value: string): string[] {
+  const params = magnetParams(value)
+  return params
+    ? params
+        .getAll('tr')
+        .map((t) => t.trim())
+        .filter(Boolean)
+    : []
+}

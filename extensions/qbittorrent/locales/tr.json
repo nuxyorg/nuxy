@@ -29,7 +29,8 @@
     "skipped": {
       "one": "Magnet bağlantısı ya da .torrent adresi olmayan {count} satır atlandı",
       "other": "Magnet bağlantısı ya da .torrent adresi olmayan {count} satır atlandı"
-    }
+    },
+    "alreadyExists": "Zaten qBittorrent'te — tracker'ları bu bağlantıdan güncellendi."
   },
   "state": {
     "downloading": "İndiriliyor",

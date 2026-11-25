@@ -196,16 +196,17 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
   /** Skipped lines and add failures only — pending confirm has its own panel. */
   private renderSideNotices(t: TranslateFn): TemplateResult | typeof nothing {
-    const { skippedTargets, addError, pendingTargets } = this.controller!.state
+    const { skippedTargets, addError, addNotice, pendingTargets } = this.controller!.state
     // While confirming, keep errors/skips out of the way of the main question.
     if (pendingTargets.length > 0) return nothing
     const count = skippedTargets.length
-    if (count === 0 && !addError) return nothing
+    if (count === 0 && !addError && !addNotice) return nothing
     return html`
       <div class="nuxy-qbit-notices">
         ${count > 0
           ? html`<nuxy-alert variant="info">${t('add.skipped', { count }, count)}</nuxy-alert>`
           : nothing}
+        ${addNotice ? html`<nuxy-alert variant="info">${t(addNotice)}</nuxy-alert>` : nothing}
         ${addError ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>` : nothing}
       </div>
     `

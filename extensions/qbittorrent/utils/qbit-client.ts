@@ -1,8 +1,12 @@
 import type { QbitCredentials, RawQbitTorrent } from '../types.ts'
+import { magnetInfoHash, magnetTrackers } from './torrent-link.ts'
+
+/** `added`, or `existing` when qBittorrent already had that torrent. */
+export type AddResult = 'added' | 'existing'
 
 export interface QbitClient {
   list(): Promise<RawQbitTorrent[]>
-  add(url: string): Promise<void>
+  add(url: string): Promise<AddResult>
   pause(hashes: string[]): Promise<void>
   resume(hashes: string[]): Promise<void>
   recheck(hashes: string[]): Promise<void>
@@ -157,6 +161,24 @@ export function createQbitClient(getCredentials: () => Promise<QbitCredentials>)
     }
   }
 
+  /**
+   * A rejected magnet whose info hash is already in the list is a duplicate,
+   * not an error. Its trackers are added to the existing torrent, so a copy
+   * that was added without them (stuck on "Fetching metadata") can resolve.
+   */
+  async function mergeIntoExisting(url: string): Promise<boolean> {
+    const hash = magnetInfoHash(url)
+    if (!hash) return false
+    const res = await authedFetch(`/api/v2/torrents/info?hashes=${hash}`)
+    const found = (await res.json()) as RawQbitTorrent[]
+    if (!Array.isArray(found) || !found.some((t) => t.hash.toLowerCase() === hash)) return false
+    const trackers = magnetTrackers(url)
+    if (trackers.length > 0) {
+      await postForm('/api/v2/torrents/addTrackers', { hash, urls: trackers.join('\n') })
+    }
+    return true
+  }
+
   return {
     async list() {
       const res = await authedFetch('/api/v2/torrents/info')
@@ -175,10 +197,14 @@ export function createQbitClient(getCredentials: () => Promise<QbitCredentials>)
         headers,
         body: form,
       })
-      if (!res.ok) throw new Error(`Failed to add torrent: HTTP ${res.status}`)
+      // 5.1+ answers 409 when nothing was added (most often: already there);
+      // older releases answer 200 "Fails." / a failure-only JSON.
+      const rejected = res.status === 409 || (res.ok && isAddFailure(await res.text()))
+      if (!res.ok && !rejected) throw new Error(`Failed to add torrent: HTTP ${res.status}`)
+      if (!rejected) return 'added'
 
-      const text = await res.text()
-      if (isAddFailure(text)) throw new Error('qBittorrent rejected the torrent')
+      if (await mergeIntoExisting(url)) return 'existing'
+      throw new Error('qBittorrent rejected the torrent')
     },
 
     pause(hashes) {

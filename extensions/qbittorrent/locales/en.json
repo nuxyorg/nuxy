@@ -33,7 +33,8 @@
     "skipped": {
       "one": "Skipped {count} line that is not a magnet link or .torrent URL",
       "other": "Skipped {count} lines that are not magnet links or .torrent URLs"
-    }
+    },
+    "alreadyExists": "Already in qBittorrent — its trackers were updated from this link."
   },
   "state": {
     "downloading": "Downloading",

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { isTorrentLink, isTorrentTarget, splitTorrentTargets } from '../utils/torrent-link.ts'
+import {
+  isTorrentLink,
+  isTorrentTarget,
+  magnetInfoHash,
+  magnetTrackers,
+  splitTorrentTargets,
+} from '../utils/torrent-link.ts'
 
 describe('isTorrentLink', () => {
   it('returns false for empty or whitespace-only input', () => {
@@ -123,5 +129,39 @@ describe('splitTorrentTargets', () => {
 
   it('returns nothing for blank input', () => {
     expect(splitTorrentTargets(' \n ')).toEqual({ valid: [], invalid: [] })
+  })
+})
+
+describe('magnetInfoHash', () => {
+  it('returns the lowercase hex v1 info hash', () => {
+    expect(
+      magnetInfoHash('magnet:?xt=urn:btih:8CF2252D8CD7582724AB780B878DC971156253EE&dn=x')
+    ).toBe('8cf2252d8cd7582724ab780b878dc971156253ee')
+  })
+
+  it('converts a base32 info hash to hex', () => {
+    // base32 of 20 zero bytes is 32 × "A"
+    expect(magnetInfoHash(`magnet:?xt=urn:btih:${'A'.repeat(32)}`)).toBe('0'.repeat(40))
+  })
+
+  it('returns null for non-magnets or a missing / malformed hash', () => {
+    expect(magnetInfoHash('https://x.test/a.torrent')).toBeNull()
+    expect(magnetInfoHash('magnet:?dn=x')).toBeNull()
+    expect(magnetInfoHash('magnet:?xt=urn:btih:abc')).toBeNull()
+  })
+})
+
+describe('magnetTrackers', () => {
+  it('returns every decoded tr= value in order', () => {
+    expect(
+      magnetTrackers(
+        'magnet:?xt=urn:btih:abc&tr=http%3A%2F%2Fa.test%2Fannounce&dn=x&tr=udp%3A%2F%2Fb.test%3A80'
+      )
+    ).toEqual(['http://a.test/announce', 'udp://b.test:80'])
+  })
+
+  it('returns [] without trackers or for non-magnets', () => {
+    expect(magnetTrackers('magnet:?xt=urn:btih:abc')).toEqual([])
+    expect(magnetTrackers('https://x.test/a.torrent')).toEqual([])
   })
 })

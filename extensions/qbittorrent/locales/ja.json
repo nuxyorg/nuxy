@@ -29,7 +29,8 @@
     "skipped": {
       "one": "マグネットリンクでも .torrent のURLでもない {count} 行をスキップしました",
       "other": "マグネットリンクでも .torrent のURLでもない {count} 行をスキップしました"
-    }
+    },
+    "alreadyExists": "すでに qBittorrent にあります — このリンクのトラッカーを追加しました。"
   },
   "state": {
     "downloading": "ダウンロード中",

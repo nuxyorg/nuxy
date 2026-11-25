@@ -245,6 +245,26 @@ describe('QbittorrentController', () => {
     controller.disconnect()
   })
 
+  it('addTorrent shows an info notice (not an error) when the torrent already exists', async () => {
+    mockInvoke((channel) => {
+      if (channel === 'add') return 'existing'
+      return channel === 'list' ? [makeTorrent()] : null
+    })
+
+    const controller = new QbittorrentController(() => {})
+    controller.connect()
+    await vi.runOnlyPendingTimersAsync()
+
+    await controller.addTorrent('magnet:?xt=urn:btih:def456')
+    expect(controller.state.addError).toBeNull()
+    expect(controller.state.addNotice).toBe('add.alreadyExists')
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith('clear')
+
+    // The next add clears it.
+    await controller.addTorrent('magnet:?xt=urn:btih:aaa111')
+    controller.disconnect()
+  })
+
   it('addTorrent surfaces an error without crashing', async () => {
     mockInvoke((channel) => {
       if (channel === 'add') throw new Error('qBittorrent rejected the torrent')

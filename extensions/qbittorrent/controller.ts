@@ -35,6 +35,8 @@ export interface QbitState {
   addError: string | null
   /** Lines of the last add deeplink that were not torrent links (not sent to qBittorrent). */
   skippedTargets: string[]
+  /** Info notice (locale key) after an add, e.g. the torrent was already in the list. */
+  addNotice: 'add.alreadyExists' | null
   /** Valid links of an add deeplink waiting for Enter (confirm) or Delete (discard). */
   pendingTargets: string[]
   /**
@@ -110,6 +112,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         adding: false,
         addError: null,
         skippedTargets: [],
+        addNotice: null,
         pendingTargets: [],
         confirmChoice: 0,
         actionError: null,
@@ -313,11 +316,14 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   }
 
   async addTorrent(url: string): Promise<void> {
-    this.store.setState({ adding: true, addError: null })
+    this.store.setState({ adding: true, addError: null, addNotice: null })
     try {
-      await invoke('add', { url })
+      const result = await invoke<'added' | 'existing' | undefined>('add', { url })
       window.core?.shell?.controlOmniBar('clear')
-      this.store.setState({ adding: false })
+      this.store.setState({
+        adding: false,
+        addNotice: result === 'existing' ? 'add.alreadyExists' : null,
+      })
       await this.refresh()
     } catch (err) {
       this.store.setState({

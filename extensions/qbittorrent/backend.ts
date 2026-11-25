@@ -1,5 +1,5 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
-import { createQbitClient } from './utils/qbit-client.ts'
+import { createQbitClient, type AddResult } from './utils/qbit-client.ts'
 import { probeQbitStatus } from './utils/get-status.ts'
 import { canonicalizeMagnet, isTorrentTarget } from './utils/torrent-link.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
@@ -70,7 +70,7 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle(
     'add',
-    async (payload: unknown): Promise<void> => {
+    async (payload: unknown): Promise<AddResult> => {
       const { url } = payload as AddTorrentPayload
       // Public channel: one magnet / .torrent link per call, nothing else.
       if (typeof url !== 'string' || !isTorrentTarget(url)) {
@@ -78,8 +78,13 @@ export function register(core: CoreContext): void {
       }
       // Browsers may emit magnet://…; qBittorrent expects magnet:?…
       const target = canonicalizeMagnet(url) ?? url
-      await client.add(target)
-      core.logger.info(`Added torrent: ${target}`)
+      const result = await client.add(target)
+      core.logger.info(
+        result === 'existing'
+          ? `Torrent already in qBittorrent: ${target}`
+          : `Added torrent: ${target}`
+      )
+      return result
     },
     { expose: 'public' }
   )
