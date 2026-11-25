@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing, customElement, property, ref } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { prefersReducedMotion, SLIDE_MS, slidePages } from '../shared/slide.ts'
+import { DeeplinkTracker } from '../shared/deeplink-tracker.ts'
 import { SettingsController } from './controller.ts'
 import { handleSettingsInputKeydown, handleListAddInputKeydown } from './utils/input-keydown.ts'
 import { isBooleanRow, resolveExtInputType } from './utils/settings-options.ts'
@@ -93,7 +94,10 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
 
   private controller: SettingsController | null = null
   private _query = ''
-  private _deeplinkApplied = false
+  /** Panel deeplinks (`nuxy://settings/…`) can arrive while Settings stays open. */
+  private readonly _deeplink = new DeeplinkTracker(() =>
+    this.controller ? { apply: (path) => this.controller!.selectPanelFromDeeplinkPath(path) } : null
+  )
   /** Section whose page is sliding out; kept until the animation ends. */
   private leaving: RenderSection | null = null
   /** Consumed in `updated` so a mid-slide reload does not restart the WAAPI. */
@@ -119,9 +123,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     this.controller = new SettingsController(() => this.onControllerUpdate())
     this.controller.connect()
     if (this._query) this.controller.setFilterQuery(this._query)
-    if (this.committedQuery) {
-      this._deeplinkApplied = this.controller.selectPanelFromDeeplinkPath(this.committedQuery)
-    }
+    this._deeplink.sync(this.committedQuery)
   }
 
   disconnectedCallback(): void {
@@ -133,6 +135,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
     this.lastSection = null
     this.controller?.disconnect()
     this.controller = null
+    this._deeplink.reset()
   }
 
   private onControllerUpdate(): void {
@@ -168,9 +171,7 @@ export class NuxyToolSettingsElement extends LitElement implements NuxyToolEleme
    * reports success, rather than gating on a single `committedQuery` change.
    */
   protected updated(): void {
-    if (this.committedQuery && this.controller && !this._deeplinkApplied) {
-      this._deeplinkApplied = this.controller.selectPanelFromDeeplinkPath(this.committedQuery)
-    }
+    this._deeplink.sync(this.committedQuery)
     const c = this.controller
     const dir = this.pendingSlide
     if (!c || !this.leaving || dir === null) return

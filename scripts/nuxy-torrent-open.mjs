@@ -18,13 +18,13 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { buildQbittorrentAddDeeplink } from './lib/torrent-deeplink.mjs'
+import { buildQbittorrentAddDeeplink, resolveTorrentTargetArgv } from './lib/torrent-deeplink.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const SRC = path.join(ROOT, 'src')
 
-const target = process.argv[2]
+const target = resolveTorrentTargetArgv(process.argv)
 if (!target) {
   console.error('Usage: nuxy-torrent-open.mjs <magnet-url|torrent-url|torrent-path>')
   process.exit(2)

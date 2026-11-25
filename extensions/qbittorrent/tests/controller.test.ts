@@ -551,7 +551,7 @@ describe('QbittorrentController', () => {
       controller.disconnect()
     })
 
-    it('puts confirm on Enter and discard on Delete while links are held', async () => {
+    it('puts activate on Enter and discard on Delete while links are held', async () => {
       let getter: (() => ShellAction[]) | null = null
       vi.mocked(window.core!.shell!.registerShellActions).mockImplementation((fn) => {
         getter = fn as typeof getter
@@ -567,8 +567,46 @@ describe('QbittorrentController', () => {
       const del = actions.find(
         (a) => a.key === 'Delete' && !a.modifiers?.length && a.activeOn?.() !== false
       )
-      expect(enter?.id).toBe('qbit-confirm-pending')
+      expect(enter?.id).toBe('qbit-activate-choice')
       expect(del?.id).toBe('qbit-discard-pending')
+      controller.disconnect()
+    })
+
+    it('← → moves confirm choice; Enter runs the focused action', async () => {
+      setup('external')
+      const controller = await connected()
+      await controller.applyDeeplinkPath('add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aaaa', 'external')
+      expect(controller.state.confirmChoice).toBe(0)
+
+      controller.moveConfirmChoice(1)
+      expect(controller.state.confirmChoice).toBe(1)
+      controller.moveConfirmChoice(1)
+      expect(controller.state.confirmChoice).toBe(1)
+      controller.moveConfirmChoice(-1)
+      expect(controller.state.confirmChoice).toBe(0)
+
+      controller.moveConfirmChoice(1)
+      await controller.activateConfirmChoice()
+      expect(added).toEqual([])
+      expect(controller.state.pendingTargets).toEqual([])
+      controller.disconnect()
+    })
+
+    it('re-applies the same path after forgetAppliedDeeplink (shell cleared between magnets)', async () => {
+      setup('external')
+      const controller = await connected()
+      const path = 'add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aaaa'
+      await controller.applyDeeplinkPath(path, 'external')
+      controller.discardPending()
+      expect(controller.state.pendingTargets).toEqual([])
+
+      // Without forget, idempotency would skip a second apply of the same path.
+      expect(await controller.applyDeeplinkPath(path, 'external')).toBe(true)
+      expect(controller.state.pendingTargets).toEqual([])
+
+      controller.forgetAppliedDeeplink()
+      expect(await controller.applyDeeplinkPath(path, 'external')).toBe(true)
+      expect(controller.state.pendingTargets).toEqual(['magnet:?xt=urn:btih:aaa'])
       controller.disconnect()
     })
   })
@@ -974,7 +1012,6 @@ describe('QbittorrentController keyboard actions', () => {
       'qbit-copy-save-path',
       'qbit-recheck',
       'qbit-reannounce',
-      'qbit-remove',
       'qbit-remove-with-data',
     ]
 
@@ -982,10 +1019,23 @@ describe('QbittorrentController keyboard actions', () => {
       expect(actions.find((a) => a.id === id)?.hint).toBeUndefined()
     }
 
-    const footerIds = ['qbit-navigate', 'qbit-toggle-pause']
+    const footerIds = ['qbit-navigate', 'qbit-toggle-pause', 'qbit-remove']
     for (const id of footerIds) {
       expect(actions.find((a) => a.id === id)?.hint).toBeDefined()
     }
+    controller.disconnect()
+  })
+
+  it('shows hold-to-remove with Del in the footer when a torrent is selected', () => {
+    const controller = new QbittorrentController(() => {})
+    controller.connect()
+    controller.store.setState({ torrents: [makeTorrent()], selectedIndex: 0 })
+
+    const remove = getter!().find((a) => a.id === 'qbit-remove')
+    expect(remove?.key).toBe('Delete')
+    expect(remove?.hint).toBe('Del')
+    expect(remove?.trigger).toBe('hold')
+    expect(remove?.activeOn?.()).toBe(true)
     controller.disconnect()
   })
 
@@ -1006,7 +1056,7 @@ describe('QbittorrentController keyboard actions', () => {
     await vi.runOnlyPendingTimersAsync()
     controller.setQuery('magnet:?xt=urn:btih:abc123')
 
-    const addAction = getter!().find((a) => a.id === 'qbit-add')
+    const addAction = getter!().find((a) => a.id === 'qbit-activate-choice')
     expect(addAction?.activeOn?.()).toBe(true)
     expect(addAction?.label).toBe('Add torrent')
     controller.disconnect()

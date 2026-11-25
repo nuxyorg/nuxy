@@ -37,6 +37,11 @@ export interface QbitState {
   skippedTargets: string[]
   /** Valid links of an add deeplink waiting for Enter (confirm) or Delete (discard). */
   pendingTargets: string[]
+  /**
+   * Focused action on the add/confirm button row: `0` = add, `1` = discard.
+   * ← → moves it; Enter runs it.
+   */
+  confirmChoice: 0 | 1
   actionError: string | null
   copiedHash: string | null
   copiedKind: CopiedKind | null
@@ -106,6 +111,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         addError: null,
         skippedTargets: [],
         pendingTargets: [],
+        confirmChoice: 0,
         actionError: null,
         copiedHash: null,
         copiedKind: null,
@@ -113,6 +119,11 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
       },
       onUpdate
     )
+  }
+
+  /** True while the centered add/confirm button row is showing. */
+  get isChoicePanel(): boolean {
+    return this.state.pendingTargets.length > 0 || this.isAddMode
   }
 
   getPendingAction(hash: string): TorrentPendingAction | null {
@@ -205,8 +216,59 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: -1, addError: null, actionError: null })
+    const wasAdd = isTorrentLink(this.state.query)
+    const nextAdd = isTorrentLink(query)
+    this.store.setState({
+      query,
+      selectedIndex: -1,
+      addError: null,
+      actionError: null,
+      // Fresh paste into add mode starts on Add.
+      ...(nextAdd && !wasAdd ? { confirmChoice: 0 as const } : {}),
+    })
     window.core?.shell?.refreshShellActions()
+  }
+
+  moveConfirmChoice(delta: number): void {
+    if (!this.isChoicePanel) return
+    const next = Math.max(0, Math.min(1, this.state.confirmChoice + delta)) as 0 | 1
+    if (next === this.state.confirmChoice) return
+    this.store.setState({ confirmChoice: next })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  setConfirmChoice(choice: 0 | 1): void {
+    if (!this.isChoicePanel || choice === this.state.confirmChoice) return
+    this.store.setState({ confirmChoice: choice })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Enter on the add/confirm panel: run the focused button. */
+  async activateConfirmChoice(): Promise<void> {
+    if (this.state.confirmChoice === 1) {
+      this.dismissChoicePanel()
+      return
+    }
+    if (this.state.pendingTargets.length > 0) {
+      await this.confirmPending()
+      return
+    }
+    if (this.isAddMode && !this.state.adding) {
+      await this.addTorrent(this.state.query.trim())
+    }
+  }
+
+  /** Discard pending links, or clear the omnibar when pasting a magnet. */
+  dismissChoicePanel(): void {
+    if (this.state.pendingTargets.length > 0) {
+      this.discardPending()
+      return
+    }
+    if (this.isAddMode) {
+      window.core?.shell?.controlOmniBar('clear')
+      this.store.setState({ addError: null, confirmChoice: 0 })
+      window.core?.shell?.refreshShellActions()
+    }
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
@@ -274,6 +336,8 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
    * each) or wait in `pendingTargets` for the user (an unknown source or
    * unreadable setting waits). Idempotent for the same path so callers can
    * retry on every `updated()` cycle without double-adding the same torrent.
+   * Call {@link forgetAppliedDeeplink} when the shell clears `committedQuery`
+   * between consecutive magnets so the same path can be confirmed again.
    */
   async applyDeeplinkPath(path: string, source?: DeeplinkSource | null): Promise<boolean> {
     const parsed = parseAddDeeplink(path)
@@ -292,7 +356,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
       for (const target of parsed.targets) {
         if (!pendingTargets.includes(target)) pendingTargets.push(target)
       }
-      this.store.setState({ pendingTargets })
+      this.store.setState({ pendingTargets, confirmChoice: 0 })
       window.core?.shell?.refreshShellActions()
       return true
     }
@@ -300,6 +364,11 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
       await this.addTorrent(target)
     }
     return true
+  }
+
+  /** Clears idempotency so the next `applyDeeplinkPath` can run even for the same path. */
+  forgetAppliedDeeplink(): void {
+    this.lastAppliedDeeplinkPath = null
   }
 
   /** Adds every held link, one call each (Enter while links are pending). */
@@ -316,7 +385,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   /** Drops every held link without adding it (Delete while links are pending). */
   discardPending(): void {
     if (this.state.pendingTargets.length === 0) return
-    this.store.setState({ pendingTargets: [], skippedTargets: [] })
+    this.store.setState({ pendingTargets: [], skippedTargets: [], confirmChoice: 0 })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -403,22 +472,36 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   }
 
   /**
-   * Enter / Delete for held deeplink links. Listed before every other action
-   * so they win over list and add-mode bindings on the same keys.
+   * Add/confirm panel: ← → moves the focused button, Enter runs it, Delete discards.
+   * Listed before list bindings so they win on the same keys.
    */
-  private pendingActions(): ShellAction[] {
+  private choicePanelActions(): ShellAction[] {
     const t = this.t.t
     const count = this.state.pendingTargets.length
+    const onPanel = () => this.isChoicePanel
+    const addLabel =
+      count > 0 ? t('actions.confirmPending', { count }, count) : t('actions.addTorrent')
+    const focusedAdd = this.state.confirmChoice === 0
+
     return [
+      pairedKeyAction({
+        id: 'qbit-choice-nav',
+        label: t('actions.navigate'),
+        axis: 'horizontal',
+        allowRepeat: true,
+        activeOn: onPanel,
+        negative: () => this.moveConfirmChoice(-1),
+        positive: () => this.moveConfirmChoice(1),
+      }),
       {
-        id: 'qbit-confirm-pending',
+        id: 'qbit-activate-choice',
         key: 'Enter',
-        label: t('actions.confirmPending', { count }, count),
+        label: focusedAdd ? addLabel : t('actions.discardPending'),
         hint: '↵',
         section: 'actions',
-        showInMenu: count > 0,
-        activeOn: () => this.state.pendingTargets.length > 0,
-        handler: () => void this.confirmPending(),
+        showInMenu: true,
+        activeOn: () => this.isChoicePanel && !this.state.adding,
+        handler: () => void this.activateConfirmChoice(),
       },
       {
         id: 'qbit-discard-pending',
@@ -436,18 +519,8 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   private buildActions(): ShellAction[] {
     const t = this.t.t
 
-    if (this.isAddMode) {
-      return [
-        ...this.pendingActions(),
-        {
-          id: 'qbit-add',
-          key: 'Enter',
-          label: t('actions.addTorrent'),
-          hint: '↵',
-          activeOn: () => this.isAddMode && !this.state.adding,
-          handler: () => void this.addTorrent(this.state.query.trim()),
-        },
-      ]
+    if (this.isChoicePanel) {
+      return this.choicePanelActions()
     }
 
     const items = this.filteredTorrents
@@ -455,7 +528,6 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     const selected = selectedIndex >= 0 ? items[selectedIndex] : null
 
     return [
-      ...this.pendingActions(),
       pairedKeyAction({
         id: 'qbit-navigate',
         label: t('actions.navigate'),
@@ -554,6 +626,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         id: 'qbit-remove',
         key: 'Delete',
         label: t('actions.removeKeepData'),
+        hint: 'Del',
         trigger: 'hold',
         section: 'actions',
         showInMenu: !!selected,

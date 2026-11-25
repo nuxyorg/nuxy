@@ -1,8 +1,22 @@
+/**
+ * Canonicalize magnet URI forms browsers emit into `magnet:?…`.
+ * Accepts `magnet:?xt=…`, `magnet://?xt=…`, and `magnet://xt=…`.
+ * Kept in step with the other copies by scripts/lib/magnet-parity.test.mjs.
+ */
+export function canonicalizeMagnet(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  // magnet:?xt=… | magnet://?xt=… | magnet://xt=… — not bare magnet:xt=…
+  const match = /^(magnet:)(?:\/\/\??|\?)(.+)$/i.exec(trimmed)
+  if (!match) return null
+  return `magnet:?${match[2]}`
+}
+
 /** True when the trimmed text is a magnet link or an http(s) URL pointing at a .torrent file. */
 export function isTorrentLink(value: string): boolean {
   const trimmed = value.trim()
   if (!trimmed) return false
-  if (trimmed.toLowerCase().startsWith('magnet:?')) return true
+  if (canonicalizeMagnet(trimmed)) return true
   return /^https?:\/\/\S+\.torrent(?:[?#]\S*)?$/i.test(trimmed)
 }
 
@@ -28,8 +42,9 @@ const FILE_TORRENT = /^file:\/\/\/[^?#]+\.torrent$/i
  */
 export function isTorrentTarget(value: string): boolean {
   if (!value || hasUnsafeChar(value)) return false
-  if (/^magnet:\?/i.test(value)) {
-    const params = new URLSearchParams(value.slice('magnet:?'.length))
+  const magnet = canonicalizeMagnet(value)
+  if (magnet) {
+    const params = new URLSearchParams(magnet.slice('magnet:?'.length))
     return params.getAll('xt').some((xt) => BT_EXACT_TOPIC.test(xt))
   }
   return HTTP_TORRENT.test(value) || FILE_TORRENT.test(value)

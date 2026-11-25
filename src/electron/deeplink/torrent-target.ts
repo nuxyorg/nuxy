@@ -1,6 +1,20 @@
 import { pathToFileURL } from 'url'
 
 /**
+ * Canonicalize magnet URI forms browsers / OS handlers emit into `magnet:?…`.
+ * Accepts `magnet:?xt=…`, `magnet://?xt=…`, and `magnet://xt=…`.
+ * Kept in step with the other copies by scripts/lib/magnet-parity.test.mjs.
+ */
+export function canonicalizeMagnet(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  // magnet:?xt=… | magnet://?xt=… | magnet://xt=… — not bare magnet:xt=…
+  const match = /^(magnet:)(?:\/\/\??|\?)(.+)$/i.exec(trimmed)
+  if (!match) return null
+  return `magnet:?${match[2]}`
+}
+
+/**
  * Normalize an OS-delivered magnet / torrent target into a URL string the
  * qbittorrent extension can pass to WebUI `urls=`.
  */
@@ -8,9 +22,10 @@ export function normalizeTorrentTarget(raw: string): string | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
 
-  const lower = trimmed.toLowerCase()
-  if (lower.startsWith('magnet:?')) return trimmed
+  const magnet = canonicalizeMagnet(trimmed)
+  if (magnet) return magnet
 
+  const lower = trimmed.toLowerCase()
   if (/^https?:\/\/\S+\.torrent(?:[?#]\S*)?$/i.test(trimmed)) return trimmed
 
   if (lower.startsWith('file://') && lower.includes('.torrent')) return trimmed

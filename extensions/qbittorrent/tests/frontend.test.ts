@@ -214,6 +214,91 @@ describe('nuxy-tool-qbittorrent element', () => {
     el.disconnectedCallback()
   })
 
+  it('applies an external magnet when committedQuery arrives after the tool is already open', async () => {
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    ipcInvoke.mockImplementation(async (_ext: string, channel: string) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: {} } }
+      }
+      if (channel === 'getConfirmMode') return { success: true, data: 'external' }
+      if (channel === 'list') return { success: true, data: [] }
+      return { success: true, data: undefined }
+    })
+
+    const Ctor = customElements.get('nuxy-tool-qbittorrent')!
+    const el = new Ctor() as HTMLElement & {
+      connectedCallback: () => void
+      disconnectedCallback: () => void
+      committedQuery: string
+      deeplinkSource: string | null
+      updated: () => void
+    }
+    el.connectedCallback()
+
+    el.deeplinkSource = 'external'
+    el.committedQuery = 'add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Alate001'
+    // Test LitElement stubs requestUpdate; call updated() like a real property change would.
+    el.updated()
+
+    const controller = (el as unknown as { controller: { state: { pendingTargets: string[] } } })
+      .controller
+    await vi.waitFor(() =>
+      expect(controller.state.pendingTargets).toEqual(['magnet:?xt=urn:btih:late001'])
+    )
+    el.disconnectedCallback()
+  })
+
+  it('re-applies a new external magnet while the tool stays open after a prior deeplink', async () => {
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    ipcInvoke.mockImplementation(async (_ext: string, channel: string) => {
+      if (channel === 'getExtensionTranslations') {
+        return { success: true, data: { locale: 'en', dir: 'ltr', translations: {} } }
+      }
+      if (channel === 'getConfirmMode') return { success: true, data: 'external' }
+      if (channel === 'list') return { success: true, data: [] }
+      return { success: true, data: undefined }
+    })
+
+    const Ctor = customElements.get('nuxy-tool-qbittorrent')!
+    const el = new Ctor() as HTMLElement & {
+      connectedCallback: () => void
+      disconnectedCallback: () => void
+      committedQuery: string
+      deeplinkSource: string | null
+      updated: () => void
+    }
+    el.deeplinkSource = 'external'
+    el.committedQuery = 'add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Afirst01'
+    el.connectedCallback()
+
+    const controller = (
+      el as unknown as {
+        controller: {
+          state: { pendingTargets: string[] }
+          discardPending: () => void
+        }
+      }
+    ).controller
+    await vi.waitFor(() =>
+      expect(controller.state.pendingTargets).toEqual(['magnet:?xt=urn:btih:first01'])
+    )
+    controller.discardPending()
+
+    // Shell openTool clears deeplinkPath between consecutive magnets.
+    el.committedQuery = ''
+    el.deeplinkSource = null
+    el.updated()
+
+    el.deeplinkSource = 'external'
+    el.committedQuery = 'add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Asecond2'
+    el.updated()
+
+    await vi.waitFor(() =>
+      expect(controller.state.pendingTargets).toEqual(['magnet:?xt=urn:btih:second2'])
+    )
+    el.disconnectedCallback()
+  })
+
   it('enters add mode when query is set to a .torrent URL before connect', async () => {
     const Ctor = customElements.get('nuxy-tool-qbittorrent')!
     const el = new Ctor() as HTMLElement & {

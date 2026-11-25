@@ -1,7 +1,7 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
 import { createQbitClient } from './utils/qbit-client.ts'
 import { probeQbitStatus } from './utils/get-status.ts'
-import { isTorrentTarget } from './utils/torrent-link.ts'
+import { canonicalizeMagnet, isTorrentTarget } from './utils/torrent-link.ts'
 import { parseConfirmMode, type ConfirmMode } from './utils/confirm.ts'
 import type {
   AddTorrentPayload,
@@ -76,8 +76,10 @@ export function register(core: CoreContext): void {
       if (typeof url !== 'string' || !isTorrentTarget(url)) {
         throw new Error(core.i18n.t('add.invalidLink'))
       }
-      await client.add(url)
-      core.logger.info(`Added torrent: ${url}`)
+      // Browsers may emit magnet://…; qBittorrent expects magnet:?…
+      const target = canonicalizeMagnet(url) ?? url
+      await client.add(target)
+      core.logger.info(`Added torrent: ${target}`)
     },
     { expose: 'public' }
   )

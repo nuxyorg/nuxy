@@ -253,6 +253,30 @@ describe('DownloadManagerController', () => {
 
       expect(addCalls).toBe(1)
     })
+
+    it('queues every item of a batch "add?urls=..." path', async () => {
+      const added: Array<{ url: string; fileName?: string }> = []
+      mockInvoke((channel, payload) => {
+        if (channel === 'getConfirmMode') return 'never'
+        if (channel === 'add') {
+          added.push(payload as { url: string; fileName?: string })
+          return makeItem()
+        }
+        return channel === 'list' ? [] : null
+      })
+
+      const controller = new DownloadManagerController(() => {})
+      const urls = encodeURIComponent('https://x.test/1.torrent\nhttps://x.test/2.torrent')
+      const names = encodeURIComponent('1.torrent\n2.torrent')
+      expect(
+        await controller.applyDeeplinkPath(`add?urls=${urls}&fileNames=${names}`, 'internal')
+      ).toBe(true)
+
+      expect(added).toEqual([
+        { url: 'https://x.test/1.torrent', fileName: '1.torrent' },
+        { url: 'https://x.test/2.torrent', fileName: '2.torrent' },
+      ])
+    })
   })
 })
 

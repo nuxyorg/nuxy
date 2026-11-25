@@ -19,6 +19,7 @@ import { formRows, partChoices, type AddDraft, type FormRow } from './utils/add-
 import { formatDuration, type LinkKind } from './utils/link-probe.ts'
 import { linkDetailRows, linkKindLabel } from './utils/link-details.ts'
 import type { DownloadItem, DownloadStatus } from './types.ts'
+import { DeeplinkTracker } from '../shared/deeplink-tracker.ts'
 
 const TAG = 'nuxy-tool-download-manager'
 
@@ -257,7 +258,15 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
 
   private controller: DownloadManagerController | null = null
   private _query = ''
-  private _deeplinkApplied = false
+  /** Hands each forwarded deeplink path to the controller once (see shared/deeplink-tracker.ts). */
+  private readonly _deeplink = new DeeplinkTracker(() =>
+    this.controller
+      ? {
+          apply: (path) => this.controller!.applyDeeplinkPath(path, this.deeplinkSource),
+          forget: () => this.controller?.forgetAppliedDeeplink(),
+        }
+      : null
+  )
   /** Rendered `<span class="nuxy-dm-footer-status">`, handed to the shell footer portal. */
   private footerStatusEl: HTMLElement | null = null
   /** Element last given to `setFooterPortal` (null = none), to skip redundant calls. */
@@ -280,13 +289,14 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     this.controller = new DownloadManagerController(() => this.requestUpdate())
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
-    if (this.committedQuery) this.applyDeeplink(this.committedQuery)
+    this._deeplink.sync(this.committedQuery)
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
     this.controller?.disconnect()
     this.controller = null
+    this._deeplink.reset()
     this.footerPortalEl = null
     window.core?.shell?.setFooterPortal(null)
   }
@@ -320,24 +330,11 @@ export class NuxyToolDownloadManagerElement extends LitElement implements NuxyTo
     return t('item.selectedCount').replace('{count}', String(count))
   }
 
-  /**
-   * Deeplink round-trip: `nuxy://download-manager/add?url=...` arrives as
-   * `committedQuery = "add?url=..."`. Retries on every update cycle until
-   * `applyDeeplinkPath` reports success, mirroring SettingsController's
-   * approach — `applyDeeplinkPath` is itself idempotent for the same path.
-   */
+  /** `nuxy://download-manager/add?url=...` arrives as `committedQuery = "add?url=..."`. */
   protected updated(): void {
     this.syncFooterStatus()
     this.syncFieldFocus()
-    if (this.committedQuery && this.controller && !this._deeplinkApplied) {
-      this.applyDeeplink(this.committedQuery)
-    }
-  }
-
-  private applyDeeplink(path: string): void {
-    void this.controller?.applyDeeplinkPath(path, this.deeplinkSource).then((applied) => {
-      if (applied) this._deeplinkApplied = true
-    })
+    this._deeplink.sync(this.committedQuery)
   }
 
   private wrapperStyle(): string {

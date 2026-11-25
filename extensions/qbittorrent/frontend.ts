@@ -9,53 +9,59 @@ import {
 } from '@nuxyorg/core'
 import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
+import { confirmPanelStyles, renderConfirmPanel } from '../shared/confirm-panel.ts'
+import { DeeplinkTracker } from '../shared/deeplink-tracker.ts'
 import { QbittorrentController, isPausedState } from './controller.ts'
 import { formatBytes, formatEta, formatProgress, formatSpeed } from './utils/format.ts'
 import { isCompletedTorrent, resolveDisplayState } from './utils/state-label.ts'
 import { formatItemMeta } from './utils/format-meta.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
+import { summarizeTorrentLink } from './utils/summarize-torrent-link.ts'
 import type { TorrentItem, TorrentPendingAction } from './types.ts'
 
 const TAG = 'nuxy-tool-qbittorrent'
 
 @customElement(TAG)
 export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolElement {
-  static styles = css`
-    :host {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
+  static styles = [
+    confirmPanelStyles,
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
 
-    .nuxy-qbit-panel {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-    }
+      .nuxy-qbit-panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
 
-    .nuxy-qbit-panel--centered {
-      justify-content: center;
-      align-items: center;
-    }
+      .nuxy-qbit-panel--centered {
+        justify-content: center;
+        align-items: center;
+      }
 
-    .nuxy-qbit-progress {
-      margin-top: var(--space-1);
-    }
+      .nuxy-qbit-progress {
+        margin-top: var(--space-1);
+      }
 
-    .nuxy-qbit-add-panel {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      padding: var(--space-5);
-      text-align: center;
-      align-items: center;
-      max-width: 420px;
-    }
-  `
+      .nuxy-qbit-notices {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        width: 100%;
+        max-width: 420px;
+        padding: 0 var(--space-5);
+        box-sizing: border-box;
+      }
+    `,
+  ]
 
   @property({ type: String })
   declare committedQuery: string
@@ -67,7 +73,15 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
   private controller: QbittorrentController | null = null
   private _query = ''
-  private _deeplinkApplied = false
+  /** Hands each forwarded deeplink path to the controller once (see shared/deeplink-tracker.ts). */
+  private readonly _deeplink = new DeeplinkTracker(() =>
+    this.controller
+      ? {
+          apply: (path) => this.controller!.applyDeeplinkPath(path, this.deeplinkSource),
+          forget: () => this.controller?.forgetAppliedDeeplink(),
+        }
+      : null
+  )
 
   get query(): string {
     return this._query
@@ -85,32 +99,35 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     this.controller = new QbittorrentController(() => this.requestUpdate())
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
-    if (this.committedQuery) this.applyDeeplink(this.committedQuery)
+    this._deeplink.sync(this.committedQuery)
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
     this.controller?.disconnect()
     this.controller = null
+    this._deeplink.reset()
   }
 
+  /** `nuxy://qbittorrent/add?url=…` arrives as `committedQuery`. */
   protected updated(): void {
-    if (this.committedQuery && this.controller && !this._deeplinkApplied) {
-      this.applyDeeplink(this.committedQuery)
-    }
-  }
-
-  private applyDeeplink(path: string): void {
-    void this.controller?.applyDeeplinkPath(path, this.deeplinkSource).then((applied) => {
-      if (applied) this._deeplinkApplied = true
-    })
+    this._deeplink.sync(this.committedQuery)
   }
 
   render(): TemplateResult | typeof nothing {
     if (!this.controller) return nothing
     const t = this.controller.t.t
-    const { error, query, loading, connectionState, actionError, torrents } = this.controller.state
-    const notices = this.renderDeeplinkNotices(t)
+    const { error, query, loading, connectionState, actionError, torrents, pendingTargets } =
+      this.controller.state
+    const notices = this.renderSideNotices(t)
+
+    // External magnet / deeplink waiting for Enter or Delete — full-screen confirm,
+    // not a yellow banner over the torrent list.
+    if (pendingTargets.length > 0) {
+      return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
+        ${notices} ${this.renderPendingConfirm(t, pendingTargets)}
+      </div>`
+    }
 
     if (this.controller.isAddMode) {
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
@@ -177,46 +194,59 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
     `
   }
 
-  /**
-   * Outcome of an add deeplink, shown outside add mode: links waiting for
-   * confirmation (Enter / Delete come from the footer actions), skipped
-   * lines and an add failure.
-   */
-  private renderDeeplinkNotices(t: TranslateFn): TemplateResult | typeof nothing {
+  /** Skipped lines and add failures only — pending confirm has its own panel. */
+  private renderSideNotices(t: TranslateFn): TemplateResult | typeof nothing {
     const { skippedTargets, addError, pendingTargets } = this.controller!.state
+    // While confirming, keep errors/skips out of the way of the main question.
+    if (pendingTargets.length > 0) return nothing
     const count = skippedTargets.length
-    const pendingCount = pendingTargets.length
-    if (count === 0 && !addError && pendingCount === 0) return nothing
+    if (count === 0 && !addError) return nothing
     return html`
-      ${pendingCount > 0
-        ? html`<nuxy-alert variant="warning">
-            <nuxy-text size="sm" bold
-              >${t('deeplinkPending.title', { count: pendingCount }, pendingCount)}</nuxy-text
-            >
-            ${pendingTargets.map((target) => html`<nuxy-text size="xs" mono>${target}</nuxy-text>`)}
-            <nuxy-text size="xs" variant="muted">${t('deeplinkPending.hint')}</nuxy-text>
-          </nuxy-alert>`
-        : nothing}
-      ${count > 0
-        ? html`<nuxy-alert variant="warning">${t('add.skipped', { count }, count)}</nuxy-alert>`
-        : nothing}
-      ${addError ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>` : nothing}
+      <div class="nuxy-qbit-notices">
+        ${count > 0
+          ? html`<nuxy-alert variant="info">${t('add.skipped', { count }, count)}</nuxy-alert>`
+          : nothing}
+        ${addError ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>` : nothing}
+      </div>
     `
   }
 
-  private renderAddPanel(t: (key: string) => string): TemplateResult {
-    const { query, adding, addError } = this.controller!.state
-    return html`
-      <div class="nuxy-qbit-add-panel">
-        <nuxy-text size="sm" bold>${t('add.prompt')}</nuxy-text>
-        <nuxy-text size="xs" mono>${query}</nuxy-text>
-        ${addError
-          ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>`
-          : html`<nuxy-text size="xs" variant="muted"
-              >${adding ? t('add.adding') : t('add.hint')}</nuxy-text
-            >`}
-      </div>
-    `
+  private runChoice(index: 0 | 1): void {
+    this.controller?.setConfirmChoice(index)
+    void this.controller?.activateConfirmChoice()
+  }
+
+  private renderPendingConfirm(t: TranslateFn, targets: string[]): TemplateResult {
+    const count = targets.length
+    const { confirmChoice } = this.controller!.state
+    return renderConfirmPanel({
+      icon: 'download',
+      title: t('deeplinkPending.title', { count }, count),
+      items: targets.map((url) => summarizeTorrentLink(url)),
+      primaryLabel: t('actions.confirmPending', { count }, count),
+      secondaryLabel: t('actions.discardPending'),
+      focusedIndex: confirmChoice,
+      hint: t('deeplinkPending.hint'),
+      onPrimary: () => this.runChoice(0),
+      onSecondary: () => this.runChoice(1),
+    })
+  }
+
+  private renderAddPanel(t: TranslateFn): TemplateResult {
+    const { query, adding, addError, confirmChoice } = this.controller!.state
+    return renderConfirmPanel({
+      icon: 'download',
+      title: t('add.prompt'),
+      items: [summarizeTorrentLink(query)],
+      primaryLabel: t('actions.addTorrent'),
+      secondaryLabel: t('actions.discardPending'),
+      focusedIndex: confirmChoice,
+      disabled: adding,
+      error: addError,
+      status: adding ? t('add.adding') : null,
+      onPrimary: () => this.runChoice(0),
+      onSecondary: () => this.runChoice(1),
+    })
   }
 
   private statusLabel(item: TorrentItem, t: (key: string) => string): string {

@@ -11,6 +11,11 @@ describe('isTorrentLink', () => {
     expect(isTorrentLink('magnet:?xt=urn:btih:abc123&dn=Test')).toBe(true)
   })
 
+  it('returns true for magnet:// forms browsers emit', () => {
+    expect(isTorrentLink('magnet://?xt=urn:btih:abc123&dn=Test')).toBe(true)
+    expect(isTorrentLink('magnet://xt=urn:btih:abc123')).toBe(true)
+  })
+
   it('is case-insensitive for the magnet scheme', () => {
     expect(isTorrentLink('MAGNET:?xt=urn:btih:abc123')).toBe(true)
   })
@@ -61,6 +66,11 @@ describe('isTorrentTarget', () => {
   it('accepts a magnet link with a BitTorrent info hash', () => {
     expect(isTorrentTarget('magnet:?xt=urn:btih:abc123&dn=Test')).toBe(true)
     expect(isTorrentTarget('magnet:?dn=Test&xt=urn:btmh:1220abcd')).toBe(true)
+  })
+
+  it('accepts magnet:// forms with a BitTorrent info hash', () => {
+    expect(isTorrentTarget('magnet://?xt=urn:btih:abc123&dn=Test')).toBe(true)
+    expect(isTorrentTarget('magnet://xt=urn:btih:abc123')).toBe(true)
   })
 
   it('rejects a magnet link without a BitTorrent exact topic', () => {

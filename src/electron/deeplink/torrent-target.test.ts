@@ -6,6 +6,20 @@ describe('normalizeTorrentTarget', () => {
     expect(normalizeTorrentTarget('  magnet:?xt=urn:btih:abc  ')).toBe('magnet:?xt=urn:btih:abc')
   })
 
+  it('canonicalizes magnet://? and magnet:// forms browsers emit', () => {
+    expect(normalizeTorrentTarget('magnet://?xt=urn:btih:abc&dn=Test')).toBe(
+      'magnet:?xt=urn:btih:abc&dn=Test'
+    )
+    expect(normalizeTorrentTarget('magnet://xt=urn:btih:abc')).toBe('magnet:?xt=urn:btih:abc')
+    expect(normalizeTorrentTarget('MAGNET://?xt=urn:btih:abc')).toBe('magnet:?xt=urn:btih:abc')
+  })
+
+  it('rejects bare magnet: / magnet:// with no query', () => {
+    expect(normalizeTorrentTarget('magnet:')).toBeNull()
+    expect(normalizeTorrentTarget('magnet://')).toBeNull()
+    expect(normalizeTorrentTarget('magnet:?')).toBeNull()
+  })
+
   it('keeps http(s) .torrent URLs', () => {
     expect(normalizeTorrentTarget('https://example.com/a.torrent')).toBe(
       'https://example.com/a.torrent'

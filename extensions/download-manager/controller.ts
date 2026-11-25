@@ -3,7 +3,7 @@ import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
 import { logCaughtError, removeToken, setToken, valueToken } from '@nuxyorg/core'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
-import { parseAddDeeplink } from './utils/parse-deeplink.ts'
+import { parseAddDeeplinkItems } from './utils/parse-deeplink.ts'
 import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
 import { orderLinked } from './utils/linked.ts'
 import { isVideoItem } from './utils/preview-clip.ts'
@@ -535,7 +535,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   }
 
   /**
-   * Handles the `nuxy://download-manager/add?url=...` deeplink. `path` is the
+   * Handles the `nuxy://download-manager/add?url=...` deeplink (or its batch
+   * form `add?urls=...&fileNames=...`, see `parseAddDeeplinkItems`). `path` is the
    * deeplink path+query suffix forwarded verbatim as `committedQuery`
    * (e.g. "add?url=https%3A%2F%2F..."), `source` its origin. Depending on the
    * `confirmDeeplinks` setting the download starts right away or waits in
@@ -545,8 +546,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
    * `updated()` cycle without double-queuing the same download.
    */
   async applyDeeplinkPath(path: string, source?: DeeplinkSource | null): Promise<boolean> {
-    const parsed = parseAddDeeplink(path)
-    if (!parsed) return false
+    const items = parseAddDeeplinkItems(path)
+    if (!items) return false
     if (this.lastAppliedDeeplinkPath === path) return true
 
     this.lastAppliedDeeplinkPath = path
@@ -554,15 +555,20 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       .then(parseConfirmMode)
       .catch(() => 'always' as const)
     if (needsConfirmation(mode, source)) {
-      const entry: PendingDownload = parsed.fileName
-        ? { url: parsed.url, fileName: parsed.fileName }
-        : { url: parsed.url }
-      this.store.setState({ pending: [...this.state.pending, entry] })
+      const entries: PendingDownload[] = items.map((it) =>
+        it.fileName ? { url: it.url, fileName: it.fileName } : { url: it.url }
+      )
+      this.store.setState({ pending: [...this.state.pending, ...entries] })
       window.core?.shell?.refreshShellActions()
       return true
     }
-    await this.addUrl(parsed.url, parsed.fileName)
+    for (const it of items) await this.addUrl(it.url, it.fileName)
     return true
+  }
+
+  /** Clears idempotency so the next `applyDeeplinkPath` can run even for the same path. */
+  forgetAppliedDeeplink(): void {
+    this.lastAppliedDeeplinkPath = null
   }
 
   /** Starts every held download (Enter while something is pending). */
