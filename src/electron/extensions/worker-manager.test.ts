@@ -85,7 +85,7 @@ describe('registerExtensionByType', () => {
 
     registerExtensionByType(manifest, 'com.nuxy.test', 'test', tmpDir, spawnExt as any)
 
-    expect(registerIconPack).toHaveBeenCalledWith({ name: 'mdi', icons: {} })
+    expect(registerIconPack).toHaveBeenCalledWith({ name: 'mdi', icons: {} }, false, tmpDir)
     expect(spawnExt).not.toHaveBeenCalled()
   })
 

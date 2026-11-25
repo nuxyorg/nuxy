@@ -77,14 +77,18 @@ The pack ships 65 icons covering common UI actions and extension categories:
 | `minus`         | Minus / remove                       |
 | `music`         | Music notes                          |
 | `notes`         | Lined document                       |
+| `pause`         | Pause (two bars)                     |
 | `pdf`           | PDF document file                    |
 | `pin`           | Pin / tack                           |
+| `play`          | Play triangle                        |
 | `plus`          | Plus / add                           |
 | `refresh`       | Circular refresh arrows              |
 | `search`        | Magnifying glass                     |
 | `send`          | Send / paper plane                   |
 | `settings`      | Gear / cog                           |
 | `shell`         | Terminal / command prompt            |
+| `skip-back`     | Previous track                       |
+| `skip-forward`  | Next track                           |
 | `smile`         | Smiley face                          |
 | `star`          | Star / favorite                      |
 | `stop`          | Stop / square button                 |

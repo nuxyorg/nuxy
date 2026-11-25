@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import {
   registerIconPack,
   getIcon,
@@ -110,5 +113,27 @@ describe('clearIconRegistry', () => {
     expect(listIconPacks()).toEqual([])
     expect(getDefaultPackName()).toBeUndefined()
     expect(getIcon('search')).toBeNull()
+  })
+})
+
+describe('file-based (v3) icon packs', () => {
+  it('reads icons/<name>.svg from the pack folder', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuxy-icons-'))
+    fs.mkdirSync(path.join(dir, 'icons'))
+    fs.writeFileSync(path.join(dir, 'icons', 'play.svg'), '<svg id="play"/>')
+    clearIconRegistry()
+    registerIconPack({ version: 3, name: 'Files', icons: ['play', 'pause'] }, false, dir)
+    expect(getIcon('play')).toBe('<svg id="play"/>')
+    // Listed but missing on disk, unlisted, or a path: null.
+    expect(getIcon('pause')).toBeNull()
+    expect(getIcon('stop')).toBeNull()
+    expect(getIcon('../play')).toBeNull()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('without a folder a v3 pack resolves nothing in the main process', () => {
+    clearIconRegistry()
+    registerIconPack({ version: 3, name: 'Files', icons: ['play'] })
+    expect(getIcon('play')).toBeNull()
   })
 })

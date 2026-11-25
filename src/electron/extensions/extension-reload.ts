@@ -484,7 +484,7 @@ function registerExtensionByType(
     if (fs.existsSync(iconsPath)) {
       try {
         const def = JSON.parse(fs.readFileSync(iconsPath, 'utf8'))
-        registerIconPack(def)
+        registerIconPack(def, false, itemPath)
       } catch (e) {
         log.error(`Failed to parse icon pack for "${extId}"`, e)
       }

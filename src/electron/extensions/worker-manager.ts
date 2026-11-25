@@ -49,7 +49,7 @@ export function registerExtensionByType(
     if (fs.existsSync(iconsPath)) {
       try {
         const def = JSON.parse(fs.readFileSync(iconsPath, 'utf8')) as IconPackDefinition
-        registerIconPack(def)
+        registerIconPack(def, false, itemPath)
         log.info(`Loaded icon pack "${def.name}" from extension: ${extId}`)
       } catch (e) {
         log.error(`Failed to parse icons file for "${extId}"`, e)
