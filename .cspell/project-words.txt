@@ -346,3 +346,9 @@ zram
 ZWNJ
 ZWSP
 çizgi
+Fannounce
+lrclib
+resends
+untimed
+cooldown
+trackpads
