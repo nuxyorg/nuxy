@@ -24,7 +24,8 @@ export function parseNyaaHtml(html: string): NyaaResult[] {
 
     const magnetMatch = row.match(/href="(magnet:[^"]+)"/)
     if (!magnetMatch) continue
-    const magnet = magnetMatch[1]
+    // The href is HTML: `&amp;` must become `&` or dn=/tr= are lost (hash name, no trackers).
+    const magnet = decodeHtmlEntities(magnetMatch[1])
 
     const sizeMatch = row.match(/<td class="text-center">([\d.]+ (?:B|KiB|MiB|GiB|TiB))<\/td>/)
     const size = sizeMatch ? sizeMatch[1] : '?'
