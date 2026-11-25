@@ -1,20 +1,11 @@
-// cspell:words hyprpicker xcolor wlroots slurp gdbus SWAYSOCK labwc niri wayfire objectpath
-import type { SpawnHandle } from '@nuxyorg/core'
+// cspell:words hyprpicker xcolor wlroots slurp SWAYSOCK labwc niri wayfire gjs PyGObject
 import type { Missing, PickMethod, PickResult, PickerSetting } from '../types.ts'
 
 /** How long the user has to click a pixel, in seconds. */
 export const PICK_LIMIT_S = 60
-/** The `gdbus call` itself returns at once (the answer comes as a signal). */
-export const CALL_LIMIT_S = 10
-/** Wait this long for `gdbus monitor` to print its banner before calling anyway. */
-const MONITOR_READY_MS = 1000
-
-export const PORTAL_DEST = 'org.freedesktop.portal.Desktop'
-const PORTAL_PATH = '/org/freedesktop/portal/desktop'
-
 /** Which package provides each program, for the "required: X" message. */
 export const PACKAGES: Record<string, string> = {
-  gdbus: 'glib2',
+  gjs: 'gjs',
   hyprpicker: 'hyprpicker',
   grim: 'grim',
   slurp: 'slurp',
@@ -44,47 +35,65 @@ export function pickerPlan(
   return ['portal', 'hyprpicker', 'xcolor']
 }
 
-export function portalCallArgs(token: string): string[] {
-  return [
-    'call',
-    '--session',
-    '--dest',
-    PORTAL_DEST,
-    '--object-path',
-    PORTAL_PATH,
-    '--method',
-    'org.freedesktop.portal.Screenshot.PickColor',
-    '',
-    `{'handle_token': <'${token}'>}`,
-  ]
-}
+/*
+ * The portal ties a request to the D-Bus connection that made it and drops it when that
+ * connection goes away, so PickColor must be called and its Response awaited on the same
+ * connection: a one-shot `gdbus call` never gets an answer. Each helper subscribes to the
+ * request's Response first (path predicted from its own unique name), calls PickColor, then
+ * prints `RESPONSE <code> [r g b]` (0..1 doubles) or `TIMEOUT` and exits.
+ */
 
-export const MONITOR_ARGS = ['monitor', '--session', '--dest', PORTAL_DEST]
+export const PORTAL_GJS = `
+const { Gio, GLib } = imports.gi
+const token = ARGV[0]
+const bus = Gio.DBus.session
+const path = '/org/freedesktop/portal/desktop/request/' + bus.get_unique_name().slice(1).replace(/\\./g, '_') + '/' + token
+const loop = new GLib.MainLoop(null, false)
+bus.signal_subscribe('org.freedesktop.portal.Desktop', 'org.freedesktop.portal.Request', 'Response', path, null, Gio.DBusSignalFlags.NONE, (c, s, p, i, n, params) => {
+  const [code, results] = params.recursiveUnpack()
+  print(results.color ? 'RESPONSE ' + code + ' ' + results.color.join(' ') : 'RESPONSE ' + code)
+  loop.quit()
+})
+bus.call_sync('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.portal.Screenshot', 'PickColor', new GLib.Variant('(sa{sv})', ['', { handle_token: new GLib.Variant('s', token) }]), null, Gio.DBusCallFlags.NONE, 10000, null)
+GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, ${PICK_LIMIT_S}, () => { print('TIMEOUT'); loop.quit(); return false })
+loop.run()
+`
 
-/** `(objectpath '/org/…/request/1_88/token',)` → the request path. */
-export function parseHandle(stdout: string): string | null {
-  return /objectpath '([^']+)'/.exec(stdout)?.[1] ?? null
-}
+export const PORTAL_PY = `
+import sys
+import gi
+gi.require_version('Gio', '2.0')
+from gi.repository import Gio, GLib
+token = sys.argv[1]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+path = '/org/freedesktop/portal/desktop/request/' + bus.get_unique_name()[1:].replace('.', '_') + '/' + token
+loop = GLib.MainLoop()
+def on_response(c, s, p, i, n, params):
+    code, results = params.unpack()
+    color = results.get('color')
+    print('RESPONSE %d%s' % (code, ''.join(' %r' % float(v) for v in color) if color else ''), flush=True)
+    loop.quit()
+bus.signal_subscribe('org.freedesktop.portal.Desktop', 'org.freedesktop.portal.Request', 'Response', path, None, Gio.DBusSignalFlags.NONE, on_response)
+bus.call_sync('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.portal.Screenshot', 'PickColor', GLib.Variant('(sa{sv})', ('', {'handle_token': GLib.Variant('s', token)})), None, Gio.DBusCallFlags.NONE, 10000, None)
+def on_timeout():
+    print('TIMEOUT', flush=True)
+    loop.quit()
+    return False
+GLib.timeout_add_seconds(${PICK_LIMIT_S}, on_timeout)
+loop.run()
+`
 
 const byteHex = (v: number) =>
   Math.round(Math.min(1, Math.max(0, v)) * 255)
     .toString(16)
     .padStart(2, '0')
 
-/** The Request.Response signal for `handle` in `gdbus monitor` output: code 0 = picked, 1 = cancelled. */
-export function parsePortalResponse(
-  text: string,
-  handle: string
-): { code: number; hex: string | null } | null {
-  for (const line of text.split('\n')) {
-    if (!line.startsWith(`${handle}:`) || !line.includes('Request.Response')) continue
-    const code = /Response \(uint32 (\d+)/.exec(line)
-    if (!code) continue
-    const color = /'color': <\(([-\d.e]+), ([-\d.e]+), ([-\d.e]+)\)>/.exec(line)
-    const hex = color ? `#${color.slice(1, 4).map(Number).map(byteHex).join('')}` : null
-    return { code: Number(code[1]), hex }
-  }
-  return null
+/** A helper's `RESPONSE <code> [r g b]` line: code 0 = picked, 1 = cancelled. */
+export function parsePortalOutput(text: string): { code: number; hex: string | null } | null {
+  const m = /^RESPONSE (\d+)(?: ([-\d.e]+) ([-\d.e]+) ([-\d.e]+))?\s*$/m.exec(text)
+  if (!m) return null
+  const hex = m[2] ? `#${m.slice(2, 5).map(Number).map(byteHex).join('')}` : null
+  return { code: Number(m[1]), hex }
 }
 
 /** `#RRGGBB` (hyprpicker, xcolor). */
@@ -110,78 +119,40 @@ export type Run =
 export interface PickerDeps {
   /** Runs `cmd` with a time limit in seconds. */
   exec: (cmd: string, args: string[], secs: number) => Promise<Run>
-  /** Starts `gdbus monitor` (the caller adds its own time limit). */
-  spawnMonitor: (cmd: string, args: string[]) => SpawnHandle
   token: () => string
 }
 
 type Step = PickResult | { status: 'next'; missing?: Missing }
 
-async function portal(deps: PickerDeps): Promise<Step> {
-  const monitor = deps.spawnMonitor('gdbus', MONITOR_ARGS)
-  let buffer = ''
-  let closed: number | null | undefined
-  let wake: (() => void) | null = null
-  const notify = () => {
-    const w = wake
-    wake = null
-    w?.()
-  }
-  monitor.onData((chunk) => {
-    buffer += chunk
-    notify()
-  })
-  monitor.onClose((code) => {
-    closed = code
-    notify()
-  })
-  const stop = () => {
-    try {
-      monitor.kill('SIGTERM')
-    } catch {
-      /* already gone */
-    }
-  }
-  /** Waits until `done()` or `ms` pass; true when `done()`. */
-  const waitFor = async (done: () => boolean, ms: number): Promise<boolean> => {
-    const deadline = Date.now() + ms
-    while (!done()) {
-      const left = deadline - Date.now()
-      if (left <= 0 || closed !== undefined) return done()
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, left)
-        wake = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-      })
-    }
-    return true
-  }
+/** `timeout` exits 124 when it had to stop the command. */
+const TIMED_OUT = 124
 
-  await waitFor(() => buffer.includes('Monitoring'), MONITOR_READY_MS)
-  if (closed !== undefined && !buffer.includes('Monitoring')) {
-    return closed === 127 ? { status: 'next', missing: missing('gdbus') } : { status: 'next' }
+async function portal(deps: PickerDeps): Promise<Step> {
+  const token = deps.token()
+  const helpers: Array<[string, string[]]> = [
+    ['gjs', ['-c', PORTAL_GJS, token]],
+    ['python3', ['-I', '-c', PORTAL_PY, token]],
+  ]
+  let noGjs = false
+  for (const [cmd, args] of helpers) {
+    const r = await deps.exec(cmd, args, PICK_LIMIT_S + 5)
+    if (!r.ok) {
+      if (cmd === 'gjs') noGjs = true
+      continue
+    }
+    const res = parsePortalOutput(r.stdout)
+    if (res) {
+      if (res.code === 0 && res.hex) return { status: 'ok', hex: res.hex, method: 'portal' }
+      if (res.code === 1) return { status: 'cancelled' }
+      return { status: 'failed', message: `portal response ${res.code}` }
+    }
+    // The user had their chance: do not open a second picker.
+    if (r.code === TIMED_OUT || /^TIMEOUT$/m.test(r.stdout)) {
+      return { status: 'failed', message: 'timeout' }
+    }
+    // No PyGObject, no portal, or no PickColor in it: try the next helper, then picker.
   }
-  const call = await deps.exec('gdbus', portalCallArgs(deps.token()), CALL_LIMIT_S)
-  if (!call.ok) {
-    stop()
-    return { status: 'next', missing: missing('gdbus') }
-  }
-  const handle = call.code === 0 ? parseHandle(call.stdout) : null
-  if (!handle) {
-    // No portal, or no PickColor in it: try the next picker.
-    stop()
-    return { status: 'next' }
-  }
-  let answer: ReturnType<typeof parsePortalResponse> = null
-  await waitFor(() => (answer = parsePortalResponse(buffer, handle)) !== null, PICK_LIMIT_S * 1000)
-  stop()
-  const res = answer as ReturnType<typeof parsePortalResponse>
-  if (!res) return { status: 'failed', message: 'timeout' }
-  if (res.code === 0 && res.hex) return { status: 'ok', hex: res.hex, method: 'portal' }
-  if (res.code === 1) return { status: 'cancelled' }
-  return { status: 'failed', message: `portal response ${res.code}` }
+  return noGjs ? { status: 'next', missing: missing('gjs') } : { status: 'next' }
 }
 
 async function simple(deps: PickerDeps, method: 'hyprpicker' | 'xcolor'): Promise<Step> {

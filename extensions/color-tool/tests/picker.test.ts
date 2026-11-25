@@ -1,20 +1,19 @@
-// cspell:words hyprpicker xcolor wlroots objectpath SWAYSOCK
+// cspell:words hyprpicker xcolor wlroots SWAYSOCK gjs
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   PICK_LIMIT_S,
+  PORTAL_GJS,
+  PORTAL_PY,
   parseGrimPixel,
-  parseHandle,
   parseHexOutput,
-  parsePortalResponse,
+  parsePortalOutput,
   pickerPlan,
-  portalCallArgs,
   runPicker,
   type PickerDeps,
   type Run,
 } from '../utils/picker.ts'
 
-const HANDLE = '/org/freedesktop/portal/desktop/request/1_88/nuxy_color_7'
-const RESPONSE = `${HANDLE}: org.freedesktop.portal.Request.Response (uint32 0, {'color': <(1.0, 0.53333333333333333, 0.0)>})`
+const RESPONSE = 'RESPONSE 0 1 0.5333333333333333 0'
 
 describe('pickerPlan', () => {
   it.each([
@@ -42,22 +41,15 @@ describe('pickerPlan', () => {
 })
 
 describe('picker output parsers', () => {
-  it("the portal's request handle", () => {
-    expect(parseHandle(`(objectpath '${HANDLE}',)\n`)).toBe(HANDLE)
-    expect(parseHandle('Error: GDBus.Error')).toBeNull()
-  })
-
-  it("the portal's (ddd) reply", () => {
-    expect(parsePortalResponse(`noise\n${RESPONSE}\n`, HANDLE)).toEqual({ code: 0, hex: '#ff8800' })
-    expect(
-      parsePortalResponse(
-        `${HANDLE}: org.freedesktop.portal.Request.Response (uint32 1, @a{sv} {})`,
-        HANDLE
-      )
-    ).toEqual({ code: 1, hex: null })
-    // Another request's answer is ignored.
-    expect(parsePortalResponse(RESPONSE.replace('nuxy_color_7', 'other'), HANDLE)).toBeNull()
-    expect(parsePortalResponse('', HANDLE)).toBeNull()
+  it("the portal helper's answer", () => {
+    expect(parsePortalOutput(`noise\n${RESPONSE}\n`)).toEqual({ code: 0, hex: '#ff8800' })
+    expect(parsePortalOutput('RESPONSE 0 1.0 0.23529411764705882 0.019607843137254902')).toEqual({
+      code: 0,
+      hex: '#ff3c05',
+    })
+    expect(parsePortalOutput('RESPONSE 1\n')).toEqual({ code: 1, hex: null })
+    expect(parsePortalOutput('TIMEOUT\n')).toBeNull()
+    expect(parsePortalOutput('')).toBeNull()
   })
 
   it('hyprpicker / xcolor hex', () => {
@@ -73,62 +65,31 @@ describe('picker output parsers', () => {
     expect(parseGrimPixel('300 1 2')).toBeNull()
   })
 
-  it('the gdbus call asks for PickColor with our token', () => {
-    const args = portalCallArgs('nuxy_color_7')
-    expect(args).toEqual([
-      'call',
-      '--session',
-      '--dest',
-      'org.freedesktop.portal.Desktop',
-      '--object-path',
-      '/org/freedesktop/portal/desktop',
-      '--method',
-      'org.freedesktop.portal.Screenshot.PickColor',
-      '',
-      "{'handle_token': <'nuxy_color_7'>}",
-    ])
+  it('the helpers call PickColor and wait for Response on the same connection', () => {
+    for (const script of [PORTAL_GJS, PORTAL_PY]) {
+      expect(script).toContain('org.freedesktop.portal.Screenshot')
+      expect(script).toContain('PickColor')
+      expect(script).toContain('Response')
+      expect(script).toContain('handle_token')
+      expect(script).toContain(String(PICK_LIMIT_S))
+    }
   })
 })
-
-/** A fake `gdbus monitor` process. */
-function fakeMonitor() {
-  let onData: (s: string) => void = () => {}
-  let onClose: (c: number | null) => void = () => {}
-  const handle = {
-    onData: (h: (s: string) => void) => (onData = h),
-    onClose: (h: (c: number | null) => void) => (onClose = h),
-    kill: vi.fn(() => onClose(null)),
-  }
-  return { handle, emit: (s: string) => onData(s), close: (c: number | null) => onClose(c) }
-}
 
 describe('runPicker', () => {
   let execs: Array<{ cmd: string; args: string[]; secs: number }>
   let programs: Record<string, (args: string[]) => Run>
-  let monitor: ReturnType<typeof fakeMonitor>
-  let spawned: Array<{ cmd: string; args: string[] }>
   let deps: PickerDeps
 
   beforeEach(() => {
     vi.useFakeTimers()
     execs = []
-    spawned = []
-    monitor = fakeMonitor()
     programs = {}
     deps = {
       exec: async (cmd, args, secs) => {
         execs.push({ cmd, args, secs })
         const p = programs[cmd]
         return p ? p(args) : { ok: false, program: cmd }
-      },
-      spawnMonitor: (cmd, args) => {
-        spawned.push({ cmd, args })
-        queueMicrotask(() =>
-          monitor.emit(
-            'Monitoring signals from all objects owned by org.freedesktop.portal.Desktop\n'
-          )
-        )
-        return monitor.handle
       },
       token: () => 'nuxy_color_7',
     }
@@ -137,77 +98,70 @@ describe('runPicker', () => {
 
   const ok = (stdout: string, code = 0): Run => ({ ok: true, code, stdout, stderr: '' })
 
-  it('portal: monitors first, calls PickColor, returns the picked color and stops monitoring', async () => {
-    programs.gdbus = () => {
-      setTimeout(() => monitor.emit(`${RESPONSE.slice(0, 40)}`), 10)
-      setTimeout(() => monitor.emit(`${RESPONSE.slice(40)}\n`), 20)
-      return ok(`(objectpath '${HANDLE}',)\n`)
-    }
-    const p = runPicker(['portal'], deps)
-    await vi.advanceTimersByTimeAsync(100)
-    expect(await p).toEqual({ status: 'ok', hex: '#ff8800', method: 'portal' })
-    expect(spawned[0].args).toEqual([
-      'monitor',
-      '--session',
-      '--dest',
-      'org.freedesktop.portal.Desktop',
-    ])
-    expect(execs[0].secs).toBeLessThanOrEqual(10)
-    expect(monitor.handle.kill).toHaveBeenCalled()
+  it('portal: gjs calls PickColor and waits for the answer in one process', async () => {
+    programs.gjs = () => ok(`${RESPONSE}\n`)
+    expect(await runPicker(['portal'], deps)).toEqual({
+      status: 'ok',
+      hex: '#ff8800',
+      method: 'portal',
+    })
+    expect(execs).toHaveLength(1)
+    expect(execs[0].cmd).toBe('gjs')
+    expect(execs[0].args).toEqual(['-c', PORTAL_GJS, 'nuxy_color_7'])
+    expect(execs[0].secs).toBeGreaterThan(PICK_LIMIT_S)
+  })
+
+  it('portal: without gjs, python3 with PyGObject does the same', async () => {
+    programs.python3 = () => ok(`${RESPONSE}\n`)
+    expect(await runPicker(['portal'], deps)).toEqual({
+      status: 'ok',
+      hex: '#ff8800',
+      method: 'portal',
+    })
+    expect(execs.map((e) => e.cmd)).toEqual(['gjs', 'python3'])
+    expect(execs[1].args).toEqual(['-I', '-c', PORTAL_PY, 'nuxy_color_7'])
   })
 
   it('portal: Esc in the picker is a cancel, not a fallback', async () => {
-    programs.gdbus = () => {
-      setTimeout(
-        () =>
-          monitor.emit(
-            `${HANDLE}: org.freedesktop.portal.Request.Response (uint32 1, @a{sv} {})\n`
-          ),
-        5
-      )
-      return ok(`(objectpath '${HANDLE}',)\n`)
-    }
+    programs.gjs = () => ok('RESPONSE 1\n')
     programs.hyprpicker = () => ok('#000000')
-    const p = runPicker(['portal', 'hyprpicker'], deps)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(await p).toEqual({ status: 'cancelled' })
+    expect(await runPicker(['portal', 'hyprpicker'], deps)).toEqual({ status: 'cancelled' })
     expect(execs.some((e) => e.cmd === 'hyprpicker')).toBe(false)
   })
 
-  it('portal: no answer within the time limit stops the monitor', async () => {
-    programs.gdbus = () => ok(`(objectpath '${HANDLE}',)\n`)
-    const p = runPicker(['portal'], deps)
-    await vi.advanceTimersByTimeAsync(PICK_LIMIT_S * 1000 + 100)
-    expect(await p).toEqual({ status: 'failed', message: 'timeout' })
-    expect(monitor.handle.kill).toHaveBeenCalled()
+  it('portal: no answer within the time limit is a failure, not a second attempt', async () => {
+    programs.gjs = () => ok('TIMEOUT\n')
+    programs.python3 = () => ok(`${RESPONSE}\n`)
+    expect(await runPicker(['portal'], deps)).toEqual({ status: 'failed', message: 'timeout' })
+    expect(execs.map((e) => e.cmd)).toEqual(['gjs'])
+    programs.gjs = () => ok('', 124)
+    expect(await runPicker(['portal'], deps)).toEqual({ status: 'failed', message: 'timeout' })
   })
 
   it('portal without PickColor falls through to the next picker', async () => {
-    programs.gdbus = () => ({
+    const noMethod: Run = {
       ok: true,
       code: 1,
       stdout: '',
-      stderr: 'Error: GDBus.Error:org.freedesktop.DBus.Error.UnknownMethod: No such method',
-    })
+      stderr: 'GDBus.Error:org.freedesktop.DBus.Error.UnknownMethod: No such method',
+    }
+    programs.gjs = () => noMethod
+    programs.python3 = () => noMethod
     programs.hyprpicker = () => ok('#00FF00\n')
-    const p = runPicker(['portal', 'hyprpicker'], deps)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(await p).toEqual({ status: 'ok', hex: '#00ff00', method: 'hyprpicker' })
+    expect(await runPicker(['portal', 'hyprpicker'], deps)).toEqual({
+      status: 'ok',
+      hex: '#00ff00',
+      method: 'hyprpicker',
+    })
   })
 
   it('missing programs are collected and reported, never thrown', async () => {
-    monitor = fakeMonitor()
-    deps.spawnMonitor = (cmd, args) => {
-      spawned.push({ cmd, args })
-      queueMicrotask(() => monitor.close(127))
-      return monitor.handle
-    }
-    const p = runPicker(['portal', 'hyprpicker', 'grim'], deps)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(await p).toEqual({
+    // python3 without PyGObject: ImportError, exit 1.
+    programs.python3 = () => ({ ok: true, code: 1, stdout: '', stderr: "No module named 'gi'" })
+    expect(await runPicker(['portal', 'hyprpicker', 'grim'], deps)).toEqual({
       status: 'missing',
       missing: [
-        { program: 'gdbus', pkg: 'glib2' },
+        { program: 'gjs', pkg: 'gjs' },
         { program: 'hyprpicker', pkg: 'hyprpicker' },
         { program: 'grim', pkg: 'grim' },
       ],

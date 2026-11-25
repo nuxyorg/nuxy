@@ -111,6 +111,8 @@ export type PickResult =
   | { status: 'cancelled' }
   | { status: 'missing'; missing: Missing[] }
   | { status: 'failed'; message: string }
+  /** Still waiting for the click: ask again with `{ poll: true }`. */
+  | { status: 'pending' }
 
 export type PaletteResult =
   | { status: 'ok'; colors: PaletteColor[] }

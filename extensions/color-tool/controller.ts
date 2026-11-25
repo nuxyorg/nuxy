@@ -316,6 +316,7 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
     let result: PickResult
     try {
       result = await invoke<PickResult>('pick', {})
+      while (result?.status === 'pending') result = await invoke<PickResult>('pick', { poll: true })
     } catch (err) {
       logCaughtError(EXT_ID, err, 'pick')
       result = { status: 'failed', message: String(err) }

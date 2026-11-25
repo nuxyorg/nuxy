@@ -1,4 +1,4 @@
-<!-- cspell:words AARRGGBB achromatopsia APCA ARGB favourite Favourite favourites gdbus hyprpicker Machado oklch OKLCH WCAG xcolor magick SWAYSOCK -->
+<!-- cspell:words AARRGGBB achromatopsia APCA ARGB favourite Favourite favourites gdbus gjs PyGObject hyprpicker Machado oklch OKLCH WCAG xcolor magick SWAYSOCK -->
 
 # Color Tool
 
@@ -82,11 +82,11 @@ Select **Color Tool**, type a color anywhere, or paste an image and choose the p
 
 `Ctrl` `P` hides Nuxy, lets you click any pixel, and comes back with that color in the omnibar.
 
-| Session                                           | Method                                                                                      |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| GNOME / KDE / any Wayland with xdg-desktop-portal | `org.freedesktop.portal.Screenshot.PickColor` over D-Bus (`gdbus call …`); no extra program |
-| wlroots (Sway, Hyprland)                          | `hyprpicker` if installed, else `grim -g "$(slurp -p)" -t ppm -`                            |
-| X11                                               | `xcolor` if installed, else the portal                                                      |
+| Session                                           | Method                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| GNOME / KDE / any Wayland with xdg-desktop-portal | `org.freedesktop.portal.Screenshot.PickColor` over D-Bus through `gjs` (ships with GNOME) or `python3` + PyGObject |
+| wlroots (Sway, Hyprland)                          | `hyprpicker` if installed, else `grim -g "$(slurp -p)" -t ppm -`                                                   |
+| X11                                               | `xcolor` if installed, else the portal                                                                             |
 
 ### Palette from an image
 
@@ -130,11 +130,11 @@ The image (attachment) is decoded in the frontend, scaled to at most 128 px, and
 
 ## Permissions
 
-| Permission | Used for                                                                                                                |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `shell`    | The screen picker (`gdbus` for the portal, or `hyprpicker`, `grim` + `slurp`, `xcolor`), ImageMagick for non-PNG images |
-| `storage`  | Recent and favourite colors                                                                                             |
-| `fs`       | Reading a pasted image (`core.fs.readFileBinary`, attachment cache paths only)                                          |
+| Permission | Used for                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `shell`    | The screen picker (`gjs` / `python3` for the portal, or `hyprpicker`, `grim` + `slurp`, `xcolor`), ImageMagick for non-PNG images |
+| `storage`  | Recent and favourite colors                                                                                                       |
+| `fs`       | Reading a pasted image (`core.fs.readFileBinary`, attachment cache paths only)                                                    |
 
 ---
 
@@ -235,7 +235,7 @@ color-tool/
 **Scope and settled questions**
 
 - **Palette export: yes** (phase 3), as a CSS variables block (`--brand-50 … --brand-950`) and as a Tailwind config. The name is always `brand`; rename after pasting.
-- **Multiple monitors:** only what this GNOME Wayland machine shows was checked (`PickColor` exists on the portal; `gdbus monitor` prints its banner). **Unverified:** KDE, and monitors with different scale factors on any compositor. The portal returns a color, not a position, so scaling should not matter, but nobody has tried it.
+- **Multiple monitors:** only what this GNOME Wayland machine shows was checked (`PickColor` through the portal: picked colors come back through both `gjs` and `python3`). **Unverified:** KDE, and monitors with different scale factors on any compositor. The portal returns a color, not a position, so scaling should not matter, but nobody has tried it.
 - **No `clipboard` permission:** copying uses `navigator.clipboard` in the frontend, like the sibling tools. `fs` is declared instead, for reading the attachment.
 
 **Provider (omnibar)**
@@ -256,7 +256,8 @@ color-tool/
 **Picker**
 
 - `auto`: wlroots (Hyprland, Sway, river, …) → hyprpicker, grim + slurp, portal; other Wayland → portal, hyprpicker, grim; X11 → xcolor, portal. A missing program falls through to the next; a cancel stops.
-- Portal flow: `gdbus monitor` starts first (so the answer cannot be missed), then `gdbus call … PickColor` with our `handle_token`; the `Request.Response` signal for the returned handle carries the color. The monitor runs under `timeout` and is killed after the answer or after 60 s.
+- Portal flow: the portal drops a request when the D-Bus connection that made it closes, so a one-shot `gdbus call` never gets an answer (and on GNOME 51 the portal backend can crash). One `gjs` process (or `python3` with PyGObject) subscribes to the predicted `Request.Response` path, calls `PickColor` with our `handle_token` and prints `RESPONSE <code> [r g b]`; it runs under `timeout` and gives up after 60 s.
+- A pick outlives one `ext:invoke` (15 s): `pick` answers `pending` after 10 s and the frontend asks again with `{ poll: true }` until the color, a cancel or an error comes back.
 - Nuxy hides during the pick and comes back through an internal deeplink (`nuxy://com.nuxy.color-tool/ff8800`, scheme `:color`): the renderer has no "show window" call. A deeplink path only fills the omnibar.
 
 **Image palette**

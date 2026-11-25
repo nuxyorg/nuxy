@@ -26,6 +26,8 @@ const STORE_FILE = 'colors.json'
 const MAGICK_LIMIT_S = 10
 /** Grace before `timeout` sends SIGKILL. */
 const KILL_AFTER_S = '2'
+/** How long one `pick` call waits before answering `pending` (under the kernel's 15 s). */
+export const PICK_WAIT_MS = 10_000
 const PALETTE_CACHE = 8
 const PROVIDER_SWATCHES = 5
 
@@ -121,17 +123,48 @@ export function createColorTool(core: CoreContext, env: ColorToolEnv): void {
 
   // ── Screen picker ───────────────────────────────────────────────────────────
 
+  // A pick can take up to a minute but one ext:invoke may not (the kernel gives it 15 s):
+  // `pick` starts the picker and waits PICK_WAIT_MS; while it is still open the frontend
+  // asks again with `{ poll: true }`.
   let tokenCounter = 0
-  core.ipc.handle('pick', async (): Promise<PickResult> => {
-    const settings = await readSettings()
-    const result = await runPicker(pickerPlan(settings.picker, env.env), {
-      exec: run,
-      spawnMonitor: (cmd, args) =>
-        core.shell.spawn('timeout', ['-k', KILL_AFTER_S, '65', cmd, ...args]),
-      token: () => `nuxy_color_${process.pid}_${++tokenCounter}`,
-    })
-    core.logger.info(`color-tool: pick → ${result.status}`)
-    if (result.status === 'ok') await addRecent(result.hex)
+  let job: { promise: Promise<PickResult>; done: boolean } | null = null
+
+  function startPick(): { promise: Promise<PickResult>; done: boolean } {
+    const next = { promise: null as unknown as Promise<PickResult>, done: false }
+    next.promise = (async (): Promise<PickResult> => {
+      const settings = await readSettings()
+      const result = await runPicker(pickerPlan(settings.picker, env.env), {
+        exec: run,
+        token: () => `nuxy_color_${process.pid}_${++tokenCounter}`,
+      })
+      core.logger.info(`color-tool: pick → ${result.status}`)
+      if (result.status === 'ok') await addRecent(result.hex)
+      return result
+    })()
+      .catch((err): PickResult => ({ status: 'failed', message: String(err) }))
+      .finally(() => {
+        next.done = true
+      })
+    return next
+  }
+
+  core.ipc.handle('pick', async (payload: unknown): Promise<PickResult> => {
+    const poll = (payload as { poll?: unknown } | null)?.poll === true
+    // A finished pick nobody collected (Nuxy was closed meanwhile) is not this pick's answer.
+    if (!poll && job?.done) job = null
+    if (!job) {
+      if (poll) return { status: 'failed', message: 'no pick in progress' }
+      job = startPick()
+    }
+    const current = job
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const result = await Promise.race([
+      current.promise,
+      new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), PICK_WAIT_MS))),
+    ])
+    clearTimeout(timer)
+    if (!result) return { status: 'pending' }
+    if (job === current) job = null
     return result
   })
 

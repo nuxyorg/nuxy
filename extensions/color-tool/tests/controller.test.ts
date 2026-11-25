@@ -190,12 +190,32 @@ describe('ColorToolController', () => {
     expect(dispatch).toHaveBeenCalledWith('nuxy://com.nuxy.color-tool/00ff00')
   })
 
+  it('Ctrl+P keeps asking while the pick is pending, then comes back with the color', async () => {
+    const answers: PickResult[] = [
+      { status: 'pending' },
+      { status: 'pending' },
+      { status: 'ok', hex: '#0000ff', method: 'portal' },
+    ]
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    const base = ipcInvoke.getMockImplementation()!
+    ipcInvoke.mockImplementation(async (ext: string, channel: string, payload: any) => {
+      if (channel !== 'pick') return base(ext, channel, payload)
+      calls.push({ channel, payload })
+      return { success: true, data: answers.shift() }
+    })
+    await press('color-tool-pick')
+    await settle()
+    const picks = calls.filter((x) => x.channel === 'pick').map((x) => x.payload)
+    expect(picks).toEqual([{}, { poll: true }, { poll: true }])
+    expect(dispatch).toHaveBeenCalledWith('nuxy://com.nuxy.color-tool/0000ff')
+  })
+
   it('Ctrl+P with no picker installed comes back and says what is required', async () => {
-    pickResult = { status: 'missing', missing: [{ program: 'gdbus', pkg: 'glib2' }] }
+    pickResult = { status: 'missing', missing: [{ program: 'gjs', pkg: 'gjs' }] }
     await press('color-tool-pick')
     await settle()
     expect(dispatch).toHaveBeenCalledWith('nuxy://com.nuxy.color-tool')
-    expect(c.state.notice).toBe(t('pick.required', { programs: 'gdbus (glib2)' }))
+    expect(c.state.notice).toBe(t('pick.required', { programs: 'gjs (gjs)' }))
   })
 
   it('a deeplink path only fills the omnibar', () => {

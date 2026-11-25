@@ -1,7 +1,7 @@
-// cspell:words normalised objectpath
+// cspell:words normalised gjs
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
-import { createColorTool, EXT_ID, MAX_RECENTS } from '../backend.ts'
+import { createColorTool, EXT_ID, MAX_RECENTS, PICK_WAIT_MS } from '../backend.ts'
 import manifest from '../manifest.json'
 import { encodePng, threeBlocks } from './png-fixture.ts'
 import { t } from './helpers.ts'
@@ -9,18 +9,17 @@ import { t } from './helpers.ts'
 const SHA = 'a'.repeat(40)
 const PNG_PATH = `/home/user/.cache/nuxy/attachments/${SHA}.png`
 const JPG_PATH = `/home/user/.cache/nuxy/attachments/${SHA}.jpg`
-const HANDLE = '/org/freedesktop/portal/desktop/request/1_9/nuxy_color_x'
 
 type ExecResult = { stdout: string; stderr?: string; code: number }
+type Program = (args: string[]) => ExecResult | Promise<ExecResult>
 
 let core: any
 let handlers: Record<string, (payload?: any) => Promise<any>>
 let publicChannels: Set<string>
 let settings: Record<string, unknown>
 let stored: unknown
-let programs: Record<string, (args: string[]) => ExecResult>
+let programs: Record<string, Program>
 let calls: Array<{ prog: string; args: string[]; secs: number }>
-let monitorData: (s: string) => void
 
 function setup(
   env: Record<string, string> = { XDG_SESSION_TYPE: 'wayland', XDG_CURRENT_DESKTOP: 'GNOME' }
@@ -57,19 +56,6 @@ function setup(
             code: 127,
           }
         return h(rest)
-      }),
-      spawn: vi.fn((cmd: string, args: string[]) => {
-        expect(cmd).toBe('timeout')
-        calls.push({ prog: args[3], args: args.slice(4), secs: Number(args[2]) })
-        let close: (c: number | null) => void = () => {}
-        return {
-          onData: (h: (s: string) => void) => {
-            monitorData = h
-            queueMicrotask(() => h('Monitoring signals from all objects owned by x\n'))
-          },
-          onClose: (h: (c: number | null) => void) => (close = h),
-          kill: vi.fn(() => close(null)),
-        }
       }),
     },
   }))
@@ -188,37 +174,62 @@ describe('color-tool backend', () => {
   })
 
   it('pick: the portal on GNOME, every command under timeout; the color becomes a recent', async () => {
-    programs.gdbus = (args) => {
-      expect(args).toContain('org.freedesktop.portal.Screenshot.PickColor')
-      setTimeout(
-        () =>
-          monitorData(
-            `${HANDLE}: org.freedesktop.portal.Request.Response (uint32 0, {'color': <(0.0, 1.0, 0.0)>})\n`
-          ),
-        5
-      )
-      return { stdout: `(objectpath '${HANDLE}',)\n`, code: 0 }
+    programs.gjs = (args) => {
+      expect(args[0]).toBe('-c')
+      expect(args[1]).toContain('PickColor')
+      return { stdout: 'RESPONSE 0 0 1 0\n', code: 0 }
     }
     const res = await handlers.pick({})
     expect(res).toEqual({ status: 'ok', hex: '#00ff00', method: 'portal' })
-    expect(calls.map((c) => c.prog)).toEqual(['gdbus', 'gdbus'])
+    expect(calls.map((c) => c.prog)).toEqual(['gjs'])
     expect(calls.every((c) => c.secs > 0 && c.secs <= 70)).toBe(true)
     expect((await handlers.colors()).recents).toEqual(['#00ff00'])
   })
 
   it('pick: nothing installed reports what is required', async () => {
-    core.shell.spawn = vi.fn(() => {
-      let close: (c: number | null) => void = () => {}
-      queueMicrotask(() => close(127))
-      return { onData: () => {}, onClose: (h: any) => (close = h), kill: vi.fn() }
-    })
     const res = await handlers.pick({})
     expect(res.status).toBe('missing')
     expect(res.missing.map((m: { program: string }) => m.program)).toEqual([
-      'gdbus',
+      'gjs',
       'hyprpicker',
       'grim',
     ])
+  })
+
+  it('pick: a slow pick answers pending within the invoke limit; polls collect the color', async () => {
+    vi.useFakeTimers()
+    let answer: (r: ExecResult) => void = () => {}
+    programs.gjs = () => new Promise<ExecResult>((resolve) => (answer = resolve))
+    const first = handlers.pick({})
+    await vi.advanceTimersByTimeAsync(PICK_WAIT_MS)
+    expect(await first).toEqual({ status: 'pending' })
+    expect(PICK_WAIT_MS).toBeLessThan(15_000)
+
+    const poll = handlers.pick({ poll: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    answer({ stdout: 'RESPONSE 0 0 1 0\n', code: 0 })
+    expect(await poll).toEqual({ status: 'ok', hex: '#00ff00', method: 'portal' })
+    // One picker run for the whole pick.
+    expect(calls.filter((c) => c.prog === 'gjs')).toHaveLength(1)
+    // Nothing left to collect.
+    expect(await handlers.pick({ poll: true })).toEqual({
+      status: 'failed',
+      message: 'no pick in progress',
+    })
+  })
+
+  it('pick: a new pick never returns the stale result of an abandoned one', async () => {
+    vi.useFakeTimers()
+    let answer: (r: ExecResult) => void = () => {}
+    programs.gjs = () => new Promise<ExecResult>((resolve) => (answer = resolve))
+    const first = handlers.pick({})
+    await vi.advanceTimersByTimeAsync(PICK_WAIT_MS)
+    expect(await first).toEqual({ status: 'pending' })
+    answer({ stdout: 'RESPONSE 0 0 1 0\n', code: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    programs.gjs = () => ({ stdout: 'RESPONSE 0 1 0 0\n', code: 0 })
+    expect(await handlers.pick({})).toEqual({ status: 'ok', hex: '#ff0000', method: 'portal' })
   })
 
   it('recents: newest first, no duplicates, at most MAX_RECENTS, only valid colors', async () => {
