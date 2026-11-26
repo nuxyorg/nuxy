@@ -74,6 +74,16 @@ function themeVars(): Record<string, string> {
   }
 }
 
+/** Config `animations` for the island page (page ∩ OS → `data-animations`). */
+function animationsConfig(): 'full' | 'reduced' | 'off' {
+  try {
+    const a = getConfig().animations
+    return a === 'reduced' || a === 'off' ? a : 'full'
+  } catch {
+    return 'full'
+  }
+}
+
 /** The live activity to show when the queue is empty, if any. */
 function currentLive(): [string, NormalizedIslandLive] | null {
   if (!anchor || queue.isSuppressed || liveCollapsed || lives.size === 0) return null
@@ -100,12 +110,18 @@ function liveView(extId: string, live: NormalizedIslandLive, a: IslandAnchor): I
     edge: a.edge,
     layout: pageLayout(a, windowRect),
     theme: themeVars(),
+    animations: animationsConfig(),
   }
 }
 
 function toView(e: IslandEntry, a: IslandAnchor): IslandView {
   const layout = pageLayout(a, windowRect)
-  return { ...baseView(e, a), layout, theme: themeVars() } as IslandView
+  return {
+    ...baseView(e, a),
+    layout,
+    theme: themeVars(),
+    animations: animationsConfig(),
+  } as IslandView
 }
 
 type WithoutTheme<T> = T extends unknown ? Omit<T, 'theme' | 'layout'> : never

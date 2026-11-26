@@ -76,6 +76,7 @@ Files under `extensions/shared/` are cross-extension utilities. Import from ther
 | `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor)      |
 | `extensions/shared/process.ts`                     | Stop plan, protected processes, command-line masking (Port Finder, System Monitor)              |
 | `extensions/shared/motion.ts`                      | Motion tokens, `data-animations` helpers, WAAPI `animate()` / `animateOut()` (full/reduced/off) |
+| `extensions/shared/spring.ts`                      | Near-critical discrete spring (`springFromDampingRatio`, `GEOMETRY_SPRING`) for window geometry |
 | `extensions/shared/slide.ts`                       | Vertical leave/current page slide (Agent Usage, Settings); uses motion tokens                   |
 | `extensions/shared/deeplink-tracker.ts`            | Apply each forwarded deeplink path once; re-apply new/cleared paths (qBittorrent, DM, Settings) |
 | `extensions/shared/confirm-panel.ts`               | Centered Add/Discard confirm panel (`renderConfirmPanel` + styles; qBittorrent, …)              |

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { WindowSpringController, getOrCreateSpring } from './spring.js'
+import { GEOMETRY_SPRING, simulateSpring } from '../../../extensions/shared/spring'
 
 vi.mock('electron', () => ({
   BrowserWindow: class {},
@@ -215,6 +216,22 @@ describe('WindowSpringController', () => {
       vi.advanceTimersByTime(32)
 
       expect(ctrl.isAnimating()).toBe(false)
+    })
+
+    it('defaults match shared GEOMETRY_SPRING (≤~2% overshoot, ~200–250ms settle)', () => {
+      const { maxOvershootRatio, settleFrames } = simulateSpring(GEOMETRY_SPRING, 800, 1200)
+      expect(maxOvershootRatio).toBeLessThanOrEqual(0.02)
+      expect(settleFrames).toBeGreaterThanOrEqual(10)
+      expect(settleFrames).toBeLessThanOrEqual(16)
+
+      const win = createWin(800, 600)
+      const ctrl = new WindowSpringController(win as any)
+      ctrl.setTarget({ width: 1200, height: 800 })
+      // ~15 frames × 16ms — should be at rest with the near-critical defaults.
+      vi.advanceTimersByTime(16 * 16)
+      expect(ctrl.isAnimating()).toBe(false)
+      const last = win.setContentSize.mock.calls.at(-1)
+      expect(last).toEqual([1200, 800])
     })
   })
 

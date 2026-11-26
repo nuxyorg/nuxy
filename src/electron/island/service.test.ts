@@ -119,6 +119,12 @@ describe('island service', () => {
     })
   })
 
+  it('passes animations config to the island page', () => {
+    handleIslandSocketCommand(anchorCmd)
+    showIsland('ext.a', { title: 'Tea' })
+    expect(lastView().animations).toBe('full')
+  })
+
   it('the real window rect reported by the anchor re-anchors the page layout', () => {
     handleIslandSocketCommand(anchorCmd)
     showIsland('ext.a', { title: 'Tea' })

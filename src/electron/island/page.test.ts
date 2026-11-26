@@ -550,3 +550,39 @@ describe('island page — hover', () => {
     expect(css).toMatch(/--isl-hover-border:\s*var\(--highlight-border/)
   })
 })
+
+describe('island page — motion tokens', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    document.documentElement.removeAttribute('data-animations')
+  })
+
+  it('uses a non-overshooting open ease and motion-token durations', () => {
+    const css = ISLAND_PAGE_HTML.match(/<style>([\s\S]*)<\/style>/)![1]!
+    expect(css).not.toMatch(/1\.12/)
+    expect(css).toMatch(/--isl-open:\s*var\(--motion-ease-out\)/)
+    expect(css).toMatch(/--motion-duration-moderate:\s*200ms/)
+    expect(css).toMatch(/--motion-ease-out:\s*cubic-bezier\(0\.16,\s*1,\s*0\.3,\s*1\)/)
+    expect(css).toMatch(/left var\(--motion-duration-moderate\) var\(--isl-open\)/)
+  })
+
+  it('sets data-animations from view.animations ∩ OS prefers-reduced-motion', () => {
+    const { push } = loadPage()
+    push({ gen: 1, view: { ...view(0), animations: 'reduced' } })
+    expect(document.documentElement.getAttribute('data-animations')).toBe('reduced')
+    push({ gen: 2, view: { ...view(0), animations: 'off' } })
+    expect(document.documentElement.getAttribute('data-animations')).toBe('off')
+    push({ gen: 3, view: { ...view(0), animations: 'full' } })
+    expect(document.documentElement.getAttribute('data-animations')).toBe('full')
+  })
+
+  it('maps OS prefers-reduced-motion to reduced when config is full', () => {
+    const matchMedia = vi.fn().mockReturnValue({ matches: true })
+    vi.stubGlobal('matchMedia', matchMedia)
+    const { push } = loadPage()
+    push({ gen: 1, view: { ...view(0), animations: 'full' } })
+    expect(document.documentElement.getAttribute('data-animations')).toBe('reduced')
+    vi.unstubAllGlobals()
+  })
+})

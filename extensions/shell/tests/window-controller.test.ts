@@ -260,6 +260,56 @@ describe('WindowController', () => {
       const style = ctrl.containerStyle(defaultSettings, null, false)
       expect(style.transition).toContain('cubic-bezier')
     })
+
+    it('uses motion-token durations (moderate) for size and shadow CSS transitions', () => {
+      const host = makeHost()
+      const ctrl = new WindowController(host)
+      const style = ctrl.containerStyle(defaultSettings, null, false)
+      expect(style.transition).toMatch(/width 200ms/)
+      expect(style.transition).toMatch(/max-height 200ms/)
+      expect(style.transition).toMatch(/box-shadow 200ms/)
+      expect(style.transition).not.toMatch(/2500ms/)
+      expect(style.transition).not.toMatch(/350ms/)
+    })
+  })
+
+  describe('animations mode snap', () => {
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-animations')
+    })
+
+    it('snaps height/width/position when data-animations is not full', () => {
+      document.documentElement.setAttribute('data-animations', 'reduced')
+      const frames: FrameRequestCallback[] = []
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        frames.push(cb)
+        return frames.length
+      })
+      const ctrl = new WindowController(makeHost())
+      ctrl.setPosition({ x: 100, y: 100 })
+      const onComplete = vi.fn()
+      ctrl.animateToHeight(480, 320, onComplete)
+      expect(ctrl.springHeight).toBeNull()
+      expect(ctrl.isAnimatingHeight).toBe(false)
+      expect(onComplete).toHaveBeenCalledTimes(1)
+
+      ctrl.animateToWidth(360, 800)
+      expect(ctrl.springWidth).toBe(360)
+      while (frames.length) frames.shift()!(0)
+      expect(ctrl.springWidth).toBeNull()
+
+      ctrl.animatePosition({ x: 200, y: 150 })
+      expect(ctrl.position).toEqual({ x: 200, y: 150 })
+      vi.unstubAllGlobals()
+    })
+
+    it('snaps when data-animations is off', () => {
+      document.documentElement.setAttribute('data-animations', 'off')
+      const ctrl = new WindowController(makeHost())
+      ctrl.setPosition({ x: 10, y: 10 })
+      ctrl.animatePosition({ x: 50, y: 60 })
+      expect(ctrl.position).toEqual({ x: 50, y: 60 })
+    })
   })
 
   describe('handleDragMouseDown', () => {

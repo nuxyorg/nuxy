@@ -35,8 +35,15 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     --isl-hover-radius: var(--radius-md, 8px);
     --isl-lyric-on: var(--text-primary, #ffffff);
     --isl-lyric-off: var(--text-dim, rgba(255, 255, 255, 0.38));
-    --isl-open: cubic-bezier(0.2, 1.12, 0.35, 1);
-    --isl-close: cubic-bezier(0.4, 0, 0.2, 1);
+    /* Local Motion token mirror (Island has no ui-default). Keep in sync with
+       extensions/shared/motion.ts / ui-default base.css. No overshoot easings. */
+    --motion-duration-fast: 100ms;
+    --motion-duration-normal: 150ms;
+    --motion-duration-moderate: 200ms;
+    --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    --isl-open: var(--motion-ease-out);
+    --isl-close: var(--motion-ease-standard);
   }
   html, body {
     margin: 0;
@@ -65,14 +72,14 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     cursor: pointer;
     opacity: 1;
     transition:
-      left 280ms var(--isl-close),
-      top 280ms var(--isl-close),
-      width 280ms var(--isl-close),
-      height 280ms var(--isl-close),
-      border-radius 280ms var(--isl-close),
-      background-color 160ms ease 120ms,
-      box-shadow 160ms ease,
-      opacity 140ms ease;
+      left var(--motion-duration-moderate) var(--isl-close),
+      top var(--motion-duration-moderate) var(--isl-close),
+      width var(--motion-duration-moderate) var(--isl-close),
+      height var(--motion-duration-moderate) var(--isl-close),
+      border-radius var(--motion-duration-moderate) var(--isl-close),
+      background-color var(--motion-duration-normal) ease,
+      box-shadow var(--motion-duration-normal) ease,
+      opacity var(--motion-duration-fast) ease;
   }
   .pill.hidden { opacity: 0; transition: none; }
   /* Open: theme surface + shell-frame border (2px accent square in the cursor theme). */
@@ -81,14 +88,14 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     border-radius: var(--isl-radius);
     box-shadow: inset 0 0 0 var(--isl-frame-w) var(--isl-frame);
     transition:
-      left 440ms var(--isl-open),
-      top 440ms var(--isl-open),
-      width 440ms var(--isl-open),
-      height 440ms var(--isl-open),
-      border-radius 300ms ease,
-      background-color 120ms ease,
-      box-shadow 200ms ease 60ms,
-      opacity 120ms ease;
+      left var(--motion-duration-moderate) var(--isl-open),
+      top var(--motion-duration-moderate) var(--isl-open),
+      width var(--motion-duration-moderate) var(--isl-open),
+      height var(--motion-duration-moderate) var(--isl-open),
+      border-radius var(--motion-duration-moderate) var(--isl-open),
+      background-color var(--motion-duration-fast) ease,
+      box-shadow var(--motion-duration-moderate) ease,
+      opacity var(--motion-duration-fast) ease;
   }
 
   .content {
@@ -101,7 +108,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     box-sizing: border-box;
     padding: 12px 20px 12px 12px;
     opacity: 0;
-    transition: opacity 140ms ease;
+    transition: opacity var(--motion-duration-fast) ease;
   }
   .row { display: flex; align-items: center; gap: 12px; }
   .icon {
@@ -179,13 +186,13 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     font-size: 14px;
     font-weight: 600;
   }
-  .live .track.in { animation: lyric-in 280ms var(--isl-close); }
+  .live .track.in { animation: lyric-in var(--motion-duration-moderate) var(--isl-close); }
   .live .track.out {
     position: absolute;
     left: 0;
     top: 0;
     pointer-events: none;
-    animation: lyric-out 280ms var(--isl-close) forwards;
+    animation: lyric-out var(--motion-duration-moderate) var(--isl-close) forwards;
   }
   @keyframes lyric-in {
     from { opacity: 0; translate: 0 10px; }
@@ -256,10 +263,10 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     justify-content: center;
     gap: 3px;
     opacity: 0;
-    transition: opacity 240ms ease;
+    transition: opacity var(--motion-duration-normal) ease;
     pointer-events: none;
   }
-  .card .pager.show { opacity: 1; transition-duration: 120ms; }
+  .card .pager.show { opacity: 1; transition-duration: var(--motion-duration-fast); }
   .card .pager i {
     width: 8px;
     height: 2px;
@@ -291,8 +298,21 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
   .card .lyric.empty { display: none; }
   .card .track { font-size: 13px; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pill, .content, .live .track { transition-duration: 1ms !important; animation: none !important; }
+  /* Effective mode is written to <html data-animations> from config ∩ OS. */
+  :root[data-animations="off"] *,
+  :root[data-animations="off"] *::before,
+  :root[data-animations="off"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  :root[data-animations="reduced"] .pill,
+  :root[data-animations="reduced"] .live .track {
+    transition-duration: 0ms !important;
+    animation: none !important;
+  }
+  :root[data-animations="reduced"] .content,
+  :root[data-animations="reduced"] .card .pager {
+    transition-duration: var(--motion-duration-fast) !important;
   }
 </style>
 </head>
@@ -304,6 +324,21 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
   const content = document.getElementById('content')
   let currentId = null
   let token = 0
+
+  // Local Motion mirror — keep in sync with extensions/shared/motion.ts
+  const Motion = {
+    duration: { fast: 100, normal: 150, moderate: 200 },
+  }
+  function resolveAnimationsMode(config, osReduced) {
+    const cfg = config === 'reduced' || config === 'off' ? config : 'full'
+    if (cfg === 'off') return 'off'
+    if (cfg === 'reduced' || osReduced) return 'reduced'
+    return 'full'
+  }
+  function applyAnimations(config) {
+    const osReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    document.documentElement.setAttribute('data-animations', resolveAnimationsMode(config, osReduced))
+  }
 
   const later = (ms, t, fn) => setTimeout(() => { if (t === token) fn() }, ms)
 
@@ -545,7 +580,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     return { box, track, spans }
   }
 
-  const LINE_OUT_MS = 280
+  const LINE_OUT_MS = Motion.duration.moderate
 
   /**
    * Same card, next line: the old line leaves upwards while the new one rolls
@@ -744,7 +779,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     const t = ++token
     if (wasOpen && !awaitingPlacement) {
       content.style.opacity = '0'
-      later(140, t, () => {
+      later(Motion.duration.fast, t, () => {
         build(view)
         fit()
         content.style.opacity = '1'
@@ -776,7 +811,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     later(16, t, () => {
       pill.classList.add('open')
       fit()
-      later(200, t, () => { content.style.opacity = '1' })
+      later(Motion.duration.moderate, t, () => { content.style.opacity = '1' })
     })
   }
 
@@ -786,12 +821,12 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     currentId = null
     awaitingPlacement = false
     content.style.opacity = '0'
-    later(110, t, () => {
+    later(Motion.duration.fast, t, () => {
       pill.classList.remove('open')
       place(closedRect())
       // Stay on the dot as the accent square until the window hides; the panel
       // dot takes over from there.
-      later(300, t, () => bridge.closed(gen))
+      later(Motion.duration.moderate, t, () => bridge.closed(gen))
     })
   }
 
@@ -858,9 +893,11 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
   }
 
   bridge.onState((msg) => {
-    if (msg.view) applyTheme(msg.view.theme)
-    if (msg.view) open(msg.view)
-    else close(msg.gen)
+    if (msg.view) {
+      applyAnimations(msg.view.animations)
+      applyTheme(msg.view.theme)
+      open(msg.view)
+    } else close(msg.gen)
   })
   bridge.ready()
 </script>

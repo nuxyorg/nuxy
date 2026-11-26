@@ -11,6 +11,9 @@ import type { IslandAnchor, IslandEdge } from './validate.js'
 
 const log = kernelLogger.child('IslandWindow')
 
+/** Config `animations` value — the page resolves effective mode with OS reduced-motion. */
+export type IslandAnimationsConfig = 'full' | 'reduced' | 'off'
+
 /** What the island page renders. `icon` is a `data:image/svg+xml` URL. */
 export interface IslandActivityView {
   id: string
@@ -22,6 +25,8 @@ export interface IslandActivityView {
   layout: IslandPageLayout
   /** Active theme colors + tokens (CSS var names without `--`). */
   theme: Record<string, string>
+  /** From nuxyconfig `animations` (default full). */
+  animations?: IslandAnimationsConfig
 }
 
 /** One extension's status row in the dot-click overview. */
@@ -40,6 +45,7 @@ export interface IslandOverviewView {
   edge: IslandEdge
   layout: IslandPageLayout
   theme: Record<string, string>
+  animations?: IslandAnimationsConfig
 }
 
 /** A persistent single-line live activity (`id: 'live:<extId>'`). */
@@ -60,6 +66,7 @@ export interface IslandLiveView {
   edge: IslandEdge
   layout: IslandPageLayout
   theme: Record<string, string>
+  animations?: IslandAnimationsConfig
 }
 
 export type IslandView = IslandActivityView | IslandOverviewView | IslandLiveView

@@ -1,8 +1,14 @@
 import { BrowserWindow } from 'electron'
 import { kernelLogger } from '@nuxyorg/core'
+import { GEOMETRY_SPRING } from '../../../extensions/shared/spring'
 
 const log = kernelLogger.child('Spring')
 
+/**
+ * Electron content-size spring. `window:resize` is a no-op (fullscreen overlay),
+ * so this is only used for drag pause/sync today — still kept near-critical so a
+ * revived resize path would not bounce.
+ */
 export interface SpringConfig {
   stiffness: number
   damping: number
@@ -11,8 +17,8 @@ export interface SpringConfig {
 }
 
 const DEFAULTS: SpringConfig = {
-  stiffness: 0.7,
-  damping: 0.2,
+  stiffness: GEOMETRY_SPRING.stiffness,
+  damping: GEOMETRY_SPRING.damping,
   restThreshold: 0.5,
   intervalMs: 16,
 }

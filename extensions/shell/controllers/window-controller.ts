@@ -1,4 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
+import { getAnimationsMode, Motion } from '../../shared/motion.ts'
+import { GEOMETRY_SPRING, tickSpring, type Spring1D } from '../../shared/spring.ts'
 import type { Position, Size, ShellConfig } from '../types.ts'
 
 function getZoom(): number {
@@ -13,11 +15,11 @@ function getZoom(): number {
   }
 }
 
-// Height uses the JS spring below (~350ms). Width/max-height share this CSS duration so
+// Height uses the JS spring below (~200–250ms). Width/max-height share this CSS duration so
 // settings changes feel as snappy as tool open/close.
-const SIZE_TRANSITION_MS = 350
-const SHADOW_TRANSITION_MS = 2500
-const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
+const SIZE_TRANSITION_MS = Motion.duration.moderate
+const SHADOW_TRANSITION_MS = Motion.duration.moderate
+const EASE_OUT = Motion.ease.out
 const STATIC_TRANSITION = `width ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, max-width ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, box-shadow ${SHADOW_TRANSITION_MS}ms ${EASE_OUT}`
 /** While the JS width spring drives width, CSS must not also transition it. */
 const SPRING_WIDTH_TRANSITION = `max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT}, box-shadow ${SHADOW_TRANSITION_MS}ms ${EASE_OUT}`
@@ -36,24 +38,14 @@ const HOME_EXPANDED_MAX_HEIGHT = 480
 /** @deprecated Use SIZE_TRANSITION_MS — kept for any external importers */
 export const TRANSITION_DURATION_MS = SIZE_TRANSITION_MS
 
-// Spring parameters — tune independently
-// v = (v + (target - x) * stiffness) * damping
-const HEIGHT_SPRING = { stiffness: 0.5, damping: 0.25 } // ~25 frames to rest
-const POSITION_SPRING = { stiffness: 0.5, damping: 0.25 }
-// Must equal POSITION_SPRING: x = (display − width) / 2 is linear in width, so two springs
-// with identical parameters started in the same frame keep the window centered every frame.
+// Near-critically damped (≤~2% overshoot, ~200–250ms). Height/width/x/y share params so
+// x = (display − width) / 2 stays centered every frame when width + position start together.
+const HEIGHT_SPRING = GEOMETRY_SPRING
+const POSITION_SPRING = GEOMETRY_SPRING
 const WIDTH_SPRING = POSITION_SPRING
 
-interface Spring1D {
-  value: number
-  velocity: number
-  target: number
-}
-
-function tickSpring(s: Spring1D, stiffness: number, damping: number): boolean {
-  s.velocity = (s.velocity + (s.target - s.value) * stiffness) * damping
-  s.value += s.velocity
-  return Math.abs(s.target - s.value) >= 0.5 || Math.abs(s.velocity) >= 0.5
+function motionFull(): boolean {
+  return getAnimationsMode() === 'full'
 }
 
 export class WindowController implements ReactiveController {
@@ -135,15 +127,27 @@ export class WindowController implements ReactiveController {
 
   animateToHeight(toH: number | null, fromH: number, onComplete?: () => void): void {
     const target = toH ?? this._restingHeight ?? fromH
-    const startValue = this._heightSpring?.value ?? fromH
-    const startVelocity = this._heightSpring?.velocity ?? 0
     const prevComplete = this._onHeightComplete
-
-    this._heightSpring = { value: startValue, velocity: startVelocity, target }
-    this._onHeightComplete = () => {
+    const finish = () => {
       prevComplete?.()
       onComplete?.()
     }
+
+    // reduced/off: snap — no transform-style geometry motion.
+    if (!motionFull()) {
+      this._heightSpring = null
+      this._springHeight = null
+      this._onHeightComplete = null
+      finish()
+      this.host.requestUpdate()
+      return
+    }
+
+    const startValue = this._heightSpring?.value ?? fromH
+    const startVelocity = this._heightSpring?.velocity ?? 0
+
+    this._heightSpring = { value: startValue, velocity: startVelocity, target }
+    this._onHeightComplete = finish
     this._springHeight = Math.round(startValue)
     // Render the start height in this frame; otherwise the container paints its
     // static height for one frame before the first spring tick.
@@ -165,6 +169,13 @@ export class WindowController implements ReactiveController {
    * Start it in the same frame as `animatePosition` to keep the window anchored.
    */
   animateToWidth(toW: number, fromW: number): void {
+    if (!motionFull()) {
+      this._widthSpring = { value: toW, velocity: 0, target: toW }
+      this._springWidth = Math.round(toW)
+      this.host.requestUpdate()
+      this._startTick()
+      return
+    }
     const startValue = this._widthSpring?.value ?? fromW
     const startVelocity = this._widthSpring?.velocity ?? 0
     this._widthSpring = { value: startValue, velocity: startVelocity, target: toW }
@@ -230,7 +241,8 @@ export class WindowController implements ReactiveController {
     // have no meaningful start point: animating would slide in from the top-left.
     // A width spring started in the same frame (main screen auto width) snaps too —
     // otherwise the panel is placed for the final width but opens wide and shrinks.
-    if (!this._hasValidPlacement() || this._isSnapping()) {
+    // reduced/off also snaps (no geometry motion).
+    if (!this._hasValidPlacement() || this._isSnapping() || !motionFull()) {
       this._snapWidthSpring()
       this.setPosition(pos)
       return
@@ -277,7 +289,7 @@ export class WindowController implements ReactiveController {
         moving = true
       } else if (this._springWidth !== target) {
         // Settle on the exact target for one frame before handing width back to CSS.
-        // Releasing at a rounded value (e.g. 799 → 800) would start a 350ms CSS width
+        // Releasing at a rounded value (e.g. 799 → 800) would start a CSS width
         // transition, which also blocks auto-size measurement while it runs.
         this._widthSpring.value = this._widthSpring.target
         this._widthSpring.velocity = 0
