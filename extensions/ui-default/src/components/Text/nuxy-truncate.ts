@@ -37,6 +37,11 @@ export class NuxyTruncateElement extends LitElement {
       animation: slide var(--_dur, 6s) ease-in-out infinite;
     }
 
+    :host-context(:root[data-animations='off'])[scrolling] .t,
+    :host-context(:root[data-animations='reduced'])[scrolling] .t {
+      animation: none;
+    }
+
     @keyframes slide {
       0%,
       15% {

@@ -13,7 +13,7 @@ export class NuxyListItemTextElement extends LitElement {
       display: block;
       min-width: 0;
       font-size: var(--font-md);
-      transition: color 150ms;
+      transition: color var(--motion-duration-fast) var(--motion-ease-standard);
       color: var(--syntax-variable);
     }
 

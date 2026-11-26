@@ -47,9 +47,9 @@ export class NuxyChipBarElement extends LitElement {
       line-height: 1.4;
       cursor: pointer;
       transition:
-        color 0.15s ease,
-        border-color 0.15s ease,
-        background 0.15s ease;
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-chip-bar__chip:hover {

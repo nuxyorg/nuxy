@@ -37,8 +37,8 @@ export class NuxyCheckboxElement extends LitElement {
       justify-content: center;
       flex-shrink: 0;
       transition:
-        border-color 0.15s ease,
-        background 0.15s ease;
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host([checked]) .nuxy-checkbox__box {

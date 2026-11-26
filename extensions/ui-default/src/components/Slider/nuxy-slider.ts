@@ -49,7 +49,7 @@ export class NuxySliderElement extends LitElement {
       background: var(--control-accent);
       cursor: pointer;
       margin-top: -6px;
-      transition: transform 0.15s ease;
+      transition: transform var(--motion-transform-duration) var(--motion-ease-standard);
     }
 
     .nuxy-slider__input::-webkit-slider-thumb:hover {

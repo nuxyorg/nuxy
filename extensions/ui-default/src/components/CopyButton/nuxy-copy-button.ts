@@ -50,8 +50,8 @@ export class NuxyCopyButtonElement extends LitElement {
       font-size: var(--font-sm);
       cursor: pointer;
       transition:
-        border-color 0.15s ease,
-        color 0.15s ease;
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
       white-space: nowrap;
     }
 

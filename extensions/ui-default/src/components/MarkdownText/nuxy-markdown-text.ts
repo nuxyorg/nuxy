@@ -147,8 +147,8 @@ export class NuxyMarkdownTextElement extends LitElement {
       text-decoration-color: rgba(122, 162, 247, 0.4);
       cursor: pointer;
       transition:
-        color 0.15s ease,
-        text-decoration-color 0.15s ease;
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        text-decoration-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-md-link:hover {

@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   Motion,
+  INDICATOR_SLIDE_MS,
   resolveAnimationsMode,
   getAnimationsMode,
   animate,
@@ -15,6 +16,11 @@ describe('Motion tokens', () => {
     expect(Motion.ease.out).toBe('cubic-bezier(0.16, 1, 0.3, 1)')
     expect(Motion.ease.standard).toBe('cubic-bezier(0.4, 0, 0.2, 1)')
     expect(Motion.ease.in).toBe('cubic-bezier(0.4, 0, 1, 1)')
+  })
+
+  it('exposes INDICATOR_SLIDE_MS as the normal duration', () => {
+    expect(INDICATOR_SLIDE_MS).toBe(Motion.duration.normal)
+    expect(INDICATOR_SLIDE_MS).toBe(150)
   })
 })
 

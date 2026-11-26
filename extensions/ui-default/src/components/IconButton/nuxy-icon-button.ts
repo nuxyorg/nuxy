@@ -24,9 +24,9 @@ export class NuxyIconButtonElement extends LitElement {
       cursor: pointer;
       padding: 0;
       transition:
-        background 0.15s ease,
-        color 0.15s ease,
-        border-color 0.15s ease;
+        background var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard);
       flex-shrink: 0;
       outline: none;
     }

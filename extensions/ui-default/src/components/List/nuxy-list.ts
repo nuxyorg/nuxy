@@ -151,7 +151,7 @@ export class NuxyListElement extends LitElement {
     }
 
     ::slotted(nuxy-list-item) {
-      transition: opacity 120ms;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host([dimmed]) ::slotted(nuxy-list-item:not([current])) {
@@ -171,9 +171,9 @@ export class NuxyListElement extends LitElement {
       opacity: 0;
       will-change: transform, height;
       transition:
-        transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        height 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        opacity 120ms;
+        transform var(--motion-transform-duration) var(--motion-ease-standard),
+        height var(--motion-transform-duration) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .indicator.visible {

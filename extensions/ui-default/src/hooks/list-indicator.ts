@@ -1,18 +1,20 @@
+import { INDICATOR_SLIDE_MS as MOTION_INDICATOR_MS } from '../../../shared/motion'
+
 export type ListIndicatorState = {
   wasHidden: boolean
   /** `performance.now()` until which a navigation slide is still running. */
   slidingUntil?: number
 }
 
-/** Matches the `.indicator` transform/height transition in the list styles. */
-export const INDICATOR_SLIDE_MS = 180
+/** Matches the `.indicator` transform/height(/width) slide; re-exported from Motion. */
+export const INDICATOR_SLIDE_MS = MOTION_INDICATOR_MS
 
 export type IndicatorUpdateOptions = {
   visibleClass?: string
   /**
    * The update comes from a size change, not navigation. It is applied without a
    * transition: a row that grows over several frames fires a resize each frame,
-   * and restarting a 180ms transition every time leaves the highlight lagging
+   * and restarting the slide transition every time leaves the highlight lagging
    * (and overflowing a shrinking row). A slide already running is kept, though,
    * so a row that resizes as it becomes active does not cut the slide short.
    */
@@ -46,6 +48,11 @@ export function createListIndicatorState(): ListIndicatorState {
   return { wasHidden: true }
 }
 
+/**
+ * Indicator pose for the absolutely-positioned highlight bar. CSS transitions
+ * both `transform` and `height` via `--motion-transform-duration` (0 under
+ * reduced/off so the bar snaps); resize updates still bypass the transition.
+ */
 export function computeListIndicatorPosition(
   target: HTMLElement
 ): Pick<ListIndicatorStyle, 'transform' | 'height'> {
@@ -175,7 +182,11 @@ export type GridIndicatorStyle = {
   height: string
 }
 
-/** Same idea as {@link computeListIndicatorPosition}, but tracks both axes for a 2D grid. */
+/**
+ * Grid pose: CSS transitions `transform`, `width`, and `height` together via
+ * `--motion-transform-duration` (0 under reduced/off). Same resize snap rules
+ * as {@link computeListIndicatorPosition}.
+ */
 export function computeGridIndicatorPosition(target: HTMLElement): GridIndicatorStyle {
   return {
     transform: `translate(${target.offsetLeft}px, ${target.offsetTop}px)`,

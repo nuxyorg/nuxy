@@ -13,7 +13,9 @@ import {
   resetGridIndicatorElement,
   updateListIndicatorElement,
   updateGridIndicatorElement,
+  INDICATOR_SLIDE_MS,
 } from './list-indicator.ts'
+import { Motion, INDICATOR_SLIDE_MS as MotionIndicatorMs } from '../../../shared/motion'
 import {
   installFakeResizeObserver,
   type FakeResizeObserver,
@@ -24,7 +26,12 @@ afterEach(() => {
 })
 
 describe('list-indicator', () => {
-  it('computes transform and height from offsetTop/offsetHeight', () => {
+  it('shares INDICATOR_SLIDE_MS with Motion.duration.normal', () => {
+    expect(INDICATOR_SLIDE_MS).toBe(Motion.duration.normal)
+    expect(INDICATOR_SLIDE_MS).toBe(MotionIndicatorMs)
+  })
+
+  it('computes translateY + height (CSS transitions both via --motion-transform-duration)', () => {
     const target = document.createElement('div')
     Object.defineProperty(target, 'offsetTop', { value: 24 })
     Object.defineProperty(target, 'offsetHeight', { value: 38 })
@@ -153,7 +160,7 @@ describe('list-indicator', () => {
 })
 
 describe('grid indicator', () => {
-  it('computes transform, width and height from offsetLeft/offsetTop/offsetWidth/offsetHeight', () => {
+  it('computes translate + size box (CSS transitions transform/width/height together)', () => {
     const target = document.createElement('div')
     Object.defineProperty(target, 'offsetLeft', { value: 80 })
     Object.defineProperty(target, 'offsetTop', { value: 24 })

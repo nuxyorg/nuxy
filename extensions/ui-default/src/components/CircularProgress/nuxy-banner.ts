@@ -49,7 +49,7 @@ export class NuxyBannerElement extends LitElement {
       padding: 0;
       display: flex;
       opacity: 0.7;
-      transition: opacity 0.1s ease;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-banner__close:hover {

@@ -46,7 +46,7 @@ export class NuxySelectBoxElement extends LitElement {
       cursor: pointer;
       white-space: nowrap;
       outline: none;
-      transition: color 120ms;
+      transition: color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-select-box__trigger:hover,
@@ -64,8 +64,8 @@ export class NuxySelectBoxElement extends LitElement {
       opacity: 0.4;
       flex-shrink: 0;
       transition:
-        transform 150ms,
-        opacity 150ms;
+        transform var(--motion-transform-duration) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-select-box__trigger:hover .nuxy-select-box__chevron,

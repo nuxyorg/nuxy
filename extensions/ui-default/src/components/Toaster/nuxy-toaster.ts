@@ -8,9 +8,10 @@ import {
   ref,
   type TemplateResult,
 } from '@nuxyorg/core'
+import { Motion } from '../../../../shared/motion'
 import { toastStore, type Toast } from './store'
 
-const EXIT_MS = 220
+const EXIT_MS = Motion.duration.normal
 
 @customElement('nuxy-toaster')
 export class NuxyToasterElement extends LitElement {
@@ -30,7 +31,7 @@ export class NuxyToasterElement extends LitElement {
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      animation: nuxy-toast-rise 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: nuxy-toast-rise var(--motion-duration-moderate) var(--motion-ease-out) forwards;
       box-sizing: border-box;
     }
 
@@ -52,7 +53,7 @@ export class NuxyToasterElement extends LitElement {
     }
 
     .nuxy-toast--exiting {
-      animation: nuxy-toast-sink 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+      animation: nuxy-toast-sink var(--motion-duration-normal) var(--motion-ease-in) forwards;
     }
 
     .nuxy-toast-body {
@@ -97,8 +98,8 @@ export class NuxyToasterElement extends LitElement {
       align-items: center;
       justify-content: center;
       transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
+        background-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-toast-close:hover {
@@ -108,7 +109,7 @@ export class NuxyToasterElement extends LitElement {
 
     @keyframes nuxy-toast-rise {
       from {
-        transform: translateY(100%);
+        transform: translateY(calc(100% * var(--motion-distance)));
         opacity: 0;
       }
       to {
@@ -123,16 +124,14 @@ export class NuxyToasterElement extends LitElement {
         opacity: 1;
       }
       to {
-        transform: translateY(100%);
+        transform: translateY(calc(100% * var(--motion-distance)));
         opacity: 0;
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .nuxy-toast,
-      .nuxy-toast--exiting {
-        animation: none;
-      }
+    :host-context(:root[data-animations='off']) .nuxy-toast,
+    :host-context(:root[data-animations='off']) .nuxy-toast--exiting {
+      animation: none;
     }
   `
 

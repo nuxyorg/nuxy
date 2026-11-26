@@ -28,7 +28,7 @@ export class NuxyTooltipElement extends LitElement {
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
       max-width: 220px;
       white-space: normal;
       text-align: center;

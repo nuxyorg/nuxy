@@ -22,7 +22,7 @@ export class NuxyTextareaElement extends LitElement {
       resize: vertical;
       min-height: 72px;
       box-sizing: border-box;
-      transition: border-color 0.15s ease;
+      transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
       outline: none;
     }
 

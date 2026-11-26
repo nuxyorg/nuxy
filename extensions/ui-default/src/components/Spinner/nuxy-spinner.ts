@@ -16,8 +16,8 @@ export class NuxySpinnerElement extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      animation: nuxy-spin-fade-in 180ms ease both;
-      animation-delay: 150ms;
+      animation: nuxy-spin-fade-in var(--motion-duration-normal) var(--motion-ease-standard) both;
+      animation-delay: var(--motion-duration-fast);
     }
 
     @keyframes nuxy-spin-fade-in {
@@ -33,6 +33,15 @@ export class NuxySpinnerElement extends LitElement {
 
     .nuxy-spinner__svg {
       animation: nuxy-spin 0.75s linear infinite;
+    }
+
+    :host-context(:root[data-animations='off']) .nuxy-spinner__svg,
+    :host-context(:root[data-animations='reduced']) .nuxy-spinner__svg {
+      animation: none;
+    }
+
+    :host-context(:root[data-animations='off']) {
+      animation: none;
     }
 
     @keyframes nuxy-spin {

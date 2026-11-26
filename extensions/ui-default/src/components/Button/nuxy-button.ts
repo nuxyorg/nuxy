@@ -35,10 +35,10 @@ export class NuxyButtonElement extends LitElement {
       font-weight: 600;
       border: 1px solid var(--syntax-comment);
       transition:
-        background-color 200ms,
-        border-color 200ms,
-        color 200ms,
-        transform 200ms;
+        background-color var(--motion-duration-moderate) var(--motion-ease-standard),
+        border-color var(--motion-duration-moderate) var(--motion-ease-standard),
+        color var(--motion-duration-moderate) var(--motion-ease-standard),
+        transform var(--motion-transform-duration) var(--motion-ease-standard);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -49,7 +49,7 @@ export class NuxyButtonElement extends LitElement {
     }
 
     .nuxy-button:active {
-      transform: scale(0.95);
+      transform: scale(calc(1 - 0.05 * var(--motion-distance)));
     }
 
     .nuxy-button--default:hover {

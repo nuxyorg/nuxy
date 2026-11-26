@@ -59,7 +59,7 @@ export class NuxyTwoPanelElement extends LitElement {
       cursor: col-resize;
       z-index: 1;
       border-radius: var(--radius-sm);
-      transition: background 150ms;
+      transition: background var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .handle[hidden] {

@@ -54,8 +54,8 @@ export class NuxyFileInputElement extends LitElement {
       border-radius: var(--radius-lg);
       cursor: pointer;
       transition:
-        border-color 0.15s ease,
-        background 0.15s ease;
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        background var(--motion-duration-fast) var(--motion-ease-standard);
       text-align: center;
       position: relative;
     }
@@ -131,7 +131,7 @@ export class NuxyFileInputElement extends LitElement {
       cursor: pointer;
       padding: 0;
       display: flex;
-      transition: color 0.15s ease;
+      transition: color var(--motion-duration-fast) var(--motion-ease-standard);
       flex-shrink: 0;
     }
 

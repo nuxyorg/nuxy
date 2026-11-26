@@ -38,10 +38,10 @@ export class NuxyGridElement extends LitElement {
       opacity: 0;
       will-change: transform, width, height;
       transition:
-        transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        width 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        height 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        opacity 120ms;
+        transform var(--motion-transform-duration) var(--motion-ease-standard),
+        width var(--motion-transform-duration) var(--motion-ease-standard),
+        height var(--motion-transform-duration) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .indicator.visible {
@@ -309,7 +309,7 @@ export class NuxyGridItemElement extends LitElement {
       position: relative;
       color: inherit;
       outline: none;
-      transition: background 0.1s;
+      transition: background var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     /* Fixed-height cells (e.g. a month grid with 1fr rows) clip what does not fit. */

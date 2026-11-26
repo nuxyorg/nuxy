@@ -13,7 +13,7 @@ export class NuxySearchInputElement extends LitElement {
       background: transparent;
       border: 1px solid var(--syntax-comment);
       border-radius: var(--radius-md);
-      transition: border-color 0.15s ease;
+      transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host(:focus-within) {
@@ -51,7 +51,7 @@ export class NuxySearchInputElement extends LitElement {
       align-items: center;
       padding: 0;
       opacity: 0.6;
-      transition: opacity 0.15s ease;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
       flex-shrink: 0;
     }
 

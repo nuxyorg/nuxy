@@ -17,7 +17,7 @@
 .nuxy-circular-progress__fill {
   stroke: var(--control-accent);
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.3s ease;
+  transition: stroke-dashoffset var(--motion-duration-moderate) var(--motion-ease-standard);
 }
 
 .nuxy-circular-progress__fill--indeterminate {
@@ -119,7 +119,7 @@
   padding: 0;
   display: flex;
   opacity: 0.7;
-  transition: opacity 0.1s ease;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 .nuxy-banner__close:hover {

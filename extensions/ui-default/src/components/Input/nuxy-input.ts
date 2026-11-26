@@ -20,8 +20,8 @@ export class NuxyInputElement extends LitElement {
       color: var(--syntax-variable);
       box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
       transition:
-        border-color 150ms,
-        box-shadow 150ms;
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
       outline: none;
       box-sizing: border-box;
     }

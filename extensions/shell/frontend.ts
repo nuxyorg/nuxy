@@ -83,7 +83,7 @@ export class NuxyShellViewElement extends LitElement {
     @keyframes nuxy-slide-fade-in {
       from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(calc(8px * var(--motion-distance)));
       }
       to {
         opacity: 1;
@@ -94,7 +94,7 @@ export class NuxyShellViewElement extends LitElement {
     @keyframes nuxy-fade-in-up {
       from {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateY(calc(4px * var(--motion-distance)));
       }
       to {
         opacity: 1;
@@ -158,7 +158,7 @@ export class NuxyShellViewElement extends LitElement {
     .nuxy-zone {
       display: grid;
       grid-template-rows: 0fr;
-      transition: grid-template-rows 350ms cubic-bezier(0.16, 1, 0.3, 1);
+      transition: grid-template-rows var(--motion-duration-moderate) var(--motion-ease-out);
     }
 
     .nuxy-zone[data-visible] {
@@ -214,7 +214,7 @@ export class NuxyShellViewElement extends LitElement {
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      animation: nuxy-slide-fade-in 250ms cubic-bezier(0.16, 1, 0.3, 1);
+      animation: nuxy-slide-fade-in var(--motion-duration-moderate) var(--motion-ease-out);
       transform-origin: top;
     }
 
@@ -320,10 +320,18 @@ export class NuxyShellViewElement extends LitElement {
       opacity: 0.55;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .nuxy-shell-tool-loading {
-        animation: none;
-      }
+    :host-context(:root[data-animations='off']) .nuxy-shell-tool-loading,
+    :host-context(:root[data-animations='reduced']) .nuxy-shell-tool-loading {
+      animation: none;
+    }
+
+    :host-context(:root[data-animations='off']) .nuxy-shell-tool-wrapper {
+      animation: none;
+    }
+
+    :host-context(:root[data-animations='off']) .nuxy-zone,
+    :host-context(:root[data-animations='reduced']) .nuxy-zone {
+      transition: none;
     }
   `
 

@@ -45,7 +45,7 @@ export class NuxyListItemElement extends LitElement {
       z-index: -1;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host(:hover:not([active]))::before {

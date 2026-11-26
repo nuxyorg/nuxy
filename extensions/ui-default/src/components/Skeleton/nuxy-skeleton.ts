@@ -30,6 +30,11 @@ export class NuxySkeletonElement extends LitElement {
       animation: nuxy-shimmer 1.5s ease infinite;
     }
 
+    :host-context(:root[data-animations='off'])::after,
+    :host-context(:root[data-animations='reduced'])::after {
+      animation: none;
+    }
+
     @keyframes nuxy-shimmer {
       0% {
         transform: translateX(-100%);

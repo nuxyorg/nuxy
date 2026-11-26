@@ -54,7 +54,7 @@ export class NuxyCommandPaletteElement extends LitElement {
       box-sizing: border-box;
       width: 100%;
       max-width: 350px;
-      animation: slide-up 150ms ease-out;
+      animation: slide-up var(--motion-duration-normal) var(--motion-ease-out);
     }
 
     .nuxy-command-palette__panel {
@@ -79,13 +79,13 @@ export class NuxyCommandPaletteElement extends LitElement {
       left: calc(var(--nuxy-command-palette-depth, 0) * var(--nuxy-command-palette-indent, 24px));
       /* Runs once when the submenu panel is inserted; becoming a parent later
          (class change) does not restart it. */
-      animation: submenu-in 160ms cubic-bezier(0.2, 0, 0, 1);
+      animation: submenu-in var(--motion-duration-normal) var(--motion-ease-out);
     }
 
     @keyframes submenu-in {
       from {
         opacity: 0;
-        transform: translateX(-12px);
+        transform: translateX(calc(-12px * var(--motion-distance)));
       }
       to {
         opacity: 1;
@@ -102,12 +102,10 @@ export class NuxyCommandPaletteElement extends LitElement {
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .nuxy-command-palette,
-      .nuxy-command-palette__panel,
-      .nuxy-command-palette__panel--behind::after {
-        animation: none !important;
-      }
+    :host-context(:root[data-animations='off']) .nuxy-command-palette,
+    :host-context(:root[data-animations='off']) .nuxy-command-palette__panel,
+    :host-context(:root[data-animations='off']) .nuxy-command-palette__panel--behind::after {
+      animation: none !important;
     }
 
     .nuxy-command-palette__panel--behind {
@@ -120,13 +118,13 @@ export class NuxyCommandPaletteElement extends LitElement {
       inset: 0;
       background-color: color-mix(in srgb, var(--bg-base) 55%, transparent);
       pointer-events: none;
-      animation: dim-in 160ms ease-out;
+      animation: dim-in var(--motion-duration-normal) var(--motion-ease-out);
     }
 
     @keyframes slide-up {
       from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(calc(10px * var(--motion-distance)));
       }
       to {
         opacity: 1;
@@ -219,8 +217,8 @@ export class NuxyCommandPaletteElement extends LitElement {
       padding: 2px 4px;
       border-radius: var(--radius-sm);
       transition:
-        color 150ms,
-        background-color 150ms;
+        color var(--motion-duration-fast) var(--motion-ease-standard),
+        background-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-command-palette__back:hover {

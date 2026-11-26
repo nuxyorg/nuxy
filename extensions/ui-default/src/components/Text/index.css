@@ -67,8 +67,8 @@
   text-underline-offset: 2px;
   cursor: pointer;
   transition:
-    text-decoration-color 0.15s ease,
-    opacity 0.15s ease;
+    text-decoration-color var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
 .nuxy-link:hover {
   text-decoration-color: var(--control-accent);

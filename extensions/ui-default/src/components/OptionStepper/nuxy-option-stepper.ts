@@ -10,13 +10,11 @@ import {
   type TemplateResult,
 } from '@nuxyorg/core'
 
+import { animate, getAnimationsMode, Motion } from '../../../../shared/motion'
+import { SLIDE_EASE, SLIDE_MS } from '../../../../shared/slide'
 import type { OptionStepperOption } from './index.ts'
 
 export type { OptionStepperOption }
-
-/** Slide length and curve: a quick start that settles softly. */
-const SLIDE_MS = 260
-const SLIDE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 /**
  * Which way the label moves when the value goes from option `from` to option `to`:
@@ -43,10 +41,6 @@ function safeParse(text: string): unknown {
   } catch {
     return []
   }
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
 /**
@@ -100,7 +94,7 @@ export class NuxyOptionStepperElement extends LitElement {
       color: inherit;
       cursor: pointer;
       opacity: 0.35;
-      transition: opacity 0.15s ease;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host([active]) .nuxy-option-stepper__chevron,
@@ -234,7 +228,12 @@ export class NuxyOptionStepperElement extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has('value')) return
     const old = changed.get('value') as string | undefined
-    if (old === undefined || old === this.value || !this.hasUpdated || prefersReducedMotion()) {
+    if (
+      old === undefined ||
+      old === this.value ||
+      !this.hasUpdated ||
+      getAnimationsMode() === 'off'
+    ) {
       return
     }
     const list = this.list
@@ -294,28 +293,41 @@ export class NuxyOptionStepperElement extends LitElement {
   private slide(): void {
     const dir = this.slideDir
     const timing: KeyframeAnimationOptions = { duration: SLIDE_MS, easing: SLIDE_EASE }
-    const animate = (el: HTMLElement | null, frames: Keyframe[]): void => {
-      if (el && typeof el.animate === 'function') el.animate(frames, timing)
-    }
-    animate(this.currentEl, [
-      { transform: `translateX(${dir * 70}%)`, opacity: 0, filter: 'blur(2px)' },
-      { transform: 'translateX(0)', opacity: 1, filter: 'blur(0)' },
-    ])
-    animate(this.leavingEl, [
-      { transform: 'translateX(0)', opacity: 1, filter: 'blur(0)' },
-      { transform: `translateX(${-dir * 70}%)`, opacity: 0, filter: 'blur(2px)' },
-    ])
-    animate(dir > 0 ? this.nextEl : this.prevEl, [
-      { transform: 'translateX(0)' },
-      { transform: `translateX(${dir * 3}px)` },
-      { transform: 'translateX(0)' },
-    ])
+    animate(
+      this.currentEl,
+      [
+        { transform: `translateX(${dir * 70}%)`, opacity: 0, filter: 'blur(2px)' },
+        { transform: 'translateX(0)', opacity: 1, filter: 'blur(0)' },
+      ],
+      timing,
+      { reduced: 'fade' }
+    )
+    animate(
+      this.leavingEl,
+      [
+        { transform: 'translateX(0)', opacity: 1, filter: 'blur(0)' },
+        { transform: `translateX(${-dir * 70}%)`, opacity: 0, filter: 'blur(2px)' },
+      ],
+      timing,
+      { reduced: 'fade' }
+    )
+    animate(
+      dir > 0 ? this.nextEl : this.prevEl,
+      [
+        { transform: 'translateX(0)' },
+        { transform: `translateX(${dir * 3}px)` },
+        { transform: 'translateX(0)' },
+      ],
+      timing,
+      { reduced: 'skip' }
+    )
     if (this.leaveTimer !== null) clearTimeout(this.leaveTimer)
+    const settleMs = getAnimationsMode() === 'reduced' ? Motion.duration.fast : SLIDE_MS
     this.leaveTimer = setTimeout(() => {
       this.leaveTimer = null
       this.leaving = null
       this.requestUpdate()
-    }, SLIDE_MS)
+    }, settleMs)
   }
 
   private step(dir: 1 | -1): void {

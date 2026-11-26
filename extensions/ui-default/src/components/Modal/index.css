@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
-  animation: nuxy-fade-in 0.2s ease;
+  animation: nuxy-fade-in var(--motion-duration-moderate) var(--motion-ease-standard);
 }
 
 @keyframes nuxy-fade-in {
@@ -33,13 +33,13 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: nuxy-scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: nuxy-scale-in var(--motion-duration-moderate) var(--motion-ease-out);
   outline: none;
 }
 
 @keyframes nuxy-scale-in {
   from {
-    transform: scale(0.95);
+    transform: scale(calc(1 - 0.05 * var(--motion-distance)));
     opacity: 0;
   }
   to {
@@ -79,8 +79,8 @@
   border-radius: var(--radius-sm);
   display: flex;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 .nuxy-modal__close:hover {

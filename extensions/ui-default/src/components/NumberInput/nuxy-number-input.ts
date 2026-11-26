@@ -13,7 +13,7 @@ export class NuxyNumberInputElement extends LitElement {
       border-radius: var(--radius-md);
       overflow: hidden;
       background: transparent;
-      transition: border-color 0.15s ease;
+      transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host(:focus-within) {
@@ -33,8 +33,8 @@ export class NuxyNumberInputElement extends LitElement {
       font-size: var(--font-lg);
       opacity: 0.6;
       transition:
-        opacity 0.15s ease,
-        background 0.15s ease;
+        opacity var(--motion-duration-fast) var(--motion-ease-standard),
+        background var(--motion-duration-fast) var(--motion-ease-standard);
       flex-shrink: 0;
       outline: none;
     }

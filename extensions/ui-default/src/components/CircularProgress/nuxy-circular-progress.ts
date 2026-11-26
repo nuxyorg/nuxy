@@ -22,13 +22,18 @@ export class NuxyCircularProgressElement extends LitElement {
     .nuxy-circular-progress__fill {
       stroke: var(--control-accent);
       stroke-linecap: round;
-      transition: stroke-dashoffset 0.3s ease;
+      transition: stroke-dashoffset var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     .nuxy-circular-progress__fill--indeterminate {
       animation: nuxy-circular-rotate 1.4s linear infinite;
       stroke-dasharray: 80, 200;
       stroke-dashoffset: 0;
+    }
+
+    :host-context(:root[data-animations='off']) .nuxy-circular-progress__fill--indeterminate,
+    :host-context(:root[data-animations='reduced']) .nuxy-circular-progress__fill--indeterminate {
+      animation: none;
     }
 
     @keyframes nuxy-circular-rotate {

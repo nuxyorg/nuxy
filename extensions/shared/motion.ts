@@ -16,6 +16,9 @@ export const Motion = {
   },
 } as const
 
+/** Selection-indicator slide — mirrors `--motion-duration-normal`. */
+export const INDICATOR_SLIDE_MS = Motion.duration.normal
+
 const MODES = new Set<AnimationsMode>(['full', 'reduced', 'off'])
 
 function parseConfigMode(config: string | undefined | null): AnimationsMode {

@@ -25,7 +25,7 @@ export class NuxySwitchElement extends LitElement {
       border-radius: 10px;
       background: var(--syntax-comment);
       position: relative;
-      transition: background 0.2s ease;
+      transition: background var(--motion-duration-moderate) var(--motion-ease-standard);
       flex-shrink: 0;
     }
 
@@ -41,7 +41,7 @@ export class NuxySwitchElement extends LitElement {
       height: 16px;
       border-radius: 50%;
       background: var(--syntax-variable);
-      transition: transform 0.2s ease;
+      transition: transform var(--motion-transform-duration) var(--motion-ease-standard);
     }
 
     :host([checked]) .nuxy-switch__thumb {

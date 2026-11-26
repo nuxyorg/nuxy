@@ -45,8 +45,8 @@ export class NuxyMarkdownEditorElement extends LitElement {
       cursor: pointer;
       user-select: none;
       transition:
-        background 0.1s ease,
-        color 0.1s ease;
+        background var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-md-editor__btn:hover {

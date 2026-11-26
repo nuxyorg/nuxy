@@ -53,7 +53,7 @@ export class NuxyRadioGroupElement extends LitElement {
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      transition: border-color 0.15s ease;
+      transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-radio--checked .nuxy-radio__circle {
@@ -66,7 +66,7 @@ export class NuxyRadioGroupElement extends LitElement {
       border-radius: 50%;
       background: var(--control-accent);
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-radio--checked .nuxy-radio__dot {

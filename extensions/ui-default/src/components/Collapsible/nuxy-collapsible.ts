@@ -33,7 +33,7 @@ export class NuxyCollapsibleElement extends LitElement {
       align-items: center;
       flex-shrink: 0;
       opacity: 0.5;
-      transition: transform 0.2s ease;
+      transition: transform var(--motion-transform-duration) var(--motion-ease-standard);
     }
 
     :host([open]) .nuxy-collapsible__chevron {
@@ -43,7 +43,7 @@ export class NuxyCollapsibleElement extends LitElement {
     .nuxy-collapsible__content {
       overflow: hidden;
       max-height: 0;
-      transition: max-height 0.2s ease;
+      transition: max-height var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     :host([open]) .nuxy-collapsible__content {

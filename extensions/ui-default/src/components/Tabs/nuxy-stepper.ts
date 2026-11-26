@@ -64,9 +64,9 @@ export class NuxyStepperElement extends LitElement {
       color: var(--text-muted);
       z-index: 1;
       transition:
-        border-color 0.2s ease,
-        background 0.2s ease,
-        color 0.2s ease;
+        border-color var(--motion-duration-moderate) var(--motion-ease-standard),
+        background var(--motion-duration-moderate) var(--motion-ease-standard),
+        color var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     .nuxy-step--active .nuxy-step__indicator {
@@ -98,7 +98,7 @@ export class NuxyStepperElement extends LitElement {
       height: 2px;
       background: var(--syntax-comment);
       margin: 0 var(--space-4);
-      transition: background 0.2s ease;
+      transition: background var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     .nuxy-step--completed .nuxy-step__line {

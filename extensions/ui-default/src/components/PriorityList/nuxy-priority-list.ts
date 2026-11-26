@@ -1,5 +1,6 @@
 import { LitElement, html, css, customElement, property, ref } from '@nuxyorg/core'
 import { repeat } from 'lit/directives/repeat.js'
+import { Motion } from '../../../../shared/motion'
 import {
   createListIndicatorState,
   computeListIndicatorPosition,
@@ -41,8 +42,8 @@ function parseItems(raw: string): PriorityListItem[] {
   }
 }
 
-const FLIP_MS = 180
-const FLIP_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
+const FLIP_MS = INDICATOR_SLIDE_MS
+const FLIP_EASE = Motion.ease.standard
 
 @customElement('nuxy-priority-list')
 export class NuxyPriorityListElement extends LitElement {
@@ -73,9 +74,9 @@ export class NuxyPriorityListElement extends LitElement {
       opacity: 0;
       will-change: transform, height;
       transition:
-        transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        height 180ms cubic-bezier(0.4, 0, 0.2, 1),
-        opacity 120ms;
+        transform var(--motion-transform-duration) var(--motion-ease-standard),
+        height var(--motion-transform-duration) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .indicator.visible {
@@ -99,7 +100,7 @@ export class NuxyPriorityListElement extends LitElement {
       opacity: 0.45;
       font-variant-numeric: tabular-nums;
       text-align: right;
-      transition: opacity 120ms;
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-priority-list__item--focused .nuxy-priority-list__rank {

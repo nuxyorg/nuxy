@@ -20,8 +20,8 @@ export class NuxyShortcutHintElement extends LitElement {
       padding: 1px var(--space-1);
       margin: 0 -var(--space-1);
       transition:
-        opacity 0.1s,
-        background 0.1s;
+        opacity var(--motion-duration-fast) var(--motion-ease-standard),
+        background var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     ::slotted(.nuxy-shortcut-action):hover {

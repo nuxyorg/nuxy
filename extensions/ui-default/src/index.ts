@@ -130,6 +130,7 @@ export type {
 } from './hooks/scroll-into-view'
 export {
   Motion,
+  INDICATOR_SLIDE_MS,
   resolveAnimationsMode,
   getAnimationsMode,
   applyAnimationsMode,

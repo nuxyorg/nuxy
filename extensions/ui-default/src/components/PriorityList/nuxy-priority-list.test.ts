@@ -139,7 +139,7 @@ describe('nuxy-priority-list', () => {
     await new Promise((r) => requestAnimationFrame(r))
 
     const movedItem = swapped.find((item) => item.dataset.value === 'b')
-    expect(movedItem?.style.transition).toContain('transform 180ms')
+    expect(movedItem?.style.transition).toContain('transform 150ms')
     expect(movedItem?.style.transform).toBe('')
   })
 

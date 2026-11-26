@@ -16,7 +16,7 @@
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
   min-width: 180px;
   padding: var(--space-2) 0;
-  animation: nuxy-slide-up 0.15s ease;
+  animation: nuxy-slide-up var(--motion-duration-fast) var(--motion-ease-standard);
   transform-origin: top right;
   display: none;
 }
@@ -33,7 +33,7 @@
 
 @keyframes nuxy-slide-up {
   from {
-    transform: translateY(4px);
+    transform: translateY(calc(4px * var(--motion-distance)));
     opacity: 0;
   }
   to {
@@ -55,8 +55,8 @@
   align-items: center;
   gap: var(--space-3);
   transition:
-    background 0.1s ease,
-    color 0.1s ease;
+    background var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
   outline: none;
   font-family: inherit;
 }

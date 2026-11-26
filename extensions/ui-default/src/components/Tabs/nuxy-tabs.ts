@@ -41,7 +41,7 @@ export class NuxyTabsElement extends LitElement {
       cursor: pointer;
       padding: var(--space-3) var(--space-1);
       position: relative;
-      transition: color 0.15s ease;
+      transition: color var(--motion-duration-fast) var(--motion-ease-standard);
       outline: none;
     }
 

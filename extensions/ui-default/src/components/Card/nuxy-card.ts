@@ -16,9 +16,9 @@ export class NuxyCardElement extends LitElement {
       flex-direction: column;
       overflow: hidden;
       transition:
-        background-color 300ms,
-        border-color 300ms,
-        box-shadow 300ms;
+        background-color var(--motion-duration-moderate) var(--motion-ease-standard),
+        border-color var(--motion-duration-moderate) var(--motion-ease-standard),
+        box-shadow var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     :host([interactive]) {

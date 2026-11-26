@@ -73,9 +73,9 @@ export class NuxyPaginationElement extends LitElement {
       font-weight: 500;
       cursor: pointer;
       transition:
-        background 0.15s ease,
-        border-color 0.15s ease,
-        color 0.15s ease;
+        background var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard),
+        color var(--motion-duration-fast) var(--motion-ease-standard);
       outline: none;
     }
 

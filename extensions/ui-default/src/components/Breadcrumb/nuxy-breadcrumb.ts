@@ -47,7 +47,7 @@ export class NuxyBreadcrumbElement extends LitElement {
       color: var(--muted-text, var(--text-muted));
       text-decoration: none;
       cursor: pointer;
-      transition: color 0.15s ease;
+      transition: color var(--motion-duration-fast) var(--motion-ease-standard);
       padding: 2px 4px;
       border-radius: var(--radius-sm);
       border: none;

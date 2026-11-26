@@ -55,7 +55,7 @@ export class NuxyGaugeElement extends LitElement {
       fill: none;
       stroke: var(--nuxy-gauge-color, var(--control-accent));
       stroke-linecap: round;
-      transition: stroke-dasharray 160ms ease;
+      transition: stroke-dasharray var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-gauge__thumb {
@@ -63,15 +63,15 @@ export class NuxyGaugeElement extends LitElement {
       stroke: color-mix(in srgb, var(--bg-base) 35%, transparent);
       stroke-width: 1;
       transition:
-        cx 160ms ease,
-        cy 160ms ease;
+        cx var(--motion-duration-normal) var(--motion-ease-standard),
+        cy var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-gauge__secondary {
       fill: color-mix(in srgb, var(--text-primary) 55%, transparent);
       transition:
-        cx 160ms ease,
-        cy 160ms ease;
+        cx var(--motion-duration-normal) var(--motion-ease-standard),
+        cy var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-gauge__center {

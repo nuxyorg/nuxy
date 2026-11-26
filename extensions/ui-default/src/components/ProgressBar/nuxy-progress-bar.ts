@@ -92,7 +92,7 @@ export class NuxyProgressBarElement extends LitElement {
       height: 100%;
       border-radius: var(--radius-xl);
       background: var(--control-accent);
-      transition: width 0.3s ease;
+      transition: width var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     /* Snap width changes (e.g. switching list selection) — no fill/drain animation. */
@@ -120,6 +120,11 @@ export class NuxyProgressBarElement extends LitElement {
       animation: nuxy-progress-indeterminate 1.4s ease infinite;
     }
 
+    :host-context(:root[data-animations='off']) .nuxy-progress__fill--indeterminate,
+    :host-context(:root[data-animations='reduced']) .nuxy-progress__fill--indeterminate {
+      animation: none;
+    }
+
     @keyframes nuxy-progress-indeterminate {
       0% {
         transform: translateX(-100%);
@@ -141,7 +146,7 @@ export class NuxyProgressBarElement extends LitElement {
   @property({ attribute: 'show-value', type: Boolean })
   declare showValue: boolean
   /**
-   * When set, width updates apply immediately (no 0.3s fill animation).
+   * When set, width updates apply immediately (no var(--motion-duration-moderate) var(--motion-ease-standard) fill animation).
    * Use when the same bar is reused for different values (list selection).
    */
   @property({ type: Boolean, reflect: true })

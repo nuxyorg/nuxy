@@ -44,7 +44,7 @@ export class NuxyResultCardElement extends LitElement {
       z-index: -1;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     :host(:hover:not([data-active]))::before {
@@ -106,7 +106,7 @@ export class NuxyResultCardElement extends LitElement {
       font-size: var(--font-md);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s;
+      transition: opacity var(--motion-duration-moderate) var(--motion-ease-standard);
       z-index: 1;
     }
 
@@ -114,10 +114,8 @@ export class NuxyResultCardElement extends LitElement {
       opacity: 0.95;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      :host::before {
-        transition: none;
-      }
+    :host-context(:root[data-animations='off'])::before {
+      transition: none;
     }
   `
 

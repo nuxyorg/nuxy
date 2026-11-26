@@ -69,12 +69,11 @@ export class NuxyShimmerTextElement extends LitElement {
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .nuxy-shimmer-text {
-        animation: none;
-        color: var(--text-muted);
-        background: none;
-      }
+    :host-context(:root[data-animations='off']) .nuxy-shimmer-text,
+    :host-context(:root[data-animations='reduced']) .nuxy-shimmer-text {
+      animation: none;
+      color: var(--text-muted);
+      background: none;
     }
   `
 

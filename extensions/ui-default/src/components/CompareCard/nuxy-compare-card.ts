@@ -20,8 +20,8 @@ export class NuxyCompareCardElement extends LitElement {
       min-height: 70px;
       overflow: hidden;
       transition:
-        background 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-        border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        background var(--motion-duration-moderate) var(--motion-ease-standard),
+        border-color var(--motion-duration-moderate) var(--motion-ease-standard);
       cursor: pointer;
     }
 
@@ -82,17 +82,15 @@ export class NuxyCompareCardElement extends LitElement {
       font-size: var(--font-md);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s;
+      transition: opacity var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     .nuxy-compare-card__copied--show {
       opacity: 0.95;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      :host {
-        transition: none;
-      }
+    :host-context(:root[data-animations='off']) {
+      transition: none;
     }
   `
 

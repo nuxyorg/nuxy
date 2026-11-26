@@ -137,9 +137,31 @@
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Multiplier for transform offsets (`calc(8px * var(--motion-distance))`). */
+  --motion-distance: 1;
+  /* Transform transition length — zeroed under reduced so only opacity fades remain. */
+  --motion-transform-duration: var(--motion-duration-normal);
 }
 
-/* Kill all CSS transitions/animations when the user turns motion off. */
+/*
+ * Token overrides inherit into shadow roots (the `*` kill rules below do not).
+ * Components that use var(--motion-*) therefore degrade everywhere.
+ */
+:root[data-animations='off'] {
+  --motion-duration-instant: 0ms;
+  --motion-duration-fast: 0ms;
+  --motion-duration-normal: 0ms;
+  --motion-duration-moderate: 0ms;
+  --motion-distance: 0;
+  --motion-transform-duration: 0ms;
+}
+
+:root[data-animations='reduced'] {
+  --motion-distance: 0;
+  --motion-transform-duration: 0ms;
+}
+
+/* Kill all CSS transitions/animations when the user turns motion off (light DOM). */
 :root[data-animations='off'] *,
 :root[data-animations='off'] *::before,
 :root[data-animations='off'] *::after {
@@ -148,8 +170,8 @@
 }
 
 /*
- * Reduced: keep token durations; components opt in later.
- * At minimum, disable transform-based transitions so opacity fades remain usable.
+ * Reduced (light DOM): keep token durations; disable transform slides so opacity
+ * fades remain usable. Shadow trees rely on --motion-distance + token durations.
  */
 :root[data-animations='reduced'] *,
 :root[data-animations='reduced'] *::before,
