@@ -312,6 +312,14 @@ export class NuxyGridItemElement extends LitElement {
       transition: background 0.1s;
     }
 
+    /* Fixed-height cells (e.g. a month grid with 1fr rows) clip what does not fit. */
+    :host([align='start']) .nuxy-grid-item {
+      align-items: stretch;
+      justify-content: flex-start;
+      min-height: 0;
+      overflow: hidden;
+    }
+
     :host([square]) .nuxy-grid-item {
       aspect-ratio: 1;
       height: auto;
@@ -325,6 +333,9 @@ export class NuxyGridItemElement extends LitElement {
 
   @property({ type: Boolean, reflect: true })
   declare active: boolean
+  /** `start` stacks content from the top and stretches it to the cell width. */
+  @property({ type: String, reflect: true })
+  declare align: string
   /** When set, cell height follows width (1:1). */
   @property({ type: Boolean, reflect: true })
   declare square: boolean

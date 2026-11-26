@@ -2,7 +2,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   eventsOnDay,
-  eventDayKeys,
+  eventsByDay,
+  upcomingEvents,
   filterByText,
   groupByDay,
   nextEvent,
@@ -119,10 +120,10 @@ describe('day helpers', () => {
     expect(eventsOnDay(events, new Date(2026, 10, 14)).map((e) => e.uid)).toEqual([])
   })
 
-  it('eventDayKeys marks every covered day', () => {
-    const keys = eventDayKeys(events)
-    for (const k of ['2026-11-11', '2026-11-12', '2026-11-13']) expect(keys.has(k)).toBe(true)
-    expect(keys.has('2026-11-14')).toBe(false)
+  it('eventsByDay marks every covered day', () => {
+    const map = eventsByDay(events, new Date(2026, 10, 1), new Date(2026, 11, 1))
+    for (const k of ['2026-11-11', '2026-11-12', '2026-11-13']) expect(map.has(k)).toBe(true)
+    expect(map.has('2026-11-14')).toBe(false)
   })
 
   it('groupByDay groups by start day, clamping earlier starts to the range start', () => {
@@ -164,5 +165,51 @@ describe('filterByText', () => {
     expect(filterByText(events, 'gym leg').map((e) => e.uid)).toEqual(['2'])
     expect(filterByText(events, 'gym kadikoy')).toEqual([])
     expect(filterByText(events, '  ')).toHaveLength(2)
+  })
+})
+
+describe('eventsByDay', () => {
+  const events = normalizeEvents(
+    [
+      raw({ uid: 'a', start: '2026-11-10T09:00:00', end: '2026-11-10T10:00:00' }),
+      raw({ uid: 'b', start: '2026-11-10', end: '2026-11-13', allDay: true }),
+      raw({ uid: 'c', start: '2026-12-02T09:00:00', end: '2026-12-02T10:00:00' }),
+    ],
+    SOURCES
+  )
+
+  it('lists each event under every day it covers inside the range', () => {
+    const map = eventsByDay(events, new Date(2026, 10, 1), new Date(2026, 11, 1))
+    expect(map.get('2026-11-10')?.map((e) => e.uid)).toEqual(['b', 'a'])
+    expect(map.get('2026-11-11')?.map((e) => e.uid)).toEqual(['b'])
+    expect(map.get('2026-11-12')?.map((e) => e.uid)).toEqual(['b'])
+    expect(map.has('2026-11-13')).toBe(false)
+    expect(map.has('2026-12-02')).toBe(false)
+  })
+
+  it('puts all-day events before timed ones', () => {
+    const map = eventsByDay(events, new Date(2026, 10, 10), new Date(2026, 10, 11))
+    expect(map.get('2026-11-10')?.[0].allDay).toBe(true)
+  })
+})
+
+describe('upcomingEvents', () => {
+  const events = normalizeEvents(
+    [
+      raw({ uid: 'past', start: '2026-11-09T09:00:00', end: '2026-11-09T10:00:00' }),
+      raw({ uid: 'same', start: '2026-11-10T09:00:00', end: '2026-11-10T10:00:00' }),
+      raw({ uid: 'n1', start: '2026-11-12T09:00:00', end: '2026-11-12T10:00:00' }),
+      raw({ uid: 'n2', start: '2026-11-20T09:00:00', end: '2026-11-20T10:00:00' }),
+      raw({ uid: 'far', start: '2027-02-01T09:00:00', end: '2027-02-01T10:00:00' }),
+    ],
+    SOURCES
+  )
+
+  it('returns events starting after the given day, within the horizon, capped', () => {
+    expect(upcomingEvents(events, new Date(2026, 10, 10), 5, 30).map((e) => e.uid)).toEqual([
+      'n1',
+      'n2',
+    ])
+    expect(upcomingEvents(events, new Date(2026, 10, 10), 1, 30).map((e) => e.uid)).toEqual(['n1'])
   })
 })

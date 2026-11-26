@@ -157,6 +157,31 @@ describe('nuxy-grid indicator', () => {
     expect(items[1].hasAttribute('square')).toBe(false)
   })
 
+  it('aligns cell content to the top-start when align="start" is set', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    render(
+      html`
+        <nuxy-grid cols="2">
+          <nuxy-grid-item align="start">A</nuxy-grid-item>
+          <nuxy-grid-item>B</nuxy-grid-item>
+        </nuxy-grid>
+      `,
+      container
+    )
+
+    const items = Array.from(container.querySelectorAll('nuxy-grid-item')) as NuxyGridItemElement[]
+    await items[0].updateComplete
+    await items[1].updateComplete
+
+    const startBtn = items[0].shadowRoot!.querySelector('.nuxy-grid-item') as HTMLElement
+    const defaultBtn = items[1].shadowRoot!.querySelector('.nuxy-grid-item') as HTMLElement
+    expect(getComputedStyle(startBtn).justifyContent).toBe('flex-start')
+    expect(getComputedStyle(startBtn).alignItems).toBe('stretch')
+    expect(getComputedStyle(defaultBtn).justifyContent).toBe('center')
+  })
+
   it('hides the indicator when active-index is -1', async () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

@@ -1,6 +1,6 @@
 // cspell:words prefs rrule rrggbb gobject caldav neighbour colours colour freqs
 import type { EventDraft } from '../types.ts'
-import { DAY_MS, sameDay, shiftDays } from './grid.ts'
+import { DAY_MS, sameDay, shiftDays, startOfDay } from './grid.ts'
 
 /** Already-translated relative labels. */
 export interface DayLabels {
@@ -47,6 +47,20 @@ export function dayLabel(
   if (sameDay(date, shiftDays(now, 1))) return labels.tomorrow
   if (sameDay(date, shiftDays(now, -1))) return labels.yesterday
   return formatShortDate(date, locale)
+}
+
+/** "in 5 days" / "6 days ago"; empty within ±1 day (the day label covers those). */
+export function relativeDays(date: Date | number, now: Date | number, locale: string): string {
+  const a = startOfDay(date)
+  const b = startOfDay(now)
+  // Date.UTC keeps the difference whole across DST changes.
+  const diff = Math.round(
+    (Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) -
+      Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) /
+      DAY_MS
+  )
+  if (Math.abs(diff) <= 1) return ''
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diff, 'day')
 }
 
 /** "15:00–16:00", "15:00" for zero-length events, or the all-day label. */

@@ -17,8 +17,11 @@ export function getDaysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate()
 }
 
-/** A 6×7 (42-cell) grid for `year`/`month`, padded with neighbour-month days. */
-export function buildGrid(year: number, month: number, weekStart = 1): GridCell[] {
+/**
+ * A 6×7 (42-cell) grid for `year`/`month`, padded with neighbour-month days.
+ * `compact` drops trailing weeks that hold only next-month days (4–6 weeks).
+ */
+export function buildGrid(year: number, month: number, weekStart = 1, compact = false): GridCell[] {
   const total = getDaysInMonth(year, month)
   const firstWeekday = (new Date(year, month, 1).getDay() - weekStart + 7) % 7
   const prevTotal = getDaysInMonth(year, month - 1)
@@ -26,7 +29,8 @@ export function buildGrid(year: number, month: number, weekStart = 1): GridCell[
   for (let i = firstWeekday; i > 0; i--) cells.push({ day: prevTotal - i + 1, monthOffset: -1 })
   for (let d = 1; d <= total; d++) cells.push({ day: d, monthOffset: 0 })
   let next = 1
-  while (cells.length < 42) cells.push({ day: next++, monthOffset: 1 })
+  const target = compact ? Math.ceil(cells.length / 7) * 7 : 42
+  while (cells.length < target) cells.push({ day: next++, monthOffset: 1 })
   return cells
 }
 

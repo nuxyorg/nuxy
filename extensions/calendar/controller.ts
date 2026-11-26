@@ -25,12 +25,13 @@ import type {
 import { EDS_PACKAGES } from './utils/eds.ts'
 import { parseDraft } from './utils/draft.ts'
 import {
-  eventDayKeys,
+  eventsByDay,
   eventsInRange,
   eventsOnDay,
   filterByText,
   groupByDay,
   normalizeEvents,
+  upcomingEvents,
   type DayGroup,
 } from './utils/events.ts'
 import { type DayLabels } from './utils/format.ts'
@@ -82,6 +83,8 @@ import {
 
 /** Live clock tick while the tool is open ("Today", next-event boundaries). */
 export const TICK_MS = 60_000
+export const UPCOMING_LIMIT = 5
+export const UPCOMING_DAYS = 30
 /** Upper bound for waiting on the Delete keyup after a hold. */
 export const KEY_RELEASE_TIMEOUT_MS = 3000
 
@@ -265,8 +268,21 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     return eventsOnDay(this.filteredEvents, this.selectedDay)
   }
 
-  get monthDots(): Set<string> {
-    return eventDayKeys(this.filteredEvents)
+  /** Month grid: events per day across the loaded months (previous → next). */
+  get monthEvents(): Map<string, CalendarEvent[]> {
+    const m = startOfMonth(this.selectedDay)
+    return eventsByDay(this.filteredEvents, addMonths(m, -1), addMonths(m, 2))
+  }
+
+  /** Month view: events overlapping the selected day's month (the header count). */
+  get monthEventCount(): number {
+    const m = startOfMonth(this.selectedDay)
+    return eventsInRange(this.filteredEvents, m.getTime(), addMonths(m, 1).getTime()).length
+  }
+
+  /** Month view: what comes after the selected day (shown beside an empty day). */
+  get upcoming(): CalendarEvent[] {
+    return upcomingEvents(this.filteredEvents, this.selectedDay, UPCOMING_LIMIT, UPCOMING_DAYS)
   }
 
   /** The event Enter/Delete act on. */
@@ -301,7 +317,7 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
   /** "12 events · 2 selected". */
   get summary(): string {
     const t = this.t.t
-    const count = this.view === 'agenda' ? this.rows.length : this.dayEvents.length
+    const count = this.view === 'agenda' ? this.rows.length : this.monthEventCount
     const parts = [t('summary.events', { count }, count)]
     if (this.state.checked.length)
       parts.push(t('summary.selected', { count: this.state.checked.length }))

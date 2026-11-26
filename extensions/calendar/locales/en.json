@@ -24,6 +24,8 @@
     "events": { "one": "{count} event", "other": "{count} events" },
     "selected": "{count} selected"
   },
+  "month": { "more": "+{count}" },
+  "upcoming": "Upcoming",
   "empty": {
     "agenda": "Nothing planned",
     "noMatch": "No events match “{query}”",

@@ -19,6 +19,8 @@
     "events": { "one": "{count} etkinlik", "other": "{count} etkinlik" },
     "selected": "{count} seçili"
   },
+  "month": { "more": "+{count}" },
+  "upcoming": "Yaklaşanlar",
   "empty": {
     "agenda": "Planlanmış bir şey yok",
     "noMatch": "“{query}” ile eşleşen etkinlik yok",

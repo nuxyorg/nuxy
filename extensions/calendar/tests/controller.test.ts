@@ -454,8 +454,17 @@ describe('CalendarController', () => {
     it('switches view by token and loads neighbour months', () => {
       expect(c.view).toBe('month')
       expect(c.dayEvents.map((e) => e.summary)).toEqual(['Meeting'])
-      expect(c.monthDots.has('2026-11-20')).toBe(true)
+      expect(c.monthEvents.get('2026-11-20')?.map((e) => e.summary)).toEqual(['Dentist'])
+      expect(c.monthEvents.has('2026-11-21')).toBe(false)
       expect(count('list')).toBe(4) // + October
+    })
+
+    it('counts the whole month in the summary', () => {
+      expect(c.summary).toBe('4 events')
+    })
+
+    it('lists the events after the selected day as upcoming', () => {
+      expect(c.upcoming.map((e) => e.summary)).toEqual(['Gym', 'Ayşe', 'Dentist'])
     })
 
     it('arrows move days, PgDn months, a date jumps', async () => {

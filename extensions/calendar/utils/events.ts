@@ -59,19 +59,36 @@ export function eventsInRange(events: CalendarEvent[], from: number, to: number)
   return events.filter((e) => overlaps(e, from, to))
 }
 
-/** `YYYY-MM-DD` of every day that has at least one event (month-grid dots). */
-export function eventDayKeys(events: CalendarEvent[]): Set<string> {
-  const keys = new Set<string>()
-  for (const e of events) {
-    let day = startOfDay(e.startMs)
-    const last = e.endMs > e.startMs ? e.endMs - 1 : e.startMs
-    // Bounded walk: very long events only mark their first ~2 months.
-    for (let i = 0; i < 62 && day.getTime() <= last; i++) {
-      keys.add(dayKey(day))
-      day = shiftDays(day, 1)
-    }
+/** Events per `YYYY-MM-DD` for every day in `[from, to)` they cover; all-day first. */
+export function eventsByDay(
+  events: CalendarEvent[],
+  from: Date | number,
+  to: Date | number
+): Map<string, CalendarEvent[]> {
+  const map = new Map<string, CalendarEvent[]>()
+  const start = startOfDay(from)
+  const end = startOfDay(to).getTime()
+  for (let day = start; day.getTime() < end; day = shiftDays(day, 1)) {
+    const list = eventsOnDay(events, day)
+    if (!list.length) continue
+    map.set(
+      dayKey(day),
+      list.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.startMs - b.startMs)
+    )
   }
-  return keys
+  return map
+}
+
+/** Up to `limit` events starting after the local day of `day`, within `horizonDays`. */
+export function upcomingEvents(
+  events: CalendarEvent[],
+  day: Date | number,
+  limit: number,
+  horizonDays: number
+): CalendarEvent[] {
+  const from = shiftDays(day, 1).getTime()
+  const to = shiftDays(day, 1 + horizonDays).getTime()
+  return events.filter((e) => e.startMs >= from && e.startMs < to).slice(0, limit)
 }
 
 export interface DayGroup {

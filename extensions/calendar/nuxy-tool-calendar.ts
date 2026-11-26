@@ -17,10 +17,28 @@ import {
   formatLongDate,
   formatMonthTitle,
   formatShortDate,
+  relativeDays,
   safeColor,
 } from './utils/format.ts'
 import { FORM_FIELDS, fieldKind, type FormField } from './utils/form.ts'
 import { buildGrid, dayKey, gridCellDate, sameDay, weekdayLabels } from './utils/grid.ts'
+
+const MAX_CHIPS = 2
+const MONTH_PANEL_STYLE = 'display:flex;flex-direction:column;'
+// Structural layout only; colours come from theme tokens.
+const MONTH_HEADER_STYLE =
+  'display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-3) var(--space-4) var(--space-1);'
+// The weekday row sizes to its labels; every week row shares the rest equally.
+const MONTH_GRID_STYLE =
+  'flex:1;min-height:0;grid-template-rows:auto;grid-auto-rows:minmax(0,1fr);--highlight-bg:var(--surface-accent-subtle);--highlight-border:var(--accent);'
+const WEEKDAY_STYLE = 'text-align:start;padding:var(--space-1) var(--space-2);'
+const CELL_HEAD_STYLE = 'display:flex;align-items:center;justify-content:space-between;flex:none;'
+const DAY_NUMBER_STYLE =
+  'display:inline-flex;align-items:center;justify-content:center;min-width:1.75em;height:1.75em;padding:0 var(--space-1);box-sizing:border-box;border-radius:999px;font-size:var(--font-sm);'
+const CHIPS_STYLE =
+  'display:flex;flex-direction:column;gap:var(--space-px);min-height:0;overflow:hidden;'
+const CHIP_STYLE =
+  'display:block;flex:none;min-width:0;text-overflow:ellipsis;padding:0 var(--space-1);border-inline-start:2px solid;border-radius:var(--radius-xs);font-size:var(--font-xs);line-height:1.5;text-align:start;white-space:nowrap;overflow:hidden;color:var(--text);'
 
 const DOT_STYLE =
   'display:inline-block;flex:none;width:var(--space-2);height:var(--space-2);border-radius:50%;margin-inline-end:var(--space-2);'
@@ -82,10 +100,16 @@ export class NuxyToolCalendarElement extends LitElement implements NuxyToolEleme
             >${t('errors.load')}: ${c.state.error.message}</nuxy-alert
           >`
         : nothing}
-      <nuxy-two-panel min-scale="1/4" default-position="2/5">
-        <div slot="left">${c.view === 'agenda' ? this.renderAgenda() : this.renderMonth()}</div>
-        <div slot="right">${this.renderRight()}</div>
-      </nuxy-two-panel>
+      ${c.view === 'month'
+        ? // A separate template, so the wider month split applies on every switch.
+          html`<nuxy-two-panel min-scale="1/4" default-position="2/3">
+            <div slot="left" style=${MONTH_PANEL_STYLE}>${this.renderMonth()}</div>
+            <div slot="right">${this.renderRight()}</div>
+          </nuxy-two-panel>`
+        : html`<nuxy-two-panel min-scale="1/4" default-position="2/5">
+            <div slot="left">${this.renderAgenda()}</div>
+            <div slot="right">${this.renderRight()}</div>
+          </nuxy-two-panel>`}
     `
   }
 
@@ -154,12 +178,13 @@ export class NuxyToolCalendarElement extends LitElement implements NuxyToolEleme
     e: CalendarEvent,
     active: boolean,
     selecting: boolean,
-    onClick: () => void
+    onClick: () => void,
+    meta?: string
   ): TemplateResult {
     const c = this.controller!
     const t = c.t.t
     const color = safeColor(e.color)
-    const time = formatEventTime(e, c.locale, c.dayLabels)
+    const time = meta ?? formatEventTime(e, c.locale, c.dayLabels)
     return html`
       <nuxy-list-item ?active=${active} @click=${onClick}>
         ${selecting
@@ -197,48 +222,82 @@ export class NuxyToolCalendarElement extends LitElement implements NuxyToolEleme
     const year = day.getFullYear()
     const month = day.getMonth()
     const weekStart = c.state.prefs.weekStart
-    const cells = buildGrid(year, month, weekStart)
-    const dots = c.monthDots
+    const cells = buildGrid(year, month, weekStart, true)
+    const byDay = c.monthEvents
     const today = c.state.now
     const activeIndex = cells.findIndex(
       (cell) => cell.monthOffset === 0 && cell.day === day.getDate()
     )
-    const rowStyle = 'display:grid;grid-template-columns:repeat(7,1fr);text-align:center;'
     return html`
-      <nuxy-section-header
-        label=${formatMonthTitle(day, c.locale)}
-        description=${c.summary}
-      ></nuxy-section-header>
-      <div style=${rowStyle} aria-hidden="true">
-        ${weekdayLabels(weekStart, c.locale).map(
-          (w) => html`<nuxy-text size="xs" variant="muted">${w}</nuxy-text>`
-        )}
+      <div style=${MONTH_HEADER_STYLE}>
+        <nuxy-heading size="sm">${formatMonthTitle(day, c.locale)}</nuxy-heading>
+        <nuxy-text size="xs" variant="muted">${c.summary}</nuxy-text>
       </div>
-      <nuxy-grid cols="7" active-index=${activeIndex}>
-        ${cells.map((cell) => {
+      <nuxy-grid cols="7" gap="2" active-index=${activeIndex} style=${MONTH_GRID_STYLE}>
+        ${weekdayLabels(weekStart, c.locale).map(
+          (w) =>
+            html`<nuxy-text size="xs" variant="muted" aria-hidden="true" style=${WEEKDAY_STYLE}
+              >${w}</nuxy-text
+            >`
+        )}
+        ${cells.map((cell, i) => {
           const date = gridCellDate(year, month, cell)
-          const hasEvents = dots.has(dayKey(date))
-          const isToday = sameDay(date, today)
-          return html`
-            <nuxy-grid-item
-              ?active=${cell.monthOffset === 0 && cell.day === day.getDate()}
-              aria-label=${formatLongDate(date, c.locale)}
-              @click=${() => c.selectDay(date)}
-            >
-              <nuxy-text
-                size="sm"
-                variant=${cell.monthOffset === 0 ? (isToday ? 'accent' : 'default') : 'muted'}
-              >
-                ${cell.day}</nuxy-text
-              >
-              <span
-                aria-hidden="true"
-                style=${`${DOT_STYLE}margin:0;width:var(--space-1);height:var(--space-1);background:${hasEvents ? 'var(--accent)' : 'transparent'};`}
-              ></span>
-            </nuxy-grid-item>
-          `
+          return this.renderDayCell(
+            date,
+            cell.monthOffset === 0,
+            i === activeIndex,
+            sameDay(date, today),
+            byDay.get(dayKey(date)) ?? []
+          )
         })}
       </nuxy-grid>
+    `
+  }
+
+  private renderDayCell(
+    date: Date,
+    inMonth: boolean,
+    active: boolean,
+    isToday: boolean,
+    events: CalendarEvent[]
+  ): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    const shown = events.slice(0, MAX_CHIPS)
+    const hidden = events.length - shown.length
+    const numberStyle = isToday
+      ? `${DAY_NUMBER_STYLE}background:var(--accent);color:var(--text-on-accent);font-weight:var(--font-semibold);`
+      : `${DAY_NUMBER_STYLE}color:${inMonth ? 'var(--text)' : 'var(--text-muted)'};`
+    return html`
+      <nuxy-grid-item
+        align="start"
+        ?active=${active}
+        aria-label=${formatLongDate(date, c.locale)}
+        @click=${() => c.selectDay(date)}
+      >
+        <div style=${CELL_HEAD_STYLE}>
+          <span style=${numberStyle}>${date.getDate()}</span>
+          ${hidden > 0
+            ? html`<nuxy-text size="xs" variant="muted"
+                >${t('month.more', { count: hidden })}</nuxy-text
+              >`
+            : nothing}
+        </div>
+        <div style=${`${CHIPS_STYLE}${inMonth ? '' : 'opacity:0.5;'}`}>
+          ${shown.map((e) => this.renderChip(e))}
+        </div>
+      </nuxy-grid-item>
+    `
+  }
+
+  private renderChip(e: CalendarEvent): TemplateResult {
+    const color = safeColor(e.color) ?? 'var(--accent)'
+    // All-day events read as a tinted bar; timed ones as a coloured edge only.
+    const tint = e.allDay ? `background:color-mix(in srgb, ${color} 18%, transparent);` : ''
+    return html`
+      <div style=${`${CHIP_STYLE}border-inline-start-color:${color};${tint}`}>
+        ${e.summary || this.controller!.t.t('detail.untitled')}
+      </div>
     `
   }
 
@@ -260,20 +319,44 @@ export class NuxyToolCalendarElement extends LitElement implements NuxyToolEleme
     const t = c.t.t
     const events = c.dayEvents
     const { dayFocus, dayIndex, now } = c.state
+    const day = c.selectedDay
+    const label = dayLabel(day, now, c.locale, c.dayLabels)
+    const relative = relativeDays(day, now, c.locale)
+    // Today/Tomorrow/Yesterday headings get the full date; others say how far away they are.
+    const sub = relative
+      ? day.getFullYear() === new Date(now).getFullYear()
+        ? relative
+        : `${relative} · ${day.getFullYear()}`
+      : formatLongDate(day, c.locale)
+    const upcoming = events.length === 0 ? c.upcoming : []
     return html`
-      <nuxy-card-body>
-        <nuxy-heading size="sm"
-          >${dayLabel(c.selectedDay, now, c.locale, c.dayLabels)}</nuxy-heading
-        >
-        <nuxy-text size="xs" variant="muted">${formatLongDate(c.selectedDay, c.locale)}</nuxy-text>
+      <nuxy-card-body style="flex:none;">
+        <nuxy-heading size="sm">${label}</nuxy-heading>
+        <nuxy-text size="xs" variant="muted">${sub}</nuxy-text>
       </nuxy-card-body>
       ${events.length === 0
-        ? html`<nuxy-empty-state message=${t('empty.day')}></nuxy-empty-state>`
+        ? html`<nuxy-card-body style="flex:none;padding-top:0;">
+            <nuxy-text size="sm" variant="muted">${t('empty.day')}</nuxy-text>
+          </nuxy-card-body>`
         : html`<nuxy-list active-index=${dayFocus ? dayIndex : -1}>
             ${events.map((e, i) =>
               this.renderEventRow(e, dayFocus && i === dayIndex, false, () => {})
             )}
           </nuxy-list>`}
+      ${upcoming.length
+        ? html`<nuxy-section-header label=${t('upcoming')}></nuxy-section-header>
+            <nuxy-list active-index="-1">
+              ${upcoming.map((e) =>
+                this.renderEventRow(
+                  e,
+                  false,
+                  false,
+                  () => c.selectDay(new Date(e.startMs)),
+                  `${dayLabel(e.startMs, now, c.locale, c.dayLabels)} · ${formatEventTime(e, c.locale, c.dayLabels)}`
+                )
+              )}
+            </nuxy-list>`
+        : nothing}
       ${dayFocus && c.current ? this.renderDetail(c.current) : nothing}
     `
   }

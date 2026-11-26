@@ -19,6 +19,8 @@
     "events": { "other": "{count} 件の予定" },
     "selected": "{count} 件選択"
   },
+  "month": { "more": "+{count}" },
+  "upcoming": "今後の予定",
   "empty": {
     "agenda": "予定はありません",
     "noMatch": "「{query}」に一致する予定はありません",

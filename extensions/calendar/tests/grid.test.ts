@@ -91,3 +91,22 @@ describe('weekdayLabels', () => {
     expect(weekdayLabels(1, 'tr')[0]).toMatch(/^Pzt/)
   })
 })
+
+describe('buildGrid (compact)', () => {
+  it('drops trailing weeks that hold only next-month days', () => {
+    // December 2026 (Monday-first) starts on Tuesday and ends on Thursday → 5 weeks.
+    const cells = buildGrid(2026, 11, 1, true)
+    expect(cells.length).toBe(35)
+    expect(cells.at(-1)).toEqual({ day: 3, monthOffset: 1 })
+  })
+
+  it('keeps four weeks for a February that fills its rows exactly', () => {
+    // February 2021 starts on a Monday and has 28 days.
+    expect(buildGrid(2021, 1, 1, true).length).toBe(28)
+  })
+
+  it('keeps six weeks when the month needs them', () => {
+    // August 2026 (Monday-first) starts on Saturday → 6 weeks.
+    expect(buildGrid(2026, 7, 1, true).length).toBe(42)
+  })
+})
