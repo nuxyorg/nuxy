@@ -44,7 +44,8 @@
     "cannot": "This app cannot be uninstalled from here.",
     "snap": "Snap apps cannot be uninstalled from Apps yet.",
     "noOwner": "No package owns this desktop file.",
-    "noTerminal": "No terminal found. Set one in Apps settings."
+    "noTerminal": "No terminal found. Set one in Apps settings.",
+    "terminalTitle": "Uninstalling {name}"
   },
   "error": {
     "notFound": "Application not found.",
@@ -52,10 +53,6 @@
     "invalidId": "Invalid application id."
   },
   "settings": {
-    "cacheTtlMinutes": {
-      "label": "Catalog Cache TTL (minutes)",
-      "description": "How long the scanned app list stays cached before a background refresh."
-    },
     "recentCount": {
       "label": "Recent Apps",
       "description": "Maximum number of recently launched apps to remember."

@@ -23,7 +23,7 @@ vi.mock('@nuxyorg/core', async () => {
 
 import { flattenTranslations, type ShellAction } from '@nuxyorg/core'
 import { windowKey } from '@nuxyorg/extension-sdk/testing'
-import { AppsController, KEY_RELEASE_TIMEOUT_MS } from '../controller.ts'
+import { AppsController, AUTO_SYNC_INTERVAL_MS, KEY_RELEASE_TIMEOUT_MS } from '../controller.ts'
 import enLocale from '../locales/en.json'
 import type { ListedApp, ListResult } from '../types.ts'
 
@@ -184,6 +184,74 @@ describe('AppsController', () => {
     await vi.advanceTimersByTimeAsync(KEY_RELEASE_TIMEOUT_MS)
     expect(invokeMock).toHaveBeenCalledWith(EXT_ID, 'uninstall', { id: 'mpv' }, expect.any(Object))
     controller.disconnect()
+  })
+
+  describe('auto-sync while Apps is open', () => {
+    const softRefreshCalls = () =>
+      invokeMock.mock.calls.filter(
+        (c) => c[1] === 'refresh' && (c[2] as { soft?: boolean } | undefined)?.soft === true
+      )
+
+    beforeEach(() => {
+      ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => true
+    })
+
+    it('soft-rescans in the background after the first list', async () => {
+      const controller = await connect()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(softRefreshCalls()).toHaveLength(1)
+      controller.disconnect()
+    })
+
+    it('soft-rescans when the window regains focus and keeps loaded icons', async () => {
+      const controller = await connect()
+      await vi.advanceTimersByTimeAsync(0)
+      controller.store.setState({ iconUrls: { firefox: 'data:image/png;base64,AA==' } })
+      invokeMock.mockClear()
+
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(softRefreshCalls()).toHaveLength(1)
+      expect(controller.state.iconUrls.firefox).toBe('data:image/png;base64,AA==')
+      controller.disconnect()
+    })
+
+    it('drops an uninstalled app on the next sync', async () => {
+      const controller = await connect()
+      await vi.advanceTimersByTimeAsync(0)
+      apps = apps.filter((a) => a.id !== 'mpv')
+
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(controller.state.apps.map((a) => a.id)).toEqual(['firefox'])
+      controller.disconnect()
+    })
+
+    it('rescans periodically only while the window has focus', async () => {
+      const controller = await connect()
+      await vi.advanceTimersByTimeAsync(0)
+      invokeMock.mockClear()
+
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS)
+      expect(softRefreshCalls()).toHaveLength(1)
+      ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => false
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS)
+      expect(softRefreshCalls()).toHaveLength(1)
+      controller.disconnect()
+    })
+
+    it('stops syncing after disconnect', async () => {
+      const controller = await connect()
+      await vi.advanceTimersByTimeAsync(0)
+      controller.disconnect()
+      invokeMock.mockClear()
+
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS * 2)
+      expect(softRefreshCalls()).toHaveLength(0)
+    })
   })
 
   it('Ctrl+R refreshes the catalog', async () => {

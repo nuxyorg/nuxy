@@ -44,7 +44,8 @@
     "cannot": "このアプリはここからアンインストールできません。",
     "snap": "Snap アプリはまだ Apps からアンインストールできません。",
     "noOwner": "このデスクトップファイルを所有するパッケージがありません。",
-    "noTerminal": "ターミナルが見つかりません。Apps の設定で指定してください。"
+    "noTerminal": "ターミナルが見つかりません。Apps の設定で指定してください。",
+    "terminalTitle": "{name} をアンインストール中"
   },
   "error": {
     "notFound": "アプリが見つかりません。",
@@ -52,10 +53,6 @@
     "invalidId": "無効なアプリ ID です。"
   },
   "settings": {
-    "cacheTtlMinutes": {
-      "label": "カタログキャッシュ TTL（分）",
-      "description": "スキャンしたアプリ一覧を保持する時間。"
-    },
     "recentCount": {
       "label": "最近のアプリ",
       "description": "記憶する最近起動したアプリの最大数。"

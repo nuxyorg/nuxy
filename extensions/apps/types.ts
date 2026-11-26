@@ -46,8 +46,13 @@ export interface ListPayload {
   query?: string
   /** `favorites` | `all` | XDG category name. */
   section?: AppsSection | null
-  /** Force a rescan ignoring the TTL cache. */
+  /** Rescan the `.desktop` dirs instead of serving the stored catalog. */
   refresh?: boolean
+  /**
+   * Background rescan (focus / periodic sync): keeps resolved icons of unchanged apps
+   * and skips the catalog write when nothing changed. Manual refresh re-resolves all icons.
+   */
+  soft?: boolean
 }
 
 export interface LaunchPayload {
@@ -80,7 +85,7 @@ export interface UninstallPlan {
 
 export interface IpcChannels {
   list: (payload?: ListPayload) => ListResult
-  refresh: () => ListResult
+  refresh: (payload?: ListPayload) => ListResult
   categories: () => string[]
   launch: (payload: LaunchPayload) => void
   toggleFavorite: (payload: FavoritePayload) => StoredApps

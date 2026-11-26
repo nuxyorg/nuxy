@@ -18,16 +18,14 @@ import { launchDesktopApp } from './utils/launch.ts'
 import {
   buildFlatpakUninstallScript,
   buildPacmanRemoveScript,
-  buildTerminalCommand,
   parsePacmanOwner,
   planUninstall,
-  TERMINAL_DETECT_SCRIPT,
 } from './utils/uninstall.ts'
+import { openInTerminal } from '../shared/terminal.ts'
 
 const EXT_ID = 'com.nuxy.apps'
 const CATALOG_FILE = 'catalog.json'
 const STATE_FILE = 'state.json'
-const DEFAULT_TTL_MINUTES = 60
 const DEFAULT_RECENT_COUNT = 20
 /** Cap how many icons one getIcons call resolves (list can be huge). */
 const ICONS_BATCH_MAX = 64
@@ -111,7 +109,7 @@ export function register(core: CoreContext): void {
     return raw
   }
 
-  async function scanNow(): Promise<CatalogCache> {
+  async function scanNow(opts: { soft: boolean }): Promise<CatalogCache> {
     const home = core.fs.homedir()
     const locale = core.i18n.locale || 'en'
     const apps = await scanDesktopApps(core.fs, {
@@ -119,28 +117,37 @@ export function register(core: CoreContext): void {
       home,
       locale,
     })
+    const previous = opts.soft ? await readCatalog() : null
+    if (previous && JSON.stringify(previous.apps) === JSON.stringify(apps)) return previous
+
     const cache: CatalogCache = { scannedAt: Date.now(), apps }
     await core.storage.write(CATALOG_FILE, cache)
-    iconCache.clear()
-    themeOrderCache = null
+    if (previous) {
+      // Drop only icons whose app vanished or whose Icon= changed.
+      const iconById = new Map(apps.map((a) => [a.id, a.icon]))
+      for (const app of previous.apps) {
+        if (iconById.get(app.id) !== app.icon) iconCache.delete(app.id)
+      }
+    } else {
+      iconCache.clear()
+      themeOrderCache = null
+    }
     return cache
   }
 
-  async function catalog(force: boolean): Promise<CatalogCache> {
-    if (!force) {
+  /** Stored catalog when present; freshness comes from the frontend's focus/periodic sync. */
+  async function catalog(opts?: { refresh?: boolean; soft?: boolean }): Promise<CatalogCache> {
+    if (!opts?.refresh) {
       const cached = await readCatalog()
-      if (cached) {
-        const ttlMs = (await readSettingNumber('cacheTtlMinutes', DEFAULT_TTL_MINUTES)) * 60_000
-        if (Date.now() - cached.scannedAt < ttlMs) return cached
-      }
+      if (cached) return cached
     }
-    return scanNow()
+    return scanNow({ soft: !!opts?.soft })
   }
 
   async function buildList(payload?: ListPayload | null): Promise<ListResult> {
     const query = String(payload?.query ?? '')
     const section = normalizeSection(payload?.section)
-    const cache = await catalog(!!payload?.refresh)
+    const cache = await catalog({ refresh: !!payload?.refresh, soft: !!payload?.soft })
     const stored = await readStored()
     const apps = filterAndSortApps(cache.apps, stored, { query, section })
     return {
@@ -152,7 +159,7 @@ export function register(core: CoreContext): void {
 
   async function findApp(id: string): Promise<DesktopApp> {
     if (!id || typeof id !== 'string') throw new Error(t('error.invalidId'))
-    const cache = await catalog(false)
+    const cache = await catalog()
     const app = cache.apps.find((a) => a.id === id)
     if (!app) throw new Error(t('error.notFound'))
     return app
@@ -170,31 +177,6 @@ export function register(core: CoreContext): void {
     await writeStored(stored)
   }
 
-  async function resolveTerminal(): Promise<string> {
-    const configured = (await core.settings.read<string>('terminal'))?.trim()
-    if (configured && configured !== 'auto') return configured
-    const res = await core.shell.exec('sh', ['-c', TERMINAL_DETECT_SCRIPT])
-    const found = res.stdout.trim().split('\n')[0]
-    if (res.code !== 0 || !found) throw new Error(t('uninstall.noTerminal'))
-    return found
-  }
-
-  async function runInTerminal(script: string, prompt: string, targets: string[]): Promise<void> {
-    const terminal = await resolveTerminal()
-    const { cmd, args } = buildTerminalCommand(terminal, [
-      'sh',
-      '-c',
-      script,
-      'sh',
-      prompt,
-      ...targets,
-    ])
-    const handle = core.shell.spawn(cmd, args)
-    handle.onClose((code) => {
-      if (code) core.logger.warn(`apps: terminal ${terminal} exited with code ${code}`)
-    })
-  }
-
   core.ipc.handle('list', async (payload: unknown): Promise<ListResult> => {
     return buildList((payload as ListPayload | null) ?? {})
   })
@@ -205,7 +187,7 @@ export function register(core: CoreContext): void {
   })
 
   core.ipc.handle('categories', async (): Promise<string[]> => {
-    const cache = await catalog(false)
+    const cache = await catalog()
     return collectCategories(cache.apps)
   })
 
@@ -263,7 +245,14 @@ export function register(core: CoreContext): void {
     core.logger.info(`apps: uninstall ${plan.kind} ${plan.target}`)
     const script =
       plan.kind === 'flatpak' ? buildFlatpakUninstallScript() : buildPacmanRemoveScript()
-    await runInTerminal(script, t('uninstall.pressEnter'), [plan.target])
+    await openInTerminal(core, {
+      script,
+      title: t('uninstall.terminalTitle', { name: app.name }),
+      prompt: t('uninstall.pressEnter'),
+      targets: [plan.target],
+      noTerminalMessage: t('uninstall.noTerminal'),
+      logTag: 'apps',
+    })
   })
 
   core.ipc.handle('getIcons', async (payload: unknown): Promise<IconsResult> => {
@@ -272,7 +261,7 @@ export function register(core: CoreContext): void {
       .slice(0, ICONS_BATCH_MAX)
     if (ids.length === 0) return {}
 
-    const cache = await catalog(false)
+    const cache = await catalog()
     const byId = new Map(cache.apps.map((a) => [a.id, a]))
     const home = core.fs.homedir()
     const out: IconsResult = {}

@@ -7,6 +7,7 @@ import {
   buildPacmanRemoveScript,
   buildFlatpakUninstallScript,
 } from '../utils/uninstall.ts'
+import { NUXY_LOGO } from '../../shared/terminal.ts'
 import type { DesktopApp } from '../types.ts'
 
 function app(partial: Partial<DesktopApp> & Pick<DesktopApp, 'id' | 'source'>): DesktopApp {
@@ -81,7 +82,12 @@ describe('planUninstall', () => {
 
 describe('uninstall scripts', () => {
   it('builds pacman -Rs and flatpak uninstall wrappers', () => {
-    expect(buildPacmanRemoveScript()).toContain('sudo pacman -Rs')
-    expect(buildFlatpakUninstallScript()).toContain('flatpak uninstall')
+    expect(buildPacmanRemoveScript()).toContain('sudo pacman -Rs -- "$@"')
+    expect(buildFlatpakUninstallScript()).toContain('flatpak uninstall -- "$@"')
+  })
+
+  it('show the Nuxy logo and title before running (shared terminal script)', () => {
+    expect(buildPacmanRemoveScript()).toContain(NUXY_LOGO)
+    expect(buildFlatpakUninstallScript()).toMatch(/^title=\$1; prompt=\$2; shift 2; /)
   })
 })

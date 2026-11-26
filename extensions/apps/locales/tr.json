@@ -44,7 +44,8 @@
     "cannot": "Bu uygulama buradan kaldırılamaz.",
     "snap": "Snap uygulamaları henüz Uygulamalar'dan kaldırılamaz.",
     "noOwner": "Bu masaüstü dosyasının sahibi bir paket yok.",
-    "noTerminal": "Terminal bulunamadı. Uygulamalar ayarlarından bir tane seçin."
+    "noTerminal": "Terminal bulunamadı. Uygulamalar ayarlarından bir tane seçin.",
+    "terminalTitle": "{name} kaldırılıyor"
   },
   "error": {
     "notFound": "Uygulama bulunamadı.",
@@ -52,10 +53,6 @@
     "invalidId": "Geçersiz uygulama kimliği."
   },
   "settings": {
-    "cacheTtlMinutes": {
-      "label": "Katalog önbellek süresi (dakika)",
-      "description": "Taranan uygulama listesinin yenilenmeden önce ne kadar tutulacağı."
-    },
     "recentCount": {
       "label": "Son uygulamalar",
       "description": "Hatırlanacak en fazla son başlatılan uygulama sayısı."

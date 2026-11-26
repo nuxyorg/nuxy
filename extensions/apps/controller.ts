@@ -12,6 +12,8 @@ import {
 import { invoke } from './utils/ipc.ts'
 
 export const KEY_RELEASE_TIMEOUT_MS = 3000
+/** Background catalog rescan period while Apps is open and the window has focus. */
+export const AUTO_SYNC_INTERVAL_MS = 60_000
 const EXT_ID = 'com.nuxy.apps'
 /** How many icon ids to request per IPC round-trip. */
 const ICON_CHUNK = 32
@@ -38,12 +40,18 @@ function listCacheKey(section: AppsSection, query: string): string {
   return `${normalizeSection(section)}\0${query}`
 }
 
+function sameApps(a: ListedApp[], b: ListedApp[]): boolean {
+  return a.length === b.length && a.every((app, i) => app.id === b[i]!.id)
+}
+
 export class AppsController extends BaseExtensionController<AppsState> {
   private iconGen = 0
   /** Bumped on every list fetch so late IPC replies cannot overwrite a newer section. */
   private listGen = 0
   /** Last successful list per section+query — restored immediately on rail revisit. */
   private listCache = new Map<string, ListedApp[]>()
+  /** True while a background rescan is in flight (focus + interval can fire together). */
+  private syncing = false
 
   constructor(onUpdate: () => void) {
     super(
@@ -71,8 +79,23 @@ export class AppsController extends BaseExtensionController<AppsState> {
       return
     }
     this.syncSearchPlaceholder()
-    this.reload()
+    void this.reload().then(() => this.sync())
     this.bindKeyboard()
+    this.bindAutoSync()
+  }
+
+  /**
+   * Background rescan so installs/uninstalls (e.g. from the uninstall terminal) show up
+   * without Ctrl+R. Keeps the current list and icons on screen while it runs.
+   */
+  async sync(): Promise<void> {
+    if (this.syncing) return
+    this.syncing = true
+    try {
+      await this.reload({ refresh: true, soft: true })
+    } finally {
+      this.syncing = false
+    }
   }
 
   disconnect(): void {
@@ -191,18 +214,21 @@ export class AppsController extends BaseExtensionController<AppsState> {
     window.core?.shell?.refreshShellActions()
   }
 
-  async reload(opts?: { refresh?: boolean }): Promise<void> {
+  async reload(opts?: { refresh?: boolean; soft?: boolean }): Promise<void> {
     const { query, section } = this.state
     const gen = ++this.listGen
-    if (opts?.refresh) this.listCache.clear()
+    if (opts?.refresh && !opts.soft) this.listCache.clear()
     if (!opts?.refresh) this.store.setState({ loading: this.state.apps.length === 0, error: null })
     try {
       const result = await invoke<ListResult>(opts?.refresh ? 'refresh' : 'list', {
         query,
         section,
         refresh: opts?.refresh,
+        ...(opts?.soft ? { soft: true } : {}),
       })
       if (gen !== this.listGen) return
+      // Background sync: other sections' cached lists are stale only if the catalog changed.
+      if (opts?.soft && !sameApps(this.state.apps, result.apps)) this.listCache.clear()
       this.listCache.set(listCacheKey(section, query), result.apps)
       const sections = sidebarSections(result.categories)
       let sidebarIndex = sections.indexOf(normalizeSection(this.state.section))
@@ -218,7 +244,7 @@ export class AppsController extends BaseExtensionController<AppsState> {
           this.state.selectedIndex >= result.apps.length
             ? Math.max(result.apps.length - 1, -1)
             : this.state.selectedIndex,
-        ...(opts?.refresh ? { iconUrls: {} } : {}),
+        ...(opts?.refresh && !opts.soft ? { iconUrls: {} } : {}),
       })
       window.core?.shell?.refreshShellActions()
       void this.loadIcons(result.apps)
@@ -385,6 +411,22 @@ export class AppsController extends BaseExtensionController<AppsState> {
         },
       },
     ]
+  }
+
+  /** Lives only while the Apps tool is mounted; the interval skips while the window is blurred. */
+  private bindAutoSync(): void {
+    const onFocus = () => void this.sync()
+    window.addEventListener('focus', onFocus)
+    const offShow = window.core?.window?.onShow?.(onFocus)
+    const timer = setInterval(() => {
+      if (typeof document.hasFocus === 'function' && !document.hasFocus()) return
+      void this.sync()
+    }, AUTO_SYNC_INTERVAL_MS)
+    this.cleanups.push(() => {
+      window.removeEventListener('focus', onFocus)
+      if (typeof offShow === 'function') offShow()
+      clearInterval(timer)
+    })
   }
 
   private bindKeyboard(): void {

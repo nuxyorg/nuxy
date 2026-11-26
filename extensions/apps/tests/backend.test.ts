@@ -64,9 +64,9 @@ describe('apps backend', () => {
     expect(result.categories).toContain('Network')
   })
 
-  it('list serves cache within TTL and refresh rescans', async () => {
+  it('list serves the cached catalog regardless of age and refresh rescans', async () => {
     const cached: CatalogCache = {
-      scannedAt: Date.now(),
+      scannedAt: 0,
       apps: [makeApp({ id: 'cached', name: 'Cached App', categories: ['Utility'] })],
     }
     const storage = new Map<string, unknown>([['catalog.json', cached]])
@@ -79,7 +79,6 @@ describe('apps backend', () => {
           storage.set(file, data)
         }),
       },
-      settings: { read: vi.fn().mockResolvedValue(60) },
     })
     register(core)
 
@@ -90,6 +89,65 @@ describe('apps backend', () => {
     const refreshed = (await handlers.refresh()) as { apps: Array<{ id: string }> }
     expect(refreshed.apps.map((a) => a.id)).toEqual(['firefox'])
     expect(fs.readDir).toHaveBeenCalled()
+  })
+
+  describe('icon cache across rescans', () => {
+    const pngPath = '/usr/share/icons/hicolor/48x48/apps/firefox.png'
+
+    function setup() {
+      const storage = new Map<string, unknown>()
+      const fs = {
+        ...mockFsWithFirefox(),
+        fileExists: vi.fn(async (path: string) => path === pngPath),
+        readFileBinary: vi.fn(async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
+        readFile: vi.fn().mockResolvedValue(''),
+      }
+      const write = vi.fn(async (file: string, data: unknown) => {
+        storage.set(file, data)
+      })
+      const { core, handlers } = createMockCore({
+        fs,
+        shell: {
+          exec: vi.fn().mockResolvedValue({ stdout: "'hicolor'\n", code: 0 }),
+          spawn: vi.fn(),
+          open: vi.fn(),
+        },
+        storage: { read: vi.fn(async (file: string) => storage.get(file) ?? null), write },
+      })
+      register(core)
+      return { fs, handlers, write }
+    }
+
+    it('soft refresh keeps resolved icons of unchanged apps', async () => {
+      const { fs, handlers } = setup()
+      await handlers.list({})
+      await handlers.getIcons({ ids: ['firefox'] })
+      expect(fs.readFileBinary).toHaveBeenCalledTimes(1)
+
+      await handlers.refresh({ soft: true })
+      await handlers.getIcons({ ids: ['firefox'] })
+      expect(fs.readFileBinary).toHaveBeenCalledTimes(1)
+    })
+
+    it('manual refresh re-resolves icons', async () => {
+      const { fs, handlers } = setup()
+      await handlers.list({})
+      await handlers.getIcons({ ids: ['firefox'] })
+
+      await handlers.refresh({})
+      await handlers.getIcons({ ids: ['firefox'] })
+      expect(fs.readFileBinary).toHaveBeenCalledTimes(2)
+    })
+
+    it('soft refresh does not rewrite an unchanged catalog', async () => {
+      const { handlers, write } = setup()
+      await handlers.list({})
+      const catalogWrites = () => write.mock.calls.filter((c) => c[0] === 'catalog.json').length
+      expect(catalogWrites()).toBe(1)
+
+      await handlers.refresh({ soft: true })
+      expect(catalogWrites()).toBe(1)
+    })
   })
 
   it('launch uses gtk-launch then records recent', async () => {
@@ -174,7 +232,7 @@ describe('apps backend', () => {
     expect(spawn).toHaveBeenCalled()
     const [, spawnArgs] = spawn.mock.calls[0] as [string, string[]]
     expect(spawnArgs.join(' ')).toContain('sudo pacman -Rs')
-    expect(spawnArgs.at(-1)).toBe('mpv')
+    expect(spawnArgs.slice(-3)).toEqual(['uninstall.terminalTitle', 'uninstall.pressEnter', 'mpv'])
   })
 
   it('uninstall rejects snap apps', async () => {

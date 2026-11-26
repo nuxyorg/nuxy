@@ -1,3 +1,4 @@
+import { terminalScript } from '../../shared/terminal.ts'
 import type { DesktopApp, UninstallPlan } from '../types.ts'
 
 /** Pacman package name characters (same spirit as the packages extension). */
@@ -43,46 +44,10 @@ export function planUninstall(app: DesktopApp, pacmanOwner: string | null): Unin
   return { error: 'noOwner' }
 }
 
-function wrap(command: string): string {
-  return `prompt=$1; shift; ${command} -- "$@"; status=$?; echo; printf '%s' "$prompt"; read -r _; exit $status`
-}
-
 export function buildPacmanRemoveScript(): string {
-  return wrap('sudo pacman -Rs')
+  return terminalScript('sudo pacman -Rs', { targets: true })
 }
 
 export function buildFlatpakUninstallScript(): string {
-  return wrap('flatpak uninstall')
-}
-
-export interface TerminalCommand {
-  cmd: string
-  args: string[]
-}
-
-export const AUTO_TERMINALS = [
-  'xdg-terminal-exec',
-  'ghostty',
-  'alacritty',
-  'kitty',
-  'foot',
-  'wezterm',
-  'ptyxis',
-  'gnome-terminal',
-  'konsole',
-  'xfce4-terminal',
-  'xterm',
-]
-
-export const TERMINAL_DETECT_SCRIPT = `for t in "$TERMINAL" ${AUTO_TERMINALS.join(' ')}; do [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && { echo "$t"; exit 0; }; done; exit 1`
-
-const DOUBLE_DASH = new Set(['gnome-terminal', 'ptyxis', 'xfce4-terminal'])
-const POSITIONAL = new Set(['kitty', 'foot', 'xdg-terminal-exec'])
-
-export function buildTerminalCommand(terminal: string, argv: string[]): TerminalCommand {
-  const base = terminal.split('/').pop() ?? terminal
-  if (POSITIONAL.has(base)) return { cmd: terminal, args: [...argv] }
-  if (DOUBLE_DASH.has(base)) return { cmd: terminal, args: ['--', ...argv] }
-  if (base === 'wezterm') return { cmd: terminal, args: ['start', '--', ...argv] }
-  return { cmd: terminal, args: ['-e', ...argv] }
+  return terminalScript('flatpak uninstall', { targets: true })
 }

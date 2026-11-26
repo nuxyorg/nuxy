@@ -2,15 +2,6 @@
   "version": 1,
   "fields": [
     {
-      "key": "cacheTtlMinutes",
-      "label": "Catalog Cache TTL (minutes)",
-      "type": "number",
-      "default": 60,
-      "min": 1,
-      "max": 1440,
-      "description": "How long the scanned app list stays cached before a background refresh."
-    },
-    {
       "key": "recentCount",
       "label": "Recent Apps",
       "type": "number",
