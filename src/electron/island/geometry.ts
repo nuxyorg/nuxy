@@ -101,6 +101,12 @@ export interface IslandPageLayout {
   panelEdge: number
   width: number
   height: number
+  /**
+   * The compositor has reported where the window landed. Until then the window
+   * may still sit where it was first mapped (e.g. centered by mutter), so the
+   * page keeps the pill hidden instead of drawing it in the wrong place.
+   */
+  placed: boolean
 }
 
 /**
@@ -113,7 +119,7 @@ export function pageLayout(anchor: IslandAnchor, actual: IslandRect | null): Isl
   const computed = islandLayout(anchor)
   if (!actual) {
     const { dot, panelEdge, bounds } = computed
-    return { dot, panelEdge, width: bounds.width, height: bounds.height }
+    return { dot, panelEdge, width: bounds.width, height: bounds.height, placed: false }
   }
   const dx = actual.x - computed.bounds.x
   const dy = actual.y - computed.bounds.y
@@ -123,5 +129,6 @@ export function pageLayout(anchor: IslandAnchor, actual: IslandRect | null): Isl
     panelEdge: computed.panelEdge - (vertical ? dy : dx),
     width: actual.width,
     height: actual.height,
+    placed: true,
   }
 }

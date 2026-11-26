@@ -20,13 +20,15 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js'
 
-import { edgeOf, islandPosition } from './placement.js'
+import { atPosition, edgeOf, islandPosition } from './placement.js'
 import { createPressDetector, isOutsideAll } from './outside-click.js'
 
 /** Must match ISLAND_WINDOW_TITLE in src/electron/island/window.ts. */
 const ISLAND_WINDOW_TITLE = 'Nuxy Island'
 const HEARTBEAT_SECONDS = 30
 const POLL_SECONDS = 3
+/** How long a window move may take to land before its frame is reported anyway (< the page's 300 ms wait). */
+const PLACE_SETTLE_MS = 200
 /** Pointer-button poll while the island is up (catches clicks mutter gives straight to a client). */
 const BUTTON_POLL_MS = 50
 const BUTTON_MASK =
@@ -228,7 +230,8 @@ export default class NuxyIslandExtension extends Extension {
     win.stick()
     this._islandWindows.set(win, [
       win.connect('size-changed', () => this._place(win)),
-      win.connect('shown', () => this._place(win)),
+      // A re-shown window needs a fresh report: Nuxy forgets the rect on close.
+      win.connect('shown', () => this._place(win, true)),
       win.connect('position-changed', () => this._reportWindow(win)),
       win.connect('unmanaged', () => this._untrack(win)),
     ])
@@ -332,23 +335,38 @@ export default class NuxyIslandExtension extends Extension {
     this._send('island:dismiss')
   }
 
-  _place(win) {
+  _place(win, force = false) {
     const anchor = this._lastAnchor ?? this._computeAnchor()
     if (!anchor || !this._islandWindows.has(win)) return
+    if (force) this._lastWindowJson = null
     const frame = win.get_frame_rect()
-    const { x, y } = islandPosition(anchor, { width: frame.width, height: frame.height })
-    if (frame.x !== x || frame.y !== y) win.move_frame(true, x, y)
-    this._reportWindow(win)
+    const target = islandPosition(anchor, { width: frame.width, height: frame.height })
+    if (atPosition(frame, target)) {
+      this._reportWindow(win)
+      return
+    }
+    win.move_frame(true, target.x, target.y)
+    // On Wayland the move may land later (a fresh window is first mapped where
+    // mutter puts it, e.g. centered). Reporting the frame now would hand Nuxy
+    // that stale spot and the island would open from the wrong corner, so
+    // report once the move lands (position-changed), or whatever is there
+    // after a moment if the compositor constrained it elsewhere.
+    this._defer(PLACE_SETTLE_MS, () => this._reportWindow(win, true))
   }
 
   /**
    * Tells Nuxy where the window really is, so the page can put the closed pill
-   * exactly on the dot even if the compositor adjusted the placement.
+   * exactly on the dot even if the compositor adjusted the placement. Until
+   * `settled`, only a frame at its target position is reported.
    */
-  _reportWindow(win) {
+  _reportWindow(win, settled = false) {
     if (!this._islandWindows.has(win)) return
     const r = win.get_frame_rect()
     if (r.width <= 0 || r.height <= 0) return
+    if (!settled) {
+      const anchor = this._lastAnchor ?? this._computeAnchor()
+      if (anchor && !atPosition(r, islandPosition(anchor, r))) return
+    }
     const json = JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height })
     if (json === this._lastWindowJson) return
     this._lastWindowJson = json

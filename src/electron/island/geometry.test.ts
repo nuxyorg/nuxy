@@ -98,13 +98,14 @@ describe('pageLayout', () => {
     panel: { x: 0, y: 1043, width: 1920, height: 37 },
   }
 
-  it('uses the computed bounds when the real window position is unknown', () => {
+  it('uses the computed bounds when the real window position is unknown (not placed yet)', () => {
     const l = islandLayout(anchor)
     expect(pageLayout(anchor, null)).toEqual({
       dot: l.dot,
       panelEdge: l.panelEdge,
       width: l.bounds.width,
       height: l.bounds.height,
+      placed: false,
     })
   })
 
@@ -115,6 +116,7 @@ describe('pageLayout', () => {
       panelEdge: 1043 - 780,
       width: 420,
       height: 240,
+      placed: true,
     })
   })
 })

@@ -681,6 +681,9 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
 
   const GAP = 6
   const DOT = 8
+  /** Longest wait for the compositor's placement report before opening anyway. */
+  const PLACEMENT_WAIT_MS = 300
+  let awaitingPlacement = false
   let layout = { dot: { x: 0, y: 0, width: DOT, height: DOT }, panelEdge: 0, width: 420, height: 240 }
   let edge = 'bottom'
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
@@ -729,13 +732,17 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
       // Same activity: refresh content / re-anchor (e.g. the real window
       // position arrived) without restarting the animation.
       build(view)
+      if (awaitingPlacement) {
+        if (layout.placed !== false) reveal(token)
+        return
+      }
       if (pill.classList.contains('open')) fit()
       else place(closedRect())
       return
     }
     // Only a new activity restarts the animation (and cancels pending steps).
     const t = ++token
-    if (wasOpen) {
+    if (wasOpen && !awaitingPlacement) {
       content.style.opacity = '0'
       later(140, t, () => {
         build(view)
@@ -745,6 +752,20 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
       return
     }
     build(view)
+    // The window was just mapped and the compositor has not reported where it
+    // landed: it may still sit where it was first mapped (mutter centers new
+    // windows), so drawing now would open the island from the wrong corner and
+    // slide it across. Stay hidden until the placement arrives (or a timeout).
+    if (pill.classList.contains('hidden') && layout.placed === false) {
+      awaitingPlacement = true
+      later(PLACEMENT_WAIT_MS, t, () => reveal(t))
+      return
+    }
+    reveal(t)
+  }
+
+  function reveal(t) {
+    awaitingPlacement = false
     // First show: the pill still sits at 0,0 with transitions off. Snap it onto
     // the dot before transitions come back, or it slides in from the top-left.
     if (pill.classList.contains('hidden')) pill.style.transition = 'none'
@@ -763,6 +784,7 @@ export const ISLAND_PAGE_HTML = String.raw`<!doctype html>
     stopLive()
     const t = ++token
     currentId = null
+    awaitingPlacement = false
     content.style.opacity = '0'
     later(110, t, () => {
       pill.classList.remove('open')

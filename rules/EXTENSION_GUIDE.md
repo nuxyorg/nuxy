@@ -817,7 +817,7 @@ await core.island.setLive(null) // clear
 ```
 
 - One live activity per extension, no expiry. It updates in place; `show()` activities take the screen and the live activity comes back after them. It hides in fullscreen and is cleared when your worker exits.
-- The user folds it into the panel dot with a dot click and unfolds it with the next one; your updates keep arriving but stay hidden meanwhile. While a live activity exists the dot does not open the overview.
+- It starts folded into the panel dot: a new live activity never pops the island open by itself. A dot click unfolds it and the next one folds it again; your updates keep arriving but stay hidden while folded. Once every live activity is cleared, the next one starts folded again. While a live activity exists the dot does not open the overview. Folding applies only to `setLive`: `core.island.show()` activities (a reminder, a finished download) always open the island over a folded live activity, so use `show()` with `priority: 'high'` or `'urgent'` for anything the user must see now, and `setLive` for ambient state such as now-playing.
 - Send an update when the line or the play state changes, or when your clock drifted; the page animates the fill on its own. Do not send one per frame.
 - Words fill from `--text-dim` to `--text-primary`. Without `words` the whole line is drawn highlighted.
 - Media card: add `title`, `subtitle` and `artwork` (a small base64 png/jpeg data URL, e.g. from `core.media.getArtwork()`) and the island shows cover + title + buttons with the line below; `text` may then be `''`.

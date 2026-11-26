@@ -62,3 +62,8 @@ export function islandPosition(anchor, size) {
     y: Math.round(clamp(y, m.y, m.y + m.height - size.height)),
   }
 }
+
+/** True when the window frame already sits exactly at `pos` (an `islandPosition` result). */
+export function atPosition(frame, pos) {
+  return frame.x === pos.x && frame.y === pos.y
+}

@@ -31,8 +31,12 @@ let windowRect: IslandRect | null = null
 const statuses = new Map<string, IslandStatus>()
 /** extId → live activity; the last entry (most recently started) is the one shown. */
 const lives = new Map<string, NormalizedIslandLive>()
-/** The user folded the live activity into the dot (dot click); the next dot click unfolds it. */
-let liveCollapsed = false
+/**
+ * Live activities sit folded in the dot until the user clicks it, so a new
+ * player (music, a video in a browser tab, …) never pops the island open by
+ * itself. A dot click toggles; clearing every live activity folds again.
+ */
+let liveCollapsed = true
 /** Entries whose sound already played (a re-render or an interruption must not replay it). */
 let sounded = new WeakSet<IslandEntry>()
 
@@ -281,14 +285,14 @@ export function setIslandLive(
 ): { available: boolean } {
   if (live) lives.set(extId, live)
   else if (!lives.delete(extId)) return { available: !!anchor }
-  if (lives.size === 0) liveCollapsed = false
+  if (lives.size === 0) liveCollapsed = true
   refresh()
   return { available: !!anchor }
 }
 
 workerExitListeners.add((extId) => {
   if (!lives.delete(extId)) return
-  if (lives.size === 0) liveCollapsed = false
+  if (lives.size === 0) liveCollapsed = true
   refresh()
 })
 
@@ -369,6 +373,6 @@ export function resetIslandForTests(): void {
   windowRect = null
   statuses.clear()
   lives.clear()
-  liveCollapsed = false
+  liveCollapsed = true
   sounded = new WeakSet()
 }

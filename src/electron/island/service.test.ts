@@ -126,6 +126,14 @@ describe('island service', () => {
     expect(lastView().layout).toMatchObject({ dot: { x: 256, y: 260 }, width: 420, height: 240 })
   })
 
+  it('marks the layout unplaced until the anchor reports where the window landed', () => {
+    handleIslandSocketCommand(anchorCmd)
+    showIsland('ext.a', { title: 'Tea' })
+    expect(lastView().layout.placed).toBe(false)
+    handleIslandSocketCommand('island:window {"x":750,"y":840,"width":420,"height":240}')
+    expect(lastView().layout.placed).toBe(true)
+  })
+
   it('fullscreen defers activities until it ends', () => {
     handleIslandSocketCommand(anchorCmd)
     handleIslandSocketCommand('island:fullscreen 1')
@@ -295,17 +303,42 @@ describe('island live activity', () => {
   })
   const posted = (extId = 'ext.a') =>
     h.workers.get(extId)!.postMessage.mock.calls.map((c: any[]) => c[0].event)
+  /** Live activities start folded into the dot; a dot click unfolds them. */
+  const unfold = () => handleIslandSocketCommand('island:click')
+
+  it('a new live activity stays folded in the dot instead of popping the island open', () => {
+    handleIslandSocketCommand(anchorCmd)
+    expect(setIslandLive('ext.a', live('Line one'))).toEqual({ available: true })
+    expect(h.renders.filter((r) => r.view)).toHaveLength(0)
+    setIslandLive('ext.a', live('Line two'))
+    setIslandLive('ext.b', live('Other player'))
+    expect(h.renders.filter((r) => r.view)).toHaveLength(0)
+    unfold()
+    expect(lastView()).toMatchObject({ id: 'live:ext.b', text: 'Other player' })
+  })
+
+  it('folds again for the next live activity once every one was cleared', () => {
+    handleIslandSocketCommand(anchorCmd)
+    setIslandLive('ext.a', live('Song'))
+    unfold()
+    setIslandLive('ext.a', null)
+    h.renders.length = 0
+    setIslandLive('ext.a', live('Instagram reel'))
+    expect(h.renders.filter((r) => r.view)).toHaveLength(0)
+  })
 
   it('reports unavailable without an anchor, then shows once the anchor connects', () => {
     expect(setIslandLive('ext.a', live('Line one'))).toEqual({ available: false })
     expect(h.renders).toHaveLength(0)
     handleIslandSocketCommand(anchorCmd)
+    unfold()
     expect(lastView()).toMatchObject({ id: 'live:ext.a', live: true, text: 'Line one' })
   })
 
   it('stays on screen (no expiry) and updates in place', () => {
     handleIslandSocketCommand(anchorCmd)
     expect(setIslandLive('ext.a', live('One'))).toEqual({ available: true })
+    unfold()
     vi.advanceTimersByTime(120_000)
     expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'One' })
     const words = [{ text: 'Two', start: 0, end: 500 }]
@@ -319,12 +352,14 @@ describe('island live activity', () => {
     handleIslandSocketCommand(anchorCmd)
     const artwork = 'data:image/png;base64,iVBORw0KGgo='
     setIslandLive('ext.a', live('', { title: 'Song', subtitle: 'Band', artwork }))
+    unfold()
     expect(lastView()).toMatchObject({ text: '', title: 'Song', subtitle: 'Band', artwork })
   })
 
   it('clearing closes it', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('One'))
+    unfold()
     setIslandLive('ext.a', null)
     expect(lastView()).toBeNull()
   })
@@ -332,6 +367,7 @@ describe('island live activity', () => {
   it('steps aside for a show() activity and comes back after it', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     showIsland('ext.b', { title: 'Tea', duration: 2000 })
     expect(lastView()).toMatchObject({ title: 'Tea' })
     vi.advanceTimersByTime(2000)
@@ -341,6 +377,7 @@ describe('island live activity', () => {
   it('a dot click collapses it into the dot; the next click brings it back', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     handleIslandSocketCommand('island:click')
     expect(lastView()).toBeNull()
     // Updates while collapsed stay hidden.
@@ -353,28 +390,24 @@ describe('island live activity', () => {
   it('show() activities still appear while it is collapsed', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
-    handleIslandSocketCommand('island:click')
     showIsland('ext.b', { title: 'Tea', duration: 2000 })
     expect(lastView()).toMatchObject({ title: 'Tea' })
     vi.advanceTimersByTime(2000)
     expect(lastView()).toBeNull()
   })
 
-  it('collapsing is forgotten once every live activity is cleared', () => {
+  it('with every live activity cleared, a dot click opens the overview again', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
-    handleIslandSocketCommand('island:click')
     setIslandLive('ext.a', null)
     handleIslandSocketCommand('island:click')
     expect(lastView()).toMatchObject({ id: 'overview' })
-    handleIslandSocketCommand('island:click')
-    setIslandLive('ext.a', live('New song'))
-    expect(lastView()).toMatchObject({ id: 'live:ext.a', text: 'New song' })
   })
 
   it('a click elsewhere does not dismiss it', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     handleIslandSocketCommand('island:dismiss')
     h.interact!({ id: '', dismiss: true })
     expect(lastView()).toMatchObject({ id: 'live:ext.a' })
@@ -383,6 +416,7 @@ describe('island live activity', () => {
   it('a click is reported to the owner and only opens the tool when asked', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     h.interact!({ id: 'live:ext.a' })
     expect(posted()).toEqual([{ id: 'live', clicked: true }])
     expect(h.deeplinks).toEqual([])
@@ -395,6 +429,7 @@ describe('island live activity', () => {
   it('reports declared actions only', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric', { actions: [{ id: 'next', label: 'Next' }] }))
+    unfold()
     h.interact!({ id: 'live:ext.a', action: 'next' })
     h.interact!({ id: 'live:ext.a', action: 'nope' })
     expect(posted()).toEqual([{ id: 'live', action: 'next' }])
@@ -403,6 +438,7 @@ describe('island live activity', () => {
   it('reports wheel steps over the live activity only', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric', { pager: { index: 0, count: 2 } }))
+    unfold()
     expect(lastView()).toMatchObject({ pager: { index: 0, count: 2 } })
     h.interact!({ id: 'live:ext.a', scroll: 1 })
     h.interact!({ id: 'live:ext.a', scroll: -1 })
@@ -418,6 +454,7 @@ describe('island live activity', () => {
   it('action icons are resolved to data URLs', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('L', { actions: [{ id: 'x', label: 'X', icon: 'alarm' }] }))
+    unfold()
     expect(lastView().actions[0]).toMatchObject({ id: 'x', label: 'X' })
     expect(lastView().actions[0].icon).toMatch(/^data:image\/svg\+xml/)
   })
@@ -426,6 +463,7 @@ describe('island live activity', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('A'))
     setIslandLive('ext.b', live('B'))
+    unfold()
     expect(lastView()).toMatchObject({ id: 'live:ext.b' })
     setIslandLive('ext.a', live('A2'))
     expect(lastView()).toMatchObject({ id: 'live:ext.b' })
@@ -436,6 +474,7 @@ describe('island live activity', () => {
   it('hides while fullscreen', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     handleIslandSocketCommand('island:fullscreen 1')
     expect(lastView()).toBeNull()
     handleIslandSocketCommand('island:fullscreen 0')
@@ -445,6 +484,7 @@ describe('island live activity', () => {
   it('is cleared when the owner worker exits', () => {
     handleIslandSocketCommand(anchorCmd)
     setIslandLive('ext.a', live('Lyric'))
+    unfold()
     for (const l of h.exitListeners) l('ext.a', 0)
     expect(lastView()).toBeNull()
   })

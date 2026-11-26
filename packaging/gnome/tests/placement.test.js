@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { edgeOf, islandPosition } from '../nuxy-island@nuxyorg/placement.js'
+import { atPosition, edgeOf, islandPosition } from '../nuxy-island@nuxyorg/placement.js'
 import { islandLayout, islandWindowSize } from '../../../src/electron/island/geometry.ts'
 
 const monitor = { x: 0, y: 0, width: 1920, height: 1080 }
@@ -41,4 +41,12 @@ describe('islandPosition matches the kernel layout (src/electron/island/geometry
       expect(islandPosition(a, size)).toEqual({ x, y })
     })
   }
+})
+
+describe('atPosition', () => {
+  it('is true only when the frame sits exactly on the target', () => {
+    expect(atPosition({ x: 750, y: 840, width: 420, height: 240 }, { x: 750, y: 840 })).toBe(true)
+    // Mutter's first placement (center-new-windows) before our move landed.
+    expect(atPosition({ x: 750, y: 420, width: 420, height: 240 }, { x: 750, y: 840 })).toBe(false)
+  })
 })

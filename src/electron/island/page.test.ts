@@ -75,6 +75,44 @@ describe('island page', () => {
     expect(pill.classList.contains('open')).toBe(true)
   })
 
+  const unplaced = (dotX: number) => ({ ...view(dotX), layout: { ...layout(dotX), placed: false } })
+  const placed = (dotX: number) => ({ ...view(dotX), layout: { ...layout(dotX), placed: true } })
+
+  it('stays hidden until the compositor has placed the window, then opens from the dot', () => {
+    const { push } = loadPage()
+    const pill = document.getElementById('pill')!
+    push({ gen: 1, view: unplaced(-930) }) // window still where mutter first put it
+    vi.advanceTimersByTime(100)
+    expect(pill.classList.contains('hidden')).toBe(true)
+    expect(pill.classList.contains('open')).toBe(false)
+    push({ gen: 2, view: placed(206) })
+    expect(pill.classList.contains('hidden')).toBe(false)
+    expect(pill.style.left).toBe('206px')
+    expect(pill.style.transition).toBe('')
+    vi.advanceTimersByTime(50)
+    expect(pill.classList.contains('open')).toBe(true)
+  })
+
+  it('opens anyway when no placement report arrives', () => {
+    const { push } = loadPage()
+    const pill = document.getElementById('pill')!
+    push({ gen: 1, view: unplaced(206) })
+    vi.advanceTimersByTime(400)
+    expect(pill.classList.contains('hidden')).toBe(false)
+    expect(pill.classList.contains('open')).toBe(true)
+  })
+
+  it('an unplaced layout does not hide an island that is already open', () => {
+    const { push } = loadPage()
+    const pill = document.getElementById('pill')!
+    push({ gen: 1, view: placed(206) })
+    vi.advanceTimersByTime(600)
+    push({ gen: 2, view: { ...unplaced(206), id: 'other', title: 'x' } })
+    vi.advanceTimersByTime(300)
+    expect(pill.classList.contains('hidden')).toBe(false)
+    expect(pill.classList.contains('open')).toBe(true)
+  })
+
   it('sits on the dot while closed and reports when the close finished', () => {
     const { push, calls } = loadPage()
     push({ gen: 1, view: view(0) })

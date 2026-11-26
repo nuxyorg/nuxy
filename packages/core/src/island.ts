@@ -108,8 +108,10 @@ export interface IslandLiveAction extends IslandAction {
  * A persistent, single-line activity an extension keeps on the island (one per
  * extension), e.g. the current lyric line. It stays until cleared with
  * `core.island.setLive(null)`, updates in place without re-opening, and steps
- * aside while a `show()` activity is on screen. A panel-dot click folds it into
- * the dot until the next dot click.
+ * aside while a `show()` activity is on screen. It starts folded into the panel
+ * dot (a new live activity never pops the island open); a dot click unfolds it
+ * and the next one folds it again. Folding never holds back `show()`
+ * activities: something the user must see now (a reminder) belongs in `show()`.
  * Interaction arrives on `onAction` with `id: ISLAND_LIVE_ID`.
  */
 export interface IslandLive {
