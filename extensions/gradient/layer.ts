@@ -26,8 +26,8 @@ function ensureLayerStyles(): void {
       opacity: 0;
       visibility: hidden;
       transition:
-        opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
-        visibility 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        opacity var(--motion-duration-moderate) var(--motion-ease-out),
+        visibility var(--motion-duration-moderate) var(--motion-ease-out);
       --gradient-color-1: var(--gradient-1, #c3e4f5);
       --gradient-color-2: var(--gradient-2, #6ec3f4);
       --gradient-color-3: var(--gradient-3, #eae2ff);

@@ -53,6 +53,7 @@ function setupScrollContainer() {
 describe('scroll-into-view', () => {
   beforeEach(() => {
     document.body.replaceChildren()
+    document.documentElement.setAttribute('data-animations', 'full')
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
       cb(0)
       return 0
@@ -61,6 +62,7 @@ describe('scroll-into-view', () => {
 
   afterEach(() => {
     resetSmoothScrollStateForTest()
+    document.documentElement.removeAttribute('data-animations')
     vi.restoreAllMocks()
   })
 
@@ -407,5 +409,22 @@ describe('scroll-into-view', () => {
     expect(resolveScrollSpeedForTest()).toBe(DEFAULT_SCROLL_SPEED)
     expect(resolveScrollSpeedForTest(0.25)).toBe(0.25)
     expect(resolveScrollSpeedForTest(2)).toBe(1)
+  })
+
+  it('jumps instantly when data-animations is not full (no rAF lerp)', () => {
+    for (const mode of ['reduced', 'off'] as const) {
+      resetSmoothScrollStateForTest()
+      document.body.replaceChildren()
+      document.documentElement.setAttribute('data-animations', mode)
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        cb(0)
+        return 0
+      })
+      const { container, item } = setupScrollContainer()
+      smoothScrollIntoViewIfNeeded(item)
+      expect(raf).not.toHaveBeenCalled()
+      expect(container.scrollTop).toBeGreaterThan(0)
+      raf.mockRestore()
+    }
   })
 })

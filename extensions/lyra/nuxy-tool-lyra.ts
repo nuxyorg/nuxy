@@ -12,7 +12,7 @@ import { LyraController, formatTime } from './controller.ts'
 import type { LyricLine, LyraState } from './types.ts'
 
 const LINE_BASE =
-  'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color 200ms ease'
+  'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color var(--motion-duration-moderate) var(--motion-ease-standard)'
 const WORD_FILL =
   'background:linear-gradient(90deg,var(--text-primary) var(--p),var(--text-dim) var(--p));-webkit-background-clip:text;background-clip:text;color:transparent'
 

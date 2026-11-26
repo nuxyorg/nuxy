@@ -1,4 +1,5 @@
 // fallow-ignore-file code-duplication
+import { getAnimationsMode } from '../../../shared/motion'
 import { resolveActiveItem } from './list-indicator'
 
 const DEFAULT_SCROLL_SPEED = 0.2
@@ -34,6 +35,13 @@ function stopScrollAnimation(): void {
 }
 
 function smoothScrollTo(container: HTMLElement, target: number, speed?: number) {
+  // Jump when motion is reduced/off — lerp is transform-like motion.
+  if (getAnimationsMode() !== 'full') {
+    if (currentContainer === container) stopScrollAnimation()
+    container.scrollTop = target
+    return
+  }
+
   currentTargetTop = target
   currentContainer = container
   currentScrollSpeed = resolveScrollSpeed(speed)

@@ -88,7 +88,7 @@ export class NuxyToolIpcExplorerElement extends LitElement implements NuxyToolEl
       resize: none;
       box-sizing: border-box;
       outline: none;
-      transition: border-color 0.15s ease;
+      transition: border-color var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .ipc-explorer-payload-input:focus {

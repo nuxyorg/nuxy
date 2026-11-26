@@ -127,8 +127,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       text-align: left;
       cursor: pointer;
       transition:
-        background 120ms ease,
-        border-color 120ms ease;
+        background var(--motion-duration-fast) var(--motion-ease-standard),
+        border-color var(--motion-duration-fast) var(--motion-ease-standard);
     }
 
     .nuxy-ha-tile:hover {
@@ -193,8 +193,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       text-align: left;
       cursor: pointer;
       transition:
-        background 160ms ease,
-        border-color 160ms ease;
+        background var(--motion-duration-normal) var(--motion-ease-standard),
+        border-color var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-ha-climate:hover {
@@ -262,9 +262,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       color: var(--text-secondary);
       cursor: pointer;
       transition:
-        color 0.15s ease,
-        border-color 0.15s ease,
-        background 0.15s ease;
+        color var(--motion-duration-normal) var(--motion-ease-standard),
+        border-color var(--motion-duration-normal) var(--motion-ease-standard),
+        background var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-ha-climate__power:hover {
@@ -389,9 +389,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       line-height: 1.4;
       cursor: pointer;
       transition:
-        color 0.15s ease,
-        border-color 0.15s ease,
-        background 0.15s ease;
+        color var(--motion-duration-normal) var(--motion-ease-standard),
+        border-color var(--motion-duration-normal) var(--motion-ease-standard),
+        background var(--motion-duration-normal) var(--motion-ease-standard);
     }
 
     .nuxy-ha-climate__step {

@@ -39,7 +39,12 @@ vi.hoisted(() => {
     removeEventListener: vi.fn(),
     core: {
       ipc: { invoke: vi.fn() },
-      window: { esc: vi.fn(), resize: vi.fn(), hide: vi.fn() },
+      window: {
+        esc: vi.fn(),
+        resize: vi.fn(),
+        hide: vi.fn(),
+        onShow: vi.fn(() => () => {}),
+      },
       events: { on: vi.fn(() => () => {}), emit: vi.fn() },
       shell: {
         registerShellActions: vi.fn(),
@@ -208,6 +213,7 @@ vi.mock('../nuxy-shell-omni-bar.ts', () => ({}))
 vi.mock('../nuxy-command-palette.ts', () => ({}))
 
 const animateOutMock = vi.fn((_el?: unknown, _kf?: unknown, _opts?: unknown) => Promise.resolve())
+const animateMock = vi.fn(() => null)
 vi.mock('../../shared/motion.ts', () => ({
   Motion: {
     duration: { instant: 0, fast: 100, normal: 150, moderate: 200 },
@@ -218,7 +224,7 @@ vi.mock('../../shared/motion.ts', () => ({
     },
   },
   animateOut: animateOutMock,
-  animate: vi.fn(),
+  animate: animateMock,
   getAnimationsMode: () => 'full',
 }))
 
@@ -227,6 +233,9 @@ describe('NuxyShellViewElement', () => {
     capturedOnUpdate = null
     animateOutMock.mockClear()
     animateOutMock.mockImplementation(() => Promise.resolve())
+    animateMock.mockClear()
+    animateMock.mockImplementation(() => null)
+    ;(window as any).core.window.onShow = vi.fn(() => () => {})
     vi.resetModules()
     customElements.registry.clear()
     // Tool host used when render mounts a tool.
@@ -364,5 +373,31 @@ describe('NuxyShellViewElement', () => {
     expect(showHome(null, true)).toBe(false)
     expect(showHome(null, false)).toBe(true)
     expect(showHome('tool-a', false)).toBe(false)
+  })
+
+  it('plays a panel-only show entrance on core.window.onShow without awaiting', () => {
+    let onShowCb: (() => void) | null = null
+    const offShow = vi.fn()
+    ;(window as any).core.window.onShow = vi.fn((cb: () => void) => {
+      onShowCb = cb
+      return offShow
+    })
+    const el = makeEl()
+    const panel = { tagName: 'DIV' }
+    el._mainWrapperRef = { value: panel }
+    el.connectedCallback()
+    expect((window as any).core.window.onShow).toHaveBeenCalled()
+    expect(onShowCb).not.toBeNull()
+    onShowCb!()
+    expect(animateMock).toHaveBeenCalledWith(
+      panel,
+      [
+        { opacity: 0, transform: 'scale(0.98)' },
+        { opacity: 1, transform: 'scale(1)' },
+      ],
+      { duration: 100, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+    )
+    el.disconnectedCallback()
+    expect(offShow).toHaveBeenCalled()
   })
 })

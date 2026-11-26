@@ -112,7 +112,12 @@ export class NuxyToolUiGalleryElement extends LitElement implements NuxyToolElem
         /* Grows and shrinks in place (no DOM change): the list highlight must follow. */
         .ui-gallery__grow {
           overflow: hidden;
-          animation: ui-gallery-grow 3s ease-in-out infinite alternate;
+          animation: ui-gallery-grow 3s var(--motion-ease-standard) infinite alternate;
+        }
+        :root[data-animations='off'] .ui-gallery__grow,
+        :root[data-animations='reduced'] .ui-gallery__grow {
+          animation: none;
+          max-height: 4rem;
         }
         @keyframes ui-gallery-grow {
           0%,

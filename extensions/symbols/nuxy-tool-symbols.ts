@@ -229,7 +229,7 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     const focused = c.state.focus === 'categories' && !c.state.query.trim()
     const width = focused ? '12rem' : '3.75rem'
     return html`<div
-      style="box-sizing:border-box;height:100%;min-height:0;flex:0 0 auto;width:${width};transition:width 180ms ease;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--border-color)"
+      style="box-sizing:border-box;height:100%;min-height:0;flex:0 0 auto;width:${width};transition:width var(--motion-transform-duration) var(--motion-ease-standard);overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--border-color)"
     >
       <nuxy-list
         compact

@@ -27,12 +27,18 @@ import { syncToolAttachments } from './utils/attachments.ts'
 import { fitChips } from './utils/footer-overflow.ts'
 import { hintMatches, splitHoldTemplate } from './utils/hold-label.ts'
 import { decideFooterCompact, type FooterCompactState } from './utils/glance.ts'
-import { animateOut, Motion } from '../shared/motion.ts'
+import { animate, animateOut, Motion } from '../shared/motion.ts'
 
 /** Tool exit: opacity-led, small Y + scale; mirrored by enter CSS. */
 const TOOL_EXIT_KEYFRAMES: Keyframe[] = [
   { opacity: 1, transform: 'translateY(0) scale(1)' },
   { opacity: 0, transform: 'translateY(6px) scale(0.98)' },
+]
+
+/** Panel-only launcher show entrance (Electron window opacity stays untouched). */
+const SHOW_ENTRANCE_KEYFRAMES: Keyframe[] = [
+  { opacity: 0, transform: 'scale(0.98)' },
+  { opacity: 1, transform: 'scale(1)' },
 ]
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
@@ -364,6 +370,8 @@ export class NuxyShellViewElement extends LitElement {
   /** Bumped to cancel an in-flight home-exit when a tool opens mid-animation. */
   private toolExitGen = 0
   private readonly _toolWrapperRef = createRef<HTMLElement>()
+  private readonly _mainWrapperRef = createRef<HTMLElement>()
+  private _offWindowShow: (() => void) | null = null
   private _autoSizeObserver: MutationObserver | null = null
   private _autoSizeRaf: number | null = null
   private _inputEl: HTMLInputElement | null = null
@@ -399,10 +407,17 @@ export class NuxyShellViewElement extends LitElement {
     if (this.controller) return
     this.controller = new ShellController(() => this.requestUpdate())
     this.controller.connect()
+    // Fire-and-forget: must not delay focus or input readiness.
+    this._offWindowShow =
+      window.core?.window?.onShow?.(() => {
+        this._playShowEntrance()
+      }) ?? null
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this._offWindowShow?.()
+    this._offWindowShow = null
     this.toolExitGen++
     this.toolExiting = false
     this._unobserveToolContent()
@@ -414,6 +429,14 @@ export class NuxyShellViewElement extends LitElement {
     this.controller = null
     this._inputEl = null
     this._didInitialPosition = false
+  }
+
+  /** Subtle panel fade+scale on launcher show; hide stays instant. */
+  private _playShowEntrance(): void {
+    animate(this._mainWrapperRef.value, SHOW_ENTRANCE_KEYFRAMES, {
+      duration: Motion.duration.fast,
+      easing: Motion.ease.out,
+    })
   }
 
   private _clearToolHost(): void {
@@ -1159,7 +1182,7 @@ export class NuxyShellViewElement extends LitElement {
               ctrl.handleResizeMouseDown(detail.nativeEvent, detail.direction)
             }}
           ></nuxy-shell-resize-handles>
-          <div class="nuxy-main-wrapper">
+          <div class="nuxy-main-wrapper" ${ref(this._mainWrapperRef)}>
             <div class="nuxy-shell-body">
               ${omniBarAtBottom ? nothing : this.renderOmniBar()}
               ${showHome
