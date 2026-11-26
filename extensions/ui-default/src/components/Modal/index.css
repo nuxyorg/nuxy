@@ -12,6 +12,15 @@
   animation: nuxy-fade-in var(--motion-duration-moderate) var(--motion-ease-standard);
 }
 
+.nuxy-modal-backdrop--exiting {
+  animation: none;
+  pointer-events: none;
+}
+
+.nuxy-modal-backdrop--exiting .nuxy-modal {
+  animation: none;
+}
+
 @keyframes nuxy-fade-in {
   from {
     opacity: 0;

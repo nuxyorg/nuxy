@@ -8,10 +8,18 @@ import {
   nothing,
   customElement,
   property,
+  state,
   ref,
   type PropertyValues,
 } from '@nuxyorg/core'
 import { bindDialogKeyHandlers } from '../../utils/focus-trap.ts'
+import { animateOut, Motion } from '../../../../shared/motion.ts'
+
+const BACKDROP_EXIT: Keyframe[] = [{ opacity: 1 }, { opacity: 0 }]
+const PANEL_EXIT: Keyframe[] = [
+  { opacity: 1, transform: 'scale(1)' },
+  { opacity: 0, transform: 'scale(0.98)' },
+]
 
 @customElement('nuxy-modal')
 export class NuxyModalElement extends LitElement {
@@ -24,9 +32,24 @@ export class NuxyModalElement extends LitElement {
   @property({ type: String })
   declare title: string
 
+  /** Keeps the portal mounted while the exit animation runs. */
+  @state()
+  declare private visible: boolean
+
+  @state()
+  declare private exiting: boolean
+
   private dialogEl: HTMLDivElement | null = null
+  private backdropEl: HTMLDivElement | null = null
   private unbindKeys: (() => void) | null = null
   private prevBodyOverflow = ''
+  private exitGen = 0
+
+  constructor() {
+    super()
+    this.visible = false
+    this.exiting = false
+  }
 
   protected createRenderRoot(): HTMLElement {
     return this
@@ -34,14 +57,28 @@ export class NuxyModalElement extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.exitGen++
     this.teardownOpenState()
+  }
+
+  willUpdate(changed: PropertyValues): void {
+    if (!changed.has('open')) return
+    if (this.open) {
+      this.exitGen++
+      this.exiting = false
+      this.visible = true
+    } else if (this.visible && !this.exiting) {
+      this.exiting = true
+    }
   }
 
   updated(changed: PropertyValues): void {
     super.updated(changed)
-    if (changed.has('open')) {
-      if (this.open) this.setupOpenState()
-      else this.teardownOpenState()
+    if (changed.has('open') && this.open) {
+      this.setupOpenState()
+    }
+    if (this.exiting && (changed.has('exiting') || (changed.has('open') && !this.open))) {
+      void this.runExit()
     }
   }
 
@@ -51,6 +88,10 @@ export class NuxyModalElement extends LitElement {
       this.attachKeyHandlers()
       this.dialogEl.focus()
     }
+  }
+
+  private onBackdropRef = (el: Element | undefined): void => {
+    this.backdropEl = (el as HTMLDivElement | null | undefined) ?? null
   }
 
   private setupOpenState(): void {
@@ -79,6 +120,23 @@ export class NuxyModalElement extends LitElement {
     document.body.style.overflow = this.prevBodyOverflow
   }
 
+  private async runExit(): Promise<void> {
+    const gen = ++this.exitGen
+    const timing: KeyframeAnimationOptions = {
+      duration: Motion.duration.normal,
+      easing: Motion.ease.in,
+      fill: 'forwards',
+    }
+    await Promise.all([
+      animateOut(this.backdropEl, BACKDROP_EXIT, timing),
+      animateOut(this.dialogEl, PANEL_EXIT, timing),
+    ])
+    if (gen !== this.exitGen || this.open) return
+    this.exiting = false
+    this.visible = false
+    this.teardownOpenState()
+  }
+
   private requestClose = (): void => {
     this.dispatchEvent(new CustomEvent('nuxy-modal-close', { bubbles: true, composed: true }))
   }
@@ -92,15 +150,21 @@ export class NuxyModalElement extends LitElement {
   }
 
   render() {
-    if (!this.open) return nothing
+    if (!this.visible && !this.open) return nothing
 
     const size = this.getAttribute('size') ?? this.size ?? 'md'
     const extraClass = this.getAttribute('class') ?? ''
     const titleAttr = this.getAttribute('title') ?? this.title ?? ''
+    const exitingClass = this.exiting ? ' nuxy-modal-backdrop--exiting' : ''
 
     return html`
       <nuxy-portal>
-        <div class="nuxy-modal-backdrop" role="presentation" @click=${this.onBackdropClick}>
+        <div
+          class="nuxy-modal-backdrop${exitingClass}"
+          role="presentation"
+          ${ref(this.onBackdropRef)}
+          @click=${this.onBackdropClick}
+        >
           <div
             class=${['nuxy-modal', `nuxy-modal--${size}`, extraClass].filter(Boolean).join(' ')}
             role="dialog"

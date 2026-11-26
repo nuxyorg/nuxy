@@ -55,4 +55,15 @@ describe('nuxy-modal', () => {
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
   })
+
+  it('keeps the dialog mounted while exiting after open is cleared', async () => {
+    const modal = await mountModal('<button>one</button>')
+    expect(getDialog()).toBeTruthy()
+    modal.removeAttribute('open')
+    modal.open = false
+    await modal.updateComplete
+    // Exit animation keeps the portal visible for one frame+
+    expect(document.body.querySelector('.nuxy-modal-backdrop')).toBeTruthy()
+    expect(document.body.querySelector('.nuxy-modal-backdrop--exiting')).toBeTruthy()
+  })
 })

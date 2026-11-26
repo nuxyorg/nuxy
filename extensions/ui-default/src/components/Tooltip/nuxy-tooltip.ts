@@ -28,7 +28,9 @@ export class NuxyTooltipElement extends LitElement {
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
-      transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+      transition:
+        opacity var(--motion-duration-fast) var(--motion-ease-standard),
+        transform var(--motion-transform-duration) var(--motion-ease-out);
       max-width: 220px;
       white-space: normal;
       text-align: center;
@@ -42,25 +44,41 @@ export class NuxyTooltipElement extends LitElement {
     .nuxy-tooltip--top {
       bottom: calc(100% + 6px);
       left: 50%;
-      transform: translateX(-50%);
+      transform: translateX(-50%) translateY(calc(4px * var(--motion-distance)));
+    }
+
+    .nuxy-tooltip--top.nuxy-tooltip--visible {
+      transform: translateX(-50%) translateY(0);
     }
 
     .nuxy-tooltip--bottom {
       top: calc(100% + 6px);
       left: 50%;
-      transform: translateX(-50%);
+      transform: translateX(-50%) translateY(calc(-4px * var(--motion-distance)));
+    }
+
+    .nuxy-tooltip--bottom.nuxy-tooltip--visible {
+      transform: translateX(-50%) translateY(0);
     }
 
     .nuxy-tooltip--left {
       right: calc(100% + 6px);
       top: 50%;
-      transform: translateY(-50%);
+      transform: translateY(-50%) translateX(calc(4px * var(--motion-distance)));
+    }
+
+    .nuxy-tooltip--left.nuxy-tooltip--visible {
+      transform: translateY(-50%) translateX(0);
     }
 
     .nuxy-tooltip--right {
       left: calc(100% + 6px);
       top: 50%;
-      transform: translateY(-50%);
+      transform: translateY(-50%) translateX(calc(-4px * var(--motion-distance)));
+    }
+
+    .nuxy-tooltip--right.nuxy-tooltip--visible {
+      transform: translateY(-50%) translateX(0);
     }
   `
 

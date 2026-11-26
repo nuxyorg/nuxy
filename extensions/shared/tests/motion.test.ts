@@ -6,8 +6,10 @@ import {
   resolveAnimationsMode,
   getAnimationsMode,
   animate,
+  animateOut,
   applyAnimationsMode,
   prefersOsReducedMotion,
+  DEFAULT_EXIT_KEYFRAMES,
 } from '../motion.ts'
 
 describe('Motion tokens', () => {
@@ -127,6 +129,87 @@ describe('animate()', () => {
       [{ opacity: 0 }, { opacity: 1 }],
       expect.objectContaining({ duration: Motion.duration.fast })
     )
+  })
+})
+
+describe('animateOut()', () => {
+  let el: HTMLElement
+  let animateSpy: ReturnType<typeof vi.fn>
+  let finished: Promise<void>
+  let resolveFinished: () => void
+  let rejectFinished: (reason?: unknown) => void
+  let cancelFn: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    el = document.createElement('div')
+    finished = new Promise<void>((resolve, reject) => {
+      resolveFinished = resolve
+      rejectFinished = reject
+    })
+    cancelFn = vi.fn(() => {
+      rejectFinished(new DOMException('Aborted', 'AbortError'))
+    })
+    animateSpy = vi.fn().mockReturnValue({
+      finished,
+      cancel: cancelFn,
+    })
+    el.animate = animateSpy as unknown as typeof el.animate
+    document.documentElement.setAttribute('data-animations', 'full')
+  })
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-animations')
+    vi.restoreAllMocks()
+  })
+
+  it('runs default exit keyframes at normal duration with ease-in under full', async () => {
+    const done = animateOut(el)
+    expect(animateSpy).toHaveBeenCalledWith(
+      DEFAULT_EXIT_KEYFRAMES,
+      expect.objectContaining({
+        duration: Motion.duration.normal,
+        easing: Motion.ease.in,
+        fill: 'forwards',
+      })
+    )
+    resolveFinished()
+    await done
+  })
+
+  it('resolves immediately and does not animate under off', async () => {
+    document.documentElement.setAttribute('data-animations', 'off')
+    await animateOut(el)
+    expect(animateSpy).not.toHaveBeenCalled()
+  })
+
+  it('fades opacity only at fast duration under reduced', async () => {
+    document.documentElement.setAttribute('data-animations', 'reduced')
+    const done = animateOut(el)
+    expect(animateSpy).toHaveBeenCalledWith(
+      [{ opacity: 1 }, { opacity: 0 }],
+      expect.objectContaining({ duration: Motion.duration.fast })
+    )
+    resolveFinished()
+    await done
+  })
+
+  it('resolves when the animation is cancelled (does not hang)', async () => {
+    const done = animateOut(el)
+    expect(animateSpy).toHaveBeenCalled()
+    cancelFn()
+    await expect(done).resolves.toBeUndefined()
+  })
+
+  it('accepts custom keyframes', async () => {
+    const frames: Keyframe[] = [{ opacity: 1 }, { opacity: 0 }]
+    const done = animateOut(el, frames)
+    expect(animateSpy).toHaveBeenCalledWith(frames, expect.any(Object))
+    resolveFinished()
+    await done
+  })
+
+  it('resolves immediately when el is null', async () => {
+    await expect(animateOut(null)).resolves.toBeUndefined()
   })
 })
 

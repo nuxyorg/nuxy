@@ -7,6 +7,7 @@ import {
   query as queryDecorator,
   ref,
   createRef,
+  state,
   type TemplateResult,
 } from '@nuxyorg/core'
 import { ShellController } from './controller.ts'
@@ -26,6 +27,13 @@ import { syncToolAttachments } from './utils/attachments.ts'
 import { fitChips } from './utils/footer-overflow.ts'
 import { hintMatches, splitHoldTemplate } from './utils/hold-label.ts'
 import { decideFooterCompact, type FooterCompactState } from './utils/glance.ts'
+import { animateOut, Motion } from '../shared/motion.ts'
+
+/** Tool exit: opacity-led, small Y + scale; mirrored by enter CSS. */
+const TOOL_EXIT_KEYFRAMES: Keyframe[] = [
+  { opacity: 1, transform: 'translateY(0) scale(1)' },
+  { opacity: 0, transform: 'translateY(6px) scale(0.98)' },
+]
 
 function holdTargetMatches(action: ShellAction, holdProgress: HoldProgress | null): boolean {
   return hintMatches(action, holdProgress?.hint ?? null)
@@ -218,6 +226,11 @@ export class NuxyShellViewElement extends LitElement {
       transform-origin: top;
     }
 
+    .nuxy-shell-tool-wrapper--exiting {
+      animation: none;
+      pointer-events: none;
+    }
+
     .nuxy-shell-tool-wrapper--omnibar-bottom {
       border-top: none;
     }
@@ -345,6 +358,12 @@ export class NuxyShellViewElement extends LitElement {
       })
     | null = null
   private lastActiveTool: string | null = null
+  /** Keeps the tool wrapper mounted while a tool→home exit animation runs. */
+  @state()
+  declare private toolExiting: boolean
+  /** Bumped to cancel an in-flight home-exit when a tool opens mid-animation. */
+  private toolExitGen = 0
+  private readonly _toolWrapperRef = createRef<HTMLElement>()
   private _autoSizeObserver: MutationObserver | null = null
   private _autoSizeRaf: number | null = null
   private _inputEl: HTMLInputElement | null = null
@@ -370,6 +389,11 @@ export class NuxyShellViewElement extends LitElement {
   @queryDecorator('nuxy-command-palette')
   declare private commandPaletteEl: (HTMLElement & { nativeInput?: HTMLInputElement | null }) | null
 
+  constructor() {
+    super()
+    this.toolExiting = false
+  }
+
   connectedCallback(): void {
     super.connectedCallback()
     if (this.controller) return
@@ -379,6 +403,8 @@ export class NuxyShellViewElement extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.toolExitGen++
+    this.toolExiting = false
     this._unobserveToolContent()
     this._footerResizeObserver?.disconnect()
     this._footerResizeObserver = null
@@ -388,6 +414,65 @@ export class NuxyShellViewElement extends LitElement {
     this.controller = null
     this._inputEl = null
     this._didInitialPosition = false
+  }
+
+  private _clearToolHost(): void {
+    this._unobserveToolContent()
+    if (this.toolHostEl) {
+      this.toolHostEl.remove()
+      this.toolHostEl = null
+    }
+    this.lastActiveTool = null
+  }
+
+  /**
+   * Tool→home only: exit-animate the wrapper, then unmount. Home results stay
+   * hidden until this finishes so the window does not grow from stacking both.
+   * Opening a tool mid-exit cancels via `_cancelToolExit`.
+   */
+  private _scheduleToolExit(): void {
+    if (!this.toolHostEl || this.toolExiting) return
+    this.toolExiting = true
+    this._unobserveToolContent()
+    const gen = ++this.toolExitGen
+    queueMicrotask(() => {
+      void this._runToolExit(gen)
+    })
+  }
+
+  private async _runToolExit(gen: number): Promise<void> {
+    const wrapper = this._toolWrapperRef.value
+    await animateOut(wrapper, TOOL_EXIT_KEYFRAMES, {
+      duration: Motion.duration.normal,
+      easing: Motion.ease.in,
+      fill: 'forwards',
+    })
+    if (gen !== this.toolExitGen) return
+    this._clearToolHost()
+    this.toolExiting = false
+    this.requestUpdate()
+  }
+
+  /** Abort a tool→home exit so a newly opened tool can mount immediately. */
+  private _cancelToolExit(): void {
+    this.toolExitGen++
+    this.toolExiting = false
+    const wrapper = this._toolWrapperRef.value
+    wrapper?.getAnimations?.().forEach((a) => a.cancel())
+    this._clearToolHost()
+  }
+
+  private _mountToolHost(ctrl: ShellController): HTMLElement {
+    if (this.toolHostEl) {
+      this.toolHostEl.remove()
+      this.toolHostEl = null
+    }
+    const newHost = createToolHost(ctrl)
+    this.toolHostEl = newHost
+    this.lastActiveTool = ctrl.state.activeTool
+    this._observeToolContent(newHost)
+    syncToolAttachments(newHost, ctrl.toolAttachments)
+    return newHost
   }
 
   /**
@@ -1025,37 +1110,39 @@ export class NuxyShellViewElement extends LitElement {
     const s = ctrl.state
     const styleStr = toInlineStyle(ctrl.containerStyle())
 
-    // Keep same tool host element across renders to preserve its internal state
+    // Keep same tool host across renders; exit-animate only on tool→home close.
+    // Tool→tool swaps mount the new host immediately (old removed at once).
     let toolHostEl: HTMLElement | null = null
     if (s.activeTool) {
+      if (this.toolExiting) this._cancelToolExit()
       if (this.lastActiveTool !== s.activeTool || !this.toolHostEl?.isConnected) {
-        if (this.toolHostEl) {
-          this.toolHostEl.remove()
-          this.toolHostEl = null
-        }
-        const newHost = createToolHost(ctrl)
-        this.toolHostEl = newHost
-        this.lastActiveTool = s.activeTool
-        this._observeToolContent(newHost)
+        toolHostEl = this._mountToolHost(ctrl)
       } else if (this.toolHostEl) {
         this.toolHostEl.extensionId = s.activeTool
         this.toolHostEl.query = s.query
         this.toolHostEl.deeplinkSource = s.deeplinkSource
         this.toolHostEl.committedQuery = s.deeplinkPath ?? s.savedQuery
+        syncToolAttachments(this.toolHostEl, ctrl.toolAttachments)
+        toolHostEl = this.toolHostEl
       }
-      syncToolAttachments(this.toolHostEl, ctrl.toolAttachments)
+    } else if (this.toolHostEl) {
+      if (!this.toolExiting) this._scheduleToolExit()
       toolHostEl = this.toolHostEl
-    } else {
-      if (this.toolHostEl) this._unobserveToolContent()
-      this.lastActiveTool = null
-      this.toolHostEl = null
     }
 
     const containerClass = s.themeStyles?.container ?? 'nuxy-shell-container'
-    const omniBarAtBottom = Boolean(s.activeTool) && ctrl.activeToolOmniBarPosition === 'bottom'
-    const toolWrapperClass = omniBarAtBottom
-      ? 'nuxy-shell-tool-wrapper nuxy-shell-tool-wrapper--omnibar-bottom'
-      : 'nuxy-shell-tool-wrapper'
+    // During tool→home exit keep the fading wrapper in flow and delay home
+    // results until exit ends (avoids stacking both and growing the window).
+    const omniBarAtBottom =
+      Boolean(s.activeTool || this.toolExiting) && ctrl.activeToolOmniBarPosition === 'bottom'
+    const toolWrapperClass = [
+      'nuxy-shell-tool-wrapper',
+      omniBarAtBottom ? 'nuxy-shell-tool-wrapper--omnibar-bottom' : '',
+      this.toolExiting ? 'nuxy-shell-tool-wrapper--exiting' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const showHome = !s.activeTool && !this.toolExiting
 
     return html`
       <div
@@ -1075,16 +1162,20 @@ export class NuxyShellViewElement extends LitElement {
           <div class="nuxy-main-wrapper">
             <div class="nuxy-shell-body">
               ${omniBarAtBottom ? nothing : this.renderOmniBar()}
-              ${s.activeTool
-                ? nothing
-                : this.renderResultsPanel(
+              ${showHome
+                ? this.renderResultsPanel(
                     s.providerStates,
                     s.omnibarSections,
                     s.selectedIndex,
                     s.isAnyListProviderLoading,
                     s.copiedId
-                  )}
-              ${toolHostEl ? html`<div class=${toolWrapperClass}>${toolHostEl}</div>` : nothing}
+                  )
+                : nothing}
+              ${toolHostEl
+                ? html`<div class=${toolWrapperClass} ${ref(this._toolWrapperRef)}>
+                    ${toolHostEl}
+                  </div>`
+                : nothing}
               ${omniBarAtBottom ? this.renderOmniBar(true) : nothing}
             </div>
             <div class="nuxy-shell-footer" ${ref(this._footerRef)}>

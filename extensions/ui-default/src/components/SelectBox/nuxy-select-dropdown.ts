@@ -98,8 +98,7 @@ export class NuxySelectDropdownElement extends LitElement {
         <div
           class="nuxy-select-box__dropdown"
           role="listbox"
-          style="position: fixed; top: ${this.top}px; left: ${this
-            .left}px; transform: none; margin: 0;"
+          style="position: fixed; top: ${this.top}px; left: ${this.left}px; margin: 0;"
           ${ref(this.onDropdownRef)}
         >
           ${this.searchable

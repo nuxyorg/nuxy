@@ -136,6 +136,8 @@ export {
   applyAnimationsMode,
   prefersOsReducedMotion,
   animate,
+  animateOut,
   motionEnabled,
+  DEFAULT_EXIT_KEYFRAMES,
 } from '../../shared/motion'
 export type { AnimationsMode, AnimateReducedBehavior } from '../../shared/motion'

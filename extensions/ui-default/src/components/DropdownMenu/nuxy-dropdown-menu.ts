@@ -1,6 +1,21 @@
 // DEPRECATED: <nuxy-dropdown-menu>, <nuxy-dropdown-item>, <nuxy-dropdown-header>, <nuxy-dropdown-divider> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
-import { LitElement, html, css, customElement, property, state } from '@nuxyorg/core'
+import {
+  LitElement,
+  html,
+  css,
+  customElement,
+  property,
+  state,
+  ref,
+  createRef,
+} from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
+import { animateOut, Motion } from '../../../../shared/motion.ts'
+
+const MENU_EXIT: Keyframe[] = [
+  { opacity: 1, transform: 'translateY(0)' },
+  { opacity: 0, transform: 'translateY(4px)' },
+]
 
 @customElement('nuxy-dropdown-menu')
 export class NuxyDropdownMenuElement extends LitElement {
@@ -22,7 +37,7 @@ export class NuxyDropdownMenuElement extends LitElement {
       box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
       min-width: 180px;
       padding: var(--space-2) 0;
-      animation: nuxy-slide-up var(--motion-duration-fast) var(--motion-ease-standard);
+      animation: nuxy-slide-up var(--motion-duration-moderate) var(--motion-ease-out);
       transform-origin: top right;
       display: none;
     }
@@ -33,8 +48,14 @@ export class NuxyDropdownMenuElement extends LitElement {
       transform-origin: top left;
     }
 
-    .nuxy-dropdown-menu--open {
+    .nuxy-dropdown-menu--open,
+    .nuxy-dropdown-menu--exiting {
       display: block;
+    }
+
+    .nuxy-dropdown-menu--exiting {
+      animation: none;
+      pointer-events: none;
     }
 
     @keyframes nuxy-slide-up {
@@ -55,10 +76,21 @@ export class NuxyDropdownMenuElement extends LitElement {
   @state()
   declare private isOpen: boolean
 
+  @state()
+  declare private exiting: boolean
+
   private outsideHandler: ((e: MouseEvent) => void) | null = null
+  private readonly menuRef = createRef<HTMLDivElement>()
+  private exitGen = 0
+
+  constructor() {
+    super()
+    this.exiting = false
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.exitGen++
     this.removeOutsideListener()
   }
 
@@ -67,9 +99,31 @@ export class NuxyDropdownMenuElement extends LitElement {
   }
 
   private setOpen(open: boolean): void {
-    this.isOpen = open
-    if (open) this.addOutsideListener()
-    else this.removeOutsideListener()
+    if (open) {
+      this.exitGen++
+      this.exiting = false
+      this.menuRef.value?.getAnimations?.().forEach((a) => a.cancel())
+      this.isOpen = true
+      this.addOutsideListener()
+      return
+    }
+    this.removeOutsideListener()
+    if (!this.isOpen && !this.exiting) return
+    if (this.exiting) return
+    this.isOpen = false
+    this.exiting = true
+    void this.runExit()
+  }
+
+  private async runExit(): Promise<void> {
+    const gen = ++this.exitGen
+    await animateOut(this.menuRef.value, MENU_EXIT, {
+      duration: Motion.duration.normal,
+      easing: Motion.ease.in,
+      fill: 'forwards',
+    })
+    if (gen !== this.exitGen) return
+    this.exiting = false
   }
 
   private addOutsideListener(): void {
@@ -94,13 +148,14 @@ export class NuxyDropdownMenuElement extends LitElement {
       'nuxy-dropdown-menu',
       align === 'left' ? 'nuxy-dropdown-menu--left' : '',
       this.isOpen ? 'nuxy-dropdown-menu--open' : '',
+      this.exiting ? 'nuxy-dropdown-menu--exiting' : '',
     ]
       .filter(Boolean)
       .join(' ')
 
     return html`
       <span @click=${this.onTriggerClick}><slot name="trigger"></slot></span>
-      <div class=${menuClass}><slot name="menu"></slot></div>
+      <div class=${menuClass} ${ref(this.menuRef)}><slot name="menu"></slot></div>
     `
   }
 }

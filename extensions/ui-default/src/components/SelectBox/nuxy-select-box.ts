@@ -22,6 +22,12 @@ import {
 import { listIndicatorStyleForTarget } from '../../hooks/list-indicator'
 import { getZoom } from '../../utils/zoom'
 import { parseOptions, type SelectOption } from '../../utils/parse-options.ts'
+import { animateOut, Motion } from '../../../../shared/motion.ts'
+
+const DROPDOWN_EXIT: Keyframe[] = [
+  { opacity: 1, transform: 'translateY(0) scale(1)' },
+  { opacity: 0, transform: 'translateY(4px) scale(0.98)' },
+]
 
 export type { SelectOption }
 
@@ -118,6 +124,10 @@ export class NuxySelectBoxElement extends LitElement {
   @state()
   declare private indicatorVisible: boolean
 
+  /** Keeps the dropdown mounted while its exit animation runs. */
+  @state()
+  declare private dropdownExiting: boolean
+
   private dropdownEl: HTMLDivElement | null = null
   private optionsEl: HTMLDivElement | null = null
   private searchInputEl: HTMLInputElement | null = null
@@ -126,6 +136,7 @@ export class NuxySelectBoxElement extends LitElement {
   private instantScrollOnNextRender = false
   private previousFocusedIndex: number | undefined = undefined
   private hoveredOptionIndex: number | null = null
+  private exitGen = 0
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -136,15 +147,29 @@ export class NuxySelectBoxElement extends LitElement {
     this.indicatorTransform = ''
     this.indicatorHeight = ''
     this.indicatorVisible = false
+    this.dropdownExiting = false
     if (this.open) this.onOpenTransition()
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.exitGen++
+    this.dropdownExiting = false
     this.removeEscapeListener()
     if (this.scrollRaf !== null) {
       cancelAnimationFrame(this.scrollRaf)
       this.scrollRaf = null
+    }
+  }
+
+  willUpdate(changed: PropertyValues): void {
+    if (!changed.has('open')) return
+    if (this.open) {
+      this.exitGen++
+      this.dropdownExiting = false
+    } else if (!this.dropdownExiting) {
+      // Keep the dropdown mounted for the exit animation (must run before render).
+      this.dropdownExiting = true
     }
   }
 
@@ -154,8 +179,13 @@ export class NuxySelectBoxElement extends LitElement {
       this.internalFocused = this.focusedIndex
     }
     if (changed.has('open')) {
-      if (this.open) this.onOpenTransition()
-      else this.onCloseTransition()
+      if (this.open) {
+        this.dropdownEl?.getAnimations?.().forEach((a) => a.cancel())
+        this.onOpenTransition()
+      } else {
+        this.onCloseTransition()
+        void this.runDropdownExit()
+      }
     }
     if (
       this.open &&
@@ -177,6 +207,17 @@ export class NuxySelectBoxElement extends LitElement {
         })
       })
     }
+  }
+
+  private async runDropdownExit(): Promise<void> {
+    const gen = ++this.exitGen
+    await animateOut(this.dropdownEl, DROPDOWN_EXIT, {
+      duration: Motion.duration.normal,
+      easing: Motion.ease.in,
+      fill: 'forwards',
+    })
+    if (gen !== this.exitGen || this.open) return
+    this.dropdownExiting = false
   }
 
   private pendingDropdownWork: Promise<void> | null = null
@@ -523,7 +564,7 @@ export class NuxySelectBoxElement extends LitElement {
         .onTriggerMouseDown=${this.onTriggerMouseDown}
         .onTriggerRef=${this.onTriggerRef}
       ></nuxy-select-trigger>
-      ${this.open && options.length > 0 ? this.renderDropdown() : nothing}
+      ${(this.open || this.dropdownExiting) && options.length > 0 ? this.renderDropdown() : nothing}
     `
   }
 }

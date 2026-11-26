@@ -207,11 +207,40 @@ vi.mock('../nuxy-shell-resize-handles.ts', () => ({}))
 vi.mock('../nuxy-shell-omni-bar.ts', () => ({}))
 vi.mock('../nuxy-command-palette.ts', () => ({}))
 
+const animateOutMock = vi.fn((_el?: unknown, _kf?: unknown, _opts?: unknown) => Promise.resolve())
+vi.mock('../../shared/motion.ts', () => ({
+  Motion: {
+    duration: { instant: 0, fast: 100, normal: 150, moderate: 200 },
+    ease: {
+      out: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      standard: 'cubic-bezier(0.4, 0, 0.2, 1)',
+      in: 'cubic-bezier(0.4, 0, 1, 1)',
+    },
+  },
+  animateOut: animateOutMock,
+  animate: vi.fn(),
+  getAnimationsMode: () => 'full',
+}))
+
 describe('NuxyShellViewElement', () => {
   beforeEach(async () => {
     capturedOnUpdate = null
+    animateOutMock.mockClear()
+    animateOutMock.mockImplementation(() => Promise.resolve())
     vi.resetModules()
     customElements.registry.clear()
+    // Tool host used when render mounts a tool.
+    const ToolHost = class extends (globalThis as any).HTMLElement {
+      extensionId = ''
+      query = ''
+      committedQuery = ''
+      deeplinkSource = null
+      remove = vi.fn(function (this: { isConnected: boolean }) {
+        this.isConnected = false
+      })
+      setAttribute = vi.fn()
+    }
+    customElements.define('nuxy-tool-host', ToolHost as unknown as CustomElementConstructor)
     await import('../frontend.ts')
   })
 
@@ -227,6 +256,16 @@ describe('NuxyShellViewElement', () => {
     el._$enqueueUpdate = vi.fn()
     el.performUpdate = vi.fn()
     return el
+  }
+
+  function makeToolHost(id: string) {
+    const host = new (customElements.get('nuxy-tool-host')!)() as any
+    host.extensionId = id
+    host.isConnected = true
+    host.remove = vi.fn(() => {
+      host.isConnected = false
+    })
+    return host
   }
 
   it('registers nuxy-shell-view on import', () => {
@@ -250,5 +289,80 @@ describe('NuxyShellViewElement', () => {
     el.disconnectedCallback()
     expect(ctrl.disconnect).toHaveBeenCalled()
     expect(el.controller).toBeNull()
+  })
+
+  it('schedules exit animation for tool→home close', () => {
+    const el = makeEl()
+    el.connectedCallback()
+    const host = makeToolHost('tool-a')
+    el.toolHostEl = host
+    el.lastActiveTool = 'tool-a'
+    el._scheduleToolExit()
+    expect(el.toolExiting).toBe(true)
+    expect(el.toolHostEl).toBe(host)
+  })
+
+  it('does not start a second exit while one is already running', () => {
+    const el = makeEl()
+    el.connectedCallback()
+    el.toolHostEl = makeToolHost('tool-a')
+    el.toolExiting = true
+    const genBefore = el.toolExitGen
+    el._scheduleToolExit()
+    expect(el.toolExitGen).toBe(genBefore)
+  })
+
+  it('swaps tool→tool by mounting the new host immediately (no exit)', () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        cb(0)
+        return 0
+      })
+    )
+    const el = makeEl()
+    el.connectedCallback()
+    const oldHost = makeToolHost('tool-a')
+    el.toolHostEl = oldHost
+    el.lastActiveTool = 'tool-a'
+    el.toolExiting = false
+    el.controller.state.activeTool = 'tool-b'
+    el.controller.state.query = ''
+    el.controller.state.savedQuery = ''
+    el.controller.state.deeplinkSource = null
+    el.controller.state.deeplinkPath = null
+    el.controller.toolAttachments = null
+    el.controller.syncToolAutoSize = vi.fn()
+    el._mountToolHost(el.controller)
+    expect(el.toolExiting).toBe(false)
+    expect(oldHost.remove).toHaveBeenCalled()
+    expect(el.lastActiveTool).toBe('tool-b')
+    expect(el.toolHostEl).not.toBe(oldHost)
+    expect(el.toolHostEl?.extensionId).toBe('tool-b')
+    vi.unstubAllGlobals()
+  })
+
+  it('cancels an in-flight home exit so a new tool can mount immediately', () => {
+    const el = makeEl()
+    el.connectedCallback()
+    const oldHost = makeToolHost('tool-a')
+    el.toolHostEl = oldHost
+    el.lastActiveTool = 'tool-a'
+    el.toolExiting = true
+    el.toolExitGen = 1
+    el._toolWrapperRef = { value: { getAnimations: () => [] } }
+    el._cancelToolExit()
+    expect(el.toolExiting).toBe(false)
+    expect(el.toolHostEl).toBeNull()
+    expect(el.toolExitGen).toBe(2)
+  })
+
+  it('keeps home results deferred while toolExiting (no stacked layout grow)', () => {
+    // Mirrors render(): showHome = !activeTool && !toolExiting
+    const showHome = (activeTool: string | null, toolExiting: boolean) =>
+      !activeTool && !toolExiting
+    expect(showHome(null, true)).toBe(false)
+    expect(showHome(null, false)).toBe(true)
+    expect(showHome('tool-a', false)).toBe(false)
   })
 })

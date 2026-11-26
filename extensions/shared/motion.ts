@@ -113,3 +113,33 @@ export function motionEnabled(level: 'full' | 'reduced' = 'full'): boolean {
   if (level === 'full') return mode === 'full'
   return true
 }
+
+/** Default exit: opacity-led, small Y + scale (stripped under reduced via `animate`). */
+export const DEFAULT_EXIT_KEYFRAMES: Keyframe[] = [
+  { opacity: 1, transform: 'translateY(0px) scale(1)' },
+  { opacity: 0, transform: 'translateY(6px) scale(0.98)' },
+]
+
+/**
+ * Animate an element out, then resolve. No-op (immediate) when `animate` returns
+ * null (`off`, missing el). Cancellation of the WAAPI animation still resolves
+ * so callers never hang waiting on `finished`.
+ */
+export async function animateOut(
+  el: Element | null | undefined,
+  keyframes: Keyframe[] = DEFAULT_EXIT_KEYFRAMES,
+  options?: KeyframeAnimationOptions
+): Promise<void> {
+  const anim = animate(el, keyframes, {
+    duration: Motion.duration.normal,
+    easing: Motion.ease.in,
+    fill: 'forwards',
+    ...options,
+  })
+  if (!anim) return
+  try {
+    await anim.finished
+  } catch {
+    // Cancelled or aborted — treat as done so unmount can proceed.
+  }
+}

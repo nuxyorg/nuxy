@@ -1,5 +1,13 @@
 // DEPRECATED: <nuxy-tabs>, <nuxy-pagination>, <nuxy-stepper> are unused and scheduled for removal; do not use in new code (see extensions/ui-default/src/deprecated.ts).
-import { LitElement, html, css, customElement, property } from '@nuxyorg/core'
+import {
+  LitElement,
+  html,
+  css,
+  customElement,
+  property,
+  state,
+  query as queryDecorator,
+} from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import { parseJsonArray } from '../../utils/parse.ts'
 
@@ -29,6 +37,31 @@ export class NuxyTabsElement extends LitElement {
       padding: 0;
       margin: 0;
       list-style: none;
+      position: relative;
+    }
+
+    .nuxy-tabs__indicator {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      background: var(--control-accent);
+      border-radius: 1px;
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, width;
+      transition:
+        transform var(--motion-transform-duration) var(--motion-ease-standard),
+        width var(--motion-transform-duration) var(--motion-ease-standard),
+        opacity var(--motion-duration-fast) var(--motion-ease-standard);
+    }
+
+    .nuxy-tabs__indicator--visible {
+      opacity: 1;
+    }
+
+    .nuxy-tabs__indicator--snap {
+      transition: none;
     }
 
     .nuxy-tabs__trigger {
@@ -53,17 +86,6 @@ export class NuxyTabsElement extends LitElement {
       color: var(--control-accent);
     }
 
-    .nuxy-tabs__trigger--active::after {
-      content: '';
-      position: absolute;
-      bottom: -1px;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: var(--control-accent);
-      border-radius: 1px;
-    }
-
     .nuxy-tabs__trigger:disabled {
       opacity: 0.35;
       cursor: not-allowed;
@@ -80,8 +102,32 @@ export class NuxyTabsElement extends LitElement {
   @property({ type: String })
   declare items: string
 
+  @state()
+  declare private indicatorTransform: string
+  @state()
+  declare private indicatorWidth: string
+  @state()
+  declare private indicatorVisible: boolean
+  /** One frame of no transition so the bar does not slide in from 0 on first paint. */
+  @state()
+  declare private indicatorSnap: boolean
+
+  @queryDecorator('.nuxy-tabs__list')
+  declare private listEl: HTMLElement | null
+
+  private wasIndicatorHidden = true
+
+  constructor() {
+    super()
+    this.indicatorTransform = ''
+    this.indicatorWidth = '0px'
+    this.indicatorVisible = false
+    this.indicatorSnap = false
+  }
+
   updated(): void {
     this.syncPanelVisibility()
+    this.syncIndicator()
   }
 
   private getItems(): TabItemData[] {
@@ -121,12 +167,51 @@ export class NuxyTabsElement extends LitElement {
     })
   }
 
+  private syncIndicator(): void {
+    const list = this.listEl
+    if (!list) {
+      this.indicatorVisible = false
+      this.wasIndicatorHidden = true
+      return
+    }
+    const active = this.getActiveId()
+    // eslint-disable-next-line no-restricted-syntax -- measuring active tab button for indicator pose
+    const trigger = list.querySelector<HTMLElement>(`[data-tab-id="${active}"]`)
+    if (!trigger) {
+      this.indicatorVisible = false
+      this.wasIndicatorHidden = true
+      return
+    }
+    const snap = this.wasIndicatorHidden
+    this.indicatorSnap = snap
+    this.indicatorTransform = `translateX(${trigger.offsetLeft}px)`
+    this.indicatorWidth = `${trigger.offsetWidth}px`
+    this.indicatorVisible = true
+    this.wasIndicatorHidden = false
+    if (snap) {
+      requestAnimationFrame(() => {
+        this.indicatorSnap = false
+      })
+    }
+  }
+
   render(): TemplateResult {
     const items = this.getItems()
     const active = this.getActiveId()
 
     return html`
       <div class="nuxy-tabs__list" role="tablist">
+        <div
+          class=${[
+            'nuxy-tabs__indicator',
+            this.indicatorVisible ? 'nuxy-tabs__indicator--visible' : '',
+            this.indicatorSnap ? 'nuxy-tabs__indicator--snap' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style="transform: ${this.indicatorTransform}; width: ${this.indicatorWidth};"
+          aria-hidden="true"
+        ></div>
         ${items.map((item) => {
           const isActive = item.id === active
           return html`
@@ -134,6 +219,7 @@ export class NuxyTabsElement extends LitElement {
               type="button"
               role="tab"
               id="tab-${item.id}"
+              data-tab-id=${item.id}
               aria-selected=${isActive ? 'true' : 'false'}
               aria-controls="panel-${item.id}"
               ?disabled=${Boolean(item.disabled)}

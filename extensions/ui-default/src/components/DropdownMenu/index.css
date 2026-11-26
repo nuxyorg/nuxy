@@ -16,7 +16,7 @@
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
   min-width: 180px;
   padding: var(--space-2) 0;
-  animation: nuxy-slide-up var(--motion-duration-fast) var(--motion-ease-standard);
+  animation: nuxy-slide-up var(--motion-duration-moderate) var(--motion-ease-out);
   transform-origin: top right;
   display: none;
 }
@@ -27,8 +27,14 @@
   transform-origin: top left;
 }
 
-.nuxy-dropdown-menu--open {
+.nuxy-dropdown-menu--open,
+.nuxy-dropdown-menu--exiting {
   display: block;
+}
+
+.nuxy-dropdown-menu--exiting {
+  animation: none;
+  pointer-events: none;
 }
 
 @keyframes nuxy-slide-up {

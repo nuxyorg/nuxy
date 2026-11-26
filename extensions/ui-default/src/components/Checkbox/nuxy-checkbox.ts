@@ -47,16 +47,22 @@ export class NuxyCheckboxElement extends LitElement {
     }
 
     .nuxy-checkbox__checkmark {
-      display: none;
+      display: block;
       width: 9px;
       height: 9px;
       stroke: #000;
       stroke-width: 2.5;
       fill: none;
+      opacity: 0;
+      transform: scale(calc(1 - 0.35 * var(--motion-distance)));
+      transition:
+        opacity var(--motion-duration-fast) var(--motion-ease-out),
+        transform var(--motion-transform-duration) var(--motion-ease-out);
     }
 
     :host([checked]) .nuxy-checkbox__checkmark {
-      display: block;
+      opacity: 1;
+      transform: scale(1);
     }
 
     .nuxy-checkbox__input {
