@@ -48,6 +48,8 @@ export const DETAIL_DEBOUNCE_MS = 150
 const MIN_REMOTE_QUERY_LENGTH = 2
 /** Upper bound for waiting on the Delete keyup after a hold-to-remove. */
 export const KEY_RELEASE_TIMEOUT_MS = 3000
+/** How often the open tool checks (cheaply) whether packages changed, while focused. */
+export const AUTO_SYNC_INTERVAL_MS = 60_000
 
 export interface PackageDetail {
   loading: boolean
@@ -104,6 +106,9 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
   private searchTimer: ReturnType<typeof setTimeout> | null = null
   private detailTimer: ReturnType<typeof setTimeout> | null = null
   private generation = 0
+  /** Last pacman local DB stamp; undefined until the first check. */
+  private installedStamp: string | null | undefined = undefined
+  private stampChecking = false
   /** Rows of checked packages, kept so a selection survives changing the query. */
   private checkedRows = new Map<string, PackageRow>()
   private rowsCache: { key: unknown[]; rows: PackageRow[] } | null = null
@@ -139,6 +144,63 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
     this.sync()
+    void this.checkInstalledStamp()
+    this.bindAutoSync()
+  }
+
+  /**
+   * Picks up installs / removals / updates done in the terminal (or elsewhere): on focus,
+   * show and every minute while focused, compares the pacman DB stamp and reloads the
+   * installed list in place only when it changed. Only while Packages is the open tool.
+   */
+  private bindAutoSync(): void {
+    const onFocus = () => void this.checkInstalledStamp()
+    window.addEventListener('focus', onFocus)
+    const offShow = window.core?.window?.onShow?.(onFocus)
+    const timer = setInterval(() => {
+      if (typeof document.hasFocus === 'function' && !document.hasFocus()) return
+      void this.checkInstalledStamp()
+    }, AUTO_SYNC_INTERVAL_MS)
+    this.cleanups.push(() => {
+      window.removeEventListener('focus', onFocus)
+      if (typeof offShow === 'function') offShow()
+      clearInterval(timer)
+    })
+  }
+
+  async checkInstalledStamp(): Promise<void> {
+    if (this.stampChecking) return
+    this.stampChecking = true
+    try {
+      const stamp = await invoke<string | null>('installedStamp')
+      const prev = this.installedStamp
+      this.installedStamp = stamp
+      if (prev !== undefined && stamp !== null && stamp !== prev) {
+        await this.reloadInstalledInPlace()
+      } else if (this.state.installed === null) {
+        // An action dropped the list (e.g. the terminal was cancelled): load it again.
+        this.sync()
+      }
+    } catch (err) {
+      logCaughtError(EXT_ID, err, 'installedStamp')
+    } finally {
+      this.stampChecking = false
+    }
+  }
+
+  /** Like `loadInstalled`, but keeps the current list on screen until the new one arrives. */
+  private async reloadInstalledInPlace(): Promise<void> {
+    if (this.state.installedLoading) return
+    const recheckUpdates = this.state.updates !== null || this.parsed.sets.includes('updates')
+    try {
+      const res = await invoke<InstalledResult>('installed')
+      this.store.setState({ installed: res.packages, installedLoading: false })
+    } catch (err) {
+      logCaughtError(EXT_ID, err, 'installed')
+      return
+    }
+    if (recheckUpdates && !this.state.updatesLoading) void this.loadUpdates()
+    this.afterRowsChanged()
   }
 
   disconnect(): void {

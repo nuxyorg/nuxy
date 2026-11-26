@@ -16,14 +16,13 @@ import {
   parseUpdates,
   rankPackages,
 } from './utils/parse.ts'
+import { openInTerminal } from '../shared/terminal.ts'
 import {
-  TERMINAL_DETECT_SCRIPT,
   UPDATE_KINDS,
   UPDATE_TOOLS_DETECT_SCRIPT,
   buildInstallScript,
   buildPartialUpdateScript,
   buildRemoveScript,
-  buildTerminalCommand,
   buildUpdateScript,
 } from './utils/terminal.ts'
 import { matchUpdateKinds } from './utils/update-match.ts'
@@ -67,6 +66,8 @@ const UPDATE_ICONS: Record<UpdateKind, string> = {
 const HELPERS: PackageHelper[] = ['yay', 'paru', 'pacman']
 const MAX_RESULTS = 100
 const MAX_BUFFER = 32 * 1024 * 1024
+/** pacman's local DB; its mtime changes whenever a package is installed or removed. */
+const PACMAN_LOCAL_DB = '/var/lib/pacman/local'
 const DESKTOP_CATEGORIES_SCRIPT =
   'grep -H "^Categories=" /usr/share/applications/*.desktop 2>/dev/null'
 
@@ -105,15 +106,6 @@ export function register(core: CoreContext): void {
 
   async function resolveHelper(): Promise<PackageHelper> {
     return (await configuredHelper()) ?? detectedHelper ?? 'yay'
-  }
-
-  async function resolveTerminal(): Promise<string> {
-    const configured = (await core.settings.read<string>('terminal'))?.trim()
-    if (configured && configured !== 'auto') return configured
-    const res = await core.shell.exec('sh', ['-c', TERMINAL_DETECT_SCRIPT])
-    const found = res.stdout.trim().split('\n')[0]
-    if (res.code !== 0 || !found) throw new Error(t('error.noTerminal'))
-    return found
   }
 
   /** Validates name/repo and returns `repo/name` (or `name`), throwing on invalid input. */
@@ -210,20 +202,20 @@ export function register(core: CoreContext): void {
     ]
   }
 
-  /** Runs `script` in a terminal with the prompt as $1 and `targets` as the rest. */
-  async function runInTerminal(script: string, prompt: string, targets: string[]): Promise<void> {
-    const terminal = await resolveTerminal()
-    const { cmd, args } = buildTerminalCommand(terminal, [
-      'sh',
-      '-c',
+  /** Runs `script` in a terminal under the Nuxy logo and `title`; `targets` go after `--`. */
+  function runInTerminal(
+    script: string,
+    title: string,
+    prompt: string,
+    targets: string[]
+  ): Promise<void> {
+    return openInTerminal(core, {
       script,
-      'sh',
+      title,
       prompt,
-      ...targets,
-    ])
-    const handle = core.shell.spawn(cmd, args)
-    handle.onClose((code) => {
-      if (code) core.logger.warn(`packages: terminal ${terminal} exited with code ${code}`)
+      targets,
+      noTerminalMessage: t('error.noTerminal'),
+      logTag: 'packages',
     })
   }
 
@@ -326,6 +318,14 @@ export function register(core: CoreContext): void {
     return byPackage
   }
 
+  // Cheap change check for the tool's focus / periodic sync: the local DB dir's mtime
+  // changes on every install / remove, so `installed` (pacman -Qi, ~0.7 s) only reruns then.
+  core.ipc.handle('installedStamp', async (): Promise<string | null> => {
+    const res = await core.shell.exec('stat', ['-c', '%Y', PACMAN_LOCAL_DB])
+    const stamp = res.stdout.trim()
+    return res.code === 0 && stamp ? stamp : null
+  })
+
   core.ipc.handle('installed', async (): Promise<InstalledResult> => {
     const [qi, sl, orphans, categories] = await Promise.all([
       core.shell.exec('env', ['LC_ALL=C', 'pacman', '-Qi'], { maxBuffer: MAX_BUFFER }),
@@ -388,7 +388,8 @@ export function register(core: CoreContext): void {
     const targets = list.map(resolveTarget)
     const helper = await resolveHelper()
     core.logger.info(`packages: installing ${targets.join(' ')} via ${helper}`)
-    await runInTerminal(buildInstallScript(helper), t('install.pressEnter'), targets)
+    const title = t('terminal.install', { targets: list.map((p) => p.name).join(', ') })
+    await runInTerminal(buildInstallScript(helper), title, t('install.pressEnter'), targets)
   })
 
   core.ipc.handle('remove', async (payload: unknown): Promise<void> => {
@@ -397,7 +398,8 @@ export function register(core: CoreContext): void {
       throw new Error(t('error.invalidName'))
     }
     core.logger.info(`packages: removing ${names.join(' ')}`)
-    await runInTerminal(buildRemoveScript(), t('remove.pressEnter'), names)
+    const title = t('terminal.remove', { targets: names.join(', ') })
+    await runInTerminal(buildRemoveScript(), title, t('remove.pressEnter'), names)
   })
 
   core.ipc.handle(
@@ -421,7 +423,12 @@ export function register(core: CoreContext): void {
         throw new Error(t(kind === 'firmware' ? 'error.noFwupd' : 'error.noFlatpak'))
       }
       core.logger.info(`packages: starting ${kind} update`)
-      await runInTerminal(buildUpdateScript(kind), t('update.pressEnter'), [])
+      await runInTerminal(
+        buildUpdateScript(kind),
+        t(`terminal.update.${kind}`),
+        t('update.pressEnter'),
+        []
+      )
       // The count is stale now; the next glance re-reads arch-update's state.
       glanceCache = null
     },
@@ -441,7 +448,8 @@ export function register(core: CoreContext): void {
     const targets = list.map(resolveTarget)
     const helper = await resolveHelper()
     core.logger.info(`packages: updating only ${targets.join(' ')} via ${helper}`)
-    await runInTerminal(buildPartialUpdateScript(helper), t('update.pressEnter'), targets)
+    const title = t('terminal.updateSelected', { targets: list.map((p) => p.name).join(', ') })
+    await runInTerminal(buildPartialUpdateScript(helper), title, t('update.pressEnter'), targets)
     glanceCache = null
   })
 }

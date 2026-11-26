@@ -25,7 +25,12 @@ vi.mock('@nuxyorg/core', async () => {
 
 import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
-import { PackagesController, SEARCH_DEBOUNCE_MS, DETAIL_DEBOUNCE_MS } from '../controller.ts'
+import {
+  AUTO_SYNC_INTERVAL_MS,
+  DETAIL_DEBOUNCE_MS,
+  PackagesController,
+  SEARCH_DEBOUNCE_MS,
+} from '../controller.ts'
 import type { InstalledPackage, PackageGroup } from '../types.ts'
 import enLocale from '../locales/en.json'
 
@@ -115,12 +120,16 @@ function menu(c: PackagesController, id: string): ShellAction | undefined {
 
 describe('PackagesController', () => {
   let controller: PackagesController
+  let stamp: string | null
 
   beforeEach(() => {
     vi.useFakeTimers()
     calls = []
+    stamp = '100'
+    ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => true
     impls = {
       installed: () => ({ packages: INSTALLED }),
+      installedStamp: () => stamp,
       updates: () => ({ updates: { ffmpeg: { current: '1', latest: '2' } } }),
       search: () => ({ helper: 'yay', packages: [MPV, MEMO] }),
       info: (p) => ({ fields: [{ id: 'version', value: `v-${p.repo}` }] }),
@@ -217,6 +226,58 @@ describe('PackagesController', () => {
       await settle()
       expect(count('installed')).toBe(2)
       expect(count('updates')).toBe(2)
+    })
+  })
+
+  describe('auto-sync while Packages is open', () => {
+    it('checks the cheap DB stamp on focus and skips pacman -Qi when nothing changed', async () => {
+      await settle()
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      expect(count('installedStamp')).toBeGreaterThanOrEqual(2)
+      expect(count('installed')).toBe(1)
+    })
+
+    it('reloads installed packages in place when the stamp changed', async () => {
+      await settle()
+      impls.installed = () => ({ packages: INSTALLED.filter((p) => p.name !== 'mpv') })
+      stamp = '200'
+      const states: Array<unknown> = []
+      const off = controller.store.subscribe(() => states.push(controller.state.installed))
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      off()
+      expect(count('installed')).toBe(2)
+      expect(names()).toEqual(['yay-bin'])
+      expect(states).not.toContain(null)
+    })
+
+    it('also rechecks updates after a change when they were loaded', async () => {
+      await query('@updates')
+      expect(count('updates')).toBe(1)
+      stamp = '200'
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      expect(count('updates')).toBe(2)
+    })
+
+    it('polls the stamp periodically only while the window has focus', async () => {
+      await settle()
+      const before = count('installedStamp')
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS)
+      expect(count('installedStamp')).toBe(before + 1)
+      ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => false
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS)
+      expect(count('installedStamp')).toBe(before + 1)
+    })
+
+    it('stops after disconnect', async () => {
+      await settle()
+      controller.disconnect()
+      const before = count('installedStamp')
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(AUTO_SYNC_INTERVAL_MS * 2)
+      expect(count('installedStamp')).toBe(before)
     })
   })
 

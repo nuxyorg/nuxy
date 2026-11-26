@@ -206,5 +206,15 @@
   },
   "deeplink": {
     "externalWarning": "Bu aramayı Nuxy dışından gelen bir bağlantı doldurdu. Bir şey kurmadan önce paket adlarını kontrol edin."
+  },
+  "terminal": {
+    "install": "{targets} kuruluyor",
+    "remove": "{targets} kaldırılıyor",
+    "updateSelected": "{targets} güncelleniyor",
+    "update": {
+      "system": "Sistem güncellemesi",
+      "firmware": "Donanım yazılımı güncellemesi",
+      "flatpak": "Flatpak güncellemesi"
+    }
   }
 }

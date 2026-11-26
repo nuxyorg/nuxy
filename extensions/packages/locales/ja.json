@@ -206,5 +206,15 @@
   },
   "deeplink": {
     "externalWarning": "この検索は Nuxy の外部からのリンクで入力されました。インストールする前にパッケージ名を確認してください。"
+  },
+  "terminal": {
+    "install": "{targets} をインストール中",
+    "remove": "{targets} を削除中",
+    "updateSelected": "{targets} を更新中",
+    "update": {
+      "system": "システムの更新",
+      "firmware": "ファームウェアの更新",
+      "flatpak": "Flatpak の更新"
+    }
   }
 }

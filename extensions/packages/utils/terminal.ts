@@ -1,27 +1,5 @@
+import { terminalScript } from '../../shared/terminal.ts'
 import type { PackageHelper, UpdateKind } from '../types.ts'
-
-export interface TerminalCommand {
-  cmd: string
-  args: string[]
-}
-
-/** Terminals in preference order when `terminal` setting is "auto". */
-export const AUTO_TERMINALS = [
-  'xdg-terminal-exec',
-  'ghostty',
-  'alacritty',
-  'kitty',
-  'foot',
-  'wezterm',
-  'ptyxis',
-  'gnome-terminal',
-  'konsole',
-  'xfce4-terminal',
-  'xterm',
-]
-
-/** Prints the first available terminal (honouring $TERMINAL) and exits 0, or exits 1. */
-export const TERMINAL_DETECT_SCRIPT = `for t in "$TERMINAL" ${AUTO_TERMINALS.join(' ')}; do [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && { echo "$t"; exit 0; }; done; exit 1`
 
 const HELPER_COMMAND: Record<PackageHelper, string> = {
   yay: 'yay',
@@ -29,17 +7,12 @@ const HELPER_COMMAND: Record<PackageHelper, string> = {
   pacman: 'sudo pacman',
 }
 
-/** Keeps the terminal open after the command so the user can read the result. */
-function wrap(command: string): string {
-  return `prompt=$1; shift; ${command} -- "$@"; status=$?; echo; printf '%s' "$prompt"; read -r _; exit $status`
-}
-
 /**
- * Shell script run inside the terminal. Arguments: `$1` is the "press Enter" prompt,
- * the rest are package targets — passed positionally, never interpolated into the script.
+ * Shell script run inside the terminal (see `terminalScript`): `$1` title, `$2` the
+ * "press Enter" prompt, the rest package targets — positional, never interpolated.
  */
 export function buildInstallScript(helper: PackageHelper): string {
-  return wrap(`${HELPER_COMMAND[helper]} -S`)
+  return terminalScript(`${HELPER_COMMAND[helper]} -S`, { targets: true })
 }
 
 /**
@@ -47,7 +20,7 @@ export function buildInstallScript(helper: PackageHelper): string {
  * A partial upgrade: the UI warns before offering it.
  */
 export function buildPartialUpdateScript(helper: PackageHelper): string {
-  return wrap(`${HELPER_COMMAND[helper]} -S --needed`)
+  return terminalScript(`${HELPER_COMMAND[helper]} -S --needed`, { targets: true })
 }
 
 export const UPDATE_KINDS: readonly UpdateKind[] = ['system', 'firmware', 'flatpak']
@@ -71,9 +44,9 @@ const UPDATE_COMMANDS: Record<UpdateKind, string> = {
   flatpak: 'flatpak update',
 }
 
-/** Update script run inside the terminal. Its only argument is the "press Enter" prompt ($1). */
+/** Update script run inside the terminal. Its only arguments are the title and prompt. */
 export function buildUpdateScript(kind: UpdateKind): string {
-  return `prompt=$1; ${UPDATE_COMMANDS[kind]}; status=$?; echo; printf '%s' "$prompt"; read -r _; exit $status`
+  return terminalScript(UPDATE_COMMANDS[kind])
 }
 
 /** Prints each available update tool on its own line (always exits 0). */
@@ -82,16 +55,5 @@ export const UPDATE_TOOLS_DETECT_SCRIPT =
 
 /** Removes packages plus dependencies nothing else needs (`-Rs`); pacman asks to confirm. */
 export function buildRemoveScript(): string {
-  return wrap('sudo pacman -Rs')
-}
-
-const DOUBLE_DASH = new Set(['gnome-terminal', 'ptyxis', 'xfce4-terminal'])
-const POSITIONAL = new Set(['kitty', 'foot', 'xdg-terminal-exec'])
-
-export function buildTerminalCommand(terminal: string, argv: string[]): TerminalCommand {
-  const base = terminal.split('/').pop() ?? terminal
-  if (POSITIONAL.has(base)) return { cmd: terminal, args: [...argv] }
-  if (DOUBLE_DASH.has(base)) return { cmd: terminal, args: ['--', ...argv] }
-  if (base === 'wezterm') return { cmd: terminal, args: ['start', '--', ...argv] }
-  return { cmd: terminal, args: ['-e', ...argv] }
+  return terminalScript('sudo pacman -Rs', { targets: true })
 }

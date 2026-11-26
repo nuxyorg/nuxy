@@ -175,6 +175,7 @@ extra/tesseract-data-tur 2:4.1.0-5 (tesseract-data)
       '-c',
       expect.stringContaining('yay -S -- "$@"'),
       'sh',
+      'terminal.install',
       'install.pressEnter',
       'firefox',
     ])
@@ -289,7 +290,12 @@ URL             : https://www.mozilla.org/firefox/
         targets: [{ name: 'mpv', repo: 'extra' }, { name: 'yay-bin' }],
       })
       const [, args] = core.shell.spawn.mock.calls[0]
-      expect(args.slice(-3)).toEqual(['install.pressEnter', 'extra/mpv', 'yay-bin'])
+      expect(args.slice(-4)).toEqual([
+        'terminal.install',
+        'install.pressEnter',
+        'extra/mpv',
+        'yay-bin',
+      ])
     })
 
     it('rejects the whole batch if any target is invalid', async () => {
@@ -304,6 +310,19 @@ URL             : https://www.mozilla.org/firefox/
     })
   })
 
+  describe('installedStamp', () => {
+    it('returns the pacman local DB mtime (cheap change check, no pacman -Qi)', async () => {
+      core.shell.exec.mockResolvedValue({ stdout: '1795644082\n', stderr: '', code: 0 })
+      expect(await handlers.installedStamp()).toBe('1795644082')
+      expect(core.shell.exec).toHaveBeenCalledWith('stat', ['-c', '%Y', '/var/lib/pacman/local'])
+    })
+
+    it('returns null when stat fails', async () => {
+      core.shell.exec.mockResolvedValue({ stdout: '', stderr: 'nope', code: 1 })
+      expect(await handlers.installedStamp()).toBeNull()
+    })
+  })
+
   describe('remove', () => {
     beforeEach(() => {
       core.settings.read.mockImplementation(async (k: string) => (k === 'terminal' ? 'foot' : null))
@@ -314,7 +333,7 @@ URL             : https://www.mozilla.org/firefox/
       const [cmd, args] = core.shell.spawn.mock.calls[0]
       expect(cmd).toBe('foot')
       expect(args[2]).toContain('sudo pacman -Rs -- "$@"')
-      expect(args.slice(-3)).toEqual(['remove.pressEnter', 'mpv', 'old-lib'])
+      expect(args.slice(-4)).toEqual(['terminal.remove', 'remove.pressEnter', 'mpv', 'old-lib'])
     })
 
     it('rejects invalid or empty name lists', async () => {
@@ -527,6 +546,7 @@ error: No package owns /usr/share/applications/orphan.desktop
         '-c',
         buildUpdateScript('system'),
         'sh',
+        'terminal.update.system',
         'update.pressEnter',
       ])
     })
@@ -564,7 +584,12 @@ error: No package owns /usr/share/applications/orphan.desktop
       const [cmd, args] = core.shell.spawn.mock.calls[0]
       expect(cmd).toBe('foot')
       expect(args[2]).toContain('yay -S --needed -- "$@"')
-      expect(args.slice(4)).toEqual(['update.pressEnter', 'extra/mpv', 'yay-bin'])
+      expect(args.slice(4)).toEqual([
+        'terminal.updateSelected',
+        'update.pressEnter',
+        'extra/mpv',
+        'yay-bin',
+      ])
     })
 
     it('rejects empty or invalid target lists', async () => {

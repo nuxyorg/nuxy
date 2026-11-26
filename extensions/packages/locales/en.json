@@ -206,5 +206,15 @@
   },
   "deeplink": {
     "externalWarning": "A link from outside Nuxy filled in this search. Check the package names before you install anything."
+  },
+  "terminal": {
+    "install": "Installing {targets}",
+    "remove": "Removing {targets}",
+    "updateSelected": "Updating {targets}",
+    "update": {
+      "system": "System update",
+      "firmware": "Firmware update",
+      "flatpak": "Flatpak update"
+    }
   }
 }
