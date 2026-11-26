@@ -128,6 +128,34 @@
   /* Semantic — Shadow / Misc */
   --shadow-dark: rgba(0, 0, 0, 0.4);
   --overlay-backdrop: rgba(0, 0, 0, 0.75);
+
+  /* Motion — keep in sync with extensions/shared/motion.ts */
+  --motion-duration-instant: 0ms;
+  --motion-duration-fast: 100ms;
+  --motion-duration-normal: 150ms;
+  --motion-duration-moderate: 200ms;
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Kill all CSS transitions/animations when the user turns motion off. */
+:root[data-animations='off'] *,
+:root[data-animations='off'] *::before,
+:root[data-animations='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/*
+ * Reduced: keep token durations; components opt in later.
+ * At minimum, disable transform-based transitions so opacity fades remain usable.
+ */
+:root[data-animations='reduced'] *,
+:root[data-animations='reduced'] *::before,
+:root[data-animations='reduced'] *::after {
+  transition-property:
+    opacity, color, background-color, border-color, outline-color, box-shadow, fill, stroke !important;
 }
 
 body {

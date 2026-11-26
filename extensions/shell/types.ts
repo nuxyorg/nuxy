@@ -44,6 +44,8 @@ export interface ShellConfig {
   fontWeight?: string
   kbdScheme?: string
   holdMs?: HoldMsPreset
+  /** UI motion preference: full | reduced | off. */
+  animations?: 'full' | 'reduced' | 'off'
 }
 
 export interface ListItem {

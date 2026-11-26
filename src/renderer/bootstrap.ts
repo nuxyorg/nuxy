@@ -1,6 +1,7 @@
 import type { ThemeDefinition, IpcResult } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { applyUiFontSettings } from '@nuxyorg/extension-sdk'
+import { applyAnimationsMode, prefersOsReducedMotion } from '../../extensions/shared/motion'
 
 const BOOTSTRAP_ID = 'com.nuxy.shell'
 const EXTENSIONS_PATH = '~/.nxy/extensions'
@@ -45,6 +46,7 @@ async function bootstrapNuxy(): Promise<void> {
           fontWeight?: string
           theme?: string
           backgroundBehavior?: string
+          animations?: string
         }>
       | undefined
     const configTheme = config?.success && config.data?.theme ? config.data.theme : null
@@ -63,9 +65,12 @@ async function bootstrapNuxy(): Promise<void> {
     }
 
     if (config?.success && config.data) {
-      const { zoom, font, fontWeight } = config.data
+      const { zoom, font, fontWeight, animations } = config.data
       if (zoom) document.documentElement.style.zoom = zoom
       applyUiFontSettings({ font, fontWeight })
+      applyAnimationsMode(animations, prefersOsReducedMotion())
+    } else {
+      applyAnimationsMode('full', prefersOsReducedMotion())
     }
 
     const [toolsRes, themeRes, uikitRes] = await Promise.all([

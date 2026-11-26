@@ -9,6 +9,7 @@ const log = kernelLogger.child('NuxyConfig')
 
 export type EscAction = 'hide' | 'minimize' | 'quit' | 'none'
 export type BackgroundBehavior = 'reset-on-show' | 'resume-session'
+export type AnimationsMode = 'full' | 'reduced' | 'off'
 
 export interface NuxyConfig {
   escAction: EscAction
@@ -24,6 +25,8 @@ export interface NuxyConfig {
   theme?: string
   zoom?: string
   font?: string
+  /** UI motion: full | reduced | off (default full). Effective mode also honors OS reduce. */
+  animations: AnimationsMode
   extensions: Record<string, Record<string, string>>
 }
 
@@ -41,6 +44,7 @@ const DEFAULTS: NuxyConfig = {
   theme: 'dark',
   zoom: '100%',
   font: 'system',
+  animations: 'full',
   extensions: {},
 }
 
@@ -78,6 +82,8 @@ function parseSettingsFields(parsed: Record<string, unknown>): Partial<NuxyConfi
   if (typeof parsed.theme === 'string') result.theme = parsed.theme
   if (typeof parsed.zoom === 'string') result.zoom = parsed.zoom
   if (typeof parsed.font === 'string') result.font = parsed.font
+  if (['full', 'reduced', 'off'].includes(parsed.animations as string))
+    result.animations = parsed.animations as AnimationsMode
   return result
 }
 

@@ -128,3 +128,13 @@ export type {
   SmoothScrollIntoViewOptions,
   ScrollListActiveItemOptions,
 } from './hooks/scroll-into-view'
+export {
+  Motion,
+  resolveAnimationsMode,
+  getAnimationsMode,
+  applyAnimationsMode,
+  prefersOsReducedMotion,
+  animate,
+  motionEnabled,
+} from '../../shared/motion'
+export type { AnimationsMode, AnimateReducedBehavior } from '../../shared/motion'

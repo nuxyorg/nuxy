@@ -66,6 +66,7 @@ function kernelDefault(channel: string, payload?: unknown): unknown {
         font: 'system',
         windowPosition: '1/2, 1/2',
         holdMs: 'long',
+        animations: 'full',
       }
     case 'getTheme':
       return defaultTheme

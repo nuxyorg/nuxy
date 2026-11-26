@@ -24,6 +24,8 @@ const DEFAULT: NuxySettings = {
   // Keyboard
   kbdScheme: 'auto',
   holdMs: 'long',
+  // Motion
+  animations: 'full',
 }
 
 export function register(core: CoreContext): void {

@@ -18,7 +18,8 @@
     "font": "Yazı Tipi",
     "fontWeight": "Yazı Ağırlığı",
     "kbdScheme": "Klavye Kısayol Stili",
-    "holdMs": "Tuş Basılı Tutma Süresi"
+    "holdMs": "Tuş Basılı Tutma Süresi",
+    "animations": "Animasyonlar"
   },
   "window": {
     "escAction": "Esc Tuşu Eylemi",
@@ -95,5 +96,10 @@
   "holdMs": {
     "short": "Kısa (400 ms)",
     "long": "Uzun (800 ms)"
+  },
+  "animations": {
+    "full": "Tam",
+    "reduced": "Azaltılmış",
+    "off": "Kapalı"
   }
 }

@@ -18,7 +18,8 @@
     "font": "Font",
     "fontWeight": "Font Weight",
     "kbdScheme": "Keyboard Shortcut Style",
-    "holdMs": "Hold Key Duration"
+    "holdMs": "Hold Key Duration",
+    "animations": "Animations"
   },
   "window": {
     "escAction": "Esc Key Action",
@@ -98,5 +99,10 @@
   "holdMs": {
     "short": "Short (400 ms)",
     "long": "Long (800 ms)"
+  },
+  "animations": {
+    "full": "Full",
+    "reduced": "Reduced",
+    "off": "Off"
   }
 }

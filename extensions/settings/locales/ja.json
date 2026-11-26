@@ -18,7 +18,8 @@
     "font": "フォント",
     "fontWeight": "フォントウェイト",
     "kbdScheme": "キーボードショートカットのスタイル",
-    "holdMs": "キー長押しの時間"
+    "holdMs": "キー長押しの時間",
+    "animations": "アニメーション"
   },
   "window": {
     "escAction": "Escキーの動作",
@@ -98,5 +99,10 @@
   "holdMs": {
     "short": "短い (400 ms)",
     "long": "長い (800 ms)"
+  },
+  "animations": {
+    "full": "フル",
+    "reduced": "控えめ",
+    "off": "オフ"
   }
 }

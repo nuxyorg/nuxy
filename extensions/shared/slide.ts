@@ -1,16 +1,18 @@
-/** Same length and curve as `<nuxy-option-stepper>` (Download Manager concurrent). */
-export const SLIDE_MS = 260
-export const SLIDE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+import { Motion, animate, getAnimationsMode } from './motion.ts'
 
+/** Same length and curve as motion moderate / ease-out tokens. */
+export const SLIDE_MS = Motion.duration.moderate
+export const SLIDE_EASE = Motion.ease.out
+
+/** True when callers should skip calling into slide (effective mode is `off`). */
 export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    ? (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-    : false
+  return getAnimationsMode() === 'off'
 }
 
 /**
  * Vertical page slide: `dir` 1 = down the list (new page from below, old exits up);
  * `-1` = up the list (new from above, old exits down).
+ * Honors `data-animations`: full slide, reduced opacity fade, off no-op.
  */
 export function slidePages(
   current: HTMLElement | null,
@@ -18,15 +20,22 @@ export function slidePages(
   dir: 1 | -1
 ): void {
   const timing: KeyframeAnimationOptions = { duration: SLIDE_MS, easing: SLIDE_EASE }
-  const animate = (el: HTMLElement | null, frames: Keyframe[]): void => {
-    if (el && typeof el.animate === 'function') el.animate(frames, timing)
-  }
-  animate(current, [
-    { transform: `translateY(${dir * 40}%)`, opacity: 0, filter: 'blur(2px)' },
-    { transform: 'translateY(0)', opacity: 1, filter: 'blur(0)' },
-  ])
-  animate(leaving, [
-    { transform: 'translateY(0)', opacity: 1, filter: 'blur(0)' },
-    { transform: `translateY(${-dir * 40}%)`, opacity: 0, filter: 'blur(2px)' },
-  ])
+  animate(
+    current,
+    [
+      { transform: `translateY(${dir * 40}%)`, opacity: 0, filter: 'blur(2px)' },
+      { transform: 'translateY(0)', opacity: 1, filter: 'blur(0)' },
+    ],
+    timing,
+    { reduced: 'fade' }
+  )
+  animate(
+    leaving,
+    [
+      { transform: 'translateY(0)', opacity: 1, filter: 'blur(0)' },
+      { transform: `translateY(${-dir * 40}%)`, opacity: 0, filter: 'blur(2px)' },
+    ],
+    timing,
+    { reduced: 'fade' }
+  )
 }

@@ -8,6 +8,7 @@ import type {
   StateSnapshot,
   KbdScheme,
   HoldMsPreset,
+  AnimationsMode,
 } from '../types.ts'
 import { resolvePriorityListOrder } from './priority-list.ts'
 import { parseListFieldValue } from './list-field.ts'
@@ -103,6 +104,12 @@ export const HOLD_MS_OPTIONS: SelectOption<HoldMsPreset>[] = [
   { value: 'long', label: 'Long (800 ms)' },
 ]
 
+export const ANIMATIONS_OPTIONS: SelectOption<AnimationsMode>[] = [
+  { value: 'full', label: 'Full' },
+  { value: 'reduced', label: 'Reduced' },
+  { value: 'off', label: 'Off' },
+]
+
 export const LANGUAGE_OPTIONS: SelectOption<string>[] = [
   { value: '', label: '— (none)' },
   { value: 'ar', label: 'Arabic (العربية)' },
@@ -164,6 +171,7 @@ export const DEFAULT_SETTINGS: NuxySettings = {
   preferredLanguages: [],
   kbdScheme: 'auto',
   holdMs: 'long',
+  animations: 'full',
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +190,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'fontWeight', label: 'Font Weight', options: FONT_WEIGHT_OPTIONS },
       { key: 'kbdScheme', label: 'Keyboard Shortcut Style', options: KBD_SCHEME_OPTIONS },
       { key: 'holdMs', label: 'Hold Key Duration', options: HOLD_MS_OPTIONS },
+      { key: 'animations', label: 'Animations', options: ANIMATIONS_OPTIONS },
     ],
   },
   {

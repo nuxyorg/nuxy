@@ -7,6 +7,7 @@ export type FontFamily = string
 export type FontWeight = string
 export type KbdScheme = 'auto' | 'mac' | 'windows'
 export type HoldMsPreset = 'short' | 'long'
+export type AnimationsMode = 'full' | 'reduced' | 'off'
 
 export interface NuxySettings {
   theme: Theme
@@ -30,6 +31,8 @@ export interface NuxySettings {
   kbdScheme: KbdScheme
   /** Duration for hold-to-confirm keyboard shortcuts. */
   holdMs: HoldMsPreset
+  /** UI motion preference: full | reduced | off (OS prefers-reduced-motion maps to ≥ reduced). */
+  animations: AnimationsMode
   [key: string]: unknown
 }
 

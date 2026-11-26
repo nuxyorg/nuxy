@@ -107,6 +107,8 @@ export function computeSettingsMeta(params: ComputeSettingsMetaParams): Settings
           optLabel = t('kbdScheme.' + opt.value)
         } else if (r.key === 'holdMs') {
           optLabel = t('holdMs.' + opt.value)
+        } else if (r.key === 'animations') {
+          optLabel = t('animations.' + opt.value)
         }
         return { ...opt, label: optLabel }
       })

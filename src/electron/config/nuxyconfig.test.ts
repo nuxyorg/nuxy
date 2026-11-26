@@ -269,6 +269,21 @@ describe('config validation', () => {
     expect(cfg.font).toBe('system')
     expect(cfg.backgroundBehavior).toBe('reset-on-show')
     expect(cfg.windowPosition).toBe('1/2, 1/2')
+    expect(cfg.animations).toBe('full')
+  })
+
+  it('applies valid animations full|reduced|off', () => {
+    setupWithSettings({ animations: 'reduced' })
+    expect(getConfig().animations).toBe('reduced')
+    setupWithSettings({ animations: 'off' })
+    expect(getConfig().animations).toBe('off')
+    setupWithSettings({ animations: 'full' })
+    expect(getConfig().animations).toBe('full')
+  })
+
+  it('rejects invalid animations and keeps default', () => {
+    setupWithSettings({ animations: 'bouncy' })
+    expect(getConfig().animations).toBe('full')
   })
 
   it('applies valid backgroundBehavior resume-session', () => {
