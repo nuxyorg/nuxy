@@ -15,6 +15,7 @@ export function proc(pid: number, over: Partial<ProcRow> = {}): ProcRow {
     stop: `kill -TERM ${pid}`,
     forceStop: `kill -KILL ${pid}`,
     blocked: null,
+    category: 'apps',
     ...over,
   }
 }
@@ -33,6 +34,7 @@ export function app(key: string, pids: number[], over: Partial<AppRow> = {}): Ap
     stop: `systemctl --user stop app-gnome-${key}-1.scope`,
     forceStop: null,
     blocked: null,
+    category: 'apps',
     pinned: false,
     expanded: false,
     children: [],
@@ -121,6 +123,7 @@ export function makeView(over: Partial<View> = {}, expanded: string[] = []): Vie
     temperatureUnit: 'c',
     intervalMs: 1000,
     psi: true,
+    detailedView: false,
     ...over,
   }
 }

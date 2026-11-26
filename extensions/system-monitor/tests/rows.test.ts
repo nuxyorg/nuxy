@@ -74,6 +74,8 @@ const ctx: RowContext = {
   showKernelThreads: false,
 }
 
+const RANK = { apps: 0, background: 1, system: 2 } as const
+
 const opts = { query: '', sort: 'cpu' as const, expanded: new Set<string>(), pinnedKey: null }
 
 describe('buildApps', () => {
@@ -101,11 +103,31 @@ describe('buildApps', () => {
     })
   })
 
-  it('sorts by memory or IO', () => {
-    expect(buildApps(PROCS, ctx, { ...opts, sort: 'memory' })[0].key).toBe('exe:node')
-    expect(buildApps(PROCS, ctx, { ...opts, sort: 'io' })[0].key).toBe(
-      'service:qbittorrent.service'
-    )
+  it('sorts by memory or IO within each section', () => {
+    const background = (sort: 'memory' | 'io') =>
+      buildApps(PROCS, ctx, { ...opts, sort }).filter((a) => a.category === 'background')
+    expect(background('memory')[0].key).toBe('exe:node')
+    expect(background('io')[0].key).toBe('service:qbittorrent.service')
+  })
+
+  it('apps first, then background, then system: a row never jumps between sections', () => {
+    const apps = buildApps(PROCS, ctx, { ...opts, sort: 'memory' })
+    expect(apps.map((a) => [a.key, a.category])).toEqual([
+      ['app:firefox', 'apps'],
+      ['app:nuxy-desktop', 'apps'],
+      ['exe:node', 'background'],
+      ['container:0123456789ab', 'background'],
+      ['service:qbittorrent.service', 'background'],
+      ['exe:systemd', 'system'],
+    ])
+  })
+
+  it("an executable group with another user's process is system", () => {
+    const procs = [
+      ...PROCS,
+      entry(6000, 'node', `${USER}app-ghostty-surface-transient-9.scope`, { uid: 0 }),
+    ]
+    expect(buildApps(procs, ctx, opts).find((a) => a.key === 'exe:node')?.category).toBe('system')
   })
 
   it('IO is null when no member is visible', () => {
@@ -113,10 +135,11 @@ describe('buildApps', () => {
     expect(pg.ioBps).toBeNull()
   })
 
-  it('pins the culprit first', () => {
+  it('marks the culprit without moving it', () => {
+    const plain = buildApps(PROCS, ctx, opts).map((a) => a.key)
     const apps = buildApps(PROCS, ctx, { ...opts, pinnedKey: 'service:qbittorrent.service' })
-    expect(apps[0]).toMatchObject({ key: 'service:qbittorrent.service', pinned: true })
-    expect(apps.filter((a) => a.pinned)).toHaveLength(1)
+    expect(apps.map((a) => a.key)).toEqual(plain)
+    expect(apps.filter((a) => a.pinned).map((a) => a.key)).toEqual(['service:qbittorrent.service'])
   })
 
   it('filters by app name, process name or command line', () => {
@@ -182,6 +205,16 @@ describe('buildProcs', () => {
     const procs = buildProcs(PROCS, ctx, opts)
     expect(procs[0]).toMatchObject({ pid: 1001, name: 'Isolated Web Co', user: 'user' })
     expect(procs.some((p) => p.pid === 30)).toBe(false)
+  })
+
+  it('flat processes are sectioned too: apps, background, system', () => {
+    const procs = buildProcs(PROCS, ctx, opts)
+    const byPid = new Map(procs.map((p) => [p.pid, p.category]))
+    expect(byPid.get(1001)).toBe('apps')
+    expect(byPid.get(2000)).toBe('background')
+    expect(byPid.get(1)).toBe('system')
+    const order = procs.map((p) => p.category)
+    expect(order).toEqual([...order].sort((a, b) => RANK[a] - RANK[b]))
   })
 
   it('every process row carries its stop plan or why not', () => {

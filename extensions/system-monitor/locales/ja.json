@@ -56,7 +56,7 @@
     "battery": "バッテリー",
     "load": "負荷",
     "clock": "クロック",
-    "cores": "コア",
+    "cores": "最も忙しいコア",
     "used": "使用中",
     "swapIn": "スワップ入 / 出",
     "read": "読み込み",
@@ -70,25 +70,24 @@
     "toFull": "満充電まで",
     "asleep": "スリープ中"
   },
-  "kind": {
-    "app": "アプリ",
-    "service": "サービス",
-    "container": "コンテナー",
-    "exe": "プログラム",
-    "kernel": "カーネル"
-  },
   "group": {
     "kernel": "カーネルスレッド",
     "container": "コンテナー {name}"
   },
   "row": {
-    "processes": {
-      "one": "{count} プロセス",
-      "other": "{count} プロセス"
-    },
-    "pid": "PID {pid}",
-    "cause": "原因",
-    "io": "IO {rate}"
+    "cause": "原因"
+  },
+  "column": {
+    "name": "名前",
+    "pid": "PID",
+    "cpu": "CPU",
+    "memory": "メモリ",
+    "io": "ディスク"
+  },
+  "section": {
+    "apps": "アプリ",
+    "background": "バックグラウンド",
+    "system": "システム"
   },
   "sort": {
     "cpu": "CPU",
@@ -109,7 +108,9 @@
     "resume": "再開",
     "copyPid": "PID をコピー",
     "copyPids": "PID をコピー",
-    "copied": "コピーしました"
+    "copied": "コピーしました",
+    "detailed": "詳細表示",
+    "minimal": "簡易表示"
   },
   "status": {
     "stopping": "停止中…",
@@ -137,7 +138,8 @@
     "command": "コマンド",
     "user": "ユーザー",
     "stop": "停止",
-    "force": "強制"
+    "force": "強制",
+    "unit": "ユニット"
   },
   "empty": {
     "noMatch": "「{query}」に一致するアプリやプロセスはありません。",

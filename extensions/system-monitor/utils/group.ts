@@ -61,7 +61,14 @@ export function groupOf(
   proc: { pid: number; ppid: number; comm: string }
 ): GroupRef {
   if (proc.pid === 2 || proc.ppid === 2) {
-    return { key: 'kernel', kind: 'kernel', id: 'kernel', unit: null, container: null }
+    return {
+      key: 'kernel',
+      kind: 'kernel',
+      id: 'kernel',
+      unit: null,
+      container: null,
+      system: true,
+    }
   }
   const segments = cgroupPath(cgroupText).split('/').filter(Boolean)
   for (const s of segments) {
@@ -74,17 +81,33 @@ export function groupOf(
         id: short,
         unit: null,
         container: { runtime: c[1] === 'docker' ? 'docker' : 'podman', id: c[2], name: short },
+        system: false,
       }
     }
   }
-  const user = segments.some((s) => /^user@\d+\.service$/.test(s))
+  const managerAt = segments.findIndex((s) => /^user@\d+\.service$/.test(s))
+  const user = managerAt >= 0
+  // Under the user manager, its own init.scope, session.slice and the GNOME session manager
+  // belong to the desktop; outside it, everything (system.slice, session-N.scope) is system.
+  const system =
+    !user ||
+    segments
+      .slice(managerAt + 1)
+      .some((s) => s === 'init.scope' || s === 'session.slice' || s.startsWith('gnome-session'))
   for (let i = segments.length - 1; i >= 0; i--) {
     const s = segments[i]
     if (/^user@\d+\.service$/.test(s)) break
     if (!s.endsWith('.scope') && !s.endsWith('.service')) continue
     const app = appIdOfUnit(s)
     if (app) {
-      return { key: `app:${app}`, kind: 'app', id: app, unit: { name: s, user }, container: null }
+      return {
+        key: `app:${app}`,
+        kind: 'app',
+        id: app,
+        unit: { name: s, user },
+        container: null,
+        system: false,
+      }
     }
     if (s.endsWith('.service')) {
       return {
@@ -93,11 +116,19 @@ export function groupOf(
         id: s,
         unit: { name: s, user },
         container: null,
+        system,
       }
     }
     break
   }
-  return { key: `exe:${proc.comm}`, kind: 'exe', id: proc.comm, unit: null, container: null }
+  return {
+    key: `exe:${proc.comm}`,
+    kind: 'exe',
+    id: proc.comm,
+    unit: null,
+    container: null,
+    system,
+  }
 }
 
 /** `Name=` of the `[Desktop Entry]` group, localized (`Name[tr]`) when available. */

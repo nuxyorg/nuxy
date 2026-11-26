@@ -122,7 +122,16 @@ export interface GroupRef {
   /** The systemd unit that holds the group (scope or service), when stopping it is possible. */
   unit: UnitRef | null
   container: ContainerRef | null
+  /**
+   * Part of the OS or the desktop session rather than something the user started: the kernel,
+   * system services, the login session, the user manager and its `session.slice` (GNOME Shell,
+   * settings daemons, PipeWire), the GNOME session manager.
+   */
+  system: boolean
 }
+
+/** Section of the process table, in display order. */
+export type Category = 'apps' | 'background' | 'system'
 
 /** One process of a sample, with its rates and group. */
 export interface ProcEntry {
@@ -244,6 +253,7 @@ export interface ProcRow {
   stop: string | null
   forceStop: string | null
   blocked: BlockReason | null
+  category: Category
 }
 
 export interface AppRow {
@@ -260,6 +270,7 @@ export interface AppRow {
   stop: string | null
   forceStop: string | null
   blocked: BlockReason | null
+  category: Category
   pinned: boolean
   expanded: boolean
   children: ProcRow[]
@@ -287,6 +298,8 @@ export interface View {
   temperatureUnit: 'c' | 'f'
   intervalMs: number
   psi: boolean
+  /** The `detailedView` setting: the view the tool opens in. */
+  detailedView: boolean
 }
 
 export type StopTargetPayload =

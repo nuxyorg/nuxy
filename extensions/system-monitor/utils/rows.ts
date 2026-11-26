@@ -8,7 +8,7 @@ import {
   type StopContext,
   type StopDecision,
 } from '../../shared/process.ts'
-import type { AppRow, GroupRef, ProcEntry, ProcRow, SortKey } from '../types.ts'
+import type { AppRow, Category, GroupRef, ProcEntry, ProcRow, SortKey } from '../types.ts'
 import type { GroupStat } from './verdict.ts'
 import { prettyAppName } from './group.ts'
 
@@ -27,7 +27,7 @@ export interface RowOptions {
   query: string
   sort: SortKey
   expanded: ReadonlySet<string>
-  /** The verdict's culprit, shown first while the verdict lasts. */
+  /** The verdict's culprit, marked (not moved: rows keep their place) while the verdict lasts. */
   pinnedKey: string | null
 }
 
@@ -39,6 +39,25 @@ export function displayName(ref: GroupRef, names: ReadonlyMap<string, string>): 
   if (known) return known
   if (ref.kind === 'app' || ref.kind === 'service') return prettyAppName(ref.id)
   return ref.id
+}
+
+const RANK: Record<Category, number> = { apps: 0, background: 1, system: 2 }
+
+/**
+ * Section of a group: desktop apps; else system when the group is part of the OS or the session,
+ * or has a process of another user (containers excepted: their UIDs are the image's); else the
+ * user's own background work (user services, terminal processes, containers).
+ */
+export function categoryOf(
+  ref: GroupRef,
+  ownerIds: Iterable<number | null>,
+  selfUid: number
+): Category {
+  if (ref.kind === 'app') return 'apps'
+  if (ref.system) return 'system'
+  if (ref.kind === 'container') return 'background'
+  for (const uid of ownerIds) if (uid !== selfUid) return 'system'
+  return 'background'
 }
 
 function stopContext(procs: readonly ProcEntry[], ctx: RowContext): StopContext {
@@ -101,7 +120,7 @@ function commandLineOf(p: ProcEntry): string {
   return `[${p.comm}]`
 }
 
-function procRow(p: ProcEntry, ctx: RowContext, sc: StopContext): ProcRow {
+function procRow(p: ProcEntry, ctx: RowContext, sc: StopContext, category: Category): ProcRow {
   return {
     key: `p:${p.pid}`,
     pid: p.pid,
@@ -112,15 +131,24 @@ function procRow(p: ProcEntry, ctx: RowContext, sc: StopContext): ProcRow {
     ioBps: p.ioBps,
     commandLine: commandLineOf(p),
     ...stopFields(planProcStop(p.pid, false, sc), planProcStop(p.pid, true, sc)),
+    category,
   }
 }
 
-type Sortable = { cpuPct: number; rssBytes: number; ioBps: number | null; name: string }
+type Sortable = {
+  cpuPct: number
+  rssBytes: number
+  ioBps: number | null
+  name: string
+  category: Category
+}
 
+/** Section first, so a row only moves within its section; then the sort key. */
 function compare(sort: SortKey): (a: Sortable, b: Sortable) => number {
   const value = (x: Sortable) =>
     sort === 'cpu' ? x.cpuPct : sort === 'memory' ? x.rssBytes : (x.ioBps ?? -1)
-  return (a, b) => value(b) - value(a) || a.name.localeCompare(b.name)
+  return (a, b) =>
+    RANK[a.category] - RANK[b.category] || value(b) - value(a) || a.name.localeCompare(b.name)
 }
 
 function visible(procs: readonly ProcEntry[], ctx: RowContext): ProcEntry[] {
@@ -164,14 +192,6 @@ const sum = (members: readonly ProcEntry[], f: (p: ProcEntry) => number) =>
   members.reduce((acc, m) => acc + f(m), 0)
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-function pinFirst<T extends { key: string; pinned: boolean }>(rows: T[], key: string | null): T[] {
-  if (!key) return rows
-  const at = rows.findIndex((r) => r.key === key)
-  if (at < 0) return rows
-  const [row] = rows.splice(at, 1)
-  return [{ ...row, pinned: true }, ...rows]
-}
-
 /** The app list: one row per group, its processes listed when expanded. */
 export function buildApps(
   procs: readonly ProcEntry[],
@@ -188,6 +208,11 @@ export function buildApps(
     const shown = nameMatches ? g.members : g.members.filter((p) => matchesProc(p, q))
     if (shown.length === 0) continue
     const expanded = opts.expanded.has(g.ref.key)
+    const category = categoryOf(
+      g.ref,
+      g.members.map((m) => m.uid),
+      ctx.selfUid
+    )
     rows.push({
       key: g.ref.key,
       kind: g.ref.kind,
@@ -202,18 +227,19 @@ export function buildApps(
         planGroupStop(g.ref, g.members, false, sc),
         planGroupStop(g.ref, g.members, true, sc)
       ),
-      pinned: false,
+      category,
+      pinned: g.ref.key === opts.pinnedKey,
       expanded,
       children: expanded
         ? shown
-            .map((p) => procRow(p, ctx, sc))
+            .map((p) => procRow(p, ctx, sc, category))
             .sort((a, b) => order(a, b))
             .slice(0, MAX_ROWS)
         : [],
     })
   }
   rows.sort(order)
-  return pinFirst(rows, opts.pinnedKey).slice(0, MAX_ROWS)
+  return rows.slice(0, MAX_ROWS)
 }
 
 /** The flat process list. */
@@ -230,10 +256,17 @@ export function buildProcs(
   // Sort before building rows: stop plans for 200 rows, not for every process.
   const order = compare(opts.sort)
   const top = shown
-    .map((p) => ({ p, name: p.comm, cpuPct: p.cpuPct, rssBytes: p.rssBytes, ioBps: p.ioBps }))
+    .map((p) => ({
+      p,
+      name: p.comm,
+      cpuPct: p.cpuPct,
+      rssBytes: p.rssBytes,
+      ioBps: p.ioBps,
+      category: categoryOf(p.group, [p.uid], ctx.selfUid),
+    }))
     .sort(order)
     .slice(0, MAX_ROWS)
-  return top.map(({ p }) => procRow(p, ctx, sc))
+  return top.map(({ p, category }) => procRow(p, ctx, sc, category))
 }
 
 /** Per-group totals for the verdict (kernel threads included: `kswapd` can be the answer). */

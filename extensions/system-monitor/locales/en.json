@@ -56,7 +56,7 @@
     "battery": "Battery",
     "load": "Load",
     "clock": "Clock",
-    "cores": "Cores",
+    "cores": "Busiest core",
     "used": "Used",
     "swapIn": "Swap in / out",
     "read": "Read",
@@ -70,25 +70,24 @@
     "toFull": "Full in",
     "asleep": "asleep"
   },
-  "kind": {
-    "app": "App",
-    "service": "Service",
-    "container": "Container",
-    "exe": "Program",
-    "kernel": "Kernel"
-  },
   "group": {
     "kernel": "Kernel threads",
     "container": "Container {name}"
   },
   "row": {
-    "processes": {
-      "one": "{count} process",
-      "other": "{count} processes"
-    },
-    "pid": "PID {pid}",
-    "cause": "Cause",
-    "io": "IO {rate}"
+    "cause": "Cause"
+  },
+  "column": {
+    "name": "Name",
+    "pid": "PID",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "io": "Disk"
+  },
+  "section": {
+    "apps": "Apps",
+    "background": "Background",
+    "system": "System"
   },
   "sort": {
     "cpu": "CPU",
@@ -109,7 +108,9 @@
     "resume": "Resume",
     "copyPid": "Copy PID",
     "copyPids": "Copy PIDs",
-    "copied": "Copied"
+    "copied": "Copied",
+    "detailed": "Detailed view",
+    "minimal": "Minimal view"
   },
   "status": {
     "stopping": "Stopping…",
@@ -137,7 +138,8 @@
     "command": "Command",
     "user": "User",
     "stop": "Stop",
-    "force": "Force"
+    "force": "Force",
+    "unit": "Unit"
   },
   "empty": {
     "noMatch": "No app or process matches “{query}”.",

@@ -114,6 +114,13 @@ describe('system-monitor backend', () => {
       expect(v.history.cpu.length).toBeGreaterThan(0)
     })
 
+    it('the detailedView setting picks the default view (minimal unless set)', async () => {
+      expect((await snapshot()).detailedView).toBe(false)
+      settings.detailedView = true
+      await handlers.stop({})
+      expect((await snapshot()).detailedView).toBe(true)
+    })
+
     it('stop forgets the session; the next snapshot discovers the hardware again', async () => {
       await snapshot()
       const dirs = () =>

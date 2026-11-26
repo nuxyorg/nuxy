@@ -29,7 +29,12 @@ It reads the kernel's own counters (`/proc`, `/sys`), so it needs no extra progr
 
 ### `tool`
 
-Verdict and meters on the left, the app / process list on the right.
+Two views, switched with `Ctrl` `D` (the `detailedView` setting picks the one it opens in):
+
+- **Minimal** (default): a full-width process table (name, CPU, memory, disk).
+- **Detailed**: the meters on the left; on the right the table with a PID column too, and the selected row's command line, user, unit and stop commands below it.
+
+In both, the verdict is one line under the table. The table reads like a task manager's Processes tab, in three sections that never mix: **Apps** (desktop app scopes), **Background** (your user services, terminal processes, containers) and **System** (the kernel, system services, the login session, the user manager's `session.slice` such as GNOME Shell and PipeWire, the GNOME session manager, and any group with another user's process). Within a section rows follow the sort, so a row never jumps between sections. Otherwise: one column per value, the system totals (CPU %, memory used %, disk throughput) in the header, the sorted column marked.
 
 ### Home glance
 
@@ -89,7 +94,7 @@ Each meter keeps the last 60 samples for a `<nuxy-sparkline>` (ui-default).
   - Fallbacks: the executable name, then the parent chain.
   - A row shows the app name and icon (from the `.desktop` file when found), CPU %, memory, IO rate and the process count.
 - **By process:** the flat list.
-- **Sort:** CPU, memory or IO (Tab cycles). The responsible app from the verdict is pinned to the top while the verdict lasts.
+- **Sort:** memory (default, it moves far less than CPU), CPU or IO; Tab cycles. The responsible app from the verdict is tagged “Cause” but keeps its place.
 
 ### Keyboard Shortcuts
 
@@ -97,8 +102,9 @@ Each meter keeps the last 60 samples for a `<nuxy-sparkline>` (ui-default).
 | ---------------- | ----------------------------------------------------------------------------- |
 | `↑` `↓`          | Move through apps / processes (hold to repeat)                                |
 | `→` / `←`        | Expand / collapse an app's processes                                          |
-| `Tab`            | Cycle the sort: CPU → memory → IO                                             |
+| `Tab`            | Cycle the sort: memory → CPU → IO                                             |
 | `Ctrl` `G`       | Toggle grouping: by app ↔ by process                                          |
+| `Ctrl` `D`       | Toggle the view: minimal ↔ detailed                                           |
 | `Del` (hold)     | Stop the app or process (SIGTERM; a scope or unit is stopped through systemd) |
 | `⇧` `Del` (hold) | Force-stop (SIGKILL)                                                          |
 | `Space`          | Pause / resume sampling (freeze the view to read it)                          |
@@ -122,6 +128,7 @@ The query filters by app name, process name or command line.
 | ------------------- | ------ | ------- | ---------------------------------------------------------- |
 | `intervalMs`        | select | `1000`  | Sampling interval while open: `500`, `1000`, `2000`        |
 | `groupByApp`        | toggle | `true`  | Group processes by app                                     |
+| `detailedView`      | toggle | `false` | Open in the detailed view (meters, PID and user columns)   |
 | `showGlance`        | toggle | `true`  | Show the one-line summary on the home page                 |
 | `temperatureUnit`   | select | `c`     | `c` or `f`                                                 |
 | `showKernelThreads` | toggle | `false` | Include kernel threads (`[kworker/…]`) in the process view |
@@ -259,7 +266,7 @@ Fixtures are real files from the development machine (AMD desktop with an AMD iG
   - IO from other users' processes: "a system process" with the busiest disk.
   - Memory culprit: the group whose RSS grows, else the largest.
 - **`ring`**: fixed size 60, oldest dropped, `values()` oldest first.
-- **Rows** (`tests/rows.test.ts`): group and flat views, sort by CPU / memory / IO, filter by app name, process name or command line, culprit pinned first, kernel threads hidden by default, command lines masked, stop blocked for a group that contains a protected process (Nuxy's own scope, the session).
+- **Rows** (`tests/rows.test.ts`): group and flat views, sort by CPU / memory / IO, filter by app name, process name or command line, sections (apps → background → system) with the sort inside each, culprit tagged in place, kernel threads hidden by default, command lines masked, stop blocked for a group that contains a protected process (Nuxy's own scope, the session).
 - **Sampler** (`tests/sampler.test.ts`): the whole sample is a fixed number of `core.fs.readMany` calls whatever the number of processes (no host call per process); identity files (`status`, `cgroup`, `cmdline`) are read once per process, not every sample.
 - **Backend** (`tests/backend.test.ts`):
   - Lifecycle: no timer exists in the backend; `snapshot` samples on demand, `stop` drops the state. The glance does not sample processes (only `loadavg`, `meminfo`, `pressure/*` in one `readMany`) and answers with no shell call.

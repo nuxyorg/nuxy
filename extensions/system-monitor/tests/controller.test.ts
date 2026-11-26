@@ -124,18 +124,19 @@ describe('SystemMonitorController', () => {
     expect(action(c, 'sm-pause').activeOn!()).toBe(false)
   })
 
-  it('Tab cycles the sort: CPU → memory → IO', async () => {
+  it('sorts by memory first (steadier than CPU); Tab cycles memory → CPU → IO', async () => {
+    expect(snapshots()[0].payload.sort).toBe('memory')
     const tab = action(c, 'sm-sort')
     expect(tab.key).toBe('Tab')
     tab.handler!()
     await settle()
-    expect(lastPayload().sort).toBe('memory')
+    expect(lastPayload().sort).toBe('cpu')
     action(c, 'sm-sort').handler!()
     await settle()
     expect(lastPayload().sort).toBe('io')
     action(c, 'sm-sort').handler!()
     await settle()
-    expect(lastPayload().sort).toBe('cpu')
+    expect(lastPayload().sort).toBe('memory')
   })
 
   it('Ctrl+G toggles grouping', async () => {
@@ -239,6 +240,72 @@ describe('SystemMonitorController', () => {
       },
     })
     expect(c.verdictDetail).toBe('Waiting on I/O: rsync (2 processes)')
+  })
+
+  it('starts minimal; Ctrl+D toggles the detailed view without a new sample', async () => {
+    expect(c.detailed).toBe(false)
+    const d = action(c, 'sm-view')
+    expect(d.key).toBe('d')
+    expect(d.modifiers).toEqual(['ctrl'])
+    expect(d.label).toBe(enLocale.actions.detailed)
+    const before = snapshots().length
+    d.handler!()
+    expect(c.detailed).toBe(true)
+    expect(snapshots()).toHaveLength(before)
+    expect(action(c, 'sm-view').label).toBe(enLocale.actions.minimal)
+  })
+
+  it('the detailedView setting picks the starting view', async () => {
+    c.store.setState({ view: makeView({ detailedView: true }) })
+    expect(c.detailed).toBe(true)
+    action(c, 'sm-view').handler!()
+    expect(c.detailed).toBe(false)
+  })
+
+  it('table columns: minimal is name, CPU, memory, disk; detailed adds the PID', () => {
+    expect(c.columns.map((x) => x.id)).toEqual(['name', 'cpu', 'memory', 'io'])
+    action(c, 'sm-view').handler!()
+    expect(c.columns.map((x) => x.id)).toEqual(['name', 'pid', 'cpu', 'memory', 'io'])
+  })
+
+  it('section of each row, for the section headers', () => {
+    expect(c.sectionOf(c.items[0])).toBe('apps')
+  })
+
+  it('column headers carry the system totals and mark the sorted column', () => {
+    const byId = Object.fromEntries(c.columns.map((x) => [x.id, x]))
+    expect(byId.cpu).toMatchObject({ label: 'CPU', total: '25 %', sorted: false })
+    expect(byId.memory).toMatchObject({ total: '38 %', sorted: true })
+    expect(byId.io).toMatchObject({ label: enLocale.column.io, total: '1.0 MB/s' })
+    expect(byId.name.total).toBeNull()
+  })
+
+  it('cells: an app row shows its process count; a process row its PID and user', async () => {
+    action(c, 'sm-view').handler!()
+    const [firefox] = c.items
+    expect(c.cells(firefox)).toEqual({
+      name: 'Firefox (2)',
+      pid: '',
+      cpu: '170 %',
+      memory: '100 MB',
+      io: '—',
+    })
+    action(c, 'sm-expand-right').handler!()
+    await settle()
+    expect(c.cells(c.items[1])).toEqual({
+      name: 'proc1001',
+      pid: '1001',
+      cpu: '150 %',
+      memory: '10.0 MB',
+      io: '—',
+    })
+  })
+
+  it('a single-process app shows its PID', () => {
+    action(c, 'sm-view').handler!()
+    const nuxy = c.items[1]
+    expect(c.cells(nuxy).name).toBe('Nuxy')
+    expect(c.cells(nuxy).pid).toBe('4000')
   })
 
   it('writes the verdict as one sentence with its culprit', () => {

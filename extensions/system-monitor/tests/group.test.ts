@@ -78,6 +78,7 @@ describe('groupOf', () => {
       id: 'org.qbittorrent.qBittorrent',
       unit: { name: 'app-gnome-org.qbittorrent.qBittorrent-573799.scope', user: true },
       container: null,
+      system: false,
     })
   })
 
@@ -100,6 +101,7 @@ describe('groupOf', () => {
       id: 'node',
       unit: null,
       container: null,
+      system: false,
     })
   })
 
@@ -110,6 +112,7 @@ describe('groupOf', () => {
       id: 'qbittorrent.service',
       unit: { name: 'qbittorrent.service', user: true },
       container: null,
+      system: false,
     })
     expect(groupOf(CGROUP_SYSTEM_SERVICE, proc('smbd'))).toMatchObject({
       key: 'service:smb.service',
@@ -131,6 +134,7 @@ describe('groupOf', () => {
         id: 'd98bd032fff783237d19c35a40c656adf0e637a801c95f1cdbac0932b7c97683',
         name: 'd98bd032fff7',
       },
+      system: false,
     })
     expect(
       groupOf(
@@ -150,6 +154,32 @@ describe('groupOf', () => {
     expect(
       groupOf('0::/user.slice/user-1000.slice/user@1000.service/init.scope\n', proc('systemd')).key
     ).toBe('exe:systemd')
+  })
+
+  it('system: the desktop session, system services, the login session and the kernel', () => {
+    const session = (leaf: string) =>
+      `0::/user.slice/user-1000.slice/user@1000.service/session.slice/${leaf}\n`
+    expect(groupOf(CGROUP_SHELL, proc('gnome-shell')).system).toBe(true)
+    expect(groupOf(session('pipewire.service'), proc('pipewire')).system).toBe(true)
+    expect(
+      groupOf(
+        user('app-gnome-session-manager.slice/gnome-session-manager@gnome.service'),
+        proc('gnome-session-c')
+      ).system
+    ).toBe(true)
+    expect(groupOf(CGROUP_SYSTEM_SERVICE, proc('smbd')).system).toBe(true)
+    expect(groupOf(CGROUP_SESSION, proc('gdm-wayland-ses')).system).toBe(true)
+    expect(
+      groupOf('0::/user.slice/user-1000.slice/user@1000.service/init.scope\n', proc('systemd'))
+        .system
+    ).toBe(true)
+    expect(groupOf(CGROUP_KERNEL, proc('kworker/0:1', 77, 2)).system).toBe(true)
+  })
+
+  it("not system: the user's apps, user services in app.slice, terminal processes", () => {
+    expect(groupOf(CGROUP_QBT_SCOPE, proc('qbittorrent')).system).toBe(false)
+    expect(groupOf(user('speech-dispatcher.service'), proc('speech-dispatch')).system).toBe(false)
+    expect(groupOf(CGROUP_GHOSTTY, proc('node')).system).toBe(false)
   })
 
   it("Nuxy's own scope is an app like any other (the stop logic protects it)", () => {

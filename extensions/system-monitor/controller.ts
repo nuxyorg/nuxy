@@ -2,7 +2,15 @@ import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
-import type { AppRow, ProcRow, SortKey, StopResult, StopTargetPayload, View } from './types.ts'
+import type {
+  AppRow,
+  Category,
+  ProcRow,
+  SortKey,
+  StopResult,
+  StopTargetPayload,
+  View,
+} from './types.ts'
 import { formatBytes, formatPct, formatRate, formatTemp } from './utils/format.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 
@@ -10,6 +18,20 @@ import { EXT_ID, invoke } from './utils/ipc.ts'
 export type Item =
   | { type: 'app'; key: string; row: AppRow }
   | { type: 'proc'; key: string; row: ProcRow; parent: AppRow | null }
+
+export type ColumnId = 'name' | 'pid' | 'cpu' | 'memory' | 'io'
+
+/** One column of the process table; `total` is the system-wide value shown in its header. */
+export interface Column {
+  id: ColumnId
+  label: string
+  total: string | null
+  sorted: boolean
+}
+
+const MINIMAL_COLUMNS: ColumnId[] = ['name', 'cpu', 'memory', 'io']
+const DETAILED_COLUMNS: ColumnId[] = ['name', 'pid', 'cpu', 'memory', 'io']
+const SORT_COLUMN: Record<SortKey, ColumnId> = { cpu: 'cpu', memory: 'memory', io: 'io' }
 
 export interface MonitorViewState {
   loaded: boolean
@@ -20,6 +42,8 @@ export interface MonitorViewState {
   sort: SortKey
   /** Null: the `groupByApp` setting decides. */
   groupByApp: boolean | null
+  /** Null: the `detailedView` setting decides. */
+  detailed: boolean | null
   expanded: string[]
   paused: boolean
   /** The user arrowed into the list (Space and ←→ then belong to the list). */
@@ -29,7 +53,8 @@ export interface MonitorViewState {
   busyKey: string | null
 }
 
-const SORTS: SortKey[] = ['cpu', 'memory', 'io']
+/** Memory first: it moves far less than CPU, so the rows stay put. */
+const SORTS: SortKey[] = ['memory', 'cpu', 'io']
 const RETRY_MS = 2000
 /** IO pressure with every disk below this busy %: the wait is not on a local disk. */
 const STALLED_DISK_PCT = 10
@@ -48,8 +73,9 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
         error: null,
         query: '',
         selectedIndex: 0,
-        sort: 'cpu',
+        sort: 'memory',
         groupByApp: null,
+        detailed: null,
         expanded: [],
         paused: false,
         listFocused: false,
@@ -164,7 +190,69 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
     void this.load()
   }
 
+  /** Minimal ↔ detailed. Only the layout changes: no new sample. */
+  toggleDetailed(): void {
+    this.store.setState({ detailed: !this.detailed })
+    window.core?.shell?.refreshShellActions()
+  }
+
   // ── Derived ─────────────────────────────────────────────────────────────────
+
+  get detailed(): boolean {
+    return this.state.detailed ?? this.view?.detailedView ?? false
+  }
+
+  /** Table columns of the current view, with the system totals for their headers. */
+  get columns(): Column[] {
+    const t = this.t.t
+    const m = this.view?.meters
+    const memPct =
+      m && m.memory.totalBytes > 0 ? (m.memory.usedBytes / m.memory.totalBytes) * 100 : null
+    const diskBps = m ? m.disks.reduce((a, d) => a + d.readBps + d.writeBps, 0) : null
+    const totals: Record<ColumnId, string | null> = {
+      name: null,
+      pid: null,
+      cpu: m ? formatPct(m.cpu.pct) : null,
+      memory: memPct !== null ? formatPct(memPct) : null,
+      io: diskBps !== null ? formatRate(diskBps) : null,
+    }
+    const sorted = SORT_COLUMN[this.state.sort]
+    return (this.detailed ? DETAILED_COLUMNS : MINIMAL_COLUMNS).map((id) => ({
+      id,
+      label: t(`column.${id}`),
+      total: totals[id],
+      sorted: id === sorted,
+    }))
+  }
+
+  /** Table section of a row (a process of an expanded app is in its app's section). */
+  sectionOf(item: Item): Category {
+    return item.row.category
+  }
+
+  /** Display text of every column for one row. */
+  cells(item: Item): Record<ColumnId, string> {
+    const r = item.row
+    const io = r.ioBps ? formatRate(r.ioBps) : '—'
+    if (item.type === 'app') {
+      const row = item.row
+      const name = this.appName(row)
+      return {
+        name: row.count > 1 ? `${name} (${row.count})` : name,
+        pid: row.count === 1 && row.pids[0] !== undefined ? String(row.pids[0]) : '',
+        cpu: formatPct(r.cpuPct),
+        memory: formatBytes(r.rssBytes),
+        io,
+      }
+    }
+    return {
+      name: item.row.name,
+      pid: String(item.row.pid),
+      cpu: formatPct(r.cpuPct),
+      memory: formatBytes(r.rssBytes),
+      io,
+    }
+  }
 
   get view(): View | null {
     return this.state.view
@@ -328,27 +416,6 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
     return parts.join(' ')
   }
 
-  rowMeta(item: Item): string {
-    const t = this.t.t
-    const r = item.row
-    const status = this.statusText(item.key)
-    const parts =
-      item.type === 'app'
-        ? [
-            t('row.processes', { count: item.row.count }, item.row.count),
-            item.row.unit,
-            r.ioBps ? t('row.io', { rate: formatRate(r.ioBps) }) : null,
-          ]
-        : [
-            t('row.pid', { pid: item.row.pid }),
-            item.row.user,
-            r.ioBps ? t('row.io', { rate: formatRate(r.ioBps) }) : null,
-            item.row.commandLine,
-          ]
-    const text = parts.filter((x): x is string => !!x).join(' · ')
-    return status ? `${status} · ${text}` : text
-  }
-
   // ── Actions ─────────────────────────────────────────────────────────────────
 
   async stop(force: boolean): Promise<void> {
@@ -457,6 +524,16 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
         section: 'actions',
         showInMenu: true,
         handler: () => this.toggleGrouping(),
+      },
+      {
+        id: 'sm-view',
+        key: 'd',
+        modifiers: ['ctrl'],
+        label: this.detailed ? t('actions.minimal') : t('actions.detailed'),
+        hint: ['⌃', 'D'],
+        section: 'actions',
+        showInMenu: true,
+        handler: () => this.toggleDetailed(),
       },
       {
         id: 'sm-pause',

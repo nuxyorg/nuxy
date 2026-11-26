@@ -56,7 +56,7 @@
     "battery": "Pil",
     "load": "Yük",
     "clock": "Saat hızı",
-    "cores": "Çekirdekler",
+    "cores": "En yoğun çekirdek",
     "used": "Kullanılan",
     "swapIn": "Takas giriş / çıkış",
     "read": "Okuma",
@@ -70,25 +70,24 @@
     "toFull": "Dolmasına",
     "asleep": "uykuda"
   },
-  "kind": {
-    "app": "Uygulama",
-    "service": "Servis",
-    "container": "Konteyner",
-    "exe": "Program",
-    "kernel": "Çekirdek"
-  },
   "group": {
     "kernel": "Çekirdek iş parçacıkları",
     "container": "Konteyner {name}"
   },
   "row": {
-    "processes": {
-      "one": "{count} süreç",
-      "other": "{count} süreç"
-    },
-    "pid": "PID {pid}",
-    "cause": "Neden",
-    "io": "IO {rate}"
+    "cause": "Neden"
+  },
+  "column": {
+    "name": "Ad",
+    "pid": "PID",
+    "cpu": "CPU",
+    "memory": "Bellek",
+    "io": "Disk"
+  },
+  "section": {
+    "apps": "Uygulamalar",
+    "background": "Arka plan",
+    "system": "Sistem"
   },
   "sort": {
     "cpu": "CPU",
@@ -109,7 +108,9 @@
     "resume": "Sürdür",
     "copyPid": "PID'i kopyala",
     "copyPids": "PID'leri kopyala",
-    "copied": "Kopyalandı"
+    "copied": "Kopyalandı",
+    "detailed": "Detaylı görünüm",
+    "minimal": "Sade görünüm"
   },
   "status": {
     "stopping": "Durduruluyor…",
@@ -137,7 +138,8 @@
     "command": "Komut",
     "user": "Kullanıcı",
     "stop": "Durdurma",
-    "force": "Zorla"
+    "force": "Zorla",
+    "unit": "Birim"
   },
   "empty": {
     "noMatch": "“{query}” ile eşleşen uygulama ya da süreç yok.",

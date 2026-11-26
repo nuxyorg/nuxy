@@ -7,11 +7,27 @@
       "type": "select",
       "default": "1000",
       "options": [
-        { "value": "500", "label": "Every half second" },
-        { "value": "1000", "label": "Every second" },
-        { "value": "2000", "label": "Every 2 seconds" }
+        {
+          "value": "500",
+          "label": "Every half second"
+        },
+        {
+          "value": "1000",
+          "label": "Every second"
+        },
+        {
+          "value": "2000",
+          "label": "Every 2 seconds"
+        }
       ],
       "description": "How often the meters and the process list refresh while the tool is open. Nothing is sampled while it is closed."
+    },
+    {
+      "key": "detailedView",
+      "label": "Open in the detailed view",
+      "type": "toggle",
+      "default": false,
+      "description": "Show the meters panel and the PID and user columns from the start. Ctrl+D switches in the tool."
     },
     {
       "key": "groupByApp",
@@ -33,8 +49,14 @@
       "type": "select",
       "default": "c",
       "options": [
-        { "value": "c", "label": "Celsius (°C)" },
-        { "value": "f", "label": "Fahrenheit (°F)" }
+        {
+          "value": "c",
+          "label": "Celsius (°C)"
+        },
+        {
+          "value": "f",
+          "label": "Fahrenheit (°F)"
+        }
       ]
     },
     {

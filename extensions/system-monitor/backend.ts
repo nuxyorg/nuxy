@@ -115,6 +115,7 @@ interface Settings {
   groupByApp: boolean
   showKernelThreads: boolean
   temperatureUnit: 'c' | 'f'
+  detailedView: boolean
 }
 
 type HistoryRings = Record<keyof History, Ring>
@@ -169,7 +170,7 @@ function newHistory(): HistoryRings {
   }
 }
 
-const SORTS: readonly SortKey[] = ['cpu', 'memory', 'io']
+const SORTS: readonly SortKey[] = ['memory', 'cpu', 'io']
 
 export function createSystemMonitor(core: CoreContext, env: MonitorEnv): void {
   core.registry.registerTool({ name: 'system-monitor' })
@@ -214,17 +215,19 @@ export function createSystemMonitor(core: CoreContext, env: MonitorEnv): void {
   }
 
   async function readSettings(): Promise<Settings> {
-    const [intervalMs, groupByApp, showKernelThreads, unit] = await Promise.all([
+    const [intervalMs, groupByApp, showKernelThreads, unit, detailedView] = await Promise.all([
       setting('intervalMs', 1000),
       setting('groupByApp', true),
       setting('showKernelThreads', false),
       setting('temperatureUnit', 'c'),
+      setting('detailedView', false),
     ])
     return {
       intervalMs: Math.min(5000, Math.max(250, intervalMs)),
       groupByApp,
       showKernelThreads,
       temperatureUnit: unit === 'f' ? 'f' : 'c',
+      detailedView,
     }
   }
 
@@ -447,7 +450,7 @@ export function createSystemMonitor(core: CoreContext, env: MonitorEnv): void {
     h.battery.push(raw.batteries[0]?.percent ?? null)
 
     const groupByApp = typeof p.groupByApp === 'boolean' ? p.groupByApp : s.settings.groupByApp
-    const sort: SortKey = SORTS.includes(p.sort as SortKey) ? (p.sort as SortKey) : 'cpu'
+    const sort: SortKey = SORTS.includes(p.sort as SortKey) ? (p.sort as SortKey) : 'memory'
     const opts = {
       query: typeof p.query === 'string' ? p.query.slice(0, 200) : '',
       sort,
@@ -499,6 +502,7 @@ export function createSystemMonitor(core: CoreContext, env: MonitorEnv): void {
       processCount: procs.length,
       temperatureUnit: s.settings.temperatureUnit,
       intervalMs: s.settings.intervalMs,
+      detailedView: s.settings.detailedView,
       psi: raw.pressure.cpu !== null || raw.pressure.memory !== null,
     }
   }
