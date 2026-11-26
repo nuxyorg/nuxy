@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "tool",
   "category": "media",
-  "icon": "search",
+  "icon": "play",
   "permissions": ["network", "clipboard"],
   "capabilities": {
     "callable": false,

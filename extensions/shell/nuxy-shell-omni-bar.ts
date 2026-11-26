@@ -10,6 +10,10 @@ import {
   type QueryAttachment,
 } from '@nuxyorg/core'
 import { renderAttachmentChips } from './attachment-chips.ts'
+import type { ToolPathSegment } from './types.ts'
+
+/** The leading omnibar icon (lowercased); a parent with this icon shows its name so the two do not read alike. */
+const OMNI_ICON = 'search'
 
 @customElement('nuxy-shell-omni-bar')
 export class NuxyShellOmniBarElement extends LitElement {
@@ -59,6 +63,11 @@ export class NuxyShellOmniBarElement extends LitElement {
 
     .nuxy-shell-omni-bar__tool-name--parent {
       opacity: 0.6;
+    }
+
+    .nuxy-shell-omni-bar__tool-name--icon {
+      display: inline-flex;
+      align-items: center;
     }
 
     .nuxy-shell-omni-bar__input {
@@ -160,7 +169,7 @@ export class NuxyShellOmniBarElement extends LitElement {
   declare activeToolName: string
   /** Tools that led to the active one, then the active one; wins over `activeToolName`. */
   @property({ attribute: false })
-  declare toolPath: string[]
+  declare toolPath: ToolPathSegment[]
   @property()
   declare placeholder: string
   @property({ attribute: 'aria-label' })
@@ -197,27 +206,40 @@ export class NuxyShellOmniBarElement extends LitElement {
   }
 
   render(): TemplateResult {
-    const path = this.toolPath?.length
+    const path: ToolPathSegment[] = this.toolPath?.length
       ? this.toolPath
       : this.activeToolName
-        ? [this.activeToolName]
+        ? [{ name: this.activeToolName }]
         : []
 
     return html`
       <span class="nuxy-shell-omni-bar__icon" aria-hidden="true"> ${this._renderIcon()} </span>
-      ${path.map(
-        (name, i) => html`
+      ${path.map((seg, i) => {
+        const parent = i < path.length - 1
+        // Parents read as their icon (the active tool stays a name); the name
+        // moves to title / aria-label. No icon, or one that looks like the
+        // leading search icon, keeps the name.
+        const asIcon = parent && seg.icon && seg.icon.toLowerCase() !== OMNI_ICON
+        return html`
           <span class="nuxy-shell-omni-bar__sep" aria-hidden="true"
             ><nuxy-icon name="chevron-right" size="14" opacity="1"></nuxy-icon
           ></span>
-          <span
-            class="nuxy-shell-omni-bar__tool-name ${i < path.length - 1
-              ? 'nuxy-shell-omni-bar__tool-name--parent'
-              : ''}"
-            >${name}</span
-          >
+          ${asIcon
+            ? html`<span
+                class="nuxy-shell-omni-bar__tool-name nuxy-shell-omni-bar__tool-name--parent nuxy-shell-omni-bar__tool-name--icon"
+                role="img"
+                title=${seg.name}
+                aria-label=${seg.name}
+                ><nuxy-icon name=${seg.icon!} size="16" opacity="1"></nuxy-icon
+              ></span>`
+            : html`<span
+                class="nuxy-shell-omni-bar__tool-name ${parent
+                  ? 'nuxy-shell-omni-bar__tool-name--parent'
+                  : ''}"
+                >${seg.name}</span
+              >`}
         `
-      )}
+      })}
       ${path.length
         ? html`<span class="nuxy-shell-omni-bar__sep" aria-hidden="true"
             ><nuxy-icon name="chevron-right" size="14" opacity="1"></nuxy-icon

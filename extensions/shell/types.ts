@@ -10,6 +10,12 @@ export interface Tool {
   }
 }
 
+/** One omnibar breadcrumb step: a tool's name and its manifest icon, if any. */
+export interface ToolPathSegment {
+  name: string
+  icon?: string
+}
+
 export interface Provider {
   id: string
   manifest: ExtensionManifest & {

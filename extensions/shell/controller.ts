@@ -43,6 +43,7 @@ import type {
   ProviderState,
   ShellConfig,
   Tool,
+  ToolPathSegment,
   UsageStats,
 } from './types.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
@@ -555,7 +556,7 @@ export class ShellController {
   }
 
   /** Omnibar breadcrumb: the tools that led here, then the active one. */
-  get activeToolPath(): string[] {
+  get activeToolPath(): ToolPathSegment[] {
     return this.tools.toolPath
   }
 

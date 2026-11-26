@@ -4,7 +4,7 @@ import type {
   ReactiveControllerHost,
   ToolWindowSize,
 } from '@nuxyorg/core'
-import type { Tool, Orchestrator, UsageStats } from '../types.ts'
+import type { Tool, Orchestrator, ToolPathSegment, UsageStats } from '../types.ts'
 
 export interface ToolControllerOptions {
   onToolChange?: (toolId: string | null) => void
@@ -130,10 +130,18 @@ export class ToolController implements ReactiveController {
     return this._activeTool ? this._toolName(this._activeTool) : null
   }
 
-  /** Names from the outermost parent to the active tool, for the omnibar breadcrumb. */
-  get toolPath(): string[] {
+  private _pathSegment(id: string): ToolPathSegment {
+    const icon = this._tools.find((t) => t.id === id)?.manifest.icon
+    return icon ? { name: this._toolName(id), icon } : { name: this._toolName(id) }
+  }
+
+  /** Outermost parent to the active tool (name + icon), for the omnibar breadcrumb. */
+  get toolPath(): ToolPathSegment[] {
     if (!this._activeTool) return []
-    return [...this._parents.map((p) => this._toolName(p.id)), this._toolName(this._activeTool)]
+    return [
+      ...this._parents.map((p) => this._pathSegment(p.id)),
+      this._pathSegment(this._activeTool),
+    ]
   }
 
   get activeToolPlaceholder(): string | null {

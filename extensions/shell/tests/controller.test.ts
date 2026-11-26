@@ -1432,7 +1432,7 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     ctrl.openTool('com.nuxy.beaver')
     ctrl.openToolFromApi('com.nuxy.download-manager', '')
     expect(ctrl.state.activeTool).toBe('com.nuxy.download-manager')
-    expect(ctrl.activeToolPath).toEqual(['Beaver', 'Downloads'])
+    expect(ctrl.activeToolPath).toEqual([{ name: 'Beaver' }, { name: 'Downloads' }])
   })
 
   it('returnToShell goes back to the opener with its query instead of the main screen', () => {
@@ -1444,7 +1444,7 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     ctrl.returnToShell()
     expect(ctrl.state.activeTool).toBe('com.nuxy.beaver')
     expect(ctrl.state.query).toBe('Downloads')
-    expect(ctrl.activeToolPath).toEqual(['Beaver'])
+    expect(ctrl.activeToolPath).toEqual([{ name: 'Beaver' }])
     ctrl.returnToShell()
     expect(ctrl.state.activeTool).toBeNull()
   })
@@ -1455,7 +1455,7 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     ctrl.openTool('com.nuxy.beaver')
     ctrl.handleQueryChange('re zero')
     ctrl.openToolFromDeeplink('com.nuxy.download-manager', 'add?url=x', 'internal')
-    expect(ctrl.activeToolPath).toEqual(['Beaver', 'Downloads'])
+    expect(ctrl.activeToolPath).toEqual([{ name: 'Beaver' }, { name: 'Downloads' }])
     expect(ctrl.state.deeplinkPath).toBe('add?url=x')
     ctrl.returnToShell()
     expect(ctrl.state.activeTool).toBe('com.nuxy.beaver')
@@ -1467,14 +1467,14 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     ctrl.tools.setTools(tools as never[])
     ctrl.openTool('com.nuxy.beaver')
     ctrl.openToolFromDeeplink('com.nuxy.download-manager', 'add?url=x', 'external')
-    expect(ctrl.activeToolPath).toEqual(['Downloads'])
+    expect(ctrl.activeToolPath).toEqual([{ name: 'Downloads' }])
   })
 
   it('opening a tool from the main screen starts a fresh path', () => {
     const ctrl = new ShellController(() => {})
     ctrl.tools.setTools(tools as never[])
     ctrl.openToolFromApi('com.nuxy.download-manager', '')
-    expect(ctrl.activeToolPath).toEqual(['Downloads'])
+    expect(ctrl.activeToolPath).toEqual([{ name: 'Downloads' }])
   })
 })
 

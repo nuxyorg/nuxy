@@ -872,6 +872,18 @@ export class NuxyShellViewElement extends LitElement {
       : ''
     const compact = showSummary && this._footerCompact.compact
 
+    // Footer hints are clickable too; keep keyboard focus where it was.
+    const keepFocus = (e: MouseEvent) => e.preventDefault()
+    const paletteHint = html`<span
+      class="nuxy-shortcut-action"
+      @mousedown=${keepFocus}
+      @click=${() => ctrl.toggleCommandPalette()}
+    >
+      <nuxy-kbd keys="Ctrl"></nuxy-kbd>
+      <nuxy-kbd keys="K"></nuxy-kbd>
+      <span>${t('footer.toActions')}</span>
+    </span>`
+
     return html`
       <nuxy-shortcut-bar>
         <nuxy-shortcut-hint class="nuxy-shell-footer__hints" ${ref(this._footerHintsRef)}>
@@ -939,32 +951,38 @@ export class NuxyShellViewElement extends LitElement {
         <nuxy-shortcut-hint>
           ${selectedIndex >= 0 && navigableResults.length > 0 && !activeTool
             ? html`
-                <span>${t('footer.pressToRun')}</span>
-                <nuxy-kbd keys="↵"></nuxy-kbd>
-                <span>${t('footer.toRun')}</span>
+                <span
+                  class="nuxy-shortcut-action"
+                  @mousedown=${keepFocus}
+                  @click=${() => void ctrl.handleItemClick(navigableResults[selectedIndex])}
+                >
+                  <span>${t('footer.pressToRun')}</span>
+                  <nuxy-kbd keys="↵"></nuxy-kbd>
+                  <span>${t('footer.toRun')}</span>
+                </span>
                 ${ctrl.itemToolId(navigableResults[selectedIndex])
                   ? html`
                       <nuxy-shortcut-sep></nuxy-shortcut-sep>
-                      <nuxy-kbd keys="⇧"></nuxy-kbd>
-                      <nuxy-kbd keys="↵"></nuxy-kbd>
-                      <span>${t('footer.toOpenTool')}</span>
+                      <span
+                        class="nuxy-shortcut-action"
+                        @mousedown=${keepFocus}
+                        @click=${() => ctrl.openItemTool(navigableResults[selectedIndex])}
+                      >
+                        <nuxy-kbd keys="⇧"></nuxy-kbd>
+                        <nuxy-kbd keys="↵"></nuxy-kbd>
+                        <span>${t('footer.toOpenTool')}</span>
+                      </span>
                     `
                   : nothing}
                 ${toolActions.length > 0
                   ? html`
                       <nuxy-shortcut-sep></nuxy-shortcut-sep>
-                      <nuxy-kbd keys="Ctrl"></nuxy-kbd>
-                      <nuxy-kbd keys="K"></nuxy-kbd>
-                      <span>${t('footer.toActions')}</span>
+                      ${paletteHint}
                     `
                   : nothing}
               `
             : toolActions.length > 0
-              ? html`
-                  <nuxy-kbd keys="Ctrl"></nuxy-kbd>
-                  <nuxy-kbd keys="K"></nuxy-kbd>
-                  <span>${t('footer.toActions')}</span>
-                `
+              ? paletteHint
               : !showGlance
                 ? nothing
                 : compact
