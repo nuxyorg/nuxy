@@ -5,7 +5,7 @@ import {
   detailScrollTargetForTest,
   smoothScrollDetailBy,
   stopDetailScroll,
-} from '../utils/detail-scroll.ts'
+} from '../detail-scroll.ts'
 
 afterEach(() => {
   stopDetailScroll()

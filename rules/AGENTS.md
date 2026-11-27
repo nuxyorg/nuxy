@@ -68,18 +68,23 @@ Cursor project hooks (`.cursor/hooks.json`) auto-format on edit and verify edite
 
 Files under `extensions/shared/` are cross-extension utilities. Import from there, do **not** copy them into individual extensions.
 
-| File                                               | Purpose                                                                                         |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `extensions/ui-default/src/hooks/two-panel-nav.ts` | Dual-pane keyboard navigation (`TwoPanelNav` class)                                             |
-| `extensions/store.ts`                              | Reactive store (`createStore`)                                                                  |
-| `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                                   |
-| `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor)      |
-| `extensions/shared/process.ts`                     | Stop plan, protected processes, command-line masking (Port Finder, System Monitor)              |
-| `extensions/shared/motion.ts`                      | Motion tokens, `data-animations` helpers, WAAPI `animate()` / `animateOut()` (full/reduced/off) |
-| `extensions/shared/spring.ts`                      | Near-critical discrete spring (`springFromDampingRatio`, `GEOMETRY_SPRING`) for window geometry |
-| `extensions/shared/slide.ts`                       | Vertical leave/current page slide (Agent Usage, Settings); uses motion tokens                   |
-| `extensions/shared/deeplink-tracker.ts`            | Apply each forwarded deeplink path once; re-apply new/cleared paths (qBittorrent, DM, Settings) |
-| `extensions/shared/confirm-panel.ts`               | Centered Add/Discard confirm panel (`renderConfirmPanel` + styles; qBittorrent, …)              |
+| File                                               | Purpose                                                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `extensions/ui-default/src/hooks/two-panel-nav.ts` | Dual-pane keyboard navigation (`TwoPanelNav` class)                                                 |
+| `extensions/store.ts`                              | Reactive store (`createStore`)                                                                      |
+| `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                                       |
+| `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor)          |
+| `extensions/shared/process.ts`                     | Stop plan, protected processes, command-line masking (Port Finder, System Monitor)                  |
+| `extensions/shared/motion.ts`                      | Motion tokens, `data-animations` helpers, WAAPI `animate()` / `animateOut()` (full/reduced/off)     |
+| `extensions/shared/spring.ts`                      | Near-critical discrete spring (`springFromDampingRatio`, `GEOMETRY_SPRING`) for window geometry     |
+| `extensions/shared/slide.ts`                       | Vertical leave/current page slide (Agent Usage, Settings); uses motion tokens                       |
+| `extensions/shared/deeplink-tracker.ts`            | Apply each forwarded deeplink path once; re-apply new/cleared paths (qBittorrent, DM, Settings)     |
+| `extensions/shared/confirm-panel.ts`               | Centered Add/Discard confirm panel (`renderConfirmPanel` + styles; qBittorrent, …)                  |
+| `extensions/shared/shell-exec.ts`                  | `core.shell.spawn` commands with kill + watchdog, `MissingCommandError` (PC Health, Network Doctor) |
+| `extensions/shared/check-runner.ts`                | Staged check waves, `readResults`, `markCancelled` (PC Health, Network Doctor)                      |
+| `extensions/shared/run-session.ts`                 | One background run + cancel, capped run history, omnibar keywords (PC Health, ND, Speed Test)       |
+| `extensions/shared/diag-summary.ts`                | `diagSummary` hub contract: `parseDiagSummary`, `collectSummaries` (PC Health hub)                  |
+| `extensions/shared/run-view.ts`                    | `StatusPoller`, history time label, missing packages, auto-run rule (PC Health, ND, Speed Test)     |
 
 ---
 

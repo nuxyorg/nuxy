@@ -26,7 +26,7 @@ import {
   smoothScrollDetailBy,
   stopDetailScroll,
   type DetailScrollMode,
-} from './utils/detail-scroll.ts'
+} from '../shared/detail-scroll.ts'
 
 export const SEARCH_DEBOUNCE_MS = 300
 export const DETAIL_DEBOUNCE_MS = 150

@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { WATCHDOG_MS, createShellExec } from '../utils/exec.ts'
+import {
+  MissingCommandError,
+  WATCHDOG_MS,
+  createShellExec,
+  requireCommand,
+  type ExecResult,
+} from '../shell-exec.ts'
 
 interface FakeProc {
   cmd: string
@@ -115,5 +121,28 @@ describe('createShellExec', () => {
     await done
     await vi.advanceTimersByTimeAsync(WATCHDOG_MS)
     expect(spawned[0].kill).not.toHaveBeenCalled()
+  })
+})
+
+describe('MissingCommandError / requireCommand', () => {
+  const res = (missing: boolean): ExecResult => ({
+    code: missing ? 127 : 0,
+    output: '',
+    missing,
+    timedOut: false,
+    ms: 1,
+  })
+
+  it('names the missing program', () => {
+    const err = new MissingCommandError('smartctl')
+    expect(err).toBeInstanceOf(Error)
+    expect(err.name).toBe('MissingCommandError')
+    expect(err.command).toBe('smartctl')
+  })
+
+  it('passes a found program through and throws for a missing one', () => {
+    const ok = res(false)
+    expect(requireCommand(ok, 'ping')).toBe(ok)
+    expect(() => requireCommand(res(true), 'ping')).toThrow(MissingCommandError)
   })
 })

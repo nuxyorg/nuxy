@@ -1,15 +1,22 @@
+/**
+ * Shell commands that can be killed, for check-style tools (PC Health, Network Doctor).
+ * Backend only: it needs `core.shell.spawn`.
+ */
 import type { SpawnHandle } from '@nuxyorg/core'
 
-/** A spawned command is killed after this long (`core.shell` has no timeout). */
+/** A spawned command is killed after this long, whatever it is (`core.shell` has no timeout). */
 export const WATCHDOG_MS = 10_000
-/** `sh` / `timeout` exit with 127 when the program does not exist. */
+/** `sh` exits with 127 when the program does not exist (so does `timeout`). */
 export const MISSING_EXIT_CODE = 127
 
 export interface ExecResult {
+  /** Exit code; null when killed (watchdog or cancel). */
   code: number | null
+  /** stdout and stderr together, as ping and dig print errors on stderr. */
   output: string
   missing: boolean
   timedOut: boolean
+  /** Wall time from spawn to exit. */
   ms: number
 }
 
@@ -22,8 +29,9 @@ export type Exec = (
 export type Spawn = (cmd: string, args: string[]) => SpawnHandle
 
 /**
- * Runs commands with `core.shell.spawn` so each one can be killed.
- * `sh -c 'exec "$0" "$@"'` merges stderr into stdout without shell-parsing args.
+ * Runs commands with `core.shell.spawn`, so each one can be killed. `sh -c 'exec "$0" "$@"'`
+ * only merges stderr into stdout: the program and its arguments are passed as separate
+ * arguments, never parsed by the shell.
  */
 export function createShellExec(spawn: Spawn, signal: AbortSignal, now = Date.now): Exec {
   return (cmd, args, opts) =>
@@ -67,4 +75,20 @@ export function createShellExec(spawn: Spawn, signal: AbortSignal, now = Date.no
         })
       })
     })
+}
+
+/** A required program is not installed: the check is skipped and names it. */
+export class MissingCommandError extends Error {
+  readonly command: string
+  constructor(command: string) {
+    super(`required: ${command}`)
+    this.name = 'MissingCommandError'
+    this.command = command
+  }
+}
+
+/** The result, or a `MissingCommandError` when the program is not installed. */
+export function requireCommand(res: ExecResult, command: string): ExecResult {
+  if (res.missing) throw new MissingCommandError(command)
+  return res
 }
