@@ -13,9 +13,26 @@ export function formatBytes(bytes: number): string {
   return `${String(Number(n.toFixed(digits)))} ${UNITS[u]}`
 }
 
-/** How full a filesystem is: used of its whole size (the fill bar). */
-export function usedShare(p: { size: number; used: number }): number {
-  return p.size > 0 ? p.used / p.size : 0
+type Fill = { size: number; used: number; avail: number }
+
+/**
+ * How full a filesystem is for the user, as df counts it: used of used + free. Blocks the
+ * filesystem reserves for root (ext4: ~5 %) are left out, as the user cannot write there.
+ */
+export function usedShare(p: Fill): number {
+  const usable = p.used + p.avail
+  return usable > 0 ? p.used / usable : 0
+}
+
+/** `usedShare` as df's Use% column: a whole percent, rounded up. */
+export function usedPct(p: Fill): number {
+  const usable = p.used + p.avail
+  return usable > 0 ? Math.ceil((p.used * 100) / usable) : 0
+}
+
+/** Space that is neither used nor free for the user (root-reserved blocks); never negative. */
+export function reservedBytes(p: Fill): number {
+  return Math.max(0, p.size - p.used - p.avail)
 }
 
 export type AgeUnit = 's' | 'min' | 'h' | 'd' | 'mo' | 'y'

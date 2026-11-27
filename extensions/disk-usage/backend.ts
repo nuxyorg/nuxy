@@ -36,7 +36,9 @@ import { DF_ARGS, DF_LOCAL_ARGS, parseDf, parseProcMounts } from './utils/parse-
 import { parseDuTotals } from './utils/parse-du.ts'
 import { folderCommands, largestCommand, ScanJob } from './utils/scan.ts'
 import { displayCommand } from './utils/candidates/common.ts'
-import { formatBytes, usedShare } from './utils/format.ts'
+import { formatBytes, usedPct, usedShare } from './utils/format.ts'
+import { diskSummary, isWatched } from './utils/summary.ts'
+import { DIAG_SUMMARY_CHANNEL, type DiagSummary } from '../shared/diag-summary.ts'
 
 export const EXT_ID = 'com.nuxy.disk-usage'
 
@@ -750,26 +752,29 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
   /** When each mount's low-space glance first showed. */
   const shownAt = new Map<string, number>()
 
-  /** Removable media and runtime mounts are not the user's to clean up. */
-  const watched = (p: Partition) =>
-    !p.target.startsWith('/run/') && !p.target.startsWith('/media/') && p.fstype !== 'vfat'
-
-  async function glance(): Promise<EvalItem[]> {
-    if (!(await setting('lowSpaceWarning', DEFAULTS.lowSpaceWarning))) return []
+  /** Local partitions, read at most once a minute (glance and hub summary share them). */
+  async function localPartitions(): Promise<{ at: number; partitions: Partition[] }> {
     const now = env.now()
     if (!glanceDf || now - glanceDf.at > GLANCE_DF_MS) {
       glanceDf = { at: now, partitions: (await readPartitions(DF_LOCAL_ARGS)).partitions }
     }
+    return glanceDf
+  }
+
+  async function glance(): Promise<EvalItem[]> {
+    if (!(await setting('lowSpaceWarning', DEFAULTS.lowSpaceWarning))) return []
+    const now = env.now()
+    const { partitions } = await localPartitions()
     const items: EvalItem[] = []
-    for (const p of glanceDf.partitions) {
+    for (const p of partitions) {
       const share = usedShare(p)
-      if (!watched(p) || share < LOW_SPACE_SHARE) continue
+      if (!isWatched(p) || share < LOW_SPACE_SHARE) continue
       const first = shownAt.get(p.target)
       if (first === undefined || now - first >= DAY_MS) shownAt.set(p.target, now)
       else if (now - first >= GLANCE_GRACE_MS) continue
       items.push({
         id: `${EXT_ID}:low:${p.target}`,
-        title: t('glance.low', { mount: p.target, pct: Math.round(share * 100) }),
+        title: t('glance.low', { mount: p.target, pct: usedPct(p) }),
         subtitle: t('glance.free', { free: formatBytes(p.avail) }),
         icon: 'archive',
         execute: { channel: 'open', payload: {} },
@@ -802,6 +807,23 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
   core.ipc.handle('open', async (): Promise<{ toolId: string }> => ({ toolId: EXT_ID }), {
     expose: 'public',
   })
+
+  // PC Health's hub: fill level and the last known reclaimable space; never probes or scans.
+  core.ipc.handle(
+    DIAG_SUMMARY_CHANNEL,
+    async (): Promise<DiagSummary> => {
+      const df = await localPartitions()
+      await loadStored()
+      return diskSummary({
+        partitions: df.partitions,
+        reclaimBytes: reply().totalBytes,
+        at: df.at,
+        running: probing !== null,
+        t,
+      })
+    },
+    { expose: 'public' }
+  )
 }
 
 export function register(core: CoreContext): void {

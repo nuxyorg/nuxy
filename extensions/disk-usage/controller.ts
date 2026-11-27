@@ -16,8 +16,9 @@ import type {
   ScanReply,
   ScanStatus,
 } from './types.ts'
-import { ageParts, formatBytes, usedShare } from './utils/format.ts'
+import { ageParts, formatBytes, reservedBytes, usedPct, usedShare } from './utils/format.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 /** How often a running scan or probe run is polled. */
 const POLL_MS = 400
@@ -55,10 +56,10 @@ export interface DiskUsageViewState {
   selected: Record<string, number>
   /** Key of the row an action runs on. */
   busyKey: string | null
+  /** Right panel has keyboard focus: ↑↓ scroll it instead of moving the row. */
+  detailFocused: boolean
   error: string | null
 }
-
-const TAB_ORDER: View[] = ['folder', 'largest', 'reclaimable']
 
 function parentOf(path: string): string {
   const i = path.lastIndexOf('/')
@@ -71,6 +72,11 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
   private gen = { folder: 0, largest: 0, candidates: 0 }
   /** After walking up, the child to select once the parent is listed. */
   private selectPath: string | null = null
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
 
   constructor(onUpdate: () => void) {
     super(
@@ -88,6 +94,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         itemsOf: null,
         selected: {},
         busyKey: null,
+        detailFocused: false,
         error: null,
       },
       onUpdate
@@ -115,6 +122,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     this.gen.largest++
     this.gen.candidates++
     void invoke('stop').catch((err) => logCaughtError(EXT_ID, err, 'stop'))
+    this.detailPanel.destroy()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this.t.destroy()
@@ -184,6 +192,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
   }
 
   async openFolder(path: string, opts: { root?: string; force?: boolean } = {}): Promise<void> {
+    this.detailPanel.reset()
     const generation = ++this.gen.folder
     clearTimeout(this.timers.get('folder'))
     this.store.setState({
@@ -262,6 +271,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
   }
 
   private setView(view: View, extra: Partial<DiskUsageViewState> = {}): void {
+    this.detailPanel.reset()
     this.clearQuery()
     this.store.setState({ view, query: '', ...extra })
     this.refreshActions()
@@ -363,6 +373,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     if (n === 0) return
     const next = Math.max(0, Math.min(n - 1, this.selectedIndex + delta))
     if (next === this.selectedIndex) return
+    this.detailPanel.reset()
     this.select(next)
     this.refreshActions()
   }
@@ -403,7 +414,11 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     return row.kind !== 'item'
   }
 
-  /** ← / Backspace. */
+  setDetailEl(el: HTMLElement | null): void {
+    this.detailPanel.setEl(el)
+  }
+
+  /** Backspace (empty query). */
   back(): void {
     const s = this.state
     if (s.view === 'items') {
@@ -435,23 +450,10 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     void this.loadCandidates(false)
   }
 
-  /** Tab: Folder → Largest files → Reclaimable (without a folder: partitions ↔ Reclaimable). */
-  nextView(): void {
-    const s = this.state
-    if (!s.path) {
-      if (s.view === 'reclaimable' || s.view === 'items') this.setView('home')
-      else this.showReclaimable()
-      return
-    }
-    const at = TAB_ORDER.indexOf(
-      s.view === 'items' ? 'reclaimable' : s.view === 'home' ? 'folder' : s.view
-    )
-    const next = TAB_ORDER[(at + 1) % TAB_ORDER.length]
-    if (next === 'reclaimable') this.showReclaimable()
-    else {
-      this.setView(next)
-      if (next === 'largest') void this.loadLargest(false)
-    }
+  /** Ctrl+K → Show largest files: under the open folder. */
+  showLargest(): void {
+    this.setView('largest')
+    void this.loadLargest(false)
   }
 
   cancelScan(): void {
@@ -732,7 +734,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         return t('row.partition', {
           used: formatBytes(p.used),
           size: formatBytes(p.size),
-          pct: Math.round(usedShare(p) * 100),
+          pct: usedPct(p),
           fstype: p.fstype,
         })
       }
@@ -804,10 +806,17 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
           { label: t('detail.size'), value: formatBytes(p.size) },
           {
             label: t('detail.used'),
-            value: `${formatBytes(p.used)} (${Math.round(usedShare(p) * 100)} %)`,
+            value: `${formatBytes(p.used)} (${usedPct(p)} %)`,
           },
           { label: t('detail.free'), value: formatBytes(p.avail) },
         ]
+        const reserved = reservedBytes(p)
+        if (reserved > 0) {
+          rows.push({
+            label: t('detail.reserved'),
+            value: t('detail.reservedValue', { size: formatBytes(reserved) }),
+          })
+        }
         if (p.sharedWith.length)
           rows.push({ label: t('detail.sharedWith'), value: p.sharedWith.join(', ') })
         return rows
@@ -886,12 +895,13 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
           ? t('actions.cleanupAdmin')
           : t('actions.cleanup')
         : t('actions.trash')
+    const inFolder = () => this.state.view === 'folder' && !!this.state.path
     return [
       pairedKeyAction({
         id: 'du-nav',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => this.rows.length > 1,
+        activeOn: () => this.rows.length > 1 && !this.state.detailFocused,
         negative: () => this.move(-1),
         positive: () => this.move(1),
       }),
@@ -904,33 +914,29 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         handler: () => this.open(),
       },
       {
-        id: 'du-open-right',
-        key: 'ArrowRight',
-        label: t('actions.open'),
-        activeOn: () => this.canOpen(),
-        handler: () => this.open(),
-      },
-      {
-        id: 'du-back',
-        key: 'ArrowLeft',
-        label: t('actions.back'),
-        hint: '←',
-        activeOn: () => this.canGoBack(),
-        handler: () => this.back(),
-      },
-      {
         id: 'du-back-backspace',
         key: 'Backspace',
         label: t('actions.back'),
+        hint: '⌫',
         activeOn: () => this.canGoBack() && this.state.query === '',
         handler: () => this.back(),
       },
       {
-        id: 'du-tab',
-        key: 'Tab',
-        label: t('actions.switchView'),
-        hint: 'Tab',
-        handler: () => this.nextView(),
+        id: 'du-show-largest',
+        label: t('actions.showLargest'),
+        section: 'actions',
+        showInMenu: inFolder(),
+        activeOn: inFolder,
+        handler: () => this.showLargest(),
+      },
+      {
+        // On the partitions list the top row already opens Reclaimable.
+        id: 'du-show-reclaimable',
+        label: t('actions.showReclaimable'),
+        section: 'actions',
+        showInMenu: inFolder(),
+        activeOn: inFolder,
+        handler: () => this.showReclaimable(),
       },
       {
         id: 'du-delete',
@@ -953,6 +959,15 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         activeOn: () => this.canDelete(true),
         handler: () => void this.remove(true),
       },
+      ...this.detailPanel.actions(
+        'du',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+        },
+        { focusable: true, enterFocuses: false }
+      ),
       {
         id: 'du-cancel',
         key: 'Escape',
@@ -960,6 +975,17 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         hint: 'Esc',
         activeOn: () => this.scanning !== null,
         handler: () => this.cancelScan(),
+      },
+      {
+        // Reclaimable / Items / Largest are sub-views: Esc steps back instead of closing.
+        id: 'du-escape-back',
+        key: 'Escape',
+        label: '',
+        activeOn: () =>
+          this.scanning === null &&
+          !this.state.detailFocused &&
+          (['reclaimable', 'items', 'largest'] as View[]).includes(this.state.view),
+        handler: () => this.back(),
       },
       {
         id: 'du-reveal',

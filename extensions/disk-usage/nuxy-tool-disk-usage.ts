@@ -4,9 +4,11 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 import { DiskUsageController, type PropRow, type Row } from './controller.ts'
 
 @customElement('nuxy-tool-disk-usage')
@@ -45,8 +47,16 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
     if (this._query) this.controller.setQuery(this._query)
   }
 
+  /** Right slot: measured so → only focuses a panel that actually scrolls. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
+  updated(): void {
+    this.detailBinding.schedule()
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -78,7 +88,9 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
             ${rows.map((row, i) => this.renderRow(c, row, i === index))}
           </nuxy-list>
         </div>
-        <div slot="right">${selected ? this.renderDetails(c, selected) : nothing}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>
+          ${selected ? this.renderDetails(c, selected) : nothing}
+        </div>
       </nuxy-two-panel>
     `
   }

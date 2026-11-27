@@ -108,11 +108,13 @@ const trash = (path: string) => handlers.trash({ path }) as Promise<ActionResult
 describe('disk-usage backend', () => {
   beforeEach(() => setup())
 
-  it('registers a tool and a provider; public eval and open only', () => {
+  it('registers a tool and a provider; public eval, open and diagSummary', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'disk-usage' })
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'disk-usage' })
-    expect([...publicChannels].sort()).toEqual(['eval', 'open'])
-    expect([...manifest.ipc.public].sort()).toEqual(['eval', 'open'])
+    expect([...publicChannels].sort()).toEqual(['diagSummary', 'eval', 'open'])
+    expect([...manifest.ipc.public].sort()).toEqual(['diagSummary', 'eval', 'open'])
+    expect(manifest.capabilities.callable).toBe(true)
+    expect((manifest as { listedUnder?: string }).listedUnder).toBe('com.nuxy.pc-health')
     expect([...manifest.permissions].sort()).toEqual(['fs', 'shell', 'storage'])
   })
 
@@ -452,6 +454,29 @@ describe('disk-usage backend', () => {
     })
   })
 
+  describe('diagSummary', () => {
+    it('reports the fullest local partition, without probing for cleanup', async () => {
+      programs.df = () => ({
+        stdout: `Filesystem Type 1B-blocks Used Avail Mounted on
+/dev/sda2 ext4 100000000000 91000000000 9000000000 /home
+/dev/sda1 ext4 100000000000 50000000000 50000000000 /
+`,
+      })
+      const s = await handlers.diagSummary({})
+      expect(s).toMatchObject({
+        toolId: 'com.nuxy.disk-usage',
+        title: 'hub.title',
+        headline: 'hub.headline {"mount":"/home","pct":91,"free":"9 GB"}',
+        score: null,
+        grade: 'average',
+        running: false,
+        finishedAt: now,
+      })
+      expect(calls.map((c) => c.prog)).toEqual(['df'])
+      expect(calls[0].args).toContain('-l')
+    })
+  })
+
   describe('glance and omnibar', () => {
     const LOW_DF = `Filesystem Type 1B-blocks Used Avail Mounted on
 /dev/sda2 ext4 100000000000 97000000000 3000000000 /home
@@ -459,10 +484,24 @@ describe('disk-usage backend', () => {
 `
 
     it('one df call; nothing when every mount has room', async () => {
+      programs.df = () => ({
+        stdout: `Filesystem Type 1B-blocks Used Avail Mounted on
+/dev/sda2 ext4 100000000000 80000000000 15000000000 /home
+/dev/sda1 ext4 100000000000 50000000000 45000000000 /
+`,
+      })
       const r = await handlers.eval({ text: '', glance: true })
       expect(r.items).toEqual([])
       expect(calls.map((c) => c.prog)).toEqual(['df'])
       expect(calls[0].args).toContain('-l')
+    })
+
+    it('counts fullness as df does: root-reserved blocks are not free space', async () => {
+      // 93.5 % of the size is used, but 98.5 % of what the user can fill (df: 99 %).
+      const r = await handlers.eval({ text: '', glance: true })
+      expect(r.items.map((i: { title: string }) => i.title)).toEqual([
+        'glance.low {"mount":"/home","pct":99}',
+      ])
     })
 
     it('a mount past the threshold shows once per mount per day', async () => {

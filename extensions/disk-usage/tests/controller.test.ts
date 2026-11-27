@@ -157,7 +157,7 @@ describe('DiskUsageController', () => {
     expect(c.rows.filter((r) => r.kind === 'partition').length).toBe(PARTS.partitions.length)
   })
 
-  it('Enter on the home row scans it; → opens a folder; ← walks back up and out', async () => {
+  it('Enter on the home row scans it and opens folders; Backspace walks back up and out', async () => {
     c.move(1)
     scanReplies.push(status(HOME, [entry('proj', 5e8), entry('a.txt', 10, false)]))
     action(c, 'du-open').handler!()
@@ -171,11 +171,35 @@ describe('DiskUsageController', () => {
     await settle()
     expect(c.state.path).toBe(`${HOME}/proj`)
 
-    action(c, 'du-back').handler!()
+    action(c, 'du-back-backspace').handler!()
     await settle()
     expect(c.state.path).toBe(HOME)
-    action(c, 'du-back').handler!()
+    action(c, 'du-back-backspace').handler!()
     expect(c.state.view).toBe('home')
+  })
+
+  it('← / → no longer walk the tree: → focuses a scrolling right panel, ← / Esc return', () => {
+    const tree = all(c).filter(
+      (a) => (a.key === 'ArrowRight' || a.key === 'ArrowLeft') && /open|back/.test(a.id ?? '')
+    )
+    expect(tree).toEqual([])
+    const el = { scrollHeight: 100, clientHeight: 200, scrollTop: 0 } as unknown as HTMLElement
+    c.setDetailEl(el)
+    const right = () => action(c, 'du-focus-detail-arrow')
+    expect(right().key).toBe('ArrowRight')
+    expect(right().activeOn?.()).toBe(false)
+    ;(el as unknown as { scrollHeight: number }).scrollHeight = 900
+    c.detailPanel.sync()
+    expect(right().activeOn?.()).toBe(true)
+    right().handler!()
+    expect(c.state.detailFocused).toBe(true)
+    expect(action(c, 'du-nav-pos').activeOn?.()).toBe(false)
+    expect(action(c, 'du-scroll-pos').activeOn?.()).toBe(true)
+    // Enter keeps opening rows: it never focuses the panel here.
+    expect(all(c).some((a) => a.id === 'du-focus-detail')).toBe(false)
+    action(c, 'du-escape').handler!()
+    expect(c.state.detailFocused).toBe(false)
+    expect(action(c, 'du-nav-pos').activeOn?.()).toBe(true)
   })
 
   it('polls a running scan until it is done; Esc cancels it', async () => {
@@ -211,20 +235,63 @@ describe('DiskUsageController', () => {
     expect(active(c, 'du-delete')).toBe(false)
   })
 
-  it('Tab cycles folder → largest → reclaimable → folder', async () => {
+  it('no Tab key: Ctrl+K offers "Show largest files" and "Show reclaimable" in a folder', async () => {
+    expect(all(c).some((a) => a.key === 'Tab')).toBe(false)
+    // Partitions: the top row already opens Reclaimable, nothing in the menu.
+    expect(action(c, 'du-show-largest').showInMenu).toBe(false)
+    expect(action(c, 'du-show-reclaimable').showInMenu).toBe(false)
     c.move(1)
     scanReplies.push(status(HOME, [entry('proj', 5e8)]))
     action(c, 'du-open').handler!()
     await settle()
-    action(c, 'du-tab').handler!()
+    const largest = action(c, 'du-show-largest')
+    expect(largest.key).toBeUndefined()
+    expect(largest.showInMenu).toBe(true)
+    expect(largest.label).toBe(c.t.t('actions.showLargest'))
+    largest.handler!()
     await settle()
     expect(c.state.view).toBe('largest')
     expect(calls.find((x) => x.channel === 'largest')?.payload).toEqual({ path: HOME })
-    action(c, 'du-tab').handler!()
+    expect(action(c, 'du-show-largest').showInMenu).toBe(false)
+    action(c, 'du-back-backspace').handler!()
+    expect(c.state.view).toBe('folder')
+    action(c, 'du-show-reclaimable').handler!()
     await settle()
     expect(c.state.view).toBe('reclaimable')
-    action(c, 'du-tab').handler!()
+    expect(action(c, 'du-show-reclaimable').showInMenu).toBe(false)
+  })
+
+  it('Esc in Reclaimable / Items / Largest goes back one view; not on partitions or a folder', async () => {
+    const escBack = () => action(c, 'du-escape-back')
+    expect(escBack().key).toBe('Escape')
+    expect(escBack().activeOn?.()).toBe(false)
+    action(c, 'du-open').handler!()
+    await settle()
+    expect(c.state.view).toBe('reclaimable')
+    expect(escBack().activeOn?.()).toBe(true)
+    c.move(1)
+    action(c, 'du-open').handler!()
+    expect(c.state.view).toBe('items')
+    escBack().handler!()
+    expect(c.state.view).toBe('reclaimable')
+    escBack().handler!()
+    expect(c.state.view).toBe('home')
+    expect(escBack().activeOn?.()).toBe(false)
+    c.move(1)
+    scanReplies.push(status(HOME, [entry('proj', 5e8)]))
+    action(c, 'du-open').handler!()
+    await settle()
     expect(c.state.view).toBe('folder')
+    expect(escBack().activeOn?.()).toBe(false)
+    action(c, 'du-show-largest').handler!()
+    await settle()
+    expect(escBack().activeOn?.()).toBe(true)
+    escBack().handler!()
+    expect(c.state.view).toBe('folder')
+  })
+
+  it('the right panel never uses PgUp/PgDn', () => {
+    expect(all(c).some((a) => a.key === 'PageUp' || a.key === 'PageDown')).toBe(false)
   })
 
   it('reclaimable: Del runs the clean-up, Shift+Del the stronger one, Enter shows items', async () => {
@@ -304,5 +371,21 @@ describe('DiskUsageController', () => {
     c.disconnect()
     await settle()
     expect(channels()).toContain('stop')
+  })
+
+  it('partition details: used as df counts it, and the root-reserved space', () => {
+    const partition = {
+      source: '/dev/nvme0n1p7',
+      fstype: 'ext4',
+      size: 853412118528,
+      used: 772737372160,
+      avail: 37248548864,
+      target: '/home',
+      sharedWith: [],
+    }
+    const rows = c.detailRows({ kind: 'partition', key: 'part:/home', partition } as never)
+    const byLabel = Object.fromEntries(rows.map((r) => [r.label, r.value]))
+    expect(byLabel.Used).toBe('773 GB (96 %)')
+    expect(byLabel['Reserved for root']).toBe('43.4 GB · only root can write here')
   })
 })

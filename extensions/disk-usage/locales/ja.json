@@ -200,13 +200,16 @@
     "elevated": "パスワードを求めます（pkexec）",
     "required": "必要",
     "error": "エラー",
-    "items": "項目（Enter）"
+    "items": "項目（Enter）",
+    "reserved": "root 用予約領域",
+    "reservedValue": "{size} · root のみ書き込み可能"
   },
   "actions": {
     "navigate": "移動",
     "open": "開く",
     "back": "戻る",
-    "switchView": "表示を切り替え",
+    "showLargest": "最大のファイルを表示",
+    "showReclaimable": "解放できる領域を表示",
     "trash": "ゴミ箱に移動",
     "cleanup": "クリーンアップ",
     "cleanupAdmin": "管理者としてクリーンアップ",
@@ -215,7 +218,10 @@
     "reveal": "ファイルマネージャーで表示",
     "copyPath": "パスをコピー",
     "rescan": "再スキャン",
-    "copied": "コピーしました"
+    "copied": "コピーしました",
+    "scrollDetail": "詳細をスクロール",
+    "focusDetail": "詳細パネル",
+    "focusList": "リストに戻る"
   },
   "provider": {
     "title": "ディスク使用量",
@@ -224,5 +230,10 @@
   "glance": {
     "low": "{mount} の使用率が {pct} % です",
     "free": "空き {free} · ディスク使用量で削除できるものを確認"
+  },
+  "hub": {
+    "title": "ディスク使用量",
+    "headline": "{mount} は {pct}% 使用中 · 空き {free}",
+    "headlineReclaim": "{mount} は {pct}% 使用中 · 空き {free} · {reclaim} 解放可能"
   }
 }

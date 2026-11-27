@@ -200,13 +200,16 @@
     "elevated": "Parolanızı sorar (pkexec)",
     "required": "Gerekli",
     "error": "Hata",
-    "items": "Ögeler (Enter)"
+    "items": "Ögeler (Enter)",
+    "reserved": "Root için ayrılmış",
+    "reservedValue": "{size} · buraya yalnızca root yazabilir"
   },
   "actions": {
     "navigate": "Gezin",
     "open": "Aç",
     "back": "Geri",
-    "switchView": "Görünümü değiştir",
+    "showLargest": "En büyük dosyaları göster",
+    "showReclaimable": "Boşaltılabilir alanı göster",
     "trash": "Çöpe at",
     "cleanup": "Temizle",
     "cleanupAdmin": "Yönetici olarak temizle",
@@ -215,7 +218,10 @@
     "reveal": "Dosya yöneticisinde göster",
     "copyPath": "Yolu kopyala",
     "rescan": "Yeniden tara",
-    "copied": "Kopyalandı"
+    "copied": "Kopyalandı",
+    "scrollDetail": "Ayrıntıları kaydır",
+    "focusDetail": "Ayrıntı paneli",
+    "focusList": "Listeye dön"
   },
   "provider": {
     "title": "Disk Kullanımı",
@@ -224,5 +230,10 @@
   "glance": {
     "low": "{mount} % {pct} dolu",
     "free": "{free} boş · Disk Kullanımı nelerin silinebileceğini gösterir"
+  },
+  "hub": {
+    "title": "Disk Kullanımı",
+    "headline": "{mount} % {pct} dolu · {free} boş",
+    "headlineReclaim": "{mount} % {pct} dolu · {free} boş · {reclaim} geri kazanılabilir"
   }
 }

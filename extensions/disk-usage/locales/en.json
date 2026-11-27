@@ -200,13 +200,16 @@
     "elevated": "Asks for your password (pkexec)",
     "required": "Required",
     "error": "Error",
-    "items": "Items (Enter)"
+    "items": "Items (Enter)",
+    "reserved": "Reserved for root",
+    "reservedValue": "{size} · only root can write here"
   },
   "actions": {
     "navigate": "Move",
     "open": "Open",
     "back": "Back",
-    "switchView": "Switch view",
+    "showLargest": "Show largest files",
+    "showReclaimable": "Show reclaimable space",
     "trash": "Move to trash",
     "cleanup": "Clean up",
     "cleanupAdmin": "Clean up as administrator",
@@ -215,7 +218,10 @@
     "reveal": "Show in file manager",
     "copyPath": "Copy path",
     "rescan": "Rescan",
-    "copied": "Copied"
+    "copied": "Copied",
+    "scrollDetail": "Scroll details",
+    "focusDetail": "Details panel",
+    "focusList": "Back to list"
   },
   "provider": {
     "title": "Disk Usage",
@@ -224,5 +230,10 @@
   "glance": {
     "low": "{mount} is {pct} % full",
     "free": "{free} free · Disk Usage shows what can go"
+  },
+  "hub": {
+    "title": "Disk Usage",
+    "headline": "{mount} is {pct} % full · {free} free",
+    "headlineReclaim": "{mount} is {pct} % full · {free} free · {reclaim} reclaimable"
   }
 }

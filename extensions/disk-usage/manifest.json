@@ -5,17 +5,21 @@
   "type": "tool",
   "category": "system",
   "icon": "archive",
+  "listedUnder": "com.nuxy.pc-health",
   "providerGlance": true,
   "permissions": ["fs", "shell", "storage"],
   "capabilities": {
-    "callable": false,
+    "callable": true,
     "caller": false
   },
   "ipc": {
-    "public": ["eval", "open"],
+    "public": ["eval", "open", "diagSummary"],
     "samples": {
-      "eval": { "text": "disk" },
-      "open": {}
+      "eval": {
+        "text": "disk"
+      },
+      "open": {},
+      "diagSummary": {}
     }
   },
   "entry": {

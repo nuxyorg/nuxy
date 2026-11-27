@@ -45,7 +45,7 @@ Select **Disk Usage**, or type `disk`, `space`, `du`, `storage`, `disk alanı`, 
 | View              | Shows                                                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Partitions**    | Real filesystems only (no `tmpfs`, `squashfs`, `overlay`): mount point, type, size, used, free, a fill bar. From `df -B1 --output=source,fstype,size,used,avail,target -x tmpfs -x devtmpfs -x squashfs -x overlay` |
-| **Folder**        | Children of the current folder by size, with % of parent, item count and last-modified. ← / → walk up and down                                                                                                      |
+| **Folder**        | Children of the current folder by size, with % of parent, item count and last-modified. Enter opens a folder, Backspace walks up                                                                                    |
 | **Largest files** | The 100 biggest files under the current folder (`find -xdev -type f -size +50M -printf '%s\t%T@\t%p\n'`), with age                                                                                                  |
 | **Reclaimable**   | Known space hogs, sized, each with an explanation and its clean-up action                                                                                                                                           |
 
@@ -76,22 +76,24 @@ When `df` reports noticeably more used space than the folders add up to, the too
 
 - **btrfs snapshots** (snapper, timeshift) hold old copies of changed files, and `du` does not see them.
 - **Deleted-but-open files** (`lsof +L1`): a process still holds a deleted log, and the space returns when it exits. The row names the process.
-- **Reserved blocks** on ext4 (5 % for root by default): `tune2fs -l` (shown, needs root).
+- **Reserved blocks** on ext4 (5 % for root by default): size − used − free from `df`, shown as **Reserved for root** in the partition details. Fill percentages count them as df does (used ÷ (used + free), rounded up), so Disk Usage and PC Health show the same number.
 - **Other users' files and unreadable folders,** which `du` cannot count.
 
 ### Keyboard Shortcuts
 
-| Key                             | Action                                                  |
-| ------------------------------- | ------------------------------------------------------- |
-| `↑` `↓`                         | Move through the list (hold to repeat)                  |
-| `→` / `Enter`                   | Open the folder (on a candidate: show what it contains) |
-| `←` / `Backspace` (empty query) | Up one level                                            |
-| `Tab`                           | Switch view: Folder → Largest files → Reclaimable       |
-| `Del` (hold)                    | Move to the trash, or run the candidate's clean-up      |
-| `Ctrl` `O`                      | Show in the file manager                                |
-| `Ctrl` `C`                      | Copy the path                                           |
-| `Ctrl` `R`                      | Rescan the current folder                               |
-| `Esc`                           | Cancel a running scan (before leaving the tool)         |
+| Key                       | Action                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `↑` `↓`                   | Move through the list (hold to repeat)                                       |
+| `Enter`                   | Open the folder (on a candidate: show what it contains)                      |
+| `Backspace` (empty query) | Up one level                                                                 |
+| `→`                       | Focus the right panel, only when it overflows; `↑` `↓` then scroll it        |
+| `←` / `Esc`               | Back to the list (from the focused right panel)                              |
+| `Del` (hold)              | Move to the trash, or run the candidate's clean-up                           |
+| `Ctrl` `O`                | Show in the file manager                                                     |
+| `Ctrl` `C`                | Copy the path                                                                |
+| `Ctrl` `R`                | Rescan the current folder                                                    |
+| `Ctrl` `K`                | In a folder: Show largest files, Show reclaimable space                      |
+| `Esc`                     | Cancel a running scan; in Reclaimable / Items / Largest files: back one view |
 
 The query filters the current list by name.
 
@@ -141,7 +143,7 @@ The optional low-space warning also needs `notifications`.
 ## Performance
 
 - **Scans are background jobs.** `du` runs through `core.shell.spawn` and streams. The list fills as directories finish, the breadcrumb shows the folder being read, and `Esc` (or leaving the tool) kills it.
-- **Deep scan, multi-folder cache.** One pass covers several levels (`du` / `dust` `--max-depth=4`; `gdu` walks the full tree). Every folder found is written to `storage`, so → into a child is often instant ("scanned 2 min ago"). Opening a child under a still-running parent keeps that job and slices its tree instead of cancelling.
+- **Deep scan, multi-folder cache.** One pass covers several levels (`du` / `dust` `--max-depth=4`; `gdu` walks the full tree). Every folder found is written to `storage`, so opening a child is often instant ("scanned 2 min ago"). Opening a child under a still-running parent keeps that job and slices its tree instead of cancelling.
 - **Async listing.** `readDir` names show immediately with unknown sizes (`—`); bytes fill in as the scanner streams.
 - **Faster scanners:** if `gdu` or `dust` is installed, they are used for the first scan (parallel, several times faster on SSDs). The output parsers are per tool.
 - **Reclaimable** runs its probes in parallel, each with a 10 s timeout.
@@ -202,7 +204,7 @@ disk-usage/
 
 - **Candidates are plugins:** adding one is a file with `probe` and `cleanup` plus tests, nothing else.
 - **Plans as data,** as in Port Finder: `cleanup` returns `{ command, args, elevated, description }`. The backend executes only plans that pass `guard.ts`.
-- **IPC (private):** `partitions`; `scan({ path })` → job id; `scanStatus(id)`; `cancel(id)`; `largest({ path })`; `candidates`; `cleanup({ id, items? })`; `trash({ path })`.
+- **IPC (private):** `partitions`; `scan({ path })` → job id; `scanStatus(id)`; `cancel(id)`; `largest({ path })`; `candidates`; `cleanup({ id, items? })`; `trash({ path })`. **Public:** `eval`, `open`, and `diagSummary` for the PC Health hub: the fullest local partition and the last known reclaimable total. It never scans or probes (`extensions/shared/diag-summary.ts`).
 
 ---
 
