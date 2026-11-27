@@ -19,7 +19,8 @@
     "fontWeight": "フォントウェイト",
     "kbdScheme": "キーボードショートカットのスタイル",
     "holdMs": "キー長押しの時間",
-    "animations": "アニメーション"
+    "animations": "アニメーション",
+    "exitAnimations": "閉じるときのアニメーション"
   },
   "window": {
     "escAction": "Escキーの動作",

@@ -19,7 +19,8 @@
     "fontWeight": "Font Weight",
     "kbdScheme": "Keyboard Shortcut Style",
     "holdMs": "Hold Key Duration",
-    "animations": "Animations"
+    "animations": "Animations",
+    "exitAnimations": "Exit Animations"
   },
   "window": {
     "escAction": "Esc Key Action",

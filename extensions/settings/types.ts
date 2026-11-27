@@ -33,6 +33,8 @@ export interface NuxySettings {
   holdMs: HoldMsPreset
   /** UI motion preference: full | reduced | off (OS prefers-reduced-motion maps to ≥ reduced). */
   animations: AnimationsMode
+  /** Fade/scale UI out when it closes (tool, modal, select, menu). Off: it disappears at once. */
+  exitAnimations: boolean
   [key: string]: unknown
 }
 

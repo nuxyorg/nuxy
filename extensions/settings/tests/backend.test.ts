@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS: NuxySettings = {
   kbdScheme: 'auto',
   holdMs: 'long',
   animations: 'full',
+  exitAnimations: false,
 }
 
 function createCore(storageData: Partial<NuxySettings> | null | undefined = null): {

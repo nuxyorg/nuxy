@@ -51,6 +51,27 @@ describe('nuxy-select-box', () => {
     await select.updateComplete
   })
 
+  it('does not mount the dropdown, even briefly, when it starts closed', async () => {
+    render(
+      html`<nuxy-select-box
+        .options=${JSON.stringify([{ value: 'a', label: 'A' }])}
+        .open=${false}
+      ></nuxy-select-box>`,
+      parent
+    )
+    const select = parent.querySelector('nuxy-select-box') as NuxySelectBoxElement
+    // An initial `open = false` is not a close: no exit pass may keep it mounted.
+    let exitingOnFirstUpdate: boolean | undefined
+    const probe = select as unknown as { dropdownExiting: boolean; updated(c: unknown): void }
+    const updated = probe.updated.bind(select)
+    probe.updated = (c) => {
+      exitingOnFirstUpdate ??= probe.dropdownExiting
+      updated(c)
+    }
+    await select.updateComplete
+    expect(exitingOnFirstUpdate).toBe(false)
+  })
+
   it('positions dropdown in zoom-space coordinates when zoom is active', async () => {
     document.documentElement.style.zoom = '150%'
 

@@ -70,6 +70,28 @@ export function applyAnimationsMode(
   return mode
 }
 
+/**
+ * Exit animations (tool close, modal, select, dropdown menu) are opt-in: the
+ * `exitAnimations` setting writes `<html data-exit-animations="on|off">`.
+ * Without it, closed UI disappears at once (the pre-motion-system behavior).
+ */
+export function applyExitAnimations(
+  enabled: boolean | undefined | null,
+  root: Element | null | undefined = typeof document !== 'undefined'
+    ? document.documentElement
+    : null
+): void {
+  root?.setAttribute('data-exit-animations', enabled ? 'on' : 'off')
+}
+
+export function exitAnimationsEnabled(
+  root: Element | null | undefined = typeof document !== 'undefined'
+    ? document.documentElement
+    : null
+): boolean {
+  return root?.getAttribute('data-exit-animations') === 'on'
+}
+
 export type AnimateReducedBehavior = 'fade' | 'skip'
 
 function opacityOnlyKeyframes(keyframes: Keyframe[]): Keyframe[] {
@@ -121,8 +143,8 @@ export const DEFAULT_EXIT_KEYFRAMES: Keyframe[] = [
 ]
 
 /**
- * Animate an element out, then resolve. No-op (immediate) when `animate` returns
- * null (`off`, missing el). Cancellation of the WAAPI animation still resolves
+ * Animate an element out, then resolve. No-op (immediate) when exit animations
+ * are off (the default) or `animate` returns null (`off`, missing el). Cancellation of the WAAPI animation still resolves
  * so callers never hang waiting on `finished`.
  */
 export async function animateOut(
@@ -130,6 +152,7 @@ export async function animateOut(
   keyframes: Keyframe[] = DEFAULT_EXIT_KEYFRAMES,
   options?: KeyframeAnimationOptions
 ): Promise<void> {
+  if (!exitAnimationsEnabled()) return
   const anim = animate(el, keyframes, {
     duration: Motion.duration.normal,
     easing: Motion.ease.in,

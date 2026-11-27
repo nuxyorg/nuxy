@@ -19,7 +19,8 @@
     "fontWeight": "Yazı Ağırlığı",
     "kbdScheme": "Klavye Kısayol Stili",
     "holdMs": "Tuş Basılı Tutma Süresi",
-    "animations": "Animasyonlar"
+    "animations": "Animasyonlar",
+    "exitAnimations": "Kapanış Animasyonları"
   },
   "window": {
     "escAction": "Esc Tuşu Eylemi",

@@ -26,6 +26,7 @@ const DEFAULT: NuxySettings = {
   holdMs: 'long',
   // Motion
   animations: 'full',
+  exitAnimations: false,
 }
 
 export function register(core: CoreContext): void {

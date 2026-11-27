@@ -8,6 +8,8 @@ import {
   animate,
   animateOut,
   applyAnimationsMode,
+  applyExitAnimations,
+  exitAnimationsEnabled,
   prefersOsReducedMotion,
   DEFAULT_EXIT_KEYFRAMES,
 } from '../motion.ts'
@@ -91,10 +93,12 @@ describe('animate()', () => {
     animateSpy = vi.fn().mockReturnValue({ cancel: vi.fn() })
     el.animate = animateSpy as unknown as typeof el.animate
     document.documentElement.setAttribute('data-animations', 'full')
+    document.documentElement.setAttribute('data-exit-animations', 'on')
   })
 
   afterEach(() => {
     document.documentElement.removeAttribute('data-animations')
+    document.documentElement.removeAttribute('data-exit-animations')
     vi.restoreAllMocks()
   })
 
@@ -155,11 +159,21 @@ describe('animateOut()', () => {
     })
     el.animate = animateSpy as unknown as typeof el.animate
     document.documentElement.setAttribute('data-animations', 'full')
+    document.documentElement.setAttribute('data-exit-animations', 'on')
   })
 
   afterEach(() => {
     document.documentElement.removeAttribute('data-animations')
+    document.documentElement.removeAttribute('data-exit-animations')
     vi.restoreAllMocks()
+  })
+
+  it('does not animate unless exit animations are turned on (the default)', async () => {
+    document.documentElement.removeAttribute('data-exit-animations')
+    await animateOut(el)
+    document.documentElement.setAttribute('data-exit-animations', 'off')
+    await animateOut(el)
+    expect(animateSpy).not.toHaveBeenCalled()
   })
 
   it('runs default exit keyframes at normal duration with ease-in under full', async () => {
@@ -223,5 +237,23 @@ describe('prefersOsReducedMotion', () => {
     vi.stubGlobal('window', { matchMedia })
     expect(prefersOsReducedMotion()).toBe(true)
     expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+  })
+})
+
+describe('exit animations setting', () => {
+  afterEach(() => document.documentElement.removeAttribute('data-exit-animations'))
+
+  it('is off by default', () => {
+    expect(exitAnimationsEnabled()).toBe(false)
+  })
+
+  it('writes data-exit-animations from the setting', () => {
+    applyExitAnimations(true)
+    expect(document.documentElement.getAttribute('data-exit-animations')).toBe('on')
+    expect(exitAnimationsEnabled()).toBe(true)
+    applyExitAnimations(false)
+    expect(document.documentElement.getAttribute('data-exit-animations')).toBe('off')
+    applyExitAnimations(undefined)
+    expect(exitAnimationsEnabled()).toBe(false)
   })
 })

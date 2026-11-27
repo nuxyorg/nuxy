@@ -172,6 +172,7 @@ export const DEFAULT_SETTINGS: NuxySettings = {
   kbdScheme: 'auto',
   holdMs: 'long',
   animations: 'full',
+  exitAnimations: false,
 }
 
 // ---------------------------------------------------------------------------
@@ -191,6 +192,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'kbdScheme', label: 'Keyboard Shortcut Style', options: KBD_SCHEME_OPTIONS },
       { key: 'holdMs', label: 'Hold Key Duration', options: HOLD_MS_OPTIONS },
       { key: 'animations', label: 'Animations', options: ANIMATIONS_OPTIONS },
+      { key: 'exitAnimations', label: 'Exit Animations', options: BOOL_OPTIONS },
     ],
   },
   {

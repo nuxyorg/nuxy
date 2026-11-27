@@ -167,8 +167,9 @@ export class NuxySelectBoxElement extends LitElement {
     if (this.open) {
       this.exitGen++
       this.dropdownExiting = false
-    } else if (!this.dropdownExiting) {
+    } else if (changed.get('open') === true && !this.dropdownExiting) {
       // Keep the dropdown mounted for the exit animation (must run before render).
+      // Only a real open → closed change: the first `open = false` is not a close.
       this.dropdownExiting = true
     }
   }
@@ -184,7 +185,7 @@ export class NuxySelectBoxElement extends LitElement {
         this.onOpenTransition()
       } else {
         this.onCloseTransition()
-        void this.runDropdownExit()
+        if (this.dropdownExiting) void this.runDropdownExit()
       }
     }
     if (

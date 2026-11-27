@@ -10,6 +10,7 @@ import {
   DEFAULT_SETTINGS,
   BOOL_OPTIONS,
   ZOOM_OPTIONS,
+  SECTIONS,
 } from '../utils/settings-options.ts'
 import type { AnyRow, NuxySettings } from '../types.ts'
 
@@ -274,5 +275,14 @@ describe('extension-toggles member rows', () => {
         []
       )
     ).toBe(false)
+  })
+})
+
+describe('exitAnimations setting', () => {
+  it('is a General switch row, off by default', () => {
+    const general = SECTIONS.find((sec) => sec.id === 'general')!
+    const row = general.rows([], [], []).find((r) => r.key === 'exitAnimations')
+    expect(row?.options).toBe(BOOL_OPTIONS)
+    expect(DEFAULT_SETTINGS.exitAnimations).toBe(false)
   })
 })

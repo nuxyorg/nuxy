@@ -62,13 +62,14 @@ The Settings tool manages the following Nuxy-wide options (stored in `settings.j
 
 **General**
 
-| Key          | Type   | Default  | Description                                                          |
-| ------------ | ------ | -------- | -------------------------------------------------------------------- |
-| `theme`      | select | `dark`   | Active visual theme                                                  |
-| `iconPack`   | select | _(none)_ | Active icon pack extension                                           |
-| `zoom`       | select | `100%`   | Renderer zoom level: 75% – 150%                                      |
-| `font`       | select | `system` | UI font family; lists installed system fonts                         |
-| `animations` | select | `full`   | UI motion: `full`, `reduced`, or `off` (OS reduce maps to ≥ reduced) |
+| Key              | Type   | Default  | Description                                                                        |
+| ---------------- | ------ | -------- | ---------------------------------------------------------------------------------- |
+| `theme`          | select | `dark`   | Active visual theme                                                                |
+| `iconPack`       | select | _(none)_ | Active icon pack extension                                                         |
+| `zoom`           | select | `100%`   | Renderer zoom level: 75% – 150%                                                    |
+| `font`           | select | `system` | UI font family; lists installed system fonts                                       |
+| `animations`     | select | `full`   | UI motion: `full`, `reduced`, or `off` (OS reduce maps to ≥ reduced)               |
+| `exitAnimations` | switch | `false`  | Fade UI out when it closes (tool, modal, select, menu); off: it disappears at once |
 
 **Window**
 
