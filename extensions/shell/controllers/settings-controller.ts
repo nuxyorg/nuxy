@@ -3,7 +3,7 @@ import { applyUiFontSettings } from '@nuxyorg/extension-sdk'
 import type { ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
 import type { ShellConfig } from '../types.ts'
 import { applyThemeVars } from '../utils/theme-vars.ts'
-import { applyAnimationsMode } from '../../shared/motion.ts'
+import { applyAnimationsMode, applyExitAnimations } from '../../shared/motion.ts'
 
 export class SettingsController implements ReactiveController {
   private _settings: ShellConfig = {}
@@ -71,6 +71,7 @@ export class SettingsController implements ReactiveController {
 
   private _applyAnimationsAttr(): void {
     applyAnimationsMode(this._settings.animations)
+    applyExitAnimations(this._settings.exitAnimations)
   }
 
   private _bindReducedMotionListener(): void {

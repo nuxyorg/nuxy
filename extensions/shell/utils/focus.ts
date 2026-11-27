@@ -1,4 +1,5 @@
 import { getDeepActiveElement, isWritingElement } from './keyboard.ts'
+import type { OmniInputElement } from '../types.ts'
 
 /** True when nothing meaningful owns keyboard focus. */
 export function isVacantShellFocus(active: Element | null): boolean {
@@ -31,18 +32,18 @@ export function shouldShellOwnKeyboardFocus(active: Element | null): boolean {
 
 export interface ShellFocusPolicy {
   isCommandPaletteOpen: () => boolean
-  getOmniBarInput: () => HTMLInputElement | null
+  getOmniBarInput: () => OmniInputElement | null
   getCommandPaletteInput: () => HTMLInputElement | null
   isOmniBarEnabled: () => boolean
 }
 
-export function queryOmniBarInputFromDom(): HTMLInputElement | null {
+export function queryOmniBarInputFromDom(): OmniInputElement | null {
   // eslint-disable-next-line no-restricted-syntax -- plain utility (not a Lit component); crosses shadow roots of sibling custom elements that ref()/@query cannot reach
   const view = document.querySelector('nuxy-shell-view')
   // eslint-disable-next-line no-restricted-syntax -- see above
   const omniBar = view?.shadowRoot?.querySelector('nuxy-shell-omni-bar')
   // eslint-disable-next-line no-restricted-syntax -- see above
-  return omniBar?.shadowRoot?.querySelector<HTMLInputElement>('.nuxy-shell-omni-bar__input') ?? null
+  return omniBar?.shadowRoot?.querySelector<OmniInputElement>('.nuxy-shell-omni-bar__input') ?? null
 }
 
 function queryPaletteInputFromDom(): HTMLInputElement | null {
@@ -59,10 +60,10 @@ function queryPaletteInputFromDom(): HTMLInputElement | null {
 function resolveOmniBarInput(
   policy: ShellFocusPolicy,
   active: Element | null
-): HTMLInputElement | null {
+): OmniInputElement | null {
   const fromRef = policy.getOmniBarInput()
   if (fromRef?.isConnected) return fromRef
-  if (active instanceof HTMLInputElement && isOmniBarInput(active)) return active
+  if (active instanceof HTMLTextAreaElement && isOmniBarInput(active)) return active
   return queryOmniBarInputFromDom() ?? fromRef
 }
 

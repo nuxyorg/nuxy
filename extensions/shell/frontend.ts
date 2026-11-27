@@ -7,7 +7,6 @@ import {
   query as queryDecorator,
   ref,
   createRef,
-  state,
   type TemplateResult,
 } from '@nuxyorg/core'
 import { ShellController } from './controller.ts'
@@ -19,7 +18,7 @@ import './nuxy-shell-omni-bar.ts'
 import './nuxy-command-palette.ts'
 import type { DeeplinkSource, ShellAction } from '@nuxyorg/core'
 import { isShellActionClickable } from '@nuxyorg/core'
-import type { HoldProgress, Provider, ProviderState } from './types.ts'
+import type { HoldProgress, OmniInputElement, Provider, ProviderState } from './types.ts'
 import { renderListRow } from './home-rows.ts'
 import type { OmnibarSection } from './utils/list-results.ts'
 import { buildProviderCardGroups } from './utils/list-results.ts'
@@ -27,13 +26,16 @@ import { syncToolAttachments } from './utils/attachments.ts'
 import { fitChips } from './utils/footer-overflow.ts'
 import { hintMatches, splitHoldTemplate } from './utils/hold-label.ts'
 import { decideFooterCompact, type FooterCompactState } from './utils/glance.ts'
-import { animate, animateOut, Motion } from '../shared/motion.ts'
+import { OverlayScrollbar } from './utils/overlay-scrollbar.ts'
+import { animate, animateOut, exitAnimationsEnabled, Motion } from '../shared/motion.ts'
 
 /** Tool exit: opacity-led, small Y + scale; mirrored by enter CSS. */
 const TOOL_EXIT_KEYFRAMES: Keyframe[] = [
   { opacity: 1, transform: 'translateY(0) scale(1)' },
   { opacity: 0, transform: 'translateY(6px) scale(0.98)' },
 ]
+
+const TOOL_EXITING_CLASS = 'nuxy-shell-tool-wrapper--exiting'
 
 /** Panel-only launcher show entrance (Electron window opacity stays untouched). */
 const SHOW_ENTRANCE_KEYFRAMES: Keyframe[] = [
@@ -160,13 +162,46 @@ export class NuxyShellViewElement extends LitElement {
       flex: 1;
     }
 
+    /* Holds the results panel and its overlay thumb (positioned against this box). */
+    .nuxy-shell-results {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+
     .nuxy-shell-results-panel {
       border-top: 1px solid var(--syntax-comment);
       overflow-y: auto;
       flex: 0 1 auto;
       min-height: 0;
-      scrollbar-width: thin;
-      scrollbar-color: var(--scrollbar-thumb, rgba(255, 255, 255, 0.15)) transparent;
+      /* No native bar: it took width, so the items shifted sideways whenever the list
+         started or stopped overflowing. The overlay thumb below shows the position. */
+      scrollbar-width: none;
+    }
+
+    .nuxy-shell-results-thumb {
+      position: absolute;
+      top: 0;
+      right: 2px;
+      width: 2px;
+      border-radius: var(--radius-full, 999px);
+      background: var(--scrollbar-thumb, rgba(255, 255, 255, 0.15));
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+    }
+
+    .nuxy-shell-results-thumb[data-visible] {
+      opacity: 1;
+    }
+
+    /* Subtitles fit the width the titles set; they never widen it. Many quote the
+       query ("Ask Ollama — "…""), so with the main-screen auto width measuring
+       max-content, each typed letter widened the window. Long ones get an ellipsis. */
+    .nuxy-shell-results-panel nuxy-list-item-meta {
+      contain: inline-size;
     }
 
     .nuxy-zone {
@@ -364,20 +399,19 @@ export class NuxyShellViewElement extends LitElement {
       })
     | null = null
   private lastActiveTool: string | null = null
-  /** Keeps the tool wrapper mounted while a tool→home exit animation runs. */
-  @state()
-  declare private toolExiting: boolean
-  /** Bumped to cancel an in-flight home-exit when a tool opens mid-animation. */
-  private toolExitGen = 0
+  /** Set while the open tool fades out before `returnToShell` closes it. */
+  private toolExiting = false
   private readonly _toolWrapperRef = createRef<HTMLElement>()
   private readonly _mainWrapperRef = createRef<HTMLElement>()
   private _offWindowShow: (() => void) | null = null
   private _autoSizeObserver: MutationObserver | null = null
   private _autoSizeRaf: number | null = null
-  private _inputEl: HTMLInputElement | null = null
+  private _inputEl: OmniInputElement | null = null
   private _didInitialPosition = false
   private readonly _shellRef = createRef<HTMLElement>()
   private readonly _resultsPanelRef = createRef<HTMLElement>()
+  private readonly _resultsThumbRef = createRef<HTMLElement>()
+  private readonly _resultsScrollbar = new OverlayScrollbar()
   private readonly _footerRef = createRef<HTMLElement>()
   /** Left status-bar group; its chips are measured to move overflow into Ctrl+K. */
   private readonly _footerHintsRef = createRef<HTMLElement>()
@@ -392,21 +426,17 @@ export class NuxyShellViewElement extends LitElement {
   private _homeAutoSizeRaf: number | null = null
 
   @queryDecorator('nuxy-shell-omni-bar')
-  declare private omniBarEl: HTMLElement & { nativeInput?: HTMLInputElement }
+  declare private omniBarEl: HTMLElement & { nativeInput?: OmniInputElement | null }
 
   @queryDecorator('nuxy-command-palette')
   declare private commandPaletteEl: (HTMLElement & { nativeInput?: HTMLInputElement | null }) | null
-
-  constructor() {
-    super()
-    this.toolExiting = false
-  }
 
   connectedCallback(): void {
     super.connectedCallback()
     if (this.controller) return
     this.controller = new ShellController(() => this.requestUpdate())
     this.controller.connect()
+    this.controller.refs.playToolExit = () => this._playToolExit()
     // Fire-and-forget: must not delay focus or input readiness.
     this._offWindowShow =
       window.core?.window?.onShow?.(() => {
@@ -418,11 +448,11 @@ export class NuxyShellViewElement extends LitElement {
     super.disconnectedCallback()
     this._offWindowShow?.()
     this._offWindowShow = null
-    this.toolExitGen++
     this.toolExiting = false
     this._unobserveToolContent()
     this._footerResizeObserver?.disconnect()
     this._footerResizeObserver = null
+    this._resultsScrollbar.detach()
     if (this._homeAutoSizeRaf !== null) cancelAnimationFrame(this._homeAutoSizeRaf)
     this._homeAutoSizeRaf = null
     this.controller?.disconnect()
@@ -446,43 +476,30 @@ export class NuxyShellViewElement extends LitElement {
       this.toolHostEl = null
     }
     this.lastActiveTool = null
+    this.toolExiting = false
   }
 
   /**
-   * Tool→home only: exit-animate the wrapper, then unmount. Home results stay
-   * hidden until this finishes so the window does not grow from stacking both.
-   * Opening a tool mid-exit cancels via `_cancelToolExit`.
+   * Fades the open tool out; the controller awaits this before it deactivates
+   * the tool, so the window keeps the tool's size during the fade and the home
+   * screen is measured only once the tool is gone. Always settles (timeout
+   * fallback: a hidden window may not advance animations).
    */
-  private _scheduleToolExit(): void {
-    if (!this.toolHostEl || this.toolExiting) return
+  private async _playToolExit(): Promise<void> {
+    const wrapper = this._toolWrapperRef.value
+    if (!exitAnimationsEnabled()) return
+    if (!wrapper?.isConnected || document.visibilityState === 'hidden') return
     this.toolExiting = true
-    this._unobserveToolContent()
-    const gen = ++this.toolExitGen
-    queueMicrotask(() => {
-      void this._runToolExit(gen)
-    })
-  }
-
-  private async _runToolExit(gen: number): Promise<void> {
-    const wrapper = this._toolWrapperRef.value
-    await animateOut(wrapper, TOOL_EXIT_KEYFRAMES, {
-      duration: Motion.duration.normal,
-      easing: Motion.ease.in,
-      fill: 'forwards',
-    })
-    if (gen !== this.toolExitGen) return
-    this._clearToolHost()
-    this.toolExiting = false
-    this.requestUpdate()
-  }
-
-  /** Abort a tool→home exit so a newly opened tool can mount immediately. */
-  private _cancelToolExit(): void {
-    this.toolExitGen++
-    this.toolExiting = false
-    const wrapper = this._toolWrapperRef.value
-    wrapper?.getAnimations?.().forEach((a) => a.cancel())
-    this._clearToolHost()
+    wrapper.classList.add(TOOL_EXITING_CLASS)
+    const duration = Motion.duration.normal
+    await Promise.race([
+      animateOut(wrapper, TOOL_EXIT_KEYFRAMES, {
+        duration,
+        easing: Motion.ease.in,
+        fill: 'forwards',
+      }),
+      new Promise<void>((resolve) => setTimeout(resolve, duration + 100)),
+    ])
   }
 
   private _mountToolHost(ctrl: ShellController): HTMLElement {
@@ -490,6 +507,12 @@ export class NuxyShellViewElement extends LitElement {
       this.toolHostEl.remove()
       this.toolHostEl = null
     }
+    // A tool opened during another's exit fade reuses the wrapper: drop the
+    // fade's forwards fill so the new tool is visible.
+    const wrapper = this._toolWrapperRef.value
+    wrapper?.getAnimations?.().forEach((a) => a.cancel())
+    wrapper?.classList.remove(TOOL_EXITING_CLASS)
+    this.toolExiting = false
     const newHost = createToolHost(ctrl)
     this.toolHostEl = newHost
     this.lastActiveTool = ctrl.state.activeTool
@@ -614,6 +637,10 @@ export class NuxyShellViewElement extends LitElement {
     ctrl.refs.resultsPanel = this._resultsPanelRef.value?.isConnected
       ? this._resultsPanelRef.value
       : null
+    this._resultsScrollbar.attach(
+      ctrl.refs.resultsPanel,
+      this._resultsThumbRef.value?.isConnected ? this._resultsThumbRef.value : null
+    )
     if (ctrl.refs.container && !this._didInitialPosition) {
       this._didInitialPosition = true
       ctrl.onContainerReady()
@@ -886,40 +913,47 @@ export class NuxyShellViewElement extends LitElement {
     if (!hasProviderContent && !hasToolsContent && !hasListProviderContent) return nothing
 
     return html`
-      <div
-        ${ref(this._resultsPanelRef)}
-        class="nuxy-shell-results-panel"
-        role="listbox"
-        aria-label=${ctrl.t.t('results.ariaLabel')}
-      >
-        <div class="nuxy-zone" ?data-visible=${hasProviderContent}>
-          <div class="nuxy-zone-inner">
-            ${hasProviderContent
-              ? this.renderProviderResults(
-                  providerStates,
-                  copiedId,
-                  selectedIndex,
-                  ctrl.state.providers,
-                  0
-                )
-              : nothing}
+      <div class="nuxy-shell-results">
+        <div
+          ${ref(this._resultsPanelRef)}
+          class="nuxy-shell-results-panel"
+          role="listbox"
+          aria-label=${ctrl.t.t('results.ariaLabel')}
+        >
+          <div class="nuxy-zone" ?data-visible=${hasProviderContent}>
+            <div class="nuxy-zone-inner">
+              ${hasProviderContent
+                ? this.renderProviderResults(
+                    providerStates,
+                    copiedId,
+                    selectedIndex,
+                    ctrl.state.providers,
+                    0
+                  )
+                : nothing}
+            </div>
+          </div>
+          ${hasToolsContent
+            ? this.renderOmnibarSections(toolSections, selectedIndex, false, cardCount)
+            : nothing}
+          <div class="nuxy-zone" ?data-visible=${hasListProviderContent}>
+            <div class="nuxy-zone-inner">
+              ${hasListProviderContent
+                ? this.renderOmnibarSections(
+                    listProviderSections,
+                    selectedIndex,
+                    isAnyListProviderLoading,
+                    cardCount + toolsFlatCount
+                  )
+                : nothing}
+            </div>
           </div>
         </div>
-        ${hasToolsContent
-          ? this.renderOmnibarSections(toolSections, selectedIndex, false, cardCount)
-          : nothing}
-        <div class="nuxy-zone" ?data-visible=${hasListProviderContent}>
-          <div class="nuxy-zone-inner">
-            ${hasListProviderContent
-              ? this.renderOmnibarSections(
-                  listProviderSections,
-                  selectedIndex,
-                  isAnyListProviderLoading,
-                  cardCount + toolsFlatCount
-                )
-              : nothing}
-          </div>
-        </div>
+        <div
+          ${ref(this._resultsThumbRef)}
+          class="nuxy-shell-results-thumb"
+          aria-hidden="true"
+        ></div>
       </div>
     `
   }
@@ -1133,11 +1167,10 @@ export class NuxyShellViewElement extends LitElement {
     const s = ctrl.state
     const styleStr = toInlineStyle(ctrl.containerStyle())
 
-    // Keep same tool host across renders; exit-animate only on tool→home close.
-    // Tool→tool swaps mount the new host immediately (old removed at once).
+    // Keep same tool host across renders. Tool→home fades out in `_playToolExit`
+    // before the tool is deactivated; tool→tool swaps mount the new host at once.
     let toolHostEl: HTMLElement | null = null
     if (s.activeTool) {
-      if (this.toolExiting) this._cancelToolExit()
       if (this.lastActiveTool !== s.activeTool || !this.toolHostEl?.isConnected) {
         toolHostEl = this._mountToolHost(ctrl)
       } else if (this.toolHostEl) {
@@ -1149,23 +1182,19 @@ export class NuxyShellViewElement extends LitElement {
         toolHostEl = this.toolHostEl
       }
     } else if (this.toolHostEl) {
-      if (!this.toolExiting) this._scheduleToolExit()
-      toolHostEl = this.toolHostEl
+      this._clearToolHost()
     }
 
     const containerClass = s.themeStyles?.container ?? 'nuxy-shell-container'
-    // During tool→home exit keep the fading wrapper in flow and delay home
-    // results until exit ends (avoids stacking both and growing the window).
-    const omniBarAtBottom =
-      Boolean(s.activeTool || this.toolExiting) && ctrl.activeToolOmniBarPosition === 'bottom'
+    const omniBarAtBottom = Boolean(s.activeTool) && ctrl.activeToolOmniBarPosition === 'bottom'
     const toolWrapperClass = [
       'nuxy-shell-tool-wrapper',
       omniBarAtBottom ? 'nuxy-shell-tool-wrapper--omnibar-bottom' : '',
-      this.toolExiting ? 'nuxy-shell-tool-wrapper--exiting' : '',
+      this.toolExiting ? TOOL_EXITING_CLASS : '',
     ]
       .filter(Boolean)
       .join(' ')
-    const showHome = !s.activeTool && !this.toolExiting
+    const showHome = !s.activeTool
 
     return html`
       <div

@@ -455,6 +455,73 @@ describe('ShellController handleOmniKeyDown provider cards', () => {
   })
 })
 
+describe('ShellController handleOmniKeyDown wrapped query', () => {
+  async function ctrlWithResult() {
+    vi.useFakeTimers()
+    vi.mocked(window.core!.ipc.invoke).mockResolvedValue({
+      success: true,
+      data: { items: [{ id: 'calc-result', title: '= 4', value: '4' }] },
+    })
+    const ctrl = new ShellController(() => {})
+    ctrl.providers.setProviders([
+      { id: 'com.nuxy.calculator', manifest: { name: 'Calculator', providerType: 'result' } },
+    ] as never[])
+    ctrl.store.setState({ savedQuery: '2+2', query: '2+2', selectedIndex: -1 })
+    ctrl.providers.sync('2+2', null, [], [])
+    vi.runAllTimers()
+    await Promise.resolve()
+    await Promise.resolve()
+    vi.useRealTimers()
+    const input = {
+      value: 'a question long enough to wrap',
+      wrap: 'soft',
+      selectionStart: 0,
+      selectionEnd: 0,
+      setSelectionRange(start: number, end: number) {
+        this.selectionStart = start
+        this.selectionEnd = end
+      },
+    }
+    ctrl.refs.input = input as unknown as HTMLTextAreaElement
+    return { ctrl, input }
+  }
+  const arrow = (key: string) =>
+    ({ key, preventDefault: vi.fn() }) as unknown as KeyboardEvent & {
+      preventDefault: ReturnType<typeof vi.fn>
+    }
+
+  it('lets ArrowUp/ArrowDown move the caret inside the wrapped text', async () => {
+    const { ctrl, input } = await ctrlWithResult()
+    input.setSelectionRange(5, 5)
+    const down = arrow('ArrowDown')
+    ctrl.handleOmniKeyDown(down)
+    expect(down.preventDefault).not.toHaveBeenCalled()
+    expect(ctrl.store.getState().selectedIndex).toBe(-1)
+    const up = arrow('ArrowUp')
+    ctrl.handleOmniKeyDown(up)
+    expect(up.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('moves into the list with ArrowDown once the caret is at the end', async () => {
+    const { ctrl, input } = await ctrlWithResult()
+    input.setSelectionRange(input.value.length, input.value.length)
+    const down = arrow('ArrowDown')
+    ctrl.handleOmniKeyDown(down)
+    expect(down.preventDefault).toHaveBeenCalled()
+    expect(ctrl.store.getState().selectedIndex).toBe(0)
+  })
+
+  it('keeps navigating the list while a result is selected', async () => {
+    const { ctrl, input } = await ctrlWithResult()
+    input.setSelectionRange(5, 5)
+    ctrl.store.setState({ selectedIndex: 0 })
+    const up = arrow('ArrowUp')
+    ctrl.handleOmniKeyDown(up)
+    expect(up.preventDefault).toHaveBeenCalled()
+    expect(ctrl.store.getState().selectedIndex).toBe(-1)
+  })
+})
+
 describe('ShellController returnToShell selection', () => {
   const angrysearchTool = {
     id: 'com.nuxy.angrysearch',
@@ -1069,13 +1136,13 @@ describe('ShellController auto-sized tools', () => {
     ctrl.store.setState({ selectedIndex: -1, savedQuery: '', query: '' })
     expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('320px')
     ctrl.store.setState({ selectedIndex: 0 })
-    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('520px')
     // Search mode stays expanded even with the omnibar focused — ArrowDown must not
     // flip the 320→480 cap (that jump recenters the whole panel).
     ctrl.store.setState({ selectedIndex: -1, savedQuery: 'la', query: 'la' })
-    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('520px')
     ctrl.store.setState({ selectedIndex: 0 })
-    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('480px')
+    expect(ctrl.containerStyle()['--shell-home-max-height']).toBe('520px')
   })
 
   it('does not spring height when ArrowDown selects a result under an existing query', () => {
@@ -1587,5 +1654,33 @@ describe('ShellController provider item routing', () => {
     expect(clickSpy).not.toHaveBeenCalled()
     expect(openSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'tokyo' }))
     expect(ctrl.state.activeTool).toBe('com.nuxy.world-clock')
+  })
+})
+
+describe('ShellController Tab on the home screen', () => {
+  const tabEvent = (shiftKey = false) =>
+    ({ key: 'Tab', shiftKey, preventDefault: vi.fn() }) as unknown as KeyboardEvent
+
+  it('keeps focus in the omnibar (no browser focus traversal)', () => {
+    const ctrl = new ShellController(() => {})
+    const tab = tabEvent()
+    ctrl.handleOmniKeyDown(tab)
+    expect(tab.preventDefault).toHaveBeenCalled()
+    const shiftTab = tabEvent(true)
+    ctrl.handleOmniKeyDown(shiftTab)
+    expect(shiftTab.preventDefault).toHaveBeenCalled()
+  })
+
+  it('leaves Tab alone while a tool is open', () => {
+    const tool = {
+      id: 'com.nuxy.calendar',
+      manifest: { id: 'com.nuxy.calendar', name: 'Calendar', version: '1.0.0', type: 'tool' },
+    }
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools([tool] as never[])
+    ctrl.tools.setActiveTool('com.nuxy.calendar')
+    const tab = tabEvent()
+    ctrl.handleOmniKeyDown(tab)
+    expect(tab.preventDefault).not.toHaveBeenCalled()
   })
 })

@@ -11,12 +11,12 @@ import {
 } from '../utils/focus.ts'
 
 describe('shell focus policy', () => {
-  let omniInput: HTMLInputElement
+  let omniInput: HTMLTextAreaElement
   let paletteInput: HTMLInputElement
   let otherInput: HTMLInputElement
 
   beforeEach(() => {
-    omniInput = document.createElement('input')
+    omniInput = document.createElement('textarea')
     omniInput.className = 'nuxy-shell-omni-bar__input'
     paletteInput = document.createElement('input')
     paletteInput.className = 'nuxy-command-palette__input'
@@ -103,7 +103,7 @@ describe('shell focus policy', () => {
   it('queryOmniBarInputFromDom finds input inside shell shadow tree', () => {
     const view = document.createElement('nuxy-shell-view')
     const omniBarEl = document.createElement('nuxy-shell-omni-bar')
-    const domInput = document.createElement('input')
+    const domInput = document.createElement('textarea')
     domInput.className = 'nuxy-shell-omni-bar__input'
     omniBarEl.attachShadow({ mode: 'open' }).appendChild(domInput)
     view.attachShadow({ mode: 'open' }).appendChild(omniBarEl)

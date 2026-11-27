@@ -46,6 +46,8 @@ export interface ShellConfig {
   holdMs?: HoldMsPreset
   /** UI motion preference: full | reduced | off. */
   animations?: 'full' | 'reduced' | 'off'
+  /** Fade UI out when it closes (default off: it disappears at once). */
+  exitAnimations?: boolean
 }
 
 export interface ListItem {
@@ -129,3 +131,6 @@ export interface UsageEntry {
 }
 
 export type UsageStats = Record<string, UsageEntry>
+
+/** The omnibar's text field: a one-row textarea so long queries wrap. */
+export type OmniInputElement = HTMLTextAreaElement

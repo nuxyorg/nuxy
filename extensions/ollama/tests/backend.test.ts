@@ -101,6 +101,8 @@ describe('ollama backend', () => {
           channel: 'openWithQuery',
           payload: { text: 'explain quantum computing' },
         },
+        // Matches any text: ranks below specific results, like "Save as note".
+        confidence: 0.1,
       })
       expect(core.i18n.t).toHaveBeenCalledWith('provider.askOllama')
       expect(core.i18n.t).toHaveBeenCalledWith('provider.subtitle', {

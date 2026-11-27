@@ -3,6 +3,7 @@ import {
   queryOmniBarInputFromDom,
   type ShellFocusPolicy,
 } from '../utils/focus.ts'
+import type { OmniInputElement } from '../types.ts'
 
 export class FocusController {
   private cleanups: Array<() => void> = []
@@ -32,7 +33,7 @@ export class FocusController {
   }
 
   /** Re-bind blur regain when the omnibar input element is (re)created by Lit. */
-  bindOmniInput(input: HTMLInputElement | null): void {
+  bindOmniInput(input: OmniInputElement | null): void {
     this.omniBlurCleanup?.()
     this.omniBlurCleanup = null
     const resolved = input?.isConnected ? input : queryOmniBarInputFromDom()

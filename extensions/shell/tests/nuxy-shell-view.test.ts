@@ -224,6 +224,7 @@ vi.mock('../../shared/motion.ts', () => ({
     },
   },
   animateOut: animateOutMock,
+  exitAnimationsEnabled: () => true,
   animate: animateMock,
   getAnimationsMode: () => 'full',
 }))
@@ -300,25 +301,51 @@ describe('NuxyShellViewElement', () => {
     expect(el.controller).toBeNull()
   })
 
-  it('schedules exit animation for tool→home close', () => {
+  function makeWrapper() {
+    const cancel = vi.fn()
+    return {
+      isConnected: true,
+      classList: { add: vi.fn(), remove: vi.fn() },
+      getAnimations: vi.fn(() => [{ cancel }]),
+      cancel,
+    }
+  }
+
+  it('binds playToolExit on the controller so returnToShell can await the fade', async () => {
     const el = makeEl()
     el.connectedCallback()
-    const host = makeToolHost('tool-a')
-    el.toolHostEl = host
-    el.lastActiveTool = 'tool-a'
-    el._scheduleToolExit()
-    expect(el.toolExiting).toBe(true)
-    expect(el.toolHostEl).toBe(host)
+    const wrapper = makeWrapper()
+    el._toolWrapperRef = { value: wrapper }
+    ;(globalThis as any).document.visibilityState = 'visible'
+    await el.controller.refs.playToolExit()
+    expect(animateOutMock).toHaveBeenCalledWith(
+      wrapper,
+      expect.any(Array),
+      expect.objectContaining({ duration: 150, fill: 'forwards' })
+    )
+    expect(wrapper.classList.add).toHaveBeenCalledWith('nuxy-shell-tool-wrapper--exiting')
   })
 
-  it('does not start a second exit while one is already running', () => {
+  it('skips the fade when there is no mounted wrapper', async () => {
     const el = makeEl()
     el.connectedCallback()
-    el.toolHostEl = makeToolHost('tool-a')
-    el.toolExiting = true
-    const genBefore = el.toolExitGen
-    el._scheduleToolExit()
-    expect(el.toolExitGen).toBe(genBefore)
+    el._toolWrapperRef = { value: undefined }
+    await el.controller.refs.playToolExit()
+    expect(animateOutMock).not.toHaveBeenCalled()
+  })
+
+  it('settles even if the fade never finishes (hidden window)', async () => {
+    vi.useFakeTimers()
+    const el = makeEl()
+    el.connectedCallback()
+    el._toolWrapperRef = { value: makeWrapper() }
+    ;(globalThis as any).document.visibilityState = 'visible'
+    animateOutMock.mockImplementation(() => new Promise<void>(() => {}))
+    let done = false
+    void el.controller.refs.playToolExit().then(() => (done = true))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(done).toBe(true)
+    vi.useRealTimers()
   })
 
   it('swaps tool→tool by mounting the new host immediately (no exit)', () => {
@@ -351,28 +378,24 @@ describe('NuxyShellViewElement', () => {
     vi.unstubAllGlobals()
   })
 
-  it('cancels an in-flight home exit so a new tool can mount immediately', () => {
+  it('a tool mounted during a fade drops the fade so it is visible', () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 0)
+    )
     const el = makeEl()
     el.connectedCallback()
-    const oldHost = makeToolHost('tool-a')
-    el.toolHostEl = oldHost
-    el.lastActiveTool = 'tool-a'
+    const wrapper = makeWrapper()
+    el._toolWrapperRef = { value: wrapper }
+    el.toolHostEl = makeToolHost('tool-a')
     el.toolExiting = true
-    el.toolExitGen = 1
-    el._toolWrapperRef = { value: { getAnimations: () => [] } }
-    el._cancelToolExit()
+    el.controller.state.activeTool = 'tool-b'
+    el.controller.toolAttachments = null
+    el._mountToolHost(el.controller)
+    expect(wrapper.cancel).toHaveBeenCalled()
+    expect(wrapper.classList.remove).toHaveBeenCalledWith('nuxy-shell-tool-wrapper--exiting')
     expect(el.toolExiting).toBe(false)
-    expect(el.toolHostEl).toBeNull()
-    expect(el.toolExitGen).toBe(2)
-  })
-
-  it('keeps home results deferred while toolExiting (no stacked layout grow)', () => {
-    // Mirrors render(): showHome = !activeTool && !toolExiting
-    const showHome = (activeTool: string | null, toolExiting: boolean) =>
-      !activeTool && !toolExiting
-    expect(showHome(null, true)).toBe(false)
-    expect(showHome(null, false)).toBe(true)
-    expect(showHome('tool-a', false)).toBe(false)
+    vi.unstubAllGlobals()
   })
 
   it('plays a panel-only show entrance on core.window.onShow without awaiting', () => {

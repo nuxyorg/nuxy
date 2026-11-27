@@ -74,3 +74,14 @@ describe('status bar never drives the window width', () => {
     expect(summary).toMatch(/text-overflow:\s*ellipsis/)
   })
 })
+
+describe('typed text never drives the main-screen width', () => {
+  it('row subtitles (which often quote the query) have no intrinsic width', () => {
+    // Actions like "Ask Ollama" echo the query in their subtitle; with the auto
+    // width measuring max-content, every typed letter widened the window.
+    const start = source.indexOf('.nuxy-shell-results-panel nuxy-list-item-meta {')
+    expect(start).toBeGreaterThan(-1)
+    const rule = source.slice(start, source.indexOf('}', start))
+    expect(rule).toMatch(/contain:\s*inline-size/)
+  })
+})

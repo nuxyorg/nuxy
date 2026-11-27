@@ -19,6 +19,7 @@ import { ToolController } from './controllers/tool-controller.ts'
 import { ProviderController } from './controllers/provider-controller.ts'
 import { WindowController } from './controllers/window-controller.ts'
 import { HoldNudge } from './utils/hold-label.ts'
+import { omniCaretOwnsArrow } from './utils/omni-input-rows.ts'
 import { KeyboardController } from './controllers/keyboard-controller.ts'
 import { FocusController } from './controllers/focus-controller.ts'
 import { queryOmniBarInputFromDom } from './utils/focus.ts'
@@ -38,6 +39,7 @@ import { syncBlurSuppression } from '@nuxyorg/extension-sdk'
 import type {
   HoldProgress,
   ListItem,
+  OmniInputElement,
   Orchestrator,
   Provider,
   ProviderState,
@@ -171,7 +173,7 @@ export type ShellControllerState = ShellCoreState & {
 
 export interface ShellControllerRefs {
   container: HTMLElement | null
-  input: HTMLInputElement | null
+  input: OmniInputElement | null
   commandPaletteInput: HTMLInputElement | null
   cfg: ShellConfig | null
   /** Mounted `nuxy-tool-host`; its first child is the active tool element. */
@@ -180,6 +182,12 @@ export interface ShellControllerRefs {
   resultsPanel?: HTMLElement | null
   hasDragged: boolean
   selectionSource: 'type' | 'nav'
+  /**
+   * Fades the open tool out (bound by the shell view). `returnToShell` awaits it
+   * while the tool is still active, so the window keeps the tool's size during
+   * the fade and the home height is measured only after the tool is gone.
+   */
+  playToolExit?: (() => Promise<void>) | null
 }
 
 export class ShellController {
@@ -214,6 +222,8 @@ export class ShellController {
   private _homeSettings: HomeSettings = { ...DEFAULT_HOME_SETTINGS }
   /** Drilled-in home category; kept while a tool is open so return can restore it. */
   private _activeCategory: ExtensionCategory | null = null
+  /** Set while returnToShell waits for the tool's exit fade. */
+  private _toolExitPending = false
   /** Set while returnToShell sizes the window; the home height animation stays out. */
   private _returningToShell = false
   /** Results panel scrollTop when the last tool was opened from the main screen. */
@@ -365,7 +375,10 @@ export class ShellController {
     this._init = new InitController({
       getActiveTool: () => this.tools.activeTool,
       applySettings: (s) => this._applySettings(s),
-      setTools: (tools) => this.tools.setTools(tools),
+      setTools: (tools) => {
+        this.tools.setTools(tools)
+        this.providers.setInstalledTools(tools)
+      },
       setProviders: (providers) => this.providers.setProviders(providers),
       setOrchestrators: (orchestrators) => this.tools.setOrchestrators(orchestrators),
       setRecentToolIds: (ids) => this.tools.setRecentToolIds(ids),
@@ -425,7 +438,7 @@ export class ShellController {
     this._focus.ensureShellFocus()
   }
 
-  bindOmniBarInput(input: HTMLInputElement | null): void {
+  bindOmniBarInput(input: OmniInputElement | null): void {
     this._focus.bindOmniInput(input)
   }
 
@@ -1274,6 +1287,13 @@ export class ShellController {
 
     if (activeTool) return
 
+    // Home has no Tab stops: letting the browser move focus shows a focus ring on
+    // the next view before the focus policy pulls it back to the omnibar.
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      return
+    }
+
     if (this.query.attachments.length > 0) {
       if (emptyBackspace) {
         e.preventDefault()
@@ -1298,6 +1318,9 @@ export class ShellController {
       }
       return
     }
+
+    // A wrapped query: the arrows move the caret between its rows first.
+    if (selectedIndex < 0 && omniCaretOwnsArrow(this.refs.input, e)) return
 
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -1379,6 +1402,25 @@ export class ShellController {
       this.openTool(parent.id, parent.query, 'back')
       return
     }
+    const exitingTool = this.tools.activeTool
+    const playExit = this.refs.playToolExit
+    if (exitingTool && playExit) {
+      if (this._toolExitPending) return
+      this._toolExitPending = true
+      void playExit()
+        .catch(() => {})
+        .then(() => {
+          this._toolExitPending = false
+          // Another tool opened (or the shell reset) during the fade: leave it be.
+          if (this.tools.activeTool !== exitingTool) return
+          this._closeToolToShell(options)
+        })
+      return
+    }
+    this._closeToolToShell(options)
+  }
+
+  private _closeToolToShell(options?: { selectedIndex?: number }): void {
     // Its own height spring covers the switch to the main screen's cap.
     this._returningToShell = true
     const container = this.refs.container

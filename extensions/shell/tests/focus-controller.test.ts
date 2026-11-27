@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { FocusController } from '../controllers/focus-controller.ts'
 
 describe('FocusController', () => {
-  let omniInput: HTMLInputElement
+  let omniInput: HTMLTextAreaElement
   let paletteInput: HTMLInputElement
   let otherInput: HTMLInputElement
 
@@ -13,7 +13,7 @@ describe('FocusController', () => {
       cb(0)
       return 0
     })
-    omniInput = document.createElement('input')
+    omniInput = document.createElement('textarea')
     omniInput.className = 'nuxy-shell-omni-bar__input'
     paletteInput = document.createElement('input')
     paletteInput.className = 'nuxy-command-palette__input'

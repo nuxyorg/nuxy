@@ -313,6 +313,86 @@ describe('buildOmnibarSections', () => {
     expect(sections[0].items.map((i) => i.id)).toEqual(['video', 'note'])
   })
 
+  it("drops a provider's open-me row when its own tool is already in Tools", () => {
+    const tools = [makeTool('com.x.monitor', 'System Monitor')]
+    const openSelf = {
+      id: 'com.x.monitor',
+      title: 'System Monitor',
+      execute: { channel: 'open', payload: {} },
+    }
+    const providerStates: Record<string, ProviderState> = {
+      'com.x.monitor': { loading: false, type: 'list', name: 'System Monitor', items: [openSelf] },
+    }
+    const providers = [{ id: 'com.x.monitor', manifest: { name: 'System Monitor' } }] as Provider[]
+
+    const typedName = buildOmnibarSections(tools, 'system monitor', providerStates, [], providers)
+    expect(typedName.sections.map((s) => s.id)).toEqual(['tools'])
+    expect(typedName.flatItems.map((i) => i.id)).toEqual(['com.x.monitor'])
+
+    // A keyword the tool name does not match ("cpu"): the provider row is the only way in.
+    const keyword = buildOmnibarSections(tools, 'cpu', providerStates, [], providers)
+    expect(keyword.sections.map((s) => s.id)).toEqual(['com.x.monitor'])
+  })
+
+  it('keeps provider rows with the provider id that do something other than open', () => {
+    const tools = [makeTool('com.x.notes', 'Notes')]
+    const providerStates: Record<string, ProviderState> = {
+      'com.x.notes': {
+        loading: false,
+        type: 'list',
+        name: 'Notes',
+        items: [
+          {
+            id: 'com.x.notes',
+            title: 'Save as note',
+            execute: { channel: 'notes:create_from_provider', payload: { text: 'notes' } },
+          },
+        ],
+      },
+    }
+    const providers = [{ id: 'com.x.notes', manifest: { name: 'Notes' } }] as Provider[]
+    const { flatItems } = buildOmnibarSections(tools, 'notes', providerStates, [], providers)
+    expect(flatItems.map((i) => i.title)).toEqual(['Notes', 'Save as note'])
+  })
+
+  it('orders provider sections by their best confidence, below the tools section', () => {
+    const tools = [makeTool('t1', 'Disk Cleaner')]
+    const providerStates: Record<string, ProviderState> = {
+      ollama: {
+        loading: false,
+        type: 'list',
+        name: 'Ollama',
+        items: [{ id: 'ask', title: 'Ask Ollama', confidence: 0.1 }],
+      },
+      health: {
+        loading: false,
+        type: 'list',
+        name: 'PC Health',
+        items: [{ id: 'disk', title: 'Disk Usage', confidence: 0.9 }],
+      },
+      plain: {
+        loading: false,
+        type: 'list',
+        name: 'Plain',
+        items: [{ id: 'plain', title: 'Plain' }],
+      },
+    }
+    const providers: Provider[] = [
+      { id: 'ollama', manifest: { name: 'Ollama', providerGroup: 'actions' } },
+      { id: 'health', manifest: { name: 'PC Health' } },
+      { id: 'plain', manifest: { name: 'Plain' } },
+    ] as Provider[]
+    const { sections, flatItems } = buildOmnibarSections(
+      tools,
+      'disk',
+      providerStates,
+      [],
+      providers
+    )
+    expect(sections.map((s) => s.id)).toEqual(['tools', 'health', 'plain', 'actions'])
+    expect(flatItems.map((i) => i.id)).toEqual(['t1', 'disk', 'plain', 'ask'])
+  })
+
   it('treats a missing or invalid confidence as 0.5 and keeps ties in provider order', () => {
     const providerStates: Record<string, ProviderState> = {
       a: { loading: false, type: 'list', name: 'A', items: [{ id: 'a', title: 'A' }] },

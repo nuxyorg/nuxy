@@ -133,6 +133,8 @@ export async function register(core: CoreContext): Promise<void> {
               channel: 'openWithQuery',
               payload: { text },
             },
+            // Generic fallback that matches any text — rank below specific results.
+            confidence: 0.1,
           },
         ],
       }

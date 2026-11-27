@@ -1,4 +1,5 @@
 import type { ProviderEvalPayload, ReactiveController, ReactiveControllerHost } from '@nuxyorg/core'
+import { withoutListedUnder } from '../utils/listed-under.ts'
 import { logCaughtError } from '@nuxyorg/core'
 import type { Provider, Tool, ProviderState, ListItem, UsageStats } from '../types.ts'
 import {
@@ -18,6 +19,9 @@ interface SyncOptions {
 
 export class ProviderController implements ReactiveController {
   private _providers: Provider[] = []
+  /** Every provider; `_providers` leaves out those listed under an installed hub. */
+  private _allProviders: Provider[] = []
+  private _installedToolIds: string[] = []
   private _providerStates: Record<string, ProviderState> = {}
   private _omnibarSections: OmnibarSection[] = []
   private _listResults: ListItem[] = []
@@ -88,8 +92,25 @@ export class ProviderController implements ReactiveController {
   }
 
   setProviders(providers: Provider[]): void {
-    this._providers = providers
+    this._allProviders = providers
+    this._applyListedUnder()
     this.host.requestUpdate()
+  }
+
+  /** The installed tools, to know which hubs are present (manifest `listedUnder`). */
+  setInstalledTools(tools: Tool[]): void {
+    this._installedToolIds = tools.map((t) => t.id)
+    this._applyListedUnder()
+    this.host.requestUpdate()
+  }
+
+  private _installedIds(): Set<string> {
+    return new Set([...this._installedToolIds, ...this._allProviders.map((p) => p.id)])
+  }
+
+  /** Providers listed under an installed hub are not evaluated nor shown. */
+  private _applyListedUnder(): void {
+    this._providers = withoutListedUnder(this._allProviders, this._installedIds())
   }
 
   /** Removes states of providers that are not eligible for the current attachments. */
@@ -116,7 +137,7 @@ export class ProviderController implements ReactiveController {
     usageStats: UsageStats = {}
   ): void {
     const { sections, flatItems } = buildOmnibarSections(
-      tools,
+      withoutListedUnder(tools, new Set([...tools.map((t) => t.id), ...this._installedIds()])),
       savedQuery,
       this._providerStates,
       recentToolIds,

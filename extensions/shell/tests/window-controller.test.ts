@@ -174,7 +174,7 @@ describe('WindowController', () => {
       const compact = ctrl.containerStyle(defaultSettings, null, false)
       expect(compact['--shell-home-max-height']).toBe('320px')
       const expanded = ctrl.containerStyle(defaultSettings, null, false, true)
-      expect(expanded['--shell-home-max-height']).toBe('480px')
+      expect(expanded['--shell-home-max-height']).toBe('520px')
       // A smaller windowMaxHeight still wins.
       const small = ctrl.containerStyle(
         { ...defaultSettings, windowMaxHeight: 400 },
@@ -188,7 +188,7 @@ describe('WindowController', () => {
     it('exposes the main screen cap for measuring', () => {
       const ctrl = new WindowController(makeHost())
       expect(ctrl.homeMaxHeight(defaultSettings, false)).toBe(320)
-      expect(ctrl.homeMaxHeight(defaultSettings, true)).toBe(480)
+      expect(ctrl.homeMaxHeight(defaultSettings, true)).toBe(520)
       expect(ctrl.homeMaxHeight({ ...defaultSettings, windowMaxHeight: 400 }, true)).toBe(400)
     })
 

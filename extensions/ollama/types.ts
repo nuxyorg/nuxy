@@ -100,6 +100,8 @@ export interface EvalItem {
     channel: string
     payload: { text: string }
   }
+  /** 0–1 ranking hint for the omnibar (missing = 0.5). */
+  confidence?: number
 }
 
 export interface EvalResult {

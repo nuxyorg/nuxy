@@ -323,4 +323,38 @@ describe('ProviderController', () => {
 
     expect(ctrl.providerStates['p1']?.items).toEqual([])
   })
+
+  describe('listedUnder', () => {
+    const HUB = 'com.nuxy.pc-health'
+    const underHub = (id: string, type: 'tool' | 'provider') =>
+      ({ id, manifest: { id, name: id, version: '1', type, listedUnder: HUB } }) as never
+
+    it('hides providers listed under an installed hub (eval, glance, settings lists)', () => {
+      const ctrl = new ProviderController(makeHost())
+      ctrl.setProviders([makeProvider('p1'), underHub('nd', 'provider')])
+      expect(ctrl.providers.map((p) => p.id)).toEqual(['p1', 'nd'])
+      ctrl.setInstalledTools([
+        underHub('nd', 'tool'),
+        { id: HUB, manifest: { id: HUB, name: 'PC Health' } } as never,
+      ])
+      expect(ctrl.providers.map((p) => p.id)).toEqual(['p1'])
+      ctrl.setInstalledTools([underHub('nd', 'tool')])
+      expect(ctrl.providers.map((p) => p.id)).toEqual(['p1', 'nd'])
+    })
+
+    it('leaves the hidden tool out of home and search', () => {
+      const ctrl = new ProviderController(makeHost())
+      const hub = {
+        id: HUB,
+        manifest: { id: HUB, name: 'PC Health', version: '1', type: 'tool' },
+      } as never
+      const tools = [hub, underHub('nd', 'tool')]
+      ctrl.setInstalledTools(tools)
+      ctrl.recompute(tools, 'nd', [], {})
+      const ids = ctrl.listResults.map((r: { id?: string }) => r.id)
+      expect(ids).not.toContain('nd')
+      ctrl.recompute(tools, 'pc', [], {})
+      expect(ctrl.listResults.map((r: { id?: string }) => r.id)).toContain(HUB)
+    })
+  })
 })

@@ -84,7 +84,13 @@ function filterTools(
   return toolItems
 }
 
+/** A provider row that only opens the provider's own tool: the same thing as its Tools row. */
+function opensOwnTool(item: ListItem): boolean {
+  return item.execute?.channel === 'open' && item.id === item.providerId
+}
+
 function itemDedupeKey(item: ListItem): string {
+  if (opensOwnTool(item)) return item.id
   if (item.execute) {
     const payload = item.execute.payload === undefined ? '' : JSON.stringify(item.execute.payload)
     return `execute:${item.providerId ?? item.id}:${item.id}:${item.execute.channel}:${payload}`
@@ -126,6 +132,27 @@ function confidenceOf(item: ListItem): number {
 /** Stable in-place sort, highest confidence first; ties keep provider order. */
 function sortByConfidence(items: ListItem[]): void {
   items.sort((a, b) => confidenceOf(b) - confidenceOf(a))
+}
+
+function bestConfidence(section: OmnibarSection): number {
+  if (section.items.length === 0) return NEUTRAL_CONFIDENCE
+  return Math.max(...section.items.map(confidenceOf))
+}
+
+/**
+ * Provider sections by their best item's confidence (stable; ties keep provider order),
+ * so catch-all fallbacks ("Ask Ollama", "Save as note") sink below specific matches.
+ * Tools / attachment sections keep their place in front.
+ */
+function sortProviderSections(
+  sections: OmnibarSection[],
+  sectionByKey: Map<string, OmnibarSection>
+): void {
+  const providerSections = new Set(sectionByKey.values())
+  const start = sections.findIndex((s) => providerSections.has(s))
+  if (start < 0) return
+  const sorted = sections.slice(start).sort((a, b) => bestConfidence(b) - bestConfidence(a))
+  sections.splice(start, sorted.length, ...sorted)
 }
 
 export function buildOmnibarSections(
@@ -213,6 +240,8 @@ export function buildOmnibarSections(
     if (!rowsLoading && !hasItems) continue
 
     const items = hasItems ? dedupeItems(rowItems, seenKeys) : []
+    // Every row was a duplicate (e.g. its own tool already in Tools): no empty section.
+    if (!rowsLoading && items.length === 0) continue
 
     let section = sectionByKey.get(sectionKey)
     if (!section) {
@@ -232,6 +261,7 @@ export function buildOmnibarSections(
   }
 
   for (const section of sectionByKey.values()) sortByConfidence(section.items)
+  sortProviderSections(sections, sectionByKey)
 
   const flatItems = sections.flatMap((s) => s.items)
   return { sections, flatItems }

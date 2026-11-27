@@ -1,11 +1,11 @@
 import type { ShellBridgeSnapshot } from '@nuxyorg/core'
-import type { ShellConfig } from '../types.ts'
+import type { OmniInputElement, ShellConfig } from '../types.ts'
 import { getZoom } from '../utils/zoom.ts'
 import { parseCoordinate, resolveLayoutHeight, resolveLayoutWidth } from '../utils.ts'
 
 export interface SyncControllerCallbacks {
   getContainer: () => HTMLElement | null
-  getInput: () => HTMLInputElement | null
+  getInput: () => OmniInputElement | null
   getCommandPaletteInput: () => HTMLInputElement | null
   getCfg: () => ShellConfig | null
   getSettings: () => ShellConfig

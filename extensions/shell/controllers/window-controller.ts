@@ -33,7 +33,7 @@ const SPRING_WIDTH_TRANSITION = `max-height ${SIZE_TRANSITION_MS}ms ${EASE_OUT},
  * animated by the height + position springs (stays centered).
  */
 const HOME_COMPACT_MAX_HEIGHT = 320
-const HOME_EXPANDED_MAX_HEIGHT = 480
+const HOME_EXPANDED_MAX_HEIGHT = 520
 
 /** @deprecated Use SIZE_TRANSITION_MS — kept for any external importers */
 export const TRANSITION_DURATION_MS = SIZE_TRANSITION_MS
@@ -437,7 +437,8 @@ export class WindowController implements ReactiveController {
   handleDragMouseDown(e: MouseEvent, containerRef: HTMLElement | null): void {
     if (e.button !== 0) return
     const target = (e.composedPath?.()[0] || e.target) as HTMLElement
-    if (!(target instanceof HTMLInputElement)) e.preventDefault()
+    if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement))
+      e.preventDefault()
     this._isDragging = true
     this._isDraggingState = true
     this.hasDragged = true
