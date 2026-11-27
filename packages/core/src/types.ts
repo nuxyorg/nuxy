@@ -152,6 +152,13 @@ export interface ExtensionManifest {
    */
   priority?: number
   /**
+   * Id of a hub extension this one belongs under (e.g. `"com.nuxy.pc-health"`). While that
+   * hub is installed and enabled, the shell leaves this extension out of home, search,
+   * provider results and glance; it stays openable (the hub's rows, deeplinks, `openTool`).
+   * The hub is expected to offer it in the omnibar through its own provider.
+   */
+  listedUnder?: string
+  /**
    * Query types this provider or tool handles best.
    * The shell boosts this extension's results and actions when the omnibar
    * input matches one of the declared types (e.g. ["color", "url"]).
