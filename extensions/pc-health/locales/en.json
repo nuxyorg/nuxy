@@ -3,7 +3,7 @@
     "name": "PC Health"
   },
   "search": {
-    "placeholder": "Enter runs the health scan again"
+    "placeholder": "Ctrl+R runs the health scan again"
   },
   "loading": "Loading…",
   "provider": {
@@ -21,7 +21,8 @@
     "great": "Great",
     "good": "Good",
     "average": "Average",
-    "poor": "Poor"
+    "poor": "Poor",
+    "offline": "Offline"
   },
   "score": {
     "unit": "Health"
@@ -57,7 +58,6 @@
     "fans": "{max} RPM · {stopped} stopped",
     "battery": "{pct} % of design",
     "batteryUnknown": "Present",
-    "drivesOk": "{count} drive(s)",
     "drivesWear": "{used} % wear",
     "capacity": "{target} · {pct} % full",
     "capacityUnknown": "Unknown",
@@ -65,7 +65,19 @@
     "ecc": "CE {ce} · UE {ue}",
     "noErrors": "None this boot",
     "errors": "{count} · {tags}",
-    "firmware": "{version} · {age} y · {pending} updates"
+    "firmware": "{version} · {age} y · {pending} updates",
+    "drives": {
+      "one": "{count} drive",
+      "other": "{count} drives"
+    },
+    "drivesIssues": {
+      "one": "{count} needs attention",
+      "other": "{count} need attention"
+    },
+    "drivesUnread": {
+      "one": "{count} not read",
+      "other": "{count} not read"
+    }
   },
   "verdict": {
     "running": "Scanning hardware…",
@@ -133,7 +145,7 @@
     "thermals": "Reads hwmon temperature sensors and compares them to critical thresholds.",
     "fans": "Reads fan*_input RPM; stopped fans while hot are a problem.",
     "battery": "Compares full charge to design capacity and shows cycle count.",
-    "drives": "Prefers NVMe sysfs health; falls back to smartctl when needed.",
+    "drives": "Lists every disk with smartctl and reads its SMART data, like CrystalDiskInfo.",
     "capacity": "Lightweight df check for root and home fill.",
     "raid": "Parses /proc/mdstat and md degraded flags.",
     "ecc": "Reads EDAC correctable / uncorrectable counters when present.",
@@ -142,7 +154,11 @@
   },
   "history": {
     "title": "History",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} scan",
+      "other": "{count} scans"
+    }
   },
   "actions": {
     "stop": "Stop",
@@ -155,7 +171,78 @@
     "systemMonitor": "System Monitor",
     "diskUsage": "Disk Usage",
     "install": "Install {packages}",
-    "clear": "Clear history"
+    "clear": "Clear history",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list",
+    "openRelated": "Open {name}"
   },
-  "error": "Scan failed: {message}"
+  "error": "Scan failed: {message}",
+  "reading": {
+    "max": "max",
+    "crit": "critical"
+  },
+  "summary": {
+    "title": "Summary"
+  },
+  "readings": {
+    "thermals": "Sensors",
+    "fans": "Fans",
+    "drives": "Drives"
+  },
+  "drive": {
+    "device": "Device",
+    "health": "Health",
+    "status": {
+      "pass": "Good",
+      "warn": "Caution",
+      "fail": "Bad"
+    },
+    "wear": "Life used",
+    "spare": "Spare",
+    "threshold": "threshold",
+    "temperature": "Temperature",
+    "powerOnHours": "Power-on time",
+    "powerCycles": "Power cycles",
+    "written": "Data written",
+    "mediaErrors": "Media errors",
+    "criticalWarning": "Critical warning",
+    "unsafeShutdowns": "Unsafe shutdowns",
+    "reallocated": "Reallocated sectors",
+    "pending": "Pending sectors",
+    "uncorrectable": "Uncorrectable sectors",
+    "kind": "Type",
+    "ssd": "SSD",
+    "hdd": "HDD",
+    "capacity": "Capacity",
+    "firmware": "Firmware",
+    "serial": "Serial",
+    "unread": "Not read",
+    "unreadValue": "SMART needs root: Ctrl+K → Retry SMART with pkexec"
+  },
+  "related": {
+    "never": "Not run yet",
+    "none": "No result",
+    "running": "Running",
+    "result": "Result",
+    "score": "Score",
+    "scoreValue": "{score}/100",
+    "last": "Last run",
+    "open": "Open",
+    "openHint": "Press Enter to open {name}"
+  },
+  "hubTools": {
+    "networkDoctor": {
+      "title": "Network Doctor",
+      "subtitle": "Find out why the internet is slow or down"
+    },
+    "speedTest": {
+      "title": "Speed Test",
+      "subtitle": "Measure download, upload and ping"
+    },
+    "diskUsage": {
+      "title": "Disk Usage",
+      "subtitle": "See what fills the disk and what can go"
+    }
+  }
 }

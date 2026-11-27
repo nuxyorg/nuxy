@@ -3,7 +3,7 @@
     "name": "PC Sağlık"
   },
   "search": {
-    "placeholder": "Enter ile taramayı yeniden çalıştır"
+    "placeholder": "Ctrl+R ile taramayı yeniden çalıştır"
   },
   "loading": "Yükleniyor…",
   "provider": {
@@ -21,7 +21,8 @@
     "great": "Harika",
     "good": "İyi",
     "average": "Orta",
-    "poor": "Zayıf"
+    "poor": "Zayıf",
+    "offline": "Çevrimdışı"
   },
   "score": {
     "unit": "Sağlık"
@@ -57,7 +58,6 @@
     "fans": "{max} RPM · {stopped} durmuş",
     "battery": "Tasarımın %{pct}",
     "batteryUnknown": "Var",
-    "drivesOk": "{count} disk",
     "drivesWear": "%{used} aşınma",
     "capacity": "{target} · %{pct} dolu",
     "capacityUnknown": "Bilinmiyor",
@@ -65,7 +65,19 @@
     "ecc": "CE {ce} · UE {ue}",
     "noErrors": "Bu açılışta yok",
     "errors": "{count} · {tags}",
-    "firmware": "{version} · {age} y · {pending} güncelleme"
+    "firmware": "{version} · {age} y · {pending} güncelleme",
+    "drives": {
+      "one": "{count} disk",
+      "other": "{count} disk"
+    },
+    "drivesIssues": {
+      "one": "{count} dikkat istiyor",
+      "other": "{count} dikkat istiyor"
+    },
+    "drivesUnread": {
+      "one": "{count} okunamadı",
+      "other": "{count} okunamadı"
+    }
   },
   "verdict": {
     "running": "Donanım taranıyor…",
@@ -133,7 +145,7 @@
     "thermals": "hwmon sıcaklık sensörlerini okur ve kritik eşiklerle karşılaştırır.",
     "fans": "fan*_input RPM okur; sıcaken durmuş fanlar sorundur.",
     "battery": "Dolu şarjı tasarım kapasitesiyle karşılaştırır ve döngü sayısını gösterir.",
-    "drives": "Önce NVMe sysfs sağlığını kullanır; gerekirse smartctl’e düşer.",
+    "drives": "smartctl ile tüm diskleri bulur ve SMART verilerini okur (CrystalDiskInfo gibi).",
     "capacity": "Kök ve ev için hafif df kontrolü.",
     "raid": "/proc/mdstat ve md degraded bayraklarını ayrıştırır.",
     "ecc": "Varsa EDAC düzeltilebilir / düzeltilemez sayaçlarını okur.",
@@ -142,7 +154,11 @@
   },
   "history": {
     "title": "Geçmiş",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} tarama",
+      "other": "{count} tarama"
+    }
   },
   "actions": {
     "stop": "Durdur",
@@ -155,7 +171,78 @@
     "systemMonitor": "Sistem İzleyici",
     "diskUsage": "Disk Kullanımı",
     "install": "{packages} kur",
-    "clear": "Geçmişi temizle"
+    "clear": "Geçmişi temizle",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön",
+    "openRelated": "{name} aracını aç"
   },
-  "error": "Tarama başarısız: {message}"
+  "error": "Tarama başarısız: {message}",
+  "reading": {
+    "max": "maks",
+    "crit": "kritik"
+  },
+  "summary": {
+    "title": "Özet"
+  },
+  "readings": {
+    "thermals": "Sensörler",
+    "fans": "Fanlar",
+    "drives": "Diskler"
+  },
+  "drive": {
+    "device": "Aygıt",
+    "health": "Sağlık",
+    "status": {
+      "pass": "İyi",
+      "warn": "Dikkat",
+      "fail": "Kötü"
+    },
+    "wear": "Kullanılan ömür",
+    "spare": "Yedek alan",
+    "threshold": "eşik",
+    "temperature": "Sıcaklık",
+    "powerOnHours": "Çalışma süresi",
+    "powerCycles": "Açılma sayısı",
+    "written": "Yazılan veri",
+    "mediaErrors": "Ortam hataları",
+    "criticalWarning": "Kritik uyarı",
+    "unsafeShutdowns": "Güvensiz kapanma",
+    "reallocated": "Yeniden atanan sektör",
+    "pending": "Bekleyen sektör",
+    "uncorrectable": "Düzeltilemeyen sektör",
+    "kind": "Tür",
+    "ssd": "SSD",
+    "hdd": "HDD",
+    "capacity": "Kapasite",
+    "firmware": "Yazılım sürümü",
+    "serial": "Seri no",
+    "unread": "Okunamadı",
+    "unreadValue": "SMART root ister: Ctrl+K → SMART’ı pkexec ile dene"
+  },
+  "related": {
+    "never": "Henüz çalıştırılmadı",
+    "none": "Sonuç yok",
+    "running": "Çalışıyor",
+    "result": "Sonuç",
+    "score": "Puan",
+    "scoreValue": "{score}/100",
+    "last": "Son çalışma",
+    "open": "Aç",
+    "openHint": "{name} aracını açmak için Enter’a basın"
+  },
+  "hubTools": {
+    "networkDoctor": {
+      "title": "Ağ Doktoru",
+      "subtitle": "İnternetin neden yavaş ya da kopuk olduğunu bul"
+    },
+    "speedTest": {
+      "title": "Hız Testi",
+      "subtitle": "İndirme, yükleme ve ping ölç"
+    },
+    "diskUsage": {
+      "title": "Disk Kullanımı",
+      "subtitle": "Diski neyin doldurduğunu ve neyin silinebileceğini gör"
+    }
+  }
 }

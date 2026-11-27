@@ -1,8 +1,17 @@
+// cspell:words acpitz DNNJ QJXD EFRX
 import { describe, it, expect } from 'vitest'
 import { parseTempSensor, parseFanSensor, thermalStatus, fanStatus } from '../utils/parse-hwmon.ts'
 import { parseBatteryUevent, batteryStatus } from '../utils/parse-battery.ts'
 import { parseNvmeSysfs, nvmeDriveStatus } from '../utils/parse-nvme.ts'
-import { parseSmartctlJson, smartctlPermissionDenied } from '../utils/parse-smartctl.ts'
+import {
+  driveStatus,
+  parseSmartScan,
+  parseSmartctlJson,
+  smartctlPermissionDenied,
+} from '../utils/parse-smartctl.ts'
+import nvmeFixture from './fixtures/smart-nvme.json'
+import sataFixture from './fixtures/smart-sata.json'
+import scanFixture from './fixtures/smart-scan.json'
 import { parseMdstat, raidStatus } from '../utils/parse-mdstat.ts'
 import { edacStatus } from '../utils/parse-edac.ts'
 import { parseHardwareErrors, hardwareErrorStatus } from '../utils/parse-journal.ts'
@@ -13,10 +22,28 @@ describe('parse-hwmon', () => {
   it('parses millidegree temps and fans', () => {
     const t = parseTempSensor('k10temp', 'Tctl', '75000', '95000')
     expect(t).toMatchObject({ celsius: 75, critCelsius: 95, kind: 'cpu' })
-    expect(parseFanSensor('nct6798', 'fan1', '1200')).toEqual({
+    expect(parseFanSensor('nct6798', 'CPU', '1200', '1')).toEqual({
       chip: 'nct6798',
-      label: 'fan1',
+      label: 'CPU',
       rpm: 1200,
+    })
+    expect(parseFanSensor('nct6799', null, '587', '2')?.label).toBe('Fan 2')
+  })
+
+  it('reads the high threshold (tempN_max) next to crit', () => {
+    expect(parseTempSensor('nvme', 'Composite', '41850', '84850', '81850')).toMatchObject({
+      celsius: 41.85,
+      critCelsius: 84.85,
+      maxCelsius: 81.85,
+    })
+    expect(parseTempSensor('acpitz', null, '30000', null)).toMatchObject({ maxCelsius: null })
+  })
+
+  it('drops placeholder limits: NVMe reports 0xFFFF K (65261.85 °C) for "no threshold"', () => {
+    const s = parseTempSensor('nvme', 'Sensor 1', '48850', null, '65261850')
+    expect(s).toMatchObject({ celsius: 48.85, maxCelsius: null, critCelsius: null })
+    expect(parseTempSensor('nvme', 'Sensor 1', '48850', '65261850', null)).toMatchObject({
+      critCelsius: null,
     })
   })
 
@@ -26,6 +53,8 @@ describe('parse-hwmon', () => {
     const over = parseTempSensor('k10temp', 'Tctl', '96000', '95000')!
     expect(thermalStatus([over]).status).toBe('fail')
     expect(fanStatus([{ chip: 'nct', label: 'cpu', rpm: 0 }], [hot]).status).toBe('fail')
+    const cool = parseTempSensor('k10temp', 'Tctl', '45000', '95000')!
+    expect(fanStatus([{ chip: 'nct', label: 'cpu', rpm: 0 }], [cool]).status).toBe('pass')
   })
 })
 
@@ -143,5 +172,79 @@ describe('parse-df', () => {
     const mounts = parseDf(posix, { home: '/home/user' })
     expect(mounts.map((m) => m.target).sort()).toEqual(['/', '/home'])
     expect(capacityStatus(mounts, 90).status).toBe('warn')
+  })
+})
+
+describe('parse-smartctl: CrystalDiskInfo-style drive report', () => {
+  it('reads an NVMe drive: wear, spare, writes, hours, temperature', () => {
+    expect(parseSmartctlJson(JSON.stringify(nvmeFixture))).toMatchObject({
+      device: '/dev/nvme0',
+      protocol: 'NVMe',
+      model: 'Samsung SSD 990 PRO 2TB',
+      serial: 'S7DNNJ0W123456X',
+      firmware: '4B2QJXD7',
+      capacityBytes: 2000398934016,
+      ssd: true,
+      passed: true,
+      wearPct: 3,
+      spare: 100,
+      spareThreshold: 10,
+      criticalWarning: 0,
+      mediaErrors: 0,
+      unsafeShutdowns: 37,
+      temperatureC: 41,
+      powerOnHours: 6123,
+      powerCycles: 812,
+      // NVMe data units are 1000 × 512 bytes.
+      writtenBytes: 45678901 * 512000,
+    })
+  })
+
+  it('reads a SATA hard disk: sector counters, hours, temperature', () => {
+    expect(parseSmartctlJson(JSON.stringify(sataFixture))).toMatchObject({
+      device: '/dev/sdb',
+      protocol: 'ATA',
+      model: 'WDC WD40EFRX-68N32N0',
+      ssd: false,
+      passed: true,
+      wearPct: null,
+      reallocated: 8,
+      pending: 2,
+      uncorrectable: 0,
+      temperatureC: 36,
+      powerOnHours: 35210,
+      powerCycles: 403,
+    })
+  })
+
+  it('a reply with no drive data (no permission) is not a report', () => {
+    const denied = JSON.stringify({
+      smartctl: { exit_status: 2, messages: [{ string: 'Permission denied', severity: 'error' }] },
+      device: { name: '/dev/nvme0' },
+    })
+    expect(parseSmartctlJson(denied)).toBeNull()
+  })
+
+  it('lists the drives from smartctl --scan', () => {
+    expect(parseSmartScan(JSON.stringify(scanFixture))).toEqual([
+      { device: '/dev/sdb', label: '/dev/sdb [SAT]' },
+      { device: '/dev/nvme0', label: '/dev/nvme0' },
+    ])
+    expect(parseSmartScan('nope')).toEqual([])
+  })
+
+  it('judges a drive like CrystalDiskInfo: Good / Caution / Bad', () => {
+    const nvme = parseSmartctlJson(JSON.stringify(nvmeFixture))!
+    const sata = parseSmartctlJson(JSON.stringify(sataFixture))!
+    expect(driveStatus(nvme)).toBe('pass')
+    // Reallocated or pending sectors: caution.
+    expect(driveStatus(sata)).toBe('warn')
+    expect(driveStatus({ ...nvme, mediaErrors: 1 })).toBe('warn')
+    expect(driveStatus({ ...nvme, wearPct: 85 })).toBe('warn')
+    // SMART failed, worn out, NVMe critical warning or spare under threshold: bad.
+    expect(driveStatus({ ...nvme, passed: false })).toBe('fail')
+    expect(driveStatus({ ...nvme, wearPct: 97 })).toBe('fail')
+    expect(driveStatus({ ...nvme, criticalWarning: 4 })).toBe('fail')
+    expect(driveStatus({ ...nvme, spare: 5 })).toBe('fail')
   })
 })

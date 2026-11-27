@@ -1,6 +1,6 @@
 import { combineScores, gradeOf } from '../../shared/measure.ts'
 import type { CheckResult, HealthScore } from '../types.ts'
-import { readResults } from './results.ts'
+import { readResults } from '../../shared/check-runner.ts'
 
 const SCORE_OF: Record<'pass' | 'warn' | 'fail', number> = {
   pass: 100,

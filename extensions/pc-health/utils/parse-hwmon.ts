@@ -8,12 +8,18 @@ export interface TempSensor {
   kind: SensorKind
   celsius: number
   critCelsius: number | null
+  /** High threshold (`tempN_max`): above normal operation, below crit. */
+  maxCelsius: number | null
+  /** Display name, unique across chips (set when collecting all hwmon dirs). */
+  name?: string
 }
 
 export interface FanSensor {
   chip: string
   label: string
   rpm: number
+  /** Display name, unique across chips (set when collecting all hwmon dirs). */
+  name?: string
 }
 
 const KINDS: Array<[RegExp, SensorKind]> = [
@@ -35,34 +41,53 @@ function thousandthsToCelsius(text: string | null | undefined): number | null {
   return Number.isFinite(n) ? Math.round(n / 10) / 100 : null
 }
 
+/**
+ * Highest limit taken as real. Chips fill unset thresholds with placeholders:
+ * NVMe reports 0xFFFF K (65261.85 °C) for "no threshold", 0 K for no minimum.
+ */
+export const MAX_PLAUSIBLE_LIMIT_C = 200
+
+/** A threshold in °C, or null when it is missing or a placeholder. */
+function limitCelsius(text: string | null): number | null {
+  const c = thousandthsToCelsius(text)
+  return c !== null && c > 0 && c <= MAX_PLAUSIBLE_LIMIT_C ? c : null
+}
+
 export function parseTempSensor(
   chip: string,
   label: string | null,
   input: string,
-  crit: string | null
+  crit: string | null,
+  max: string | null = null
 ): TempSensor | null {
   const celsius = thousandthsToCelsius(input)
   if (celsius === null) return null
-  const c = thousandthsToCelsius(crit)
+
   return {
     chip,
     label: label?.trim() || chip,
     kind: sensorKind(chip),
     celsius,
-    critCelsius: c !== null && c > 0 ? c : null,
+    critCelsius: limitCelsius(crit),
+    maxCelsius: limitCelsius(max),
   }
 }
 
+/**
+ * A fan reading. Most Super I/O chips (nct67xx, it87) give no `fanN_label`, so an
+ * unlabeled fan is named after its header number ("Fan 2") rather than the chip.
+ */
 export function parseFanSensor(
   chip: string,
   label: string | null,
-  input: string
+  input: string,
+  index: string
 ): FanSensor | null {
   const t = input.trim()
   if (t === '') return null
   const rpm = Number(t)
   if (!Number.isFinite(rpm) || rpm < 0) return null
-  return { chip, label: label?.trim() || chip, rpm: Math.round(rpm) }
+  return { chip, label: label?.trim() || `Fan ${index}`, rpm: Math.round(rpm) }
 }
 
 /** Within this many °C of crit → warn; at/over → fail. */
@@ -91,7 +116,11 @@ export function thermalStatus(sensors: readonly TempSensor[]): {
   return { status, hottest, nearCrit }
 }
 
-/** Fans at 0 RPM while any CPU/GPU is at least this hot → fail. */
+/**
+ * Fans at 0 RPM while any CPU/GPU is at least this hot → fail. A stopped fan on a
+ * cool machine passes: zero-RPM fan stop (GPUs, many boards) and empty headers
+ * both read 0, so that alone says nothing.
+ */
 export const FAN_HOT_C = 70
 
 export function fanStatus(
@@ -103,6 +132,5 @@ export function fanStatus(
   const maxRpm = Math.max(...fans.map((f) => f.rpm))
   const hot = temps.some((t) => (t.kind === 'cpu' || t.kind === 'gpu') && t.celsius >= FAN_HOT_C)
   if (stopped > 0 && hot) return { status: 'fail', stopped, maxRpm }
-  if (stopped > 0) return { status: 'warn', stopped, maxRpm }
   return { status: 'pass', stopped, maxRpm }
 }

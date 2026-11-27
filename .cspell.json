@@ -57,12 +57,16 @@
     "usocket",
     "vitepress",
     "vitest",
-    "xesam"
+    "xesam",
+    "sublabel",
+    "Sublabel",
+    "testpods"
   ],
   "ignorePaths": [
     "extensions/gradient/gradient.ts",
     "extensions/file-transfer/utils/transfer-code.ts",
     "extensions/network-doctor/tests/fixtures/**",
+    "extensions/pc-health/tests/fixtures/**",
     "extensions/symbols/data/**",
     "extensions/symbols/tests/**",
     "website/**",

@@ -5,17 +5,22 @@
   "type": "tool",
   "category": "system",
   "icon": "gauge",
+  "providerGlance": true,
   "description": "One-shot hardware health scan: temperatures, drive wear, fans, battery, RAID, kernel errors and firmware.",
   "permissions": ["fs", "shell", "storage"],
   "capabilities": {
     "callable": true,
-    "caller": false
+    "caller": true
   },
   "ipc": {
     "public": ["eval", "open"],
     "samples": {
-      "eval": { "text": "health" },
-      "open": {}
+      "eval": {
+        "text": "health"
+      },
+      "open": {
+        "toolId": "com.nuxy.network-doctor"
+      }
     }
   },
   "entry": {

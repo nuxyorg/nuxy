@@ -3,7 +3,7 @@
     "name": "PC Health"
   },
   "search": {
-    "placeholder": "Enter で再スキャン"
+    "placeholder": "Ctrl+R で再スキャン"
   },
   "loading": "読み込み中…",
   "provider": {
@@ -21,7 +21,8 @@
     "great": "良好",
     "good": "普通",
     "average": "やや注意",
-    "poor": "不良"
+    "poor": "不良",
+    "offline": "オフライン"
   },
   "score": {
     "unit": "健康度"
@@ -57,7 +58,6 @@
     "fans": "{max} RPM · 停止 {stopped}",
     "battery": "設計比 {pct} %",
     "batteryUnknown": "あり",
-    "drivesOk": "{count} 台",
     "drivesWear": "摩耗 {used} %",
     "capacity": "{target} · {pct} % 使用",
     "capacityUnknown": "不明",
@@ -65,7 +65,19 @@
     "ecc": "CE {ce} · UE {ue}",
     "noErrors": "この起動ではなし",
     "errors": "{count} · {tags}",
-    "firmware": "{version} · {age} 年 · 更新 {pending}"
+    "firmware": "{version} · {age} 年 · 更新 {pending}",
+    "drives": {
+      "one": "{count} 台",
+      "other": "{count} 台"
+    },
+    "drivesIssues": {
+      "one": "{count} 台要注意",
+      "other": "{count} 台要注意"
+    },
+    "drivesUnread": {
+      "one": "{count} 台未読取",
+      "other": "{count} 台未読取"
+    }
   },
   "verdict": {
     "running": "ハードウェアをスキャン中…",
@@ -133,7 +145,7 @@
     "thermals": "hwmon 温度センサーを読み、臨界閾値と比較します。",
     "fans": "fan*_input の RPM を読みます。高温時の停止は問題です。",
     "battery": "満充電を設計容量と比較し、サイクル数を示します。",
-    "drives": "まず NVMe sysfs、必要なら smartctl にフォールバックします。",
+    "drives": "smartctl ですべてのディスクを列挙し、CrystalDiskInfo のように SMART データを読み取ります。",
     "capacity": "ルートとホームの軽い df チェックです。",
     "raid": "/proc/mdstat と md degraded フラグを解析します。",
     "ecc": "あれば EDAC の訂正可能/不能カウンタを読みます。",
@@ -142,7 +154,11 @@
   },
   "history": {
     "title": "履歴",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} 回",
+      "other": "{count} 回"
+    }
   },
   "actions": {
     "stop": "停止",
@@ -155,7 +171,78 @@
     "systemMonitor": "System Monitor",
     "diskUsage": "Disk Usage",
     "install": "{packages} をインストール",
-    "clear": "履歴を消去"
+    "clear": "履歴を消去",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る",
+    "openRelated": "{name} を開く"
   },
-  "error": "スキャン失敗: {message}"
+  "error": "スキャン失敗: {message}",
+  "reading": {
+    "max": "上限",
+    "crit": "臨界"
+  },
+  "summary": {
+    "title": "概要"
+  },
+  "readings": {
+    "thermals": "センサー",
+    "fans": "ファン",
+    "drives": "ドライブ"
+  },
+  "drive": {
+    "device": "デバイス",
+    "health": "健康状態",
+    "status": {
+      "pass": "正常",
+      "warn": "注意",
+      "fail": "異常"
+    },
+    "wear": "使用済み寿命",
+    "spare": "予備領域",
+    "threshold": "しきい値",
+    "temperature": "温度",
+    "powerOnHours": "使用時間",
+    "powerCycles": "電源投入回数",
+    "written": "総書込量",
+    "mediaErrors": "メディアエラー",
+    "criticalWarning": "重大な警告",
+    "unsafeShutdowns": "安全でないシャットダウン",
+    "reallocated": "代替処理済みセクタ",
+    "pending": "代替処理保留中セクタ",
+    "uncorrectable": "回復不可能セクタ",
+    "kind": "種類",
+    "ssd": "SSD",
+    "hdd": "HDD",
+    "capacity": "容量",
+    "firmware": "ファームウェア",
+    "serial": "シリアル番号",
+    "unread": "未読取",
+    "unreadValue": "SMART には root が必要です: Ctrl+K → pkexec で SMART を再試行"
+  },
+  "related": {
+    "never": "未実行",
+    "none": "結果なし",
+    "running": "実行中",
+    "result": "結果",
+    "score": "スコア",
+    "scoreValue": "{score}/100",
+    "last": "最終実行",
+    "open": "開く",
+    "openHint": "Enter で {name} を開きます"
+  },
+  "hubTools": {
+    "networkDoctor": {
+      "title": "ネットワークドクター",
+      "subtitle": "インターネットが遅い・つながらない原因を調べる"
+    },
+    "speedTest": {
+      "title": "スピードテスト",
+      "subtitle": "ダウンロード・アップロード・ping を測定"
+    },
+    "diskUsage": {
+      "title": "ディスク使用量",
+      "subtitle": "ディスクを占めているものと削除できるものを確認"
+    }
+  }
 }

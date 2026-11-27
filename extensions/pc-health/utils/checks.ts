@@ -1,13 +1,7 @@
-import type {
-  CheckId,
-  CheckReason,
-  CheckResult,
-  CheckStatus,
-  HealthSettings,
-  Stage,
-} from '../types.ts'
+import type { DriveReport, CheckResult, HealthSettings, Stage } from '../types.ts'
 import { STAGE_OF } from '../types.ts'
-import type { Exec } from './exec.ts'
+import type { CheckDefBase, CheckOutcomeOf } from '../../shared/check-runner.ts'
+import type { Exec } from '../../shared/shell-exec.ts'
 import type { HealthFs } from './fs-scan.ts'
 import { readManyMap, safeReadDir } from './fs-scan.ts'
 import { parseBatteryUevent, batteryStatus } from './parse-battery.ts'
@@ -25,14 +19,13 @@ import {
 import { parseHardwareErrors, hardwareErrorStatus } from './parse-journal.ts'
 import { parseMdstat, raidStatus } from './parse-mdstat.ts'
 import { parseNvmeSysfs, nvmeDriveStatus } from './parse-nvme.ts'
-import { parseSmartctlJson, smartctlPermissionDenied } from './parse-smartctl.ts'
-
-export class MissingCommandError extends Error {
-  constructor(public readonly command: string) {
-    super(`Missing command: ${command}`)
-    this.name = 'MissingCommandError'
-  }
-}
+import {
+  driveStatus,
+  parseSmartScan,
+  parseSmartctlJson,
+  smartctlPermissionDenied,
+  type SmartHealth,
+} from './parse-smartctl.ts'
 
 export interface CheckContext {
   fs: HealthFs
@@ -45,17 +38,9 @@ export interface CheckContext {
   now?: () => number
 }
 
-export interface CheckOut {
-  status: Exclude<CheckStatus, 'running'>
-  details: CheckResult['details']
-  reason?: CheckReason
-}
+export type CheckOut = CheckOutcomeOf<CheckResult>
 
-export interface CheckDef {
-  id: CheckId
-  stage: Stage
-  run: (ctx: CheckContext) => Promise<CheckOut>
-}
+export type CheckDef = CheckDefBase<CheckResult, Stage, CheckContext>
 
 const HWMON = '/sys/class/hwmon'
 const POWER = '/sys/class/power_supply'
@@ -65,21 +50,48 @@ const DMI = '/sys/class/dmi/id'
 const MDSTAT = '/proc/mdstat'
 const BLOCK = '/sys/block'
 
+/** Chips that sit on a memory module; an unlabeled reading from one is a "DIMM". */
+const MEMORY_CHIPS = /^(spd5118|jc42|ee1004)$/
+
+const hwmonNumber = (dir: string) => Number(dir.match(/\d+$/)?.[0] ?? Infinity)
+
 async function collectHwmon(fs: HealthFs): Promise<{ temps: TempSensor[]; fans: FanSensor[] }> {
-  const chips = await safeReadDir(fs, HWMON)
+  const dirs = (await safeReadDir(fs, HWMON))
+    .filter((c) => c.isDir || c.name.startsWith('hwmon'))
+    .sort((a, b) => hwmonNumber(a.name) - hwmonNumber(b.name))
   const temps: TempSensor[] = []
   const fans: FanSensor[] = []
 
-  for (const chip of chips.filter((c) => c.isDir || c.name.startsWith('hwmon'))) {
-    const base = `${HWMON}/${chip.name}`
-    const entries = await safeReadDir(fs, base)
-    const names = entries.map((e) => e.name)
-    const paths = [
-      `${base}/name`,
-      ...names.filter((n) => /^(temp|fan)\d+_/.test(n)).map((n) => `${base}/${n}`),
-    ]
-    const map = await readManyMap(fs, paths)
-    const chipName = (map.get(`${base}/name`) ?? chip.name).trim() || chip.name
+  const chips = await Promise.all(
+    dirs.map(async (dir) => {
+      const base = `${HWMON}/${dir.name}`
+      const names = (await safeReadDir(fs, base)).map((e) => e.name)
+      const paths = [
+        `${base}/name`,
+        ...names.filter((n) => /^(temp|fan)\d+_/.test(n)).map((n) => `${base}/${n}`),
+      ]
+      const map = await readManyMap(fs, paths)
+      const chipName = (map.get(`${base}/name`) ?? dir.name).trim() || dir.name
+      return { base, names, map, chipName }
+    })
+  )
+
+  // Two DIMMs or two NVMe drives each get their own hwmon with the same chip name.
+  const total = new Map<string, number>()
+  for (const c of chips) total.set(c.chipName, (total.get(c.chipName) ?? 0) + 1)
+  const seen = new Map<string, number>()
+
+  for (const { base, names, map, chipName } of chips) {
+    const nth = (seen.get(chipName) ?? 0) + 1
+    seen.set(chipName, nth)
+    const repeated = (total.get(chipName) ?? 0) > 1
+    const memory = MEMORY_CHIPS.test(chipName)
+    /** "Composite (nvme 2)", "DIMM 1 (spd5118)", "Fan 3 (nct6799)", or the bare chip. */
+    const display = (label: string) => {
+      if (label === chipName && memory) return `DIMM${repeated ? ` ${nth}` : ''} (${chipName})`
+      const chip = repeated ? `${chipName} ${nth}` : chipName
+      return label === chipName ? chip : `${label} (${chip})`
+    }
 
     const tempIdx = new Set<string>()
     const fanIdx = new Set<string>()
@@ -94,21 +106,27 @@ async function collectHwmon(fs: HealthFs): Promise<{ temps: TempSensor[]; fans: 
         chipName,
         map.get(`${base}/temp${i}_label`) ?? null,
         map.get(`${base}/temp${i}_input`) ?? '',
-        map.get(`${base}/temp${i}_crit`) ?? null
+        map.get(`${base}/temp${i}_crit`) ?? null,
+        map.get(`${base}/temp${i}_max`) ?? null
       )
-      if (s) temps.push(s)
+      if (s) temps.push({ ...s, name: display(s.label) })
     }
     for (const i of fanIdx) {
       const s = parseFanSensor(
         chipName,
         map.get(`${base}/fan${i}_label`) ?? null,
-        map.get(`${base}/fan${i}_input`) ?? ''
+        map.get(`${base}/fan${i}_input`) ?? '',
+        i
       )
-      if (s) fans.push(s)
+      if (s) fans.push({ ...s, name: display(s.label) })
     }
   }
   return { temps, fans }
 }
+
+/** The unique display name `collectHwmon` gave the sensor; "Tctl (k10temp)" otherwise. */
+const sensorName = (s: { chip: string; label: string; name?: string }) =>
+  s.name ?? (s.label === s.chip ? s.chip : `${s.label} (${s.chip})`)
 
 async function checkThermals(ctx: CheckContext): Promise<CheckOut> {
   const { temps } = await collectHwmon(ctx.fs)
@@ -119,9 +137,18 @@ async function checkThermals(ctx: CheckContext): Promise<CheckOut> {
       count: temps.length,
       nearCrit: st.nearCrit,
       hottestC: st.hottest?.celsius ?? null,
-      hottest: st.hottest?.label ?? null,
+      hottest: st.hottest ? sensorName(st.hottest) : null,
       critC: st.hottest?.critCelsius ?? null,
     },
+    readings: [...temps]
+      .sort((a, b) => b.celsius - a.celsius)
+      .map((s) => ({
+        label: sensorName(s),
+        value: s.celsius,
+        unit: 'celsius' as const,
+        crit: s.critCelsius,
+        max: s.maxCelsius,
+      })),
   }
 }
 
@@ -134,6 +161,7 @@ async function checkFans(ctx: CheckContext): Promise<CheckOut> {
   return {
     status: st.status,
     details: { count: fans.length, stopped: st.stopped, maxRpm: st.maxRpm },
+    readings: fans.map((s) => ({ label: sensorName(s), value: s.rpm, unit: 'rpm' as const })),
   }
 }
 
@@ -164,7 +192,78 @@ async function checkBattery(ctx: CheckContext): Promise<CheckOut> {
   }
 }
 
-async function checkDrives(ctx: CheckContext): Promise<CheckOut> {
+/** Printed between disks when one pkexec call reads them all. */
+export const SMART_SEPARATOR = '--nuxy-smart-next--'
+
+/** Tried when `smartctl --scan` lists nothing (old smartctl, odd bridges). */
+const FALLBACK_DEVICES = ['/dev/nvme0', '/dev/sda']
+
+const SMART_TIMEOUT_MS = 8_000
+
+/** A disk listed by the scan but not readable: shown as "needs root". */
+function unreadDrive(device: string): DriveReport {
+  return {
+    device,
+    protocol: null,
+    model: null,
+    serial: null,
+    firmware: null,
+    capacityBytes: null,
+    ssd: null,
+    passed: null,
+    wearPct: null,
+    spare: null,
+    spareThreshold: null,
+    criticalWarning: null,
+    mediaErrors: null,
+    unsafeShutdowns: null,
+    reallocated: null,
+    pending: null,
+    uncorrectable: null,
+    temperatureC: null,
+    powerOnHours: null,
+    powerCycles: null,
+    writtenBytes: null,
+    status: null,
+  }
+}
+
+/**
+ * Read every disk. With `elevatedSmart`, one `pkexec sh` loop reads them all so
+ * the user sees a single password prompt; device names go in as arguments.
+ */
+async function readSmart(
+  ctx: CheckContext,
+  devices: string[]
+): Promise<{ health: Map<string, SmartHealth>; denied: boolean; missing: boolean }> {
+  const health = new Map<string, SmartHealth>()
+  if (ctx.elevatedSmart) {
+    const script = `for d in "$@"; do smartctl -j -a "$d"; printf '\\n%s\\n' '${SMART_SEPARATOR}'; done`
+    const res = await ctx.exec('pkexec', ['sh', '-c', script, 'sh', ...devices], {
+      timeoutMs: SMART_TIMEOUT_MS * devices.length + 30_000,
+    })
+    if (res.missing) return { health, denied: false, missing: true }
+    res.output.split(SMART_SEPARATOR).forEach((chunk, i) => {
+      const h = devices[i] ? parseSmartctlJson(chunk, devices[i]) : null
+      if (h) health.set(devices[i]!, h)
+    })
+    return { health, denied: health.size === 0, missing: false }
+  }
+  let denied = false
+  for (const dev of devices) {
+    if (ctx.signal.aborted) break
+    const res = await ctx.exec('smartctl', ['-j', '-a', dev], { timeoutMs: SMART_TIMEOUT_MS })
+    if (res.missing) return { health, denied, missing: true }
+    // smartctl sets exit bits for logged errors too: trust the JSON, not the code.
+    const h = parseSmartctlJson(res.output, dev)
+    if (h) health.set(dev, h)
+    else if (smartctlPermissionDenied(res.output, res.code)) denied = true
+  }
+  return { health, denied, missing: false }
+}
+
+/** NVMe health from sysfs, for machines without smartctl (most kernels expose none). */
+async function sysfsDrives(ctx: CheckContext): Promise<CheckOut | null> {
   const nodes = await safeReadDir(ctx.fs, NVME)
   const drives = []
   for (const n of nodes.filter((x) => x.name.startsWith('nvme'))) {
@@ -186,82 +285,80 @@ async function checkDrives(ctx: CheckContext): Promise<CheckOut> {
     })
     if (d) drives.push(d)
   }
-
-  if (drives.length > 0) {
-    const st = nvmeDriveStatus(drives)
-    return {
-      status: st.status === 'skip' ? 'pass' : st.status,
-      details: {
-        count: drives.length,
-        source: 'sysfs',
-        worstUsed: st.worstUsed,
-        warnings: st.warnings,
-      },
-    }
+  if (drives.length === 0) return null
+  const st = nvmeDriveStatus(drives)
+  return {
+    status: st.status === 'skip' ? 'pass' : st.status,
+    details: {
+      count: drives.length,
+      source: 'sysfs',
+      worstUsed: st.worstUsed,
+      warnings: st.warnings,
+    },
   }
+}
 
-  // Fall back to smartctl on /dev/nvme0n1 and /dev/sda when sysfs has nothing.
-  const devices = ['/dev/nvme0', '/dev/nvme0n1', '/dev/sda']
-  const cmd = ctx.elevatedSmart ? 'pkexec' : 'smartctl'
-  const argsFor = (dev: string) =>
-    ctx.elevatedSmart ? ['smartctl', '-j', '-H', '-A', dev] : ['-j', '-H', '-A', dev]
-
-  let missing = false
-  let needsPrivileges = false
-  let any: ReturnType<typeof parseSmartctlJson> = null
-  for (const dev of devices) {
-    if (ctx.signal.aborted) break
-    const res = await ctx.exec(cmd, argsFor(dev), { timeoutMs: 8_000 })
-    if (res.missing) {
-      missing = true
-      break
-    }
-    if (smartctlPermissionDenied(res.output, res.code)) {
-      needsPrivileges = true
-      continue
-    }
-    const parsed = parseSmartctlJson(res.output, dev)
-    if (parsed) {
-      any = parsed
-      break
-    }
+async function checkDrives(ctx: CheckContext): Promise<CheckOut> {
+  const scan = await ctx.exec('smartctl', ['--scan', '-j'], { timeoutMs: SMART_TIMEOUT_MS })
+  if (scan.missing) {
+    return (
+      (await sysfsDrives(ctx)) ?? {
+        status: 'skipped',
+        reason: 'missing',
+        details: { missing: 'smartctl' },
+      }
+    )
   }
-
-  if (missing && !any) {
+  const scanned = parseSmartScan(scan.output).map((d) => d.device)
+  const devices = scanned.length > 0 ? scanned : FALLBACK_DEVICES
+  const { health, denied, missing } = await readSmart(ctx, devices)
+  if (missing) {
     return {
       status: 'skipped',
       reason: 'missing',
-      details: { missing: 'smartctl' },
+      details: { missing: ctx.elevatedSmart ? 'pkexec' : 'smartctl' },
     }
   }
-  if (needsPrivileges && !any) {
-    return {
-      status: 'skipped',
-      reason: 'needsPrivileges',
-      details: { missing: ctx.elevatedSmart ? 'pkexec' : null },
+
+  // Fallback paths that do not exist are dropped; scanned disks always show.
+  const reports: DriveReport[] = devices.flatMap((dev) => {
+    const h = health.get(dev)
+    if (h) return [{ ...h, status: driveStatus(h) }]
+    return scanned.length > 0 ? [unreadDrive(dev)] : []
+  })
+  const read = reports.filter((d) => d.status !== null)
+
+  if (read.length === 0) {
+    if (denied) {
+      return {
+        status: 'skipped',
+        reason: 'needsPrivileges',
+        details: { count: reports.length, missing: null },
+        drives: reports,
+      }
     }
-  }
-  if (!any) {
     return { status: 'skipped', reason: 'noHardware', details: { count: 0 } }
   }
 
-  let status: CheckOut['status'] = 'pass'
-  if (any.passed === false) status = 'fail'
-  else if (any.wearPct !== null && any.wearPct >= 95) status = 'fail'
-  else if (any.wearPct !== null && any.wearPct >= 80) status = 'warn'
-  else if (any.reallocated !== null && any.reallocated > 0) status = 'warn'
-
+  const status: CheckOut['status'] = read.some((d) => d.status === 'fail')
+    ? 'fail'
+    : read.some((d) => d.status === 'warn')
+      ? 'warn'
+      : 'pass'
+  const wear = read.map((d) => d.wearPct).filter((v): v is number => v !== null)
+  const realloc = read.map((d) => d.reallocated).filter((v): v is number => v !== null)
   return {
     status,
     details: {
-      count: 1,
+      count: reports.length,
       source: 'smartctl',
-      device: any.device,
-      passed: any.passed,
-      worstUsed: any.wearPct,
-      reallocated: any.reallocated,
-      warnings: status === 'pass' ? 0 : 1,
+      passed: read.every((d) => d.passed !== false),
+      worstUsed: wear.length > 0 ? Math.max(...wear) : null,
+      reallocated: realloc.length > 0 ? Math.max(...realloc) : null,
+      warnings: read.filter((d) => d.status !== 'pass').length,
+      unread: reports.length - read.length,
     },
+    drives: reports,
   }
 }
 

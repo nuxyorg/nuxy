@@ -1,9 +1,14 @@
 import type { CheckResult, Verdict } from '../types.ts'
-import { readResults } from './results.ts'
+import { readResults } from '../../shared/check-runner.ts'
 
 export const SYSTEM_MONITOR_ID = 'com.nuxy.system-monitor'
 export const DISK_USAGE_ID = 'com.nuxy.disk-usage'
 export const PACKAGES_ID = 'com.nuxy.packages'
+export const NETWORK_DOCTOR_ID = 'com.nuxy.network-doctor'
+export const SPEED_TEST_ID = 'com.nuxy.speed-test'
+
+/** Tools PC Health lists as a hub when they are installed (each one stays standalone). */
+export const HUB_TOOL_IDS = [NETWORK_DOCTOR_ID, SPEED_TEST_ID, DISK_USAGE_ID] as const
 
 /** First matching rule (severity order). */
 export function diagnose(results: readonly CheckResult[]): Verdict {

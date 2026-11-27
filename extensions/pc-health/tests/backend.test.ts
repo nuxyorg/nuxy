@@ -1,4 +1,4 @@
-// cspell:words sağlık
+// cspell:words doktoru sağlık
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
 import type { CheckResult, HistoryEntry, RunSnapshot, StatusResult } from '../types.ts'
@@ -104,6 +104,111 @@ describe('pc-health backend', () => {
     expect([...publicChannels].sort()).toEqual(['eval', 'open'])
     expect(manifest.ipc.public.sort()).toEqual(['eval', 'open'])
     expect(manifest.permissions).toEqual(['fs', 'shell', 'storage'])
+    expect(manifest.capabilities.caller).toBe(true)
+    expect(manifest.providerGlance).toBe(true)
+  })
+
+  describe('hub entries in the omnibar', () => {
+    const ND = 'com.nuxy.network-doctor'
+    const DU = 'com.nuxy.disk-usage'
+    const ev = async (payload: unknown) => (await handlers.eval!(payload)) as { items: unknown[] }
+    const installed = (...ids: string[]) =>
+      (core.registry.getCallableTools as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
+        ids.map((id) => ({ id, manifest: { name: id } }))
+      )
+
+    it('offers an installed hub tool for its keywords and opens it', async () => {
+      installed(ND)
+      const res = await ev({ text: 'dns' })
+      expect(res.items).toEqual([
+        {
+          id: `com.nuxy.pc-health:${ND}`,
+          title: 'hubTools.networkDoctor.title',
+          subtitle: 'hubTools.networkDoctor.subtitle',
+          icon: 'globe',
+          execute: { channel: 'open', payload: { toolId: ND } },
+          // Stands in for the tool's own search row: above catch-all actions.
+          confidence: 0.9,
+        },
+      ])
+      expect(await handlers.open!({ toolId: ND })).toEqual({ toolId: ND, query: '' })
+    })
+
+    it('finds a hub tool by its name too, and never offers one that is not installed', async () => {
+      installed(ND)
+      expect((await ev({ text: 'ağ doktoru' })).items).toHaveLength(1)
+      expect((await ev({ text: 'speed' })).items).toEqual([])
+    })
+
+    it('open only switches to a hub tool; anything else opens PC Health', async () => {
+      expect(await handlers.open!({ toolId: 'com.evil.tool' })).toEqual({
+        toolId: 'com.nuxy.pc-health',
+        query: '',
+      })
+      expect(await handlers.open!({})).toEqual({ toolId: 'com.nuxy.pc-health', query: '' })
+    })
+
+    it("glance: passes on Disk Usage's low-space line, opening Disk Usage", async () => {
+      installed(DU)
+      core.extensions.invoke = vi.fn(
+        async (id: string, channel: string, payload: unknown): Promise<any> => {
+          expect([id, channel, payload]).toEqual([DU, 'eval', { text: '', glance: true }])
+          return {
+            items: [
+              {
+                id: 'du:low:/home',
+                title: '/home is 96 % full',
+                subtitle: 'x',
+                icon: 'archive',
+                execute: { channel: 'open', payload: {} },
+              },
+            ],
+          }
+        }
+      )
+      const res = await ev({ text: '', glance: true })
+      expect(res.items).toEqual([
+        {
+          id: 'du:low:/home',
+          title: '/home is 96 % full',
+          subtitle: 'x',
+          icon: 'archive',
+          execute: { channel: 'open', payload: { toolId: DU } },
+        },
+      ])
+    })
+
+    it('glance: nothing when Disk Usage is not installed or has nothing to say', async () => {
+      installed()
+      expect((await ev({ text: '', glance: true })).items).toEqual([])
+      installed(DU)
+      core.extensions.invoke = vi.fn(async (): Promise<any> => ({ items: [] }))
+      expect((await ev({ text: '', glance: true })).items).toEqual([])
+    })
+  })
+
+  it('related: asks the hub tools for their summaries, leaving out the missing ones', async () => {
+    const summary = (toolId: string) => ({
+      toolId,
+      title: toolId,
+      headline: 'ok',
+      score: 80,
+      grade: 'good',
+      running: false,
+      finishedAt: 1,
+    })
+    core.extensions.invoke = vi.fn(async (id: string, channel: string): Promise<any> => {
+      expect(channel).toBe('diagSummary')
+      if (id === 'com.nuxy.speed-test') throw new Error('Target extension not found')
+      return summary(id)
+    })
+    const res = (await handlers.related!()) as { tools: Array<{ toolId: string }> }
+    expect(core.extensions.invoke).toHaveBeenCalledTimes(3)
+    expect(res.tools.map((t) => t.toolId)).toEqual([
+      'com.nuxy.network-doctor',
+      'com.nuxy.disk-usage',
+    ])
+    expect(runner.calls).toHaveLength(0)
   })
 
   it('status has no run before the first one', async () => {
