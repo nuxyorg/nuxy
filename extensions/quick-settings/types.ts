@@ -15,12 +15,20 @@ export type ToggleId = (typeof TOGGLE_IDS)[number]
 export type GsettingsToggleId = Extract<ToggleId, 'nightLight' | 'dnd' | 'darkStyle' | 'idleLock'>
 
 /** List sections, in display order. */
-export const SECTION_IDS = ['toggles', 'power', 'output', 'input', 'wifi', 'bluetooth'] as const
+export const SECTION_IDS = [
+  'toggles',
+  'power',
+  'output',
+  'input',
+  'wifi',
+  'vpn',
+  'bluetooth',
+] as const
 
 export type SectionId = (typeof SECTION_IDS)[number]
 
 /** Query tokens (`@wifi`) and the sections they jump to. */
-export const SECTION_TOKENS = ['toggles', 'power', 'audio', 'wifi', 'bluetooth'] as const
+export const SECTION_TOKENS = ['toggles', 'power', 'audio', 'wifi', 'vpn', 'bluetooth'] as const
 
 export type SectionToken = (typeof SECTION_TOKENS)[number]
 
@@ -102,6 +110,14 @@ export interface BluetoothState {
   devices: BluetoothDevice[]
 }
 
+/** A NetworkManager VPN or WireGuard profile. */
+export interface VpnConnection {
+  name: string
+  uuid: string
+  type: 'vpn' | 'wireguard'
+  active: boolean
+}
+
 /** Everything the tool shows; a null part means its CLI is missing. */
 export interface QuickSettingsSnapshot {
   toggles: ToggleState[]
@@ -109,6 +125,8 @@ export interface QuickSettingsSnapshot {
   audio: AudioState | null
   wifi: WifiState | null
   bluetooth: BluetoothState | null
+  /** VPN / WireGuard profiles; null (or absent) when nmcli is missing. */
+  vpn?: VpnConnection[] | null
   missing: Dependency[]
 }
 
@@ -171,11 +189,15 @@ export interface WifiConnectNewPayload {
   password: string
 }
 
+export interface VpnPayload {
+  uuid: string
+}
+
 export interface MacPayload {
   mac: string
 }
 
-export type SettingsPage = 'wifi' | 'bluetooth' | 'sound' | 'power'
+export type SettingsPage = 'wifi' | 'bluetooth' | 'sound' | 'power' | 'network'
 
 export interface StatePayload {
   /** Ask NetworkManager for a fresh scan before listing Wi-Fi networks. */

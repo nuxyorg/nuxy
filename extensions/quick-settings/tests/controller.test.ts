@@ -25,7 +25,13 @@ vi.mock('@nuxyorg/core', async () => {
 
 import { computeMenuActions, flattenTranslations, flattenShellActions } from '@nuxyorg/core'
 import type { ShellAction } from '@nuxyorg/core'
-import { QuickSettingsController, TICK_MS, VOLUME_DEBOUNCE_MS } from '../controller.ts'
+import {
+  QuickSettingsController,
+  SCAN_POLL_MAX,
+  SCAN_POLL_MS,
+  TICK_MS,
+  VOLUME_DEBOUNCE_MS,
+} from '../controller.ts'
 import type { QuickSettingsSnapshot } from '../types.ts'
 import enLocale from '../locales/en.json'
 
@@ -202,42 +208,215 @@ describe('QuickSettingsController', () => {
     c = new QuickSettingsController(() => {})
   })
 
-  it('section tokens filter rows and the Ctrl+K menu sets them', () => {
+  // Dashboard of makeSnapshot(): tiles [wifi(menu), power(menu), nightLight], sliders [output 79].
+
+  it('an empty query shows the dashboard; free text switches to the filtered list', () => {
+    expect(c.mode).toBe('dashboard')
+    expect(c.dashboard.tiles.map((x) => x.key)).toEqual([
+      'toggle:wifi',
+      'power',
+      'toggle:nightLight',
+    ])
+    expect(c.dashboard.sliders.map((x) => x.device.id)).toEqual([79])
+    c.setQuery('nex')
+    expect(c.mode).toBe('list')
+    expect(c.rows.map((r) => r.key)).toEqual(['wifi:Nexus'])
+  })
+
+  it('a lone section token opens its menu; the Ctrl+K section menu sets tokens', () => {
     c.setQuery('@wifi')
-    expect(c.rows.map((r) => r.section)).toEqual(['wifi', 'wifi'])
-    const menu = actions(c).find((a) => a.id === 'qs-section-audio')!
-    menu.handler!()
+    expect(c.mode).toBe('dashboard')
+    expect(c.state.menu).toEqual({ id: 'wifi', index: 0 }) // Nexus is connected
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 0 })
+    expect(c.menuItems.map((r) => r.key)).toEqual(['wifi:Nexus', 'wifi:EvAğı'])
+    c.setQuery('@audio')
+    expect(c.state.menu).toEqual({ id: 'output', index: 1 }) // default device
+    expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
+    c.setQuery('@wifi nex')
+    expect(c.mode).toBe('list')
+    expect(c.state.menu).toBeNull()
+    expect(c.rows.map((r) => r.key)).toEqual(['wifi:Nexus'])
+
+    c.setQuery('@wifi')
+    actions(c).find((a) => a.id === 'qs-section-audio')!.handler!()
     expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith({
       type: 'set',
       value: '@wifi @audio',
     })
   })
 
-  it('Enter toggles the selected switch and reloads', async () => {
-    c.setSelectedIndex(1) // night light
+  it('a token that arrives before the first snapshot opens its menu once it loads', async () => {
+    c.disconnect()
+    c = new QuickSettingsController(() => {})
+    c.setQuery('@wifi') // omnibar "Wi-Fi networks" → qs:open → tool opens with "@wifi"
+    expect(c.state.menu).toBeNull()
+    c.connect()
+    await flush()
+    expect(c.state.menu?.id).toBe('wifi')
+  })
+
+  describe('VPN', () => {
+    beforeEach(async () => {
+      snapshot.vpn = [
+        { name: 'wg0', uuid: 'u-wg', type: 'wireguard', active: false },
+        { name: 'Office', uuid: 'u-office', type: 'vpn', active: false },
+      ]
+      await c.reload(false)
+    })
+
+    const focusVpn = (): void => {
+      const index = c.dashboard.tiles.findIndex((x) => x.key === 'vpn')
+      c.setFocus({ zone: 'tiles', index, col: index })
+    }
+
+    it('Space on the VPN tile connects the first profile, then disconnects the active ones', async () => {
+      focusVpn()
+      await active(c, ' ')[0].handler!()
+      expect(calls).toContainEqual({ channel: 'vpn:up', payload: { uuid: 'u-wg' } })
+      snapshot.vpn = snapshot.vpn!.map((v) => ({ ...v, active: true }))
+      await c.reload(false)
+      calls = []
+      await active(c, ' ')[0].handler!()
+      expect(calls.filter((x) => x.channel === 'vpn:down')).toEqual([
+        { channel: 'vpn:down', payload: { uuid: 'u-wg' } },
+        { channel: 'vpn:down', payload: { uuid: 'u-office' } },
+      ])
+    })
+
+    it('Enter opens the VPN menu; Enter on a row connects it', async () => {
+      focusVpn()
+      await active(c, 'Enter')[0].handler!()
+      expect(c.state.menu?.id).toBe('vpn')
+      c.setMenuIndex(1)
+      await active(c, 'Enter')[0].handler!()
+      expect(calls).toContainEqual({ channel: 'vpn:up', payload: { uuid: 'u-office' } })
+    })
+  })
+
+  it('Wi-Fi menu while the radio is off: Enter turns it on at once, then networks drop in', async () => {
+    snapshot.toggles = snapshot.toggles.map((x) => (x.id === 'wifi' ? { ...x, on: false } : x))
+    const networks = snapshot.wifi!.networks
+    snapshot.wifi = { ...snapshot.wifi!, enabled: false, networks: [] }
+    await c.reload(false)
+    c.openMenu('wifi')
+    expect(c.menuItems).toEqual([])
     const [enter] = active(c, 'Enter')
-    await enter.handler!()
+    expect(enter.label).toBe('Turn on')
+
+    // The radio comes up, but NetworkManager has not scanned yet.
+    snapshot.toggles = snapshot.toggles.map((x) => (x.id === 'wifi' ? { ...x, on: true } : x))
+    snapshot.wifi = { ...snapshot.wifi!, enabled: true, networks: [] }
+    calls = []
+    const done = Promise.resolve(enter.handler!() as unknown)
+    // Optimistic: on and searching before any command returns.
+    expect(c.state.snapshot!.toggles.find((x) => x.id === 'wifi')!.on).toBe(true)
+    expect(c.state.snapshot!.wifi!.enabled).toBe(true)
+    expect(c.state.scanning).toBe('wifi')
+
+    await flush()
+    expect(calls).toContainEqual({ channel: 'toggle', payload: { id: 'wifi', on: true } })
+    // Never the blocking `--rescan yes`.
+    expect(calls).not.toContainEqual({ channel: 'state', payload: { rescan: true } })
+    expect(c.state.scanning).toBe('wifi')
+
+    snapshot.wifi = { ...snapshot.wifi!, networks }
+    await vi.advanceTimersByTimeAsync(SCAN_POLL_MS)
+    await done
+    expect(c.menuItems.map((r) => r.key)).toEqual(['wifi:Nexus', 'wifi:EvAğı'])
+    expect(c.state.scanning).toBeNull()
+    expect(c.state.menu?.id).toBe('wifi')
+  })
+
+  it('stops searching after a while when no network shows up', async () => {
+    snapshot.toggles = snapshot.toggles.map((x) => (x.id === 'wifi' ? { ...x, on: false } : x))
+    snapshot.wifi = { ...snapshot.wifi!, enabled: false, networks: [] }
+    await c.reload(false)
+    c.openMenu('wifi')
+    snapshot.toggles = snapshot.toggles.map((x) => (x.id === 'wifi' ? { ...x, on: true } : x))
+    snapshot.wifi = { ...snapshot.wifi!, enabled: true }
+    const done = Promise.resolve(active(c, 'Enter')[0].handler!() as unknown)
+    await vi.advanceTimersByTimeAsync(SCAN_POLL_MS * (SCAN_POLL_MAX + 1))
+    await done
+    expect(c.state.scanning).toBeNull()
+  })
+
+  it('Space on a plain tile flips it at once (before the command returns)', () => {
+    c.setFocus({ zone: 'tiles', index: 2, col: 2 }) // night light, off
+    void active(c, ' ')[0].handler!()
+    expect(c.dashboard.tiles[2].kind === 'toggle' && c.dashboard.tiles[2].toggle.on).toBe(true)
+  })
+
+  it('arrow keys move focus across tiles and down to the sliders', () => {
+    active(c, 'ArrowRight')[0].handler!()
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
+    active(c, 'ArrowDown')[0].handler!()
+    expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
+    active(c, 'ArrowUp')[0].handler!()
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
+  })
+
+  it('Enter toggles a plain tile and reloads', async () => {
+    c.setFocus({ zone: 'tiles', index: 2, col: 2 }) // night light
+    await active(c, 'Enter')[0].handler!()
     expect(calls).toContainEqual({ channel: 'toggle', payload: { id: 'nightLight', on: true } })
     expect(calls.filter((x) => x.channel === 'state').length).toBeGreaterThan(1)
   })
 
-  it('Space acts like Enter on the selected row (not while text is typed)', async () => {
-    c.store.setState({ query: 'x' })
-    expect(active(c, ' ')).toEqual([])
-    c.store.setState({ query: '' })
-    c.setSelectedIndex(2) // balanced
-    const [space] = active(c, ' ')
-    await space.handler!()
-    expect(calls).toContainEqual({ channel: 'power:set', payload: { profile: 'balanced' } })
+  it('Enter on a menu tile expands it; Space toggles it instead', async () => {
+    await active(c, 'Enter')[0].handler!() // wifi tile
+    expect(c.state.menu?.id).toBe('wifi')
+    expect(calls.some((x) => x.channel === 'toggle')).toBe(false)
+    c.closeMenu()
+    await active(c, ' ')[0].handler!()
+    expect(calls).toContainEqual({ channel: 'toggle', payload: { id: 'wifi', on: false } })
   })
 
-  it('arrow keys change the volume of audio rows (debounced), Shift for 1%', async () => {
-    const idx = c.rows.findIndex((r) => r.key === 'output:79')
-    c.setSelectedIndex(idx)
+  it('Space is not taken while free text is typed', () => {
+    c.setQuery('x')
+    expect(active(c, ' ')).toEqual([])
+  })
+
+  it('menu: arrows move inside it, Enter / Space act on its row, Escape closes it', async () => {
+    c.openMenu('power')
+    expect(c.state.menu).toEqual({ id: 'power', index: 1 }) // performance is active
+    active(c, 'ArrowUp')[0].handler!()
+    expect(c.state.menu?.index).toBe(0)
+    await active(c, ' ')[0].handler!()
+    expect(calls).toContainEqual({ channel: 'power:set', payload: { profile: 'balanced' } })
+    active(c, 'Escape')[0].handler!()
+    expect(c.state.menu).toBeNull()
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
+  })
+
+  it('Escape on a menu opened by a token also clears the token', () => {
+    c.setQuery('@wifi')
+    active(c, 'Escape')[0].handler!()
+    expect(c.state.menu).toBeNull()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith({ type: 'set', value: '' })
+  })
+
+  it('Ctrl+O opens the output device menu from anywhere on the dashboard', async () => {
+    const [o] = active(c, 'o', ['ctrl'])
+    expect(o).toBeTruthy()
+    o.handler!()
+    expect(c.state.menu).toEqual({ id: 'output', index: 1 })
+    expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
+    active(c, 'ArrowUp')[0].handler!() // HDMI
+    await active(c, 'Enter')[0].handler!()
+    expect(calls).toContainEqual({ channel: 'audio:default', payload: { id: 76 } })
+  })
+
+  it('Ctrl+O is off in the search list (no dashboard to expand)', () => {
+    c.setQuery('wif')
+    expect(active(c, 'o', ['ctrl'])).toEqual([])
+  })
+
+  it('←/→ on a slider change its volume (debounced), Shift for 1%', async () => {
+    c.setFocus({ zone: 'sliders', index: 0, col: 0 })
     active(c, 'ArrowRight')[0].handler!()
     active(c, 'ArrowRight')[0].handler!()
     active(c, 'ArrowLeft', ['shift'])[0].handler!()
-    expect(c.selectedRow?.kind === 'audio' && c.selectedRow.device.volume).toBeCloseTo(0.51)
+    expect(c.dashboard.sliders[0].device.volume).toBeCloseTo(0.51)
     expect(calls.some((x) => x.channel === 'audio:volume')).toBe(false)
     await vi.advanceTimersByTimeAsync(VOLUME_DEBOUNCE_MS)
     expect(calls.filter((x) => x.channel === 'audio:volume')).toEqual([
@@ -245,20 +424,37 @@ describe('QuickSettingsController', () => {
     ])
   })
 
-  it('volume keys are inactive on non-audio rows', () => {
-    c.setSelectedIndex(0)
-    expect(active(c, 'ArrowRight')).toEqual([])
+  it('Shift+arrows do nothing on tiles', () => {
+    expect(active(c, 'ArrowRight', ['shift'])).toEqual([])
   })
 
-  it('Ctrl+M toggles mute on audio rows', async () => {
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'output:79'))
+  it('Ctrl+M and Space mute the focused slider; Enter opens its device menu', async () => {
+    c.setFocus({ zone: 'sliders', index: 0, col: 0 })
     await active(c, 'm', ['ctrl'])[0].handler!()
-    expect(calls).toContainEqual({ channel: 'audio:mute', payload: { id: 79 } })
+    await active(c, ' ')[0].handler!()
+    expect(calls.filter((x) => x.channel === 'audio:mute')).toEqual([
+      { channel: 'audio:mute', payload: { id: 79 } },
+      { channel: 'audio:mute', payload: { id: 79 } },
+    ])
+    await active(c, 'Enter')[0].handler!()
+    expect(c.state.menu?.id).toBe('output')
   })
+
+  it('list mode keeps the row actions (volume on audio rows)', () => {
+    c.setQuery('pods')
+    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'output:79'))
+    active(c, 'ArrowRight')[0].handler!()
+    expect(c.selectedRow?.kind === 'audio' && c.selectedRow.device.volume).toBeCloseTo(0.47)
+  })
+
+  const openWifiAt = (ssid: string): void => {
+    c.openMenu('wifi')
+    c.setMenuIndex(c.menuItems.findIndex((r) => r.kind === 'wifi' && r.network.ssid === ssid))
+  }
 
   it('Enter on an unknown secured network opens the password form', async () => {
     responses['wifi:connect'] = () => ({ needsPassword: true })
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:EvAğı'))
+    openWifiAt('EvAğı')
     await active(c, 'Enter')[0].handler!()
     expect(c.state.form).toEqual({
       ssid: 'EvAğı',
@@ -270,7 +466,7 @@ describe('QuickSettingsController', () => {
 
   it('password form: rejects short passwords, then connects and closes', async () => {
     responses['wifi:connect'] = () => ({ needsPassword: true })
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:EvAğı'))
+    openWifiAt('EvAğı')
     await active(c, 'Enter')[0].handler!()
 
     expect(await c.submitPassword('short')).toBe(false)
@@ -286,54 +482,52 @@ describe('QuickSettingsController', () => {
     expect(JSON.stringify(c.state)).not.toContain('hunter2')
   })
 
-  it('password form keeps the form open with the error when connecting fails', async () => {
+  it('password form: Escape cancels the form first, then closes the menu', async () => {
     responses['wifi:connect'] = () => ({ needsPassword: true })
     responses['wifi:connectNew'] = () => {
       throw new Error('Secrets were required')
     }
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:EvAğı'))
+    openWifiAt('EvAğı')
     await active(c, 'Enter')[0].handler!()
     expect(await c.submitPassword('hunter2hunter2')).toBe(false)
     expect(c.state.form).toMatchObject({ connecting: false, error: 'Secrets were required' })
-    c.cancelForm()
+    active(c, 'Escape')[0].handler!()
     expect(c.state.form).toBeNull()
+    expect(c.state.menu?.id).toBe('wifi')
+    active(c, 'Escape')[0].handler!()
+    expect(c.state.menu).toBeNull()
   })
 
   it('hold Delete forgets a saved network and removes a Bluetooth pairing', async () => {
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:Nexus'))
+    openWifiAt('Nexus')
     const [del] = active(c, 'Delete')
     expect(del.trigger).toBe('hold')
     del.handler!()
     await flush()
     expect(calls).toContainEqual({ channel: 'wifi:forget', payload: { ssid: 'Nexus' } })
 
+    c.setQuery('testpods')
     c.setSelectedIndex(c.rows.findIndex((r) => r.kind === 'bluetooth'))
     active(c, 'Delete')[0].handler!()
     await flush()
     expect(calls).toContainEqual({ channel: 'bt:remove', payload: { mac: '00:11:22:33:44:01' } })
   })
 
-  it('Ctrl+K offers Forget/Remove for the visibly selected row before the list is focused', () => {
-    c.store.setState({
-      selectedIndex: c.rows.findIndex((r) => r.key === 'wifi:Nexus'),
-      listFocused: false,
-    })
+  it('Ctrl+K offers Forget for the visibly selected row before the list is focused', () => {
+    c.setQuery('nex')
+    expect(c.state.listFocused).toBe(false)
     expect(computeMenuActions(c.getKeyActions()).map((a) => a.id)).toContain('qs-delete')
-    c.store.setState({ query: 'nex' }) // typed text: the key needs list focus
-    expect(active(c, 'Delete')).toEqual([])
+    expect(active(c, 'Delete')).toEqual([]) // typed text: the key needs list focus
   })
 
-  it('Delete acts on the visibly selected row while the omnibar is empty', () => {
-    c.store.setState({
-      selectedIndex: c.rows.findIndex((r) => r.key === 'wifi:Nexus'),
-      listFocused: false,
-      query: '',
-    })
+  it('Delete acts on the open menu row while the omnibar is empty', () => {
+    openWifiAt('Nexus')
     expect(active(c, 'Delete')).toHaveLength(1)
   })
 
-  it('Delete is inactive for unsaved networks', () => {
-    c.setSelectedIndex(c.rows.findIndex((r) => r.key === 'wifi:EvAğı'))
+  it('Delete is inactive for unsaved networks and on tiles', () => {
+    expect(active(c, 'Delete')).toEqual([])
+    openWifiAt('EvAğı')
     expect(active(c, 'Delete')).toEqual([])
   })
 
@@ -362,8 +556,7 @@ describe('QuickSettingsController', () => {
     responses.toggle = () => {
       throw new Error('Not authorized')
     }
-    c.setSelectedIndex(0)
-    await active(c, 'Enter')[0].handler!()
+    await active(c, ' ')[0].handler!() // toggle the Wi-Fi tile
     expect((window as any).UI.toast).toHaveBeenCalledWith(
       expect.stringContaining('Not authorized'),
       {

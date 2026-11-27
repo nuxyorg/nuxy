@@ -1,4 +1,4 @@
-import type { WifiDetails, WifiNetwork, WifiSecurityKind } from '../types.ts'
+import type { VpnConnection, WifiDetails, WifiNetwork, WifiSecurityKind } from '../types.ts'
 import type { Command } from './command.ts'
 
 /** Seconds nmcli waits for an activation before giving up. */
@@ -225,4 +225,56 @@ export function nmcliDevShow(device: string): Command {
       device,
     ],
   }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isValidUuid(uuid: unknown): uuid is string {
+  return typeof uuid === 'string' && UUID_RE.test(uuid)
+}
+
+export const NMCLI_CONNECTION_FIELDS = 'NAME,UUID,TYPE,ACTIVE,FILENAME'
+
+/** `nmcli -t -e yes -f NAME,UUID,TYPE,ACTIVE,FILENAME connection show`. */
+export function nmcliConnectionList(): Command {
+  return {
+    cmd: 'nmcli',
+    args: ['-t', '-e', 'yes', '-f', NMCLI_CONNECTION_FIELDS, 'connection', 'show'],
+  }
+}
+
+/**
+ * Saved VPN and WireGuard profiles from {@link nmcliConnectionList}: active first, then by name.
+ *
+ * "External" connections NetworkManager only mirrors (a `wg-quick` tunnel, Docker
+ * bridges) live in memory under `/run/NetworkManager/`, saved profiles under
+ * `/etc/` (or `/usr/lib/`). Taking an external one down strips the interface's
+ * address and routes behind its owner's back, and NetworkManager then forgets it,
+ * so rows under `/run/` (or without a file) are skipped.
+ */
+export function parseVpnList(output: string): VpnConnection[] {
+  const out: VpnConnection[] = []
+  for (const line of lines(output)) {
+    const [name, uuid, type, active, filename] = splitTerse(line)
+    if ((type !== 'vpn' && type !== 'wireguard') || !name || !uuid) continue
+    if (!filename || filename.startsWith('/run/')) continue
+    out.push({ name, uuid, type, active: active === 'yes' })
+  }
+  return out.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
+}
+
+function checkedUuid(uuid: string): string {
+  if (!isValidUuid(uuid)) throw new Error('Invalid connection id')
+  return uuid
+}
+
+export function nmcliVpnUp(uuid: string): Command {
+  return {
+    cmd: 'nmcli',
+    args: ['--wait', WAIT_KNOWN, 'connection', 'up', 'uuid', checkedUuid(uuid)],
+  }
+}
+
+export function nmcliVpnDown(uuid: string): Command {
+  return { cmd: 'nmcli', args: ['connection', 'down', 'uuid', checkedUuid(uuid)] }
 }

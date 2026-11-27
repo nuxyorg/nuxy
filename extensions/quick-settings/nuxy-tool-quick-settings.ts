@@ -10,8 +10,67 @@ import {
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { QuickSettingsController } from './controller.ts'
 import type { Row } from './utils/rows.ts'
+import {
+  TILE_COLS,
+  tileRowCount,
+  type Focus,
+  type MenuId,
+  type Tile,
+  type VolumeSlider,
+} from './utils/dashboard.ts'
+import type { ToggleId } from './types.ts'
 import { volumePercent } from './utils/wpctl.ts'
 import { TOGGLE_ICONS, SECTION_ICONS } from './utils/icons.ts'
+
+const MENU_ICONS: Record<MenuId, string> = {
+  wifi: TOGGLE_ICONS.wifi,
+  vpn: SECTION_ICONS.vpn,
+  bluetooth: TOGGLE_ICONS.bluetooth,
+  power: SECTION_ICONS.power,
+  output: SECTION_ICONS.output,
+  input: SECTION_ICONS.input,
+}
+
+const MENU_LABELS: Record<MenuId, string> = {
+  wifi: 'toggles.wifi',
+  vpn: 'sections.vpnShort',
+  bluetooth: 'toggles.bluetooth',
+  power: 'sections.power',
+  output: 'sections.output',
+  input: 'sections.input',
+}
+
+/** Light-DOM layout for the dashboard (tile colors live in `<nuxy-tile>`). */
+const STYLE = html`<style>
+  nuxy-tool-quick-settings .qs-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  nuxy-tool-quick-settings .qs-dash,
+  nuxy-tool-quick-settings .qs-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  nuxy-tool-quick-settings .qs-dash {
+    padding: var(--space-2) var(--space-3);
+  }
+  nuxy-tool-quick-settings .qs-tiles {
+    display: grid;
+    grid-template-columns: repeat(${TILE_COLS}, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  nuxy-tool-quick-settings .qs-menu-empty {
+    padding: var(--space-2) var(--space-3);
+  }
+  nuxy-tool-quick-settings .qs-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+</style>`
 
 /** The ui-default `nuxy-input` exposes its inner `<input>`. */
 interface NuxyInputLike extends HTMLElement {
@@ -73,25 +132,213 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       }
     }
 
-    const rows = c.rows
     const missing = snapshot?.missing.length
       ? html`<nuxy-alert variant="warning"
           >${t('missing.title', { list: c.missingPackages.join(', ') })}</nuxy-alert
         >`
       : nothing
 
-    if (rows.length === 0) {
-      const empty = c.state.query.trim() ? t('empty.noMatching') : t('empty.nothing')
-      return html`${missing}<nuxy-empty-state message=${empty}></nuxy-empty-state>`
+    if (c.mode === 'dashboard') {
+      const { tiles, sliders } = c.dashboard
+      if (tiles.length + sliders.length === 0) {
+        return html`${missing}<nuxy-empty-state message=${t('empty.nothing')}></nuxy-empty-state>`
+      }
+      return html`${STYLE}
+        <div class="qs-scroll">${missing}${this.renderDashboard()}</div>`
     }
 
+    const rows = c.rows
+    if (rows.length === 0) {
+      return html`${missing}<nuxy-empty-state message=${t('empty.noMatching')}></nuxy-empty-state>`
+    }
+    return html`${STYLE}
+      <div class="qs-scroll">${missing}${this.renderList(rows)}</div>`
+  }
+
+  // ── Dashboard ───────────────────────────────────────────────────────────────
+
+  private renderDashboard(): TemplateResult {
+    const c = this.controller!
+    const { tiles, sliders } = c.dashboard
+    const { focus, menu } = c.state
+    const menuRow = menu && focus.zone === 'tiles' ? Math.floor(focus.index / TILE_COLS) : -1
+    const rows = Array.from({ length: tileRowCount(tiles.length) }, (_, r) =>
+      tiles.slice(r * TILE_COLS, (r + 1) * TILE_COLS)
+    )
     return html`
-      <nuxy-two-panel min-scale="1/4" default-position="1/2">
-        <div slot="left">${missing}${this.renderList(rows)}</div>
-        <div slot="right">${this.renderRight()}</div>
-      </nuxy-two-panel>
+      <div class="qs-dash">
+        ${rows.map(
+          (row, r) => html`
+            <div class="qs-tiles">
+              ${row.map((tile, i) => this.renderTile(tile, r * TILE_COLS + i))}
+            </div>
+            ${r === menuRow ? this.renderMenu() : nothing}
+          `
+        )}
+        ${sliders.length
+          ? html`<div class="qs-sliders">
+              ${sliders.map(
+                (slider, i) =>
+                  html`${this.renderSlider(slider, i)}${menu &&
+                  focus.zone === 'sliders' &&
+                  focus.index === i
+                    ? this.renderMenu()
+                    : nothing}`
+              )}
+            </div>`
+          : nothing}
+      </div>
     `
   }
+
+  private isFocused(zone: Focus['zone'], index: number): boolean {
+    const { focus } = this.controller!.state
+    return focus.zone === zone && focus.index === index
+  }
+
+  private onCellClick(zone: Focus['zone'], index: number): void {
+    const c = this.controller!
+    const wasOrigin = c.state.menu !== null && this.isFocused(zone, index)
+    c.closeMenu()
+    if (wasOrigin) return
+    c.setFocus({ zone, index, col: zone === 'tiles' ? index % TILE_COLS : c.state.focus.col })
+    void c.activateFocused()
+  }
+
+  private renderTile(tile: Tile, index: number): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    const focused = this.isFocused('tiles', index)
+    const menuOpen = c.state.menu !== null
+    let label: string
+    let sublabel: string
+    let icon: string
+    let on: boolean
+    if (tile.kind === 'power') {
+      label = t('sections.power')
+      sublabel = tile.active ? t(`power.${tile.active.name}`) : '—'
+      icon = SECTION_ICONS.power
+      on = tile.active !== null && tile.active.name !== 'balanced'
+    } else if (tile.kind === 'vpn') {
+      label = t('sections.vpnShort')
+      icon = SECTION_ICONS.vpn
+      on = tile.active.length > 0
+      if (tile.active.length === 1) sublabel = tile.active[0].name
+      else if (tile.active.length > 1) sublabel = t('tile.vpnCount', { count: tile.active.length })
+      else sublabel = t('state.off')
+    } else {
+      const { id } = tile.toggle
+      on = tile.toggle.on
+      label = t(`toggles.${id}`)
+      icon = id === 'wifi' && !on ? 'wifi-off' : TOGGLE_ICONS[id]
+      sublabel = this.toggleSublabel(tile.toggle.id, on)
+    }
+    return html`<nuxy-tile
+      icon=${icon}
+      label=${label}
+      sublabel=${sublabel}
+      title=${label}
+      ?on=${on}
+      ?menu=${tile.menu !== null}
+      ?expanded=${menuOpen && focused}
+      ?active=${focused && !menuOpen}
+      ?dimmed=${menuOpen && !focused}
+      ?busy=${c.state.busy === tile.key}
+      @click=${() => this.onCellClick('tiles', index)}
+    ></nuxy-tile>`
+  }
+
+  private toggleSublabel(id: ToggleId, on: boolean): string {
+    const c = this.controller!
+    const t = c.t.t
+    if (!on) return t('state.off')
+    const snap = c.state.snapshot
+    if (id === 'wifi' && snap?.wifi) {
+      return snap.wifi.networks.find((n) => n.inUse)?.ssid ?? t('detail.notConnected')
+    }
+    if (id === 'bluetooth' && snap?.bluetooth) {
+      const connected = snap.bluetooth.devices.filter((d) => d.connected)
+      if (connected.length === 1) return connected[0].name
+      if (connected.length > 1) return t('tile.devices', { count: connected.length })
+    }
+    return t('state.on')
+  }
+
+  private renderSlider(slider: VolumeSlider, index: number): TemplateResult {
+    const c = this.controller!
+    const focused = this.isFocused('sliders', index)
+    const menuOpen = c.state.menu !== null
+    const percent = volumePercent(slider.device)
+    return html`<nuxy-tile
+      icon=${slider.device.muted ? 'volume-x' : SECTION_ICONS[slider.key]}
+      label=${`${slider.device.name} · ${percent}%`}
+      title=${slider.device.name}
+      ?on=${!slider.device.muted}
+      menu
+      ?expanded=${menuOpen && focused}
+      ?active=${focused && !menuOpen}
+      ?dimmed=${menuOpen && !focused}
+      ?busy=${c.state.busy === slider.key}
+      @click=${(e: Event) => {
+        // Dragging the slider only focuses the row; the chevron area opens devices.
+        if ((e.target as Element).closest?.('nuxy-slider')) {
+          c.setFocus({ zone: 'sliders', index, col: c.state.focus.col })
+          return
+        }
+        this.onCellClick('sliders', index)
+      }}
+    >
+      <nuxy-slider
+        min="0"
+        max="150"
+        step="1"
+        value=${percent}
+        @nuxy-slider-change=${(e: CustomEvent<{ value: number }>) =>
+          c.setVolume(slider.device.id, e.detail.value)}
+      ></nuxy-slider>
+    </nuxy-tile>`
+  }
+
+  private renderMenu(): TemplateResult | typeof nothing {
+    const c = this.controller!
+    const t = c.t.t
+    const menu = c.state.menu
+    if (!menu) return nothing
+    const items = c.menuItems
+    const scanning = c.state.scanning === menu.id
+    const busy = scanning || items.some((r) => r.key === c.state.busy)
+    let body: TemplateResult
+    if (items.length === 0 && scanning) {
+      body = html`<div class="qs-menu-empty">
+        <nuxy-shimmer-text
+          size="sm"
+          text=${t(menu.id === 'wifi' ? 'menu.searchingWifi' : 'menu.searchingBluetooth')}
+        ></nuxy-shimmer-text>
+      </div>`
+    } else if (items.length === 0) {
+      let message = t('menu.empty')
+      const off = c.radioOffMenu
+      if (off === 'wifi') message = t('menu.wifiOff')
+      if (off === 'bluetooth') message = t('menu.bluetoothOff')
+      body = html`<div class="qs-menu-empty">
+        <nuxy-text size="sm" variant="muted">${message}</nuxy-text>
+      </div>`
+    } else {
+      body = html`<nuxy-list active-index=${menu.index}>
+        ${items.map((row, idx) =>
+          this.renderRow(row, idx === menu.index, () => c.setMenuIndex(idx))
+        )}
+      </nuxy-list>`
+    }
+    return html`<nuxy-tile-panel
+      icon=${MENU_ICONS[menu.id]}
+      label=${t(MENU_LABELS[menu.id])}
+      ?busy=${busy}
+      >${body}</nuxy-tile-panel
+    >`
+  }
+
+  // ── Search list ─────────────────────────────────────────────────────────────
 
   private renderList(rows: Row[]): TemplateResult {
     const c = this.controller!
@@ -108,17 +355,21 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
                 ></nuxy-section-header>`
               : nothing
           lastSection = row.section
-          return html`${header}${this.renderRow(row, idx === selectedIndex, idx)}`
+          return html`${header}${this.renderRow(row, idx === selectedIndex, () =>
+            c.setSelectedIndex(idx)
+          )}`
         })}
       </nuxy-list>
     `
   }
 
-  private renderRow(row: Row, active: boolean, idx: number): TemplateResult {
+  private renderRow(row: Row, active: boolean, onSelect: () => void): TemplateResult {
     const c = this.controller!
     const busy = c.state.busy === row.key
+    const form =
+      row.kind === 'wifi' && c.state.form?.ssid === row.network.ssid ? this.renderForm() : nothing
     return html`
-      <nuxy-list-item ?active=${active} @click=${() => c.setSelectedIndex(idx)}>
+      <nuxy-list-item ?active=${active} @click=${onSelect}>
         <nuxy-item-leading size="md"
           ><nuxy-icon name=${this.iconFor(row)}></nuxy-icon
         ></nuxy-item-leading>
@@ -133,7 +384,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
               : this.titleFor(row)}
             ${this.tagsFor(row)}</nuxy-list-item-text
           >
-          ${this.metaFor(row)}
+          ${this.metaFor(row)} ${form}
         </nuxy-list-item-body>
       </nuxy-list-item>
     `
@@ -161,6 +412,8 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
         return row.device.name
       case 'wifi':
         return row.network.ssid
+      case 'vpn':
+        return row.vpn.name
       case 'bluetooth':
         return row.device.name
     }
@@ -191,6 +444,10 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
           : nothing}${row.network.known && !row.network.inUse
           ? html`<nuxy-tag variant="blue">${t('item.saved')}</nuxy-tag>`
           : nothing}`
+      case 'vpn':
+        return html`${row.vpn.active
+            ? html`<nuxy-tag variant="green">${t('item.connected')}</nuxy-tag>`
+            : nothing} <nuxy-tag>${row.vpn.type === 'wireguard' ? 'WireGuard' : 'VPN'}</nuxy-tag>`
       case 'bluetooth':
         return html`${row.device.connected
           ? html`<nuxy-tag variant="green">${t('item.connected')}</nuxy-tag>`
@@ -216,131 +473,34 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
         ? html`<nuxy-icon name="lock" size="12"></nuxy-icon>`
         : nothing
       return html`<nuxy-list-item-meta
-        >${lock} ${t('item.signal', { signal: row.network.signal })}</nuxy-list-item-meta
+        >${lock}
+        ${t('item.signal', { signal: row.network.signal })}${this.wifiDetailsText(
+          row
+        )}</nuxy-list-item-meta
+      >`
+    }
+    if (row.kind === 'power' && row.profile.degraded) {
+      return html`<nuxy-list-item-meta
+        >${t('detail.degraded', { reason: row.profile.degraded })}</nuxy-list-item-meta
       >`
     }
     return nothing
   }
 
-  // ── Right panel ─────────────────────────────────────────────────────────────
-
-  private renderRight(): TemplateResult {
-    const c = this.controller!
-    const row = c.selectedRow
-    if (!row) return html`<nuxy-empty-state message=${c.t.t('detail.select')}></nuxy-empty-state>`
-    if (row.kind === 'wifi' && c.state.form?.ssid === row.network.ssid) return this.renderForm()
-    return html`
-      <nuxy-card-body>
-        <nuxy-heading size="md">${this.titleFor(row)}</nuxy-heading>
-        <nuxy-text size="xs" variant="muted">${c.t.t(`sections.${row.section}`)}</nuxy-text>
-      </nuxy-card-body>
-      ${this.renderDetail(row)}
-    `
-  }
-
-  private props(rows: Array<{ label: string; value: string }>): TemplateResult {
-    return html`<nuxy-card-body
-      ><nuxy-properties-panel rows=${JSON.stringify(rows)}></nuxy-properties-panel
-    ></nuxy-card-body>`
-  }
-
-  private renderDetail(row: Row): TemplateResult {
+  /** IP / gateway / DNS of the connected network, once loaded for the selected row. */
+  private wifiDetailsText(row: Extract<Row, { kind: 'wifi' }>): string {
     const c = this.controller!
     const t = c.t.t
-    const yesNo = (v: boolean): string => t(v ? 'detail.yes' : 'detail.no')
-    switch (row.kind) {
-      case 'toggle':
-        return html`<nuxy-card-body
-          ><nuxy-text size="sm"
-            >${t('detail.toggleHint', {
-              state: t(row.toggle.on ? 'state.off' : 'state.on'),
-            })}</nuxy-text
-          ></nuxy-card-body
-        >`
-      case 'power':
-        return row.profile.degraded
-          ? html`<nuxy-card-body
-              ><nuxy-alert variant="warning"
-                >${t('detail.degraded', { reason: row.profile.degraded })}</nuxy-alert
-              ></nuxy-card-body
-            >`
-          : this.props([
-              {
-                label: t('detail.status'),
-                value: row.profile.active ? t('item.active') : '—',
-              },
-            ])
-      case 'audio': {
-        const percent = volumePercent(row.device)
-        return html`
-          <nuxy-card-body>
-            <nuxy-slider
-              min="0"
-              max="150"
-              step="1"
-              show-value
-              value=${percent}
-              @nuxy-slider-change=${(e: CustomEvent<{ value: number }>) =>
-                c.setVolume(row.device.id, e.detail.value)}
-            ></nuxy-slider>
-          </nuxy-card-body>
-          ${this.props([
-            { label: t('detail.device'), value: row.device.name },
-            { label: t('detail.volume'), value: `${percent}%` },
-            { label: t('item.muted'), value: yesNo(row.device.muted) },
-            { label: t('item.default'), value: yesNo(row.device.isDefault) },
-          ])}
-        `
-      }
-      case 'bluetooth':
-        return this.props([
-          { label: t('detail.mac'), value: row.device.mac },
-          {
-            label: t('detail.status'),
-            value: row.device.connected ? t('item.connected') : t('detail.notConnected'),
-          },
-          {
-            label: t('detail.battery'),
-            value: row.device.battery !== null ? `${row.device.battery}%` : '—',
-          },
-          { label: t('detail.trusted'), value: yesNo(row.device.trusted) },
-        ])
-      case 'wifi':
-        return this.renderWifiDetail(row)
-    }
-  }
-
-  private renderWifiDetail(row: Extract<Row, { kind: 'wifi' }>): TemplateResult {
-    const c = this.controller!
-    const t = c.t.t
-    const n = row.network
-    const props = [
-      { label: t('detail.signal'), value: `${n.signal}%` },
-      { label: t('detail.security'), value: n.security || t('detail.open') },
-      { label: t('detail.frequency'), value: n.frequency ? `${n.frequency} MHz` : '—' },
-      { label: t('detail.channel'), value: n.channel !== null ? String(n.channel) : '—' },
-      {
-        label: t('detail.status'),
-        value: n.inUse ? t('item.connected') : n.known ? t('item.saved') : t('detail.notConnected'),
-      },
-    ]
-    const details = c.state.wifiDetails?.ssid === n.ssid ? c.state.wifiDetails : null
-    let connection: TemplateResult | typeof nothing = nothing
-    if (n.inUse) {
-      if (!details?.details) {
-        connection = html`<nuxy-card-body
-          ><nuxy-shimmer-text size="xs" text=${t('detail.loading')}></nuxy-shimmer-text
-        ></nuxy-card-body>`
-      } else {
-        const d = details.details
-        connection = this.props([
-          { label: t('detail.address'), value: d.addresses.join(', ') || '—' },
-          { label: t('detail.gateway'), value: d.gateway ?? '—' },
-          { label: t('detail.dns'), value: d.dns.join(', ') || '—' },
-        ])
-      }
-    }
-    return html`${this.props(props)}${connection}`
+    if (!row.network.inUse) return ''
+    const loaded = c.state.wifiDetails
+    const d = loaded?.ssid === row.network.ssid ? loaded.details : null
+    if (!d) return ''
+    const parts = [
+      d.addresses.length ? `${t('detail.address')} ${d.addresses.join(', ')}` : '',
+      d.gateway ? `${t('detail.gateway')} ${d.gateway}` : '',
+      d.dns.length ? `${t('detail.dns')} ${d.dns.join(', ')}` : '',
+    ].filter(Boolean)
+    return parts.length ? ` · ${parts.join(' · ')}` : ''
   }
 
   /** Stable ref callback: focuses the password field once, when the form mounts. */
@@ -372,12 +532,8 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       }
     }
     return html`
-      <nuxy-card-body>
-        <nuxy-heading size="sm">${t('form.title', { ssid: form.ssid })}</nuxy-heading>
-        <nuxy-text size="xs" variant="muted">${form.security}</nuxy-text>
-      </nuxy-card-body>
-      <nuxy-card-body>
-        <nuxy-label>${t('form.password')}</nuxy-label>
+      <div class="qs-form" @click=${(e: Event) => e.stopPropagation()}>
+        <nuxy-label>${t('form.title', { ssid: form.ssid })} · ${form.security}</nuxy-label>
         <nuxy-input
           type="password"
           autocomplete="off"
@@ -391,7 +547,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
           ? html`<nuxy-shimmer-text size="xs" text=${t('form.connecting')}></nuxy-shimmer-text>`
           : nothing}
         ${form.error ? html`<nuxy-alert variant="danger">${form.error}</nuxy-alert>` : nothing}
-      </nuxy-card-body>
+      </div>
     `
   }
 }

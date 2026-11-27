@@ -1,4 +1,4 @@
-// cspell:words cret pipi Toshiaki
+// cspell:words cret nmconnection pipi Toshiaki
 import { describe, it, expect } from 'vitest'
 import {
   BLUETOOTHCTL_INFO,
@@ -42,6 +42,10 @@ import {
   nmcliConnectOpen,
   nmcliAddProfile,
   nmcliUpWithPasswdFile,
+  parseVpnList,
+  nmcliVpnUp,
+  nmcliVpnDown,
+  isValidUuid,
 } from '../utils/nmcli.ts'
 import {
   parseBluetoothShow,
@@ -225,6 +229,56 @@ describe('nmcli', () => {
   it('never puts a password into argv', () => {
     const cmd = nmcliUpWithPasswdFile('uuid-1', '/tmp/f')
     expect(cmd.args.join(' ')).not.toContain('psk:')
+  })
+})
+
+describe('nmcli VPN', () => {
+  it('lists saved VPN and WireGuard profiles (escaped names), active first, then by name', () => {
+    const out = [
+      'Wired connection 1:11111111-1111-1111-1111-111111111111:802-3-ethernet:yes:/etc/NetworkManager/system-connections/Wired.nmconnection',
+      'wg0:22222222-2222-2222-2222-222222222222:wireguard:yes:/etc/NetworkManager/system-connections/wg0.nmconnection',
+      'Office\\: Berlin:33333333-3333-3333-3333-333333333333:vpn:no:/etc/NetworkManager/system-connections/Office.nmconnection',
+      'Home:44444444-4444-4444-4444-444444444444:vpn:no:/usr/lib/NetworkManager/system-connections/Home.nmconnection',
+      '',
+    ].join('\n')
+    expect(parseVpnList(out)).toEqual([
+      {
+        name: 'wg0',
+        uuid: '22222222-2222-2222-2222-222222222222',
+        type: 'wireguard',
+        active: true,
+      },
+      { name: 'Home', uuid: '44444444-4444-4444-4444-444444444444', type: 'vpn', active: false },
+      {
+        name: 'Office: Berlin',
+        uuid: '33333333-3333-3333-3333-333333333333',
+        type: 'vpn',
+        active: false,
+      },
+    ])
+    expect(parseVpnList('')).toEqual([])
+  })
+
+  it('skips tunnels NetworkManager only mirrors (wg-quick: in-memory under /run, or no file)', () => {
+    // Taking such an "external" connection down strips the interface's address and
+    // routes while wg-quick still owns it, and NetworkManager then forgets it.
+    const out = [
+      'wg0:22222222-2222-2222-2222-222222222222:wireguard:yes:/run/NetworkManager/system-connections/wg0.nmconnection',
+      'wg1:55555555-5555-5555-5555-555555555555:wireguard:yes:',
+    ].join('\n')
+    expect(parseVpnList(out)).toEqual([])
+  })
+
+  it('brings connections up / down by uuid only', () => {
+    const uuid = '22222222-2222-2222-2222-222222222222'
+    expect(isValidUuid(uuid)).toBe(true)
+    expect(isValidUuid('wg0; rm -rf /')).toBe(false)
+    expect(nmcliVpnUp(uuid)).toEqual({
+      cmd: 'nmcli',
+      args: ['--wait', '30', 'connection', 'up', 'uuid', uuid],
+    })
+    expect(nmcliVpnDown(uuid)).toEqual({ cmd: 'nmcli', args: ['connection', 'down', 'uuid', uuid] })
+    expect(() => nmcliVpnUp('nope')).toThrow()
   })
 })
 

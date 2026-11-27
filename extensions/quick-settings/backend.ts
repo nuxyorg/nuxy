@@ -11,6 +11,8 @@ import {
   type EvalItem,
   type InlineAction,
   type MacPayload,
+  type VpnConnection,
+  type VpnPayload,
   type OpenSectionPayload,
   type OpenToolResult,
   type PowerProfile,
@@ -45,6 +47,7 @@ import {
 } from './utils/wpctl.ts'
 import {
   isValidPassword,
+  isValidUuid,
   nmcliAddProfile,
   nmcliConnectKnown,
   nmcliConnectOpen,
@@ -54,6 +57,10 @@ import {
   nmcliRadio,
   nmcliUpWithPasswdFile,
   nmcliWifiList,
+  nmcliConnectionList,
+  nmcliVpnDown,
+  nmcliVpnUp,
+  parseVpnList,
   parseConAddUuid,
   parseDevShow,
   parseKnownWifi,
@@ -83,7 +90,7 @@ const DEPENDENCY_ORDER: Dependency[] = [
   'nmcli',
   'bluetoothctl',
 ]
-const SETTINGS_PAGES: SettingsPage[] = ['wifi', 'bluetooth', 'sound', 'power']
+const SETTINGS_PAGES: SettingsPage[] = ['wifi', 'bluetooth', 'sound', 'power', 'network']
 const MAX_WIFI_ITEMS = 5
 
 type ExecResult = { stdout: string; stderr?: string; code: number }
@@ -189,6 +196,23 @@ export function register(core: CoreContext): void {
     return { device, enabled: true, networks, known }
   }
 
+  /** VPN / WireGuard profiles; null when nmcli is missing (reported by readRadio). */
+  async function readVpn(): Promise<VpnConnection[] | null> {
+    const { cmd, args } = nmcliConnectionList()
+    const res = await probe(cmd, args)
+    if (!res) return null
+    return res.code === 0 ? parseVpnList(res.stdout) : []
+  }
+
+  /** A VPN uuid from a payload, checked against the current profiles. */
+  async function vpnUuid(payload: unknown): Promise<string> {
+    const uuid = (payload as Partial<VpnPayload> | null)?.uuid
+    if (!isValidUuid(uuid)) throw new Error('Invalid connection id')
+    const vpn = await readVpn()
+    if (!vpn?.some((v) => v.uuid === uuid)) throw new Error('Not a VPN connection')
+    return uuid
+  }
+
   async function readBluetoothPower(missing?: Set<Dependency>): Promise<boolean | null> {
     const res = await probe('bluetoothctl', ['show'], missing)
     if (!res) return null
@@ -249,12 +273,13 @@ export function register(core: CoreContext): void {
 
   async function snapshot(rescan: boolean): Promise<QuickSettingsSnapshot> {
     const missing = new Set<Dependency>()
-    const [gsettings, power, audio, radio, btPowered] = await Promise.all([
+    const [gsettings, power, audio, radio, btPowered, vpn] = await Promise.all([
       readGsettings(missing),
       readPower(missing),
       readAudio(missing),
       readRadio(missing),
       readBluetoothPower(missing),
+      readVpn(),
     ])
     const [wifi, bluetooth] = await Promise.all([readWifi(radio, rescan), readBluetooth(btPowered)])
     return {
@@ -265,6 +290,7 @@ export function register(core: CoreContext): void {
       audio,
       wifi,
       bluetooth,
+      vpn,
       missing: DEPENDENCY_ORDER.filter((d) => missing.has(d)),
     }
   }
@@ -653,6 +679,14 @@ export function register(core: CoreContext): void {
     if (!(await readKnownWifi()).includes(ssid))
       throw new Error(t('error.unknownNetwork', { name: ssid }))
     await run(nmcliForget(ssid))
+  })
+
+  core.ipc.handle('vpn:up', async (payload: unknown): Promise<void> => {
+    await run(nmcliVpnUp(await vpnUuid(payload)))
+  })
+
+  core.ipc.handle('vpn:down', async (payload: unknown): Promise<void> => {
+    await run(nmcliVpnDown(await vpnUuid(payload)))
   })
 
   core.ipc.handle('bt:connect', async (payload: unknown): Promise<void> => {

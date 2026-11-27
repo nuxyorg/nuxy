@@ -16,5 +16,6 @@ export const SECTION_ICONS: Record<SectionId, string> = {
   output: 'volume',
   input: 'mic',
   wifi: 'wifi',
+  vpn: 'globe',
   bluetooth: 'bluetooth',
 }

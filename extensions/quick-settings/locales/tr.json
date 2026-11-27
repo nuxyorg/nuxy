@@ -3,7 +3,7 @@
     "name": "Hızlı Ayarlar"
   },
   "search": {
-    "placeholder": "Ayar, ağ, cihaz filtrele · @wifi @bluetooth @audio @power"
+    "placeholder": "Ayar, ağ, cihaz filtrele · @wifi @vpn @bluetooth @audio @power"
   },
   "sections": {
     "toggles": "Hızlı",
@@ -11,6 +11,8 @@
     "output": "Ses çıkışı",
     "input": "Mikrofon",
     "wifi": "Wi-Fi ağları",
+    "vpn": "VPN bağlantıları",
+    "vpnShort": "VPN",
     "bluetooth": "Bluetooth cihazları",
     "audio": "Ses"
   },
@@ -62,28 +64,11 @@
     "secured": "Şifreli"
   },
   "detail": {
-    "select": "Bir ayar seçin",
-    "loading": "Ayrıntılar yükleniyor…",
-    "ssid": "Ağ",
-    "signal": "Sinyal",
-    "frequency": "Frekans",
-    "channel": "Kanal",
-    "security": "Güvenlik",
-    "open": "Açık",
     "address": "IP adresi",
     "gateway": "Ağ geçidi",
     "dns": "DNS",
-    "status": "Durum",
     "notConnected": "Bağlı değil",
-    "mac": "Adres",
-    "battery": "Pil",
-    "trusted": "Güvenilir",
-    "yes": "Evet",
-    "no": "Hayır",
-    "volume": "Ses düzeyi",
-    "device": "Cihaz",
     "degraded": "Sınırlı: {reason}",
-    "toggleHint": "Enter veya Boşluk ile {state} yapılır.",
     "enterprise": "Bu ağ kurumsal giriş istiyor. Bağlanmak için GNOME Ayarları'nı kullanın."
   },
   "form": {
@@ -113,13 +98,18 @@
     "sections": "Bölüm göster",
     "allSections": "Tüm bölümler",
     "cancel": "Vazgeç",
-    "installMissing": "Eksik araçları kur"
+    "installMissing": "Eksik araçları kur",
+    "expand": "Aç",
+    "devices": "Cihazlar",
+    "outputDevice": "Çıkış cihazı",
+    "close": "Kapat"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "Ses",
-    "power": "Güç"
+    "power": "Güç",
+    "network": "Ağ"
   },
   "toast": {
     "connected": "{name} ağına bağlanıldı",
@@ -128,7 +118,7 @@
     "failed": "Başarısız: {error}"
   },
   "empty": {
-    "noMatching": "Eşleşen ayar yok. @wifi, @bluetooth, @audio, @power veya @toggles deneyin.",
+    "noMatching": "Eşleşen ayar yok. @wifi, @vpn, @bluetooth, @audio, @power veya @toggles deneyin.",
     "loading": "Sistem ayarları okunuyor…",
     "nothing": "Bu sistemde desteklenen ayar bulunamadı."
   },
@@ -141,5 +131,16 @@
     "unknownNetwork": "{name} kayıtlı bir ağ değil",
     "unsupportedSecurity": "Bu ağ türü burada desteklenmiyor; GNOME Ayarları'nı kullanın",
     "invalidPassword": "Parola 8–64 karakter olmalı"
+  },
+  "tile": {
+    "devices": "{count} cihaz",
+    "vpnCount": "{count} etkin"
+  },
+  "menu": {
+    "wifiOff": "Wi-Fi kapalı. Açmak için Enter’a bas.",
+    "bluetoothOff": "Bluetooth kapalı. Açmak için Enter’a bas.",
+    "empty": "Hiçbir şey bulunamadı.",
+    "searchingWifi": "Ağlar aranıyor…",
+    "searchingBluetooth": "Cihazlar aranıyor…"
   }
 }

@@ -7,6 +7,7 @@ import type {
   SectionId,
   SectionToken,
   ToggleState,
+  VpnConnection,
   WifiNetwork,
 } from '../types.ts'
 import { SECTION_TOKENS } from '../types.ts'
@@ -20,6 +21,7 @@ const TOKEN_SECTIONS: Record<SectionToken, SectionId[]> = {
   power: ['power'],
   audio: ['output', 'input'],
   wifi: ['wifi'],
+  vpn: ['vpn'],
   bluetooth: ['bluetooth'],
 }
 
@@ -48,6 +50,7 @@ export type Row =
   | { key: string; section: 'power'; kind: 'power'; profile: PowerProfile }
   | { key: string; section: 'output' | 'input'; kind: 'audio'; device: AudioDevice }
   | { key: string; section: 'wifi'; kind: 'wifi'; network: WifiNetwork }
+  | { key: string; section: 'vpn'; kind: 'vpn'; vpn: VpnConnection }
   | { key: string; section: 'bluetooth'; kind: 'bluetooth'; device: BluetoothDevice }
 
 /** Translation key (toggles, profiles) or plain name used to filter a row. */
@@ -61,6 +64,8 @@ export function rowLabelKey(row: Row): { key?: string; text?: string } {
       return { text: row.device.name }
     case 'wifi':
       return { text: row.network.ssid }
+    case 'vpn':
+      return { text: row.vpn.name }
     case 'bluetooth':
       return { text: row.device.name }
   }
@@ -100,6 +105,11 @@ export function buildRows(
   if (show('wifi') && snap.wifi?.enabled) {
     for (const network of snap.wifi.networks) {
       rows.push({ key: `wifi:${network.ssid}`, section: 'wifi', kind: 'wifi', network })
+    }
+  }
+  if (show('vpn')) {
+    for (const vpn of snap.vpn ?? []) {
+      rows.push({ key: `vpn:${vpn.uuid}`, section: 'vpn', kind: 'vpn', vpn })
     }
   }
   if (show('bluetooth') && snap.bluetooth?.powered) {

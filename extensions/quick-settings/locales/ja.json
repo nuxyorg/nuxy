@@ -3,7 +3,7 @@
     "name": "クイック設定"
   },
   "search": {
-    "placeholder": "設定・ネットワーク・デバイスを絞り込み · @wifi @bluetooth @audio @power"
+    "placeholder": "設定・ネットワーク・デバイスを絞り込み · @wifi @vpn @bluetooth @audio @power"
   },
   "sections": {
     "toggles": "クイック",
@@ -11,6 +11,8 @@
     "output": "サウンド出力",
     "input": "マイク",
     "wifi": "Wi-Fi ネットワーク",
+    "vpn": "VPN 接続",
+    "vpnShort": "VPN",
     "bluetooth": "Bluetooth デバイス",
     "audio": "サウンド"
   },
@@ -62,28 +64,11 @@
     "secured": "保護"
   },
   "detail": {
-    "select": "設定を選択してください",
-    "loading": "詳細を読み込み中…",
-    "ssid": "ネットワーク",
-    "signal": "信号",
-    "frequency": "周波数",
-    "channel": "チャンネル",
-    "security": "セキュリティ",
-    "open": "なし",
     "address": "IP アドレス",
     "gateway": "ゲートウェイ",
     "dns": "DNS",
-    "status": "状態",
     "notConnected": "未接続",
-    "mac": "アドレス",
-    "battery": "バッテリー",
-    "trusted": "信頼済み",
-    "yes": "はい",
-    "no": "いいえ",
-    "volume": "音量",
-    "device": "デバイス",
     "degraded": "制限中: {reason}",
-    "toggleHint": "Enter または Space で{state}にします。",
     "enterprise": "このネットワークにはエンタープライズ認証が必要です。GNOME 設定から接続してください。"
   },
   "form": {
@@ -113,13 +98,18 @@
     "sections": "セクションを表示",
     "allSections": "すべてのセクション",
     "cancel": "キャンセル",
-    "installMissing": "不足しているツールをインストール"
+    "installMissing": "不足しているツールをインストール",
+    "expand": "展開",
+    "devices": "デバイス",
+    "outputDevice": "出力デバイス",
+    "close": "閉じる"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "サウンド",
-    "power": "電源"
+    "power": "電源",
+    "network": "ネットワーク"
   },
   "toast": {
     "connected": "{name} に接続しました",
@@ -128,7 +118,7 @@
     "failed": "失敗: {error}"
   },
   "empty": {
-    "noMatching": "一致する設定がありません。@wifi、@bluetooth、@audio、@power、@toggles を試してください。",
+    "noMatching": "一致する設定がありません。@wifi、@vpn、@bluetooth、@audio、@power、@toggles を試してください。",
     "loading": "システム設定を読み込み中…",
     "nothing": "このシステムで対応している設定が見つかりません。"
   },
@@ -141,5 +131,16 @@
     "unknownNetwork": "{name} は保存済みのネットワークではありません",
     "unsupportedSecurity": "この種類のネットワークはここでは未対応です。GNOME 設定を使用してください",
     "invalidPassword": "パスワードは 8〜64 文字です"
+  },
+  "tile": {
+    "devices": "{count} 台",
+    "vpnCount": "{count} 件接続中"
+  },
+  "menu": {
+    "wifiOff": "Wi-Fi はオフです。Enter でオンにします。",
+    "bluetoothOff": "Bluetooth はオフです。Enter でオンにします。",
+    "empty": "見つかりませんでした。",
+    "searchingWifi": "ネットワークを検索中…",
+    "searchingBluetooth": "デバイスを検索中…"
   }
 }

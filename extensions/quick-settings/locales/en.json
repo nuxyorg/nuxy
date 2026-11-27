@@ -3,7 +3,7 @@
     "name": "Quick Settings"
   },
   "search": {
-    "placeholder": "Filter settings, networks, devices · @wifi @bluetooth @audio @power"
+    "placeholder": "Filter settings, networks, devices · @wifi @vpn @bluetooth @audio @power"
   },
   "sections": {
     "toggles": "Quick",
@@ -11,6 +11,8 @@
     "output": "Sound output",
     "input": "Microphone",
     "wifi": "Wi-Fi networks",
+    "vpn": "VPN connections",
+    "vpnShort": "VPN",
     "bluetooth": "Bluetooth devices",
     "audio": "Sound"
   },
@@ -62,28 +64,11 @@
     "secured": "Secured"
   },
   "detail": {
-    "select": "Select a setting",
-    "loading": "Loading details…",
-    "ssid": "Network",
-    "signal": "Signal",
-    "frequency": "Frequency",
-    "channel": "Channel",
-    "security": "Security",
-    "open": "Open",
     "address": "IP address",
     "gateway": "Gateway",
     "dns": "DNS",
-    "status": "Status",
     "notConnected": "Not connected",
-    "mac": "Address",
-    "battery": "Battery",
-    "trusted": "Trusted",
-    "yes": "Yes",
-    "no": "No",
-    "volume": "Volume",
-    "device": "Device",
     "degraded": "Limited because of {reason}",
-    "toggleHint": "Enter or Space switches it {state}.",
     "enterprise": "This network needs an enterprise login. Use GNOME Settings to connect."
   },
   "form": {
@@ -113,13 +98,18 @@
     "sections": "Show section",
     "allSections": "All sections",
     "cancel": "Cancel",
-    "installMissing": "Install missing tools"
+    "installMissing": "Install missing tools",
+    "expand": "Expand",
+    "devices": "Devices",
+    "outputDevice": "Output device",
+    "close": "Close"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "Sound",
-    "power": "Power"
+    "power": "Power",
+    "network": "Network"
   },
   "toast": {
     "connected": "Connected to {name}",
@@ -128,7 +118,7 @@
     "failed": "Failed: {error}"
   },
   "empty": {
-    "noMatching": "No matching setting. Try @wifi, @bluetooth, @audio, @power or @toggles.",
+    "noMatching": "No matching setting. Try @wifi, @vpn, @bluetooth, @audio, @power or @toggles.",
     "loading": "Reading system settings…",
     "nothing": "No supported settings found on this system."
   },
@@ -141,5 +131,16 @@
     "unknownNetwork": "{name} is not a saved network",
     "unsupportedSecurity": "This network type is not supported here; use GNOME Settings",
     "invalidPassword": "The password must be 8–64 characters"
+  },
+  "tile": {
+    "devices": "{count} devices",
+    "vpnCount": "{count} active"
+  },
+  "menu": {
+    "wifiOff": "Wi-Fi is off. Press Enter to turn it on.",
+    "bluetoothOff": "Bluetooth is off. Press Enter to turn it on.",
+    "empty": "Nothing found.",
+    "searchingWifi": "Searching for networks…",
+    "searchingBluetooth": "Searching for devices…"
   }
 }

@@ -9,6 +9,7 @@ import {
   BLUETOOTHCTL_SHOW,
   NMCLI_CON_ADD,
   NMCLI_CONNECTIONS,
+  NMCLI_CONNECTIONS_FULL,
   NMCLI_DEV_SHOW,
   NMCLI_DEVICES,
   NMCLI_WIFI_LIST,
@@ -41,6 +42,9 @@ function defaultSystem(radio = 'enabled:enabled:missing:enabled\n'): Handler {
     if (cmd === 'nmcli' && a === '-t radio') return ok(radio)
     if (cmd === 'nmcli' && a === '-t -f DEVICE,TYPE device') return ok(NMCLI_DEVICES)
     if (cmd === 'nmcli' && a === '-t -f NAME,TYPE connection show') return ok(NMCLI_CONNECTIONS)
+    if (cmd === 'nmcli' && a === '-t -e yes -f NAME,UUID,TYPE,ACTIVE,FILENAME connection show') {
+      return ok(NMCLI_CONNECTIONS_FULL)
+    }
     if (cmd === 'nmcli' && a.includes('device wifi list')) return ok(NMCLI_WIFI_LIST)
     if (cmd === 'nmcli' && a.includes('device show')) return ok(NMCLI_DEV_SHOW)
     if (cmd === 'bluetoothctl' && a === 'show') return ok(BLUETOOTHCTL_SHOW)
@@ -129,6 +133,17 @@ describe('quick-settings backend', () => {
       expect(snap.wifi.networks[0]).toMatchObject({ ssid: 'Nexus', inUse: true, known: true })
       expect(snap.bluetooth.devices).toHaveLength(4)
       expect(snap.bluetooth.devices[3]).toMatchObject({ name: 'TestPods', connected: true })
+      expect(snap.vpn.map((v: any) => [v.name, v.active])).toEqual([
+        ['wg0', true],
+        ['Office', false],
+      ])
+    })
+
+    it('reports no VPN list when nmcli is missing', async () => {
+      const base = defaultSystem()
+      system = (cmd, args) => (cmd === 'nmcli' ? enoent() : base(cmd, args))
+      const snap = await handlers.state({})
+      expect(snap.vpn).toBeNull()
     })
 
     it('scans Wi-Fi only when asked', async () => {
@@ -250,6 +265,29 @@ describe('quick-settings backend', () => {
       await handlers.openSettings({ page: 'bluetooth' })
       expect(core.shell.spawn).toHaveBeenCalledWith('gnome-control-center', ['bluetooth'])
       await expect(handlers.openSettings({ page: '--evil' })).rejects.toThrow()
+    })
+  })
+
+  describe('vpn', () => {
+    const OFFICE = '5a1b2c3d-0000-4000-8000-000000000003'
+    const WG = '5a1b2c3d-0000-4000-8000-000000000002'
+
+    it('brings a VPN up and down by uuid', async () => {
+      await handlers['vpn:up']({ uuid: OFFICE })
+      expect(ran('nmcli', '--wait', '30', 'connection', 'up', 'uuid', OFFICE)).toBe(true)
+      await handlers['vpn:down']({ uuid: WG })
+      expect(ran('nmcli', 'connection', 'down', 'uuid', WG)).toBe(true)
+    })
+
+    it('refuses connections that are not VPNs (e.g. Wi-Fi), mirrored wg-quick tunnels and junk', async () => {
+      await expect(
+        handlers['vpn:down']({ uuid: '5a1b2c3d-0000-4000-8000-000000000005' })
+      ).rejects.toThrow()
+      await expect(
+        handlers['vpn:up']({ uuid: '5a1b2c3d-0000-4000-8000-000000000004' })
+      ).rejects.toThrow()
+      await expect(handlers['vpn:down']({ uuid: 'x; reboot' })).rejects.toThrow()
+      expect(calls.some((c) => c.args.includes('up') || c.args.includes('down'))).toBe(false)
     })
   })
 

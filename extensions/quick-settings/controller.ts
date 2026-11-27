@@ -9,9 +9,24 @@ import {
   type QuickSettingsSnapshot,
   type SectionId,
   type SettingsPage,
+  type ToggleId,
   type WifiDetails,
 } from './types.ts'
 import { buildRows, parseQsQuery, QS_TOKEN_SPEC, sectionToken, type Row } from './utils/rows.ts'
+import {
+  TILE_COLS,
+  buildDashboard,
+  clampFocus,
+  initialMenuIndex,
+  menuForQuery,
+  menuRows,
+  moveFocus,
+  type Dashboard,
+  type Focus,
+  type MenuId,
+  type Tile,
+  type VolumeSlider,
+} from './utils/dashboard.ts'
 import { clampPercent, volumePercent } from './utils/wpctl.ts'
 import { isValidPassword, securityKind } from './utils/nmcli.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
@@ -22,6 +37,10 @@ export const TICK_MS = 3000
 export const VOLUME_DEBOUNCE_MS = 150
 /** Wi-Fi details load after the selection rests this long. */
 export const DETAIL_DEBOUNCE_MS = 150
+/** After a radio comes on, the list is re-read this often until something shows up… */
+export const SCAN_POLL_MS = 700
+/** …at most this many times (~10 s). */
+export const SCAN_POLL_MAX = 14
 /** Upper bound for waiting on the Delete keyup after a hold. */
 export const KEY_RELEASE_TIMEOUT_MS = 3000
 
@@ -40,6 +59,7 @@ const SETTINGS_PAGE: Record<SectionId, SettingsPage> = {
   output: 'sound',
   input: 'sound',
   wifi: 'wifi',
+  vpn: 'network',
   bluetooth: 'bluetooth',
 }
 
@@ -48,6 +68,12 @@ export interface PasswordForm {
   security: string
   connecting: boolean
   error: string | null
+}
+
+/** An expanded tile / slider panel and its selected row. */
+export interface OpenMenu {
+  id: MenuId
+  index: number
 }
 
 export interface QuickSettingsState {
@@ -63,6 +89,11 @@ export interface QuickSettingsState {
   /** Details of the connected Wi-Fi network (keyed by SSID). */
   wifiDetails: { ssid: string; details: WifiDetails | null } | null
   form: PasswordForm | null
+  /** Dashboard keyboard focus (tile or slider). */
+  focus: Focus
+  menu: OpenMenu | null
+  /** A radio was just turned on from its menu; its list is being filled in. */
+  scanning: 'wifi' | 'bluetooth' | null
 }
 
 function message(err: unknown): string {
@@ -77,6 +108,12 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   private detailTimer: ReturnType<typeof setTimeout> | null = null
   private rowsCache: { query: string; snapshot: QuickSettingsSnapshot | null; rows: Row[] } | null =
     null
+  private dashCache: { snapshot: QuickSettingsSnapshot | null; dashboard: Dashboard } | null = null
+  private menuCache: {
+    snapshot: QuickSettingsSnapshot | null
+    id: MenuId
+    rows: Row[]
+  } | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -91,6 +128,9 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         busy: null,
         wifiDetails: null,
         form: null,
+        focus: { zone: 'tiles', index: 0, col: 0 },
+        menu: null,
+        scanning: null,
       },
       onUpdate
     )
@@ -133,8 +173,61 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     return rows
   }
 
+  /** Free text in the omnibar shows the filtered list; otherwise the dashboard. */
+  get mode(): 'dashboard' | 'list' {
+    return parseQsQuery(this.state.query).text.trim() ? 'list' : 'dashboard'
+  }
+
+  get dashboard(): Dashboard {
+    const { snapshot } = this.state
+    if (this.dashCache?.snapshot === snapshot) return this.dashCache.dashboard
+    const dashboard = snapshot ? buildDashboard(snapshot) : { tiles: [], sliders: [] }
+    this.dashCache = { snapshot, dashboard }
+    return dashboard
+  }
+
+  /** Rows of the open menu (empty when none is open). */
+  get menuItems(): Row[] {
+    const { snapshot, menu } = this.state
+    if (!menu || !snapshot) return []
+    if (this.menuCache?.snapshot === snapshot && this.menuCache.id === menu.id) {
+      return this.menuCache.rows
+    }
+    const rows = menuRows(snapshot, menu.id, (k) => this.t.t(k))
+    this.menuCache = { snapshot, id: menu.id, rows }
+    return rows
+  }
+
+  get focusedTile(): Tile | null {
+    const { focus } = this.state
+    return focus.zone === 'tiles' ? (this.dashboard.tiles[focus.index] ?? null) : null
+  }
+
+  get focusedSlider(): VolumeSlider | null {
+    const { focus } = this.state
+    return focus.zone === 'sliders' ? (this.dashboard.sliders[focus.index] ?? null) : null
+  }
+
+  /** The row Enter / Delete act on: the list selection or the open menu's row. */
   get selectedRow(): Row | null {
-    return this.rows[this.state.selectedIndex] ?? null
+    if (this.mode === 'list') return this.rows[this.state.selectedIndex] ?? null
+    const menu = this.state.menu
+    return menu ? (this.menuItems[menu.index] ?? null) : null
+  }
+
+  /** On the dashboard with no menu open, keys go to the focused tile / slider. */
+  private get onDashboard(): boolean {
+    return this.mode === 'dashboard' && this.state.menu === null
+  }
+
+  /** The device ←/→ and mute act on: a focused slider or a selected audio row. */
+  private get volumeTarget(): { key: string; device: AudioDevice } | null {
+    if (this.onDashboard) {
+      const slider = this.focusedSlider
+      return slider ? { key: slider.key, device: slider.device } : null
+    }
+    const row = this.selectedRow
+    return row?.kind === 'audio' ? { key: row.key, device: row.device } : null
   }
 
   get missingPackages(): string[] {
@@ -190,8 +283,26 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   private afterRowsChanged(): void {
+    const pending = this.pendingQueryMenu
+    if (pending && this.state.snapshot) {
+      this.pendingQueryMenu = null
+      if (this.mode === 'dashboard' && this.menuAvailable(pending)) {
+        this.openMenu(pending, { fromQuery: true })
+      }
+    }
     const max = Math.max(0, this.rows.length - 1)
     if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const focus = clampFocus(this.dashboard, this.state.focus)
+    if (JSON.stringify(focus) !== JSON.stringify(this.state.focus)) this.store.setState({ focus })
+    const menu = this.state.menu
+    if (menu) {
+      if (!this.menuAvailable(menu.id)) {
+        this.store.setState({ menu: null, form: null })
+      } else {
+        const last = Math.max(0, this.menuItems.length - 1)
+        if (menu.index > last) this.store.setState({ menu: { ...menu, index: last } })
+      }
+    }
     window.core?.shell?.refreshShellActions()
     this.scheduleDetails()
   }
@@ -199,7 +310,141 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   setQuery(query: string): void {
     if (query === this.state.query) return
     this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    if (this.mode === 'list') {
+      if (this.state.menu) this.store.setState({ menu: null, form: null })
+    } else {
+      const menu = menuForQuery(parseQsQuery(query))
+      // Opened from the omnibar ("Wi-Fi networks") before the first snapshot:
+      // open the menu once the snapshot is in.
+      this.pendingQueryMenu = menu && !this.state.snapshot ? menu : null
+      if (menu && this.menuAvailable(menu)) this.openMenu(menu, { fromQuery: true })
+      else if (this.state.menu) this.store.setState({ menu: null, form: null })
+    }
     this.afterRowsChanged()
+  }
+
+  // ── Dashboard ───────────────────────────────────────────────────────────────
+
+  /** Where a menu belongs: the tile or slider it expands from. */
+  private menuOrigin(id: MenuId): Focus | null {
+    const { tiles, sliders } = this.dashboard
+    const t = tiles.findIndex((x) => x.menu === id)
+    if (t >= 0) return { zone: 'tiles', index: t, col: t % TILE_COLS }
+    const s = sliders.findIndex((x) => x.menu === id)
+    if (s >= 0) return { zone: 'sliders', index: s, col: this.state.focus.col }
+    return null
+  }
+
+  private menuAvailable(id: MenuId): boolean {
+    if (id === 'output' || id === 'input') {
+      const devices =
+        id === 'output' ? this.state.snapshot?.audio?.sinks : this.state.snapshot?.audio?.sources
+      return (devices?.length ?? 0) > 0
+    }
+    return this.menuOrigin(id) !== null
+  }
+
+  /** True while the open menu came from a `@token` in the omnibar. */
+  private menuFromQuery = false
+  /** A `@token` menu requested before any snapshot existed. */
+  private pendingQueryMenu: MenuId | null = null
+
+  openMenu(id: MenuId, opts: { fromQuery?: boolean } = {}): void {
+    const snapshot = this.state.snapshot
+    if (!snapshot) return
+    this.menuFromQuery = opts.fromQuery ?? false
+    const origin = this.menuOrigin(id)
+    const index = initialMenuIndex(menuRows(snapshot, id, (k) => this.t.t(k)))
+    this.store.setState({
+      menu: { id, index },
+      form: null,
+      ...(origin ? { focus: origin } : {}),
+    })
+    window.core?.shell?.refreshShellActions()
+    this.scheduleDetails()
+  }
+
+  closeMenu(): void {
+    if (!this.state.menu) return
+    this.store.setState({ menu: null, form: null })
+    if (this.menuFromQuery && parseQsQuery(this.state.query).sections.size) this.setOmniBar('')
+    this.menuFromQuery = false
+    window.core?.shell?.refreshShellActions()
+  }
+
+  setMenuIndex(index: number | ((prev: number) => number)): void {
+    const menu = this.state.menu
+    if (!menu) return
+    const raw = typeof index === 'function' ? index(menu.index) : index
+    const next = Math.min(Math.max(raw, 0), Math.max(0, this.menuItems.length - 1))
+    this.store.setState({
+      menu: { ...menu, index: next },
+      listFocused: true,
+      form: next === menu.index ? this.state.form : null,
+    })
+    window.core?.shell?.refreshShellActions()
+    this.scheduleDetails()
+  }
+
+  setFocus(focus: Focus): void {
+    this.store.setState({ focus: clampFocus(this.dashboard, focus), listFocused: true })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private move(dir: 'up' | 'down' | 'left' | 'right'): void {
+    this.setFocus(moveFocus(this.dashboard, this.state.focus, dir))
+  }
+
+  /** ↑/↓ in whatever is showing: list, open menu or dashboard. */
+  private navigate(delta: 1 | -1): void {
+    if (this.mode === 'list') this.setSelectedIndex((p) => p + delta)
+    else if (this.state.menu) this.setMenuIndex((p) => p + delta)
+    else this.move(delta > 0 ? 'down' : 'up')
+  }
+
+  /** Enter on the dashboard: expand a tile / slider menu, or toggle a plain tile. */
+  async activateFocused(): Promise<void> {
+    const tile = this.focusedTile
+    if (tile) {
+      if (tile.menu) this.openMenu(tile.menu)
+      else await this.toggleTile(tile)
+      return
+    }
+    const slider = this.focusedSlider
+    if (slider) this.openMenu(slider.menu)
+  }
+
+  /** Space on the dashboard: switch a tile on/off, mute a slider. */
+  async toggleFocused(): Promise<void> {
+    const tile = this.focusedTile
+    if (tile?.kind === 'power') this.openMenu('power')
+    else if (tile) await this.toggleTile(tile)
+    else if (this.focusedSlider) await this.toggleMute()
+  }
+
+  private async toggleTile(tile: Tile): Promise<void> {
+    if (tile.kind === 'vpn') {
+      await this.toggleVpn(tile)
+      return
+    }
+    if (tile.kind !== 'toggle' || this.state.busy) return
+    const on = !tile.toggle.on
+    this.patchToggle(tile.toggle.id, on)
+    await this.runFor(tile.key, 'toggle', { id: tile.toggle.id, on })
+  }
+
+  /** VPN tile Space: disconnect every active profile, or connect the first one. */
+  private async toggleVpn(tile: Extract<Tile, { kind: 'vpn' }>): Promise<void> {
+    if (this.state.busy) return
+    if (tile.active.length === 0) {
+      const first = tile.connections[0]
+      if (first) await this.runFor(tile.key, 'vpn:up', { uuid: first.uuid })
+      return
+    }
+    for (const [i, vpn] of tile.active.entries()) {
+      const last = i === tile.active.length - 1
+      if (!(await this.runFor(tile.key, 'vpn:down', { uuid: vpn.uuid }, undefined, last))) return
+    }
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
@@ -244,13 +489,14 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
 
   /** Runs a command for a row, toasts failures and reloads. */
   private async runFor(
-    row: Row,
+    key: string,
     channel: string,
     payload: unknown,
-    success?: string
+    success?: string,
+    reload = true
   ): Promise<boolean> {
     if (this.state.busy) return false
-    this.store.setState({ busy: row.key })
+    this.store.setState({ busy: key })
     let ok = false
     try {
       await invoke(channel, payload)
@@ -262,7 +508,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     } finally {
       this.store.setState({ busy: null })
     }
-    await this.reload(false)
+    if (reload) await this.reload(false)
     return ok
   }
 
@@ -272,22 +518,84 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     if (!row) return
     switch (row.kind) {
       case 'toggle':
-        await this.runFor(row, 'toggle', { id: row.toggle.id, on: !row.toggle.on })
+        await this.runFor(row.key, 'toggle', { id: row.toggle.id, on: !row.toggle.on })
         return
       case 'power':
-        if (!row.profile.active) await this.runFor(row, 'power:set', { profile: row.profile.name })
+        if (!row.profile.active)
+          await this.runFor(row.key, 'power:set', { profile: row.profile.name })
         return
       case 'audio':
-        if (!row.device.isDefault) await this.runFor(row, 'audio:default', { id: row.device.id })
+        if (!row.device.isDefault)
+          await this.runFor(row.key, 'audio:default', { id: row.device.id })
         return
       case 'bluetooth':
-        await this.runFor(row, row.device.connected ? 'bt:disconnect' : 'bt:connect', {
+        await this.runFor(row.key, row.device.connected ? 'bt:disconnect' : 'bt:connect', {
           mac: row.device.mac,
         })
         return
       case 'wifi':
         await this.connectWifi(row)
         return
+      case 'vpn':
+        await this.runFor(row.key, row.vpn.active ? 'vpn:down' : 'vpn:up', { uuid: row.vpn.uuid })
+        return
+    }
+  }
+
+  /** Wi-Fi / Bluetooth menu opened while that radio is off: the toggle it needs. */
+  get radioOffMenu(): 'wifi' | 'bluetooth' | null {
+    const menu = this.state.menu
+    if (this.mode !== 'dashboard' || !menu) return null
+    if (menu.id !== 'wifi' && menu.id !== 'bluetooth') return null
+    const toggle = this.state.snapshot?.toggles.find((x) => x.id === menu.id)
+    return toggle && !toggle.on ? menu.id : null
+  }
+
+  /**
+   * Shows a toggle's new state at once; the reload after the command confirms it
+   * (or puts it back when the command failed).
+   */
+  private patchToggle(id: ToggleId, on: boolean): void {
+    const snap = this.state.snapshot
+    if (!snap) return
+    this.store.setState({
+      snapshot: {
+        ...snap,
+        toggles: snap.toggles.map((x) => (x.id === id ? { ...x, on } : x)),
+        wifi:
+          id === 'wifi' && snap.wifi
+            ? { ...snap.wifi, enabled: on, networks: on ? snap.wifi.networks : [] }
+            : snap.wifi,
+        bluetooth:
+          id === 'bluetooth' && snap.bluetooth
+            ? { ...snap.bluetooth, powered: on }
+            : snap.bluetooth,
+      },
+    })
+  }
+
+  /**
+   * Enter in a menu whose radio is off: on at once, then the list fills in as
+   * NetworkManager / BlueZ find things (no blocking `--rescan yes`).
+   */
+  async turnOnMenuRadio(): Promise<void> {
+    const id = this.radioOffMenu
+    if (!id || this.state.busy) return
+    this.patchToggle(id, true)
+    this.store.setState({ scanning: id })
+    const ok = await this.runFor(`toggle:${id}`, 'toggle', { id, on: true }, undefined, false)
+    try {
+      if (!ok) {
+        await this.reload(false)
+        return
+      }
+      for (let i = 0; i < SCAN_POLL_MAX; i++) {
+        await this.reload(false)
+        if (this.state.menu?.id !== id || this.menuItems.length > 0 || !this.tick) return
+        await new Promise((resolve) => setTimeout(resolve, SCAN_POLL_MS))
+      }
+    } finally {
+      if (this.state.scanning === id) this.store.setState({ scanning: null })
     }
   }
 
@@ -356,11 +664,11 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
 
   /** ←/→: adjust the selected audio device; the backend call is debounced. */
   nudgeVolume(delta: number): void {
-    const row = this.selectedRow
+    const target = this.volumeTarget
     const snapshot = this.state.snapshot
-    if (row?.kind !== 'audio' || !snapshot?.audio) return
-    const percent = clampPercent(volumePercent(row.device) + delta)
-    this.pendingVolume = { id: row.device.id, percent }
+    if (!target || !snapshot?.audio) return
+    const percent = clampPercent(volumePercent(target.device) + delta)
+    this.pendingVolume = { id: target.device.id, percent }
     this.store.setState({ snapshot: this.withPendingVolume(snapshot) })
     if (this.volumeTimer) clearTimeout(this.volumeTimer)
     this.volumeTimer = setTimeout(() => this.flushVolume(), VOLUME_DEBOUNCE_MS)
@@ -392,9 +700,9 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   async toggleMute(): Promise<void> {
-    const row = this.selectedRow
-    if (row?.kind !== 'audio') return
-    await this.runFor(row, 'audio:mute', { id: row.device.id })
+    const target = this.volumeTarget
+    if (!target) return
+    await this.runFor(target.key, 'audio:mute', { id: target.device.id })
   }
 
   /** Destructive targets for hold-Delete: a saved network or a paired device. */
@@ -410,14 +718,14 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     if (!row) return
     if (row.kind === 'wifi') {
       await this.runFor(
-        row,
+        row.key,
         'wifi:forget',
         { ssid: row.network.ssid },
         this.t.t('toast.forgot', { name: row.network.ssid })
       )
     } else if (row.kind === 'bluetooth') {
       await this.runFor(
-        row,
+        row.key,
         'bt:remove',
         { mac: row.device.mac },
         this.t.t('toast.removed', { name: row.device.name })
@@ -458,6 +766,8 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         return t(row.device.connected ? 'actions.disconnect' : 'actions.connect')
       case 'wifi':
         return t(row.network.inUse ? 'actions.connected' : 'actions.connect')
+      case 'vpn':
+        return t(row.vpn.active ? 'actions.disconnect' : 'actions.connect')
     }
   }
 
@@ -513,45 +823,101 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     return this.state.listFocused || this.state.query.trim() === ''
   }
 
+  /** Enter's label for the focused tile / slider. */
+  private dashboardLabel(): string {
+    const t = this.t.t
+    const tile = this.focusedTile
+    if (tile?.menu) return t('actions.expand')
+    if (tile?.kind === 'toggle') return t(tile.toggle.on ? 'actions.turnOff' : 'actions.turnOn')
+    if (this.focusedSlider) return t('actions.devices')
+    return t('actions.select')
+  }
+
+  /** Space's label: on/off for tiles, mute for sliders. */
+  private spaceLabel(): string {
+    const t = this.t.t
+    const tile = this.focusedTile
+    if (tile?.kind === 'toggle') return t(tile.toggle.on ? 'actions.turnOff' : 'actions.turnOn')
+    if (tile?.kind === 'vpn')
+      return t(tile.active.length ? 'actions.disconnect' : 'actions.connect')
+    const slider = this.focusedSlider
+    if (slider) return t(slider.device.muted ? 'actions.unmute' : 'actions.mute')
+    return ''
+  }
+
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const row = this.selectedRow
-    const { form } = this.state
-    const listFocused = this.listKeysActive
-    const isAudio = row?.kind === 'audio'
     const deleteTarget = this.deleteTarget
     const idle = (): boolean => this.state.busy === null && this.state.form === null
+    const dash = (): boolean => this.onDashboard
+    const onTiles = (): boolean => dash() && this.focusedTile !== null
+    const volumeTarget = this.volumeTarget
+    const hasVolume = (): boolean => this.volumeTarget !== null && !this.state.form
+    const showsDashboard = this.onDashboard
+    const enterLabel = showsDashboard
+      ? this.dashboardLabel()
+      : !row && this.radioOffMenu
+        ? t('actions.turnOn')
+        : this.primaryLabel(row)
 
     const actions: ShellAction[] = [
       pairedKeyAction({
         id: 'qs-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => this.rows.length > 0 && !this.state.form,
-        negative: () => this.setSelectedIndex((p) => p - 1),
-        positive: () => this.setSelectedIndex((p) => p + 1),
+        activeOn: () =>
+          !this.state.form &&
+          (this.mode === 'list'
+            ? this.rows.length > 0
+            : this.dashboard.tiles.length + this.dashboard.sliders.length > 0),
+        negative: () => this.navigate(-1),
+        positive: () => this.navigate(1),
+      }),
+      pairedKeyAction({
+        id: 'qs-tiles-horizontal',
+        label: t('actions.navigate'),
+        axis: 'horizontal',
+        allowRepeat: true,
+        activeOn: onTiles,
+        negative: () => this.move('left'),
+        positive: () => this.move('right'),
       }),
       {
         id: 'qs-primary',
         key: 'Enter',
-        label: this.primaryLabel(row),
+        label: enterLabel,
         hint: '↵',
-        activeOn: () => this.selectedRow !== null && idle(),
-        handler: () => this.primaryAction(),
+        activeOn: () =>
+          idle() &&
+          (this.onDashboard
+            ? this.focusedTile !== null || this.focusedSlider !== null
+            : this.selectedRow !== null || this.radioOffMenu !== null),
+        handler: () => {
+          if (this.onDashboard) return this.activateFocused()
+          if (!this.selectedRow && this.radioOffMenu) return this.turnOnMenuRadio()
+          return this.primaryAction()
+        },
       },
       {
         id: 'qs-primary-space',
         key: ' ',
-        label: '',
-        activeOn: () => this.listKeysActive && this.selectedRow !== null && idle(),
-        handler: () => this.primaryAction(),
+        label: showsDashboard ? this.spaceLabel() : '',
+        hint: showsDashboard && this.spaceLabel() ? 'Space' : undefined,
+        activeOn: () =>
+          this.listKeysActive &&
+          idle() &&
+          (this.onDashboard
+            ? this.focusedTile !== null || this.focusedSlider !== null
+            : this.selectedRow !== null),
+        handler: () => (this.onDashboard ? this.toggleFocused() : this.primaryAction()),
       },
       pairedKeyAction({
         id: 'qs-volume',
         label: t('actions.volume'),
         axis: 'horizontal',
         allowRepeat: true,
-        activeOn: () => listFocused && isAudio && !form,
+        activeOn: () => this.listKeysActive && hasVolume(),
         negative: () => this.nudgeVolume(-5),
         positive: () => this.nudgeVolume(5),
       }),
@@ -561,7 +927,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         axis: 'horizontal',
         modifiers: ['shift'],
         allowRepeat: true,
-        activeOn: () => listFocused && isAudio && !form,
+        activeOn: () => this.listKeysActive && hasVolume(),
         negative: () => this.nudgeVolume(-1),
         positive: () => this.nudgeVolume(1),
       }),
@@ -569,10 +935,26 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         id: 'qs-mute',
         key: 'm',
         modifiers: ['ctrl'],
-        label: row?.kind === 'audio' && row.device.muted ? t('actions.unmute') : t('actions.mute'),
+        label: volumeTarget?.device.muted ? t('actions.unmute') : t('actions.mute'),
         hint: ['⌃', 'M'],
-        activeOn: () => isAudio && idle(),
+        activeOn: () => this.volumeTarget !== null && idle(),
         handler: () => this.toggleMute(),
+      },
+      {
+        id: 'qs-output-device',
+        key: 'o',
+        modifiers: ['ctrl'],
+        label: t('actions.outputDevice'),
+        hint: ['⌃', 'O'],
+        section: 'actions',
+        showInMenu: this.mode === 'dashboard' && this.menuAvailable('output'),
+        activeOn: () =>
+          this.mode === 'dashboard' &&
+          this.state.menu?.id !== 'output' &&
+          this.menuAvailable('output') &&
+          idle(),
+        menuActiveOn: () => this.mode === 'dashboard' && this.menuAvailable('output') && idle(),
+        handler: () => this.openMenu('output'),
       },
       {
         id: 'qs-delete',
@@ -583,7 +965,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         trigger: 'hold',
         section: 'actions',
         showInMenu: deleteTarget !== null,
-        activeOn: () => listFocused && this.deleteTarget !== null && idle(),
+        activeOn: () => this.listKeysActive && this.deleteTarget !== null && idle(),
         // Ctrl+K acts on the visibly selected row; only the key needs list focus.
         menuActiveOn: () => this.deleteTarget !== null && idle(),
         // Act on keyup so the still-held key cannot repeat into whatever comes next.
@@ -598,6 +980,15 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         hint: 'Esc',
         activeOn: () => this.state.form !== null,
         handler: () => this.cancelForm(),
+      },
+      {
+        id: 'qs-close-menu',
+        key: 'Escape',
+        label: t('actions.close'),
+        hint: 'Esc',
+        activeOn: () =>
+          this.state.form === null && this.state.menu !== null && this.mode === 'dashboard',
+        handler: () => this.closeMenu(),
       },
       {
         id: 'qs-refresh',

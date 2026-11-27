@@ -1,4 +1,4 @@
-// cspell:words Distribu pipi Toshiaki
+// cspell:words nmconnection Distribu pipi Toshiaki
 /**
  * Command outputs used as parser fixtures.
  *
@@ -224,6 +224,14 @@ Hotspot:802-11-wireless
 Nexus:802-11-wireless
 Vega:802-11-wireless
 Wired connection 2:802-3-ethernet
+`
+
+/** `nmcli -t -e yes -f NAME,UUID,TYPE,ACTIVE,FILENAME connection show` (synthetic VPN rows). */
+export const NMCLI_CONNECTIONS_FULL = `Wired connection 1:5a1b2c3d-0000-4000-8000-000000000001:802-3-ethernet:yes:/etc/NetworkManager/system-connections/Wired.nmconnection
+wg0:5a1b2c3d-0000-4000-8000-000000000002:wireguard:yes:/etc/NetworkManager/system-connections/wg0.nmconnection
+Office:5a1b2c3d-0000-4000-8000-000000000003:vpn:no:/etc/NetworkManager/system-connections/Office.nmconnection
+Nexus:5a1b2c3d-0000-4000-8000-000000000004:802-11-wireless:yes:/etc/NetworkManager/system-connections/Nexus.nmconnection
+wg-quick:5a1b2c3d-0000-4000-8000-000000000005:wireguard:yes:/run/NetworkManager/system-connections/wg-quick.nmconnection
 `
 
 /**
