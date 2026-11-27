@@ -75,11 +75,13 @@ describe('network-doctor backend', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('registers a tool and a provider; only eval and open are public', () => {
+  it('registers a tool and a provider; eval, open and diagSummary are public', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'network-doctor' })
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'network-doctor' })
-    expect([...publicChannels].sort()).toEqual(['eval', 'open'])
-    expect(manifest.ipc.public.sort()).toEqual(['eval', 'open'])
+    expect([...publicChannels].sort()).toEqual(['diagSummary', 'eval', 'open'])
+    expect(manifest.ipc.public.sort()).toEqual(['diagSummary', 'eval', 'open'])
+    expect(manifest.capabilities.callable).toBe(true)
+    expect((manifest as { listedUnder?: string }).listedUnder).toBe('com.nuxy.pc-health')
     expect(manifest.permissions).toEqual(['shell', 'network', 'storage'])
   })
 
@@ -251,5 +253,20 @@ describe('network-doctor backend', () => {
 
   it('open returns the tool to open', async () => {
     expect(await handlers.open()).toEqual({ toolId: 'com.nuxy.network-doctor', query: '' })
+  })
+
+  it('diagSummary: the latest result for the PC Health hub, never starting a run', async () => {
+    setup([entry(5)])
+    core.i18n.t = vi.fn((key: string) => (key === 'hub.title' ? 'Network Doctor' : key))
+    expect(await handlers.diagSummary({})).toMatchObject({
+      toolId: 'com.nuxy.network-doctor',
+      title: 'Network Doctor',
+      headline: 'verdict.healthy',
+      score: 90,
+      grade: 'great',
+      running: false,
+      finishedAt: 5,
+    })
+    expect(runner.calls).toHaveLength(0)
   })
 })

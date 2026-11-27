@@ -3,7 +3,7 @@
     "name": "ネットワークドクター"
   },
   "search": {
-    "placeholder": "Enter でもう一度チェック"
+    "placeholder": "Ctrl+R でもう一度チェック"
   },
   "loading": "読み込み中…",
   "provider": {
@@ -178,8 +178,8 @@
   },
   "advice": {
     "offline": "Wi-Fi ネットワークを選ぶか、ケーブルを接続してください (Ctrl+K → Wi-Fi ネットワーク)。",
-    "captive": "Enter でログインページを開きます。",
-    "clock": "時刻の自動設定を有効にしてください: Enter で \"timedatectl set-ntp true\" をコピーします。",
+    "captive": "Ctrl+Enter でログインページを開きます。",
+    "clock": "時刻の自動設定を有効にしてください: Ctrl+Enter で \"timedatectl set-ntp true\" をコピーします。",
     "weakWifi": "ルーターに近づくか、5 GHz のネットワークを使ってください。",
     "gatewayLoss": "ルーターを再起動してください。続く場合はケーブルか Wi-Fi の干渉を確認してください。",
     "crowdedWifi": "5 GHz のネットワークを使ってください。",
@@ -189,7 +189,7 @@
     "tlsFails": "ファイアウォール、ウイルス対策ソフト、またはプロキシが安全な接続に介入している可能性があります。",
     "tlsFailsVia": "{via} を確認してください: 安全な接続を遮断または傍受している可能性があります。",
     "ipv6Broken": "この接続で IPv6 を無効にするか、プロバイダーに問い合わせてください。",
-    "mtuLow": "VPN インターフェースの MTU を {mtu} に下げてください: Enter でコマンドをコピーします。",
+    "mtuLow": "VPN インターフェースの MTU を {mtu} に下げてください: Ctrl+Enter でコマンドをコピーします。",
     "someFailed": "詳細は {check} の行にあります。",
     "healthy": "Ctrl+K → スピードテストで速度を測れます。"
   },
@@ -206,11 +206,18 @@
     "copyFull": "アドレス付きでレポートをコピー",
     "copied": "レポートをコピーしました",
     "install": "インストール: {packages}",
-    "clear": "履歴を消去"
+    "clear": "履歴を消去",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "詳細パネル",
+    "focusList": "リストに戻る"
   },
   "history": {
     "title": "以前の結果",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} 回",
+      "other": "{count} 回"
+    }
   },
   "panel": {
     "checks": "チェック"
@@ -241,5 +248,11 @@
       "label": "コピーしたレポートのアドレスを隠す",
       "description": "Ctrl+C は IP アドレス、MAC アドレス、Wi-Fi 名を隠します。Ctrl+Shift+C は常にそのままコピーします。"
     }
+  },
+  "summary": {
+    "title": "概要"
+  },
+  "hub": {
+    "title": "ネットワークドクター"
   }
 }

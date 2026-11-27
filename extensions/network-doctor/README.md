@@ -49,8 +49,8 @@ Typing `internet`, `network`, `wifi`, `dns`, `ağ`, `bağlantı` or `ネット�
 
 ### Layout
 
-- **Left: the verdict.** A ring with the health score, the grade (Great / Good / Average / Poor / Offline) and the one-sentence diagnosis under it.
-- **Right: the checks.** One row per check, with its status (running, pass, warn, fail, skipped) and a short value (`8.1 ms · 0 % loss`). The selected row expands into a properties panel with the raw numbers and what they mean.
+- **Left: the list.** A **Summary** row first (score and grade), then one row per check with its status (running, pass, warn, fail, skipped) and a short value (`8.1 ms · 0 % loss`), and last an **Earlier results** row when there are any.
+- **Right: the selected row.** For Summary: a ring colored by grade (green → amber → red) with a mark in the middle (✓, ⚠, !, or Wi-Fi off), the health score, the grade (Great / Good / Average / Poor / Offline), and the one-sentence diagnosis. For Earlier results: past runs with their score and diagnosis. For a check: a properties panel with its raw numbers and what they mean.
 
 ### Checks
 
@@ -90,7 +90,7 @@ The verdict is the first rule that matches, in this order. Each rule has a messa
 | Rule                                                            | Message (en)                                                     | Next step                                                                     |
 | --------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | No interface / no address                                       | "You are not connected to any network."                          | Shows Wi-Fi networks (Ctrl+K → Quick Settings)                                |
-| Captive portal                                                  | "This network wants you to sign in."                             | Enter opens the portal page                                                   |
+| Captive portal                                                  | "This network wants you to sign in."                             | Ctrl+Enter opens the portal page                                              |
 | Clock not synchronised and HTTPS fails with a certificate error | "Your system clock is wrong, so secure sites fail."              | `timedatectl set-ntp true` (shown, not run)                                   |
 | Wi-Fi signal < 40 %                                             | "Wi-Fi signal is weak (28 %)."                                   | "Move closer to the router or use the 5 GHz network."                         |
 | Gateway loss > 2 %                                              | "Your router is dropping packets (6 %)."                         | "Restart the router. If it continues, check the cable or Wi-Fi interference." |
@@ -134,14 +134,17 @@ Offline (no interface, or 100 % internet loss and HTTPS failing) gives a score o
 
 ### Keyboard Shortcuts
 
-| Key            | Action                                                                                                                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Enter`        | The verdict's next step: open the sign-in page (captive portal) or copy the fix command (clock, MTU). Otherwise run the checks again. Stops a running check |
-| `Ctrl` `R`     | Run the checks again                                                                                                                                        |
-| `↑` `↓`        | Move between checks (hold to repeat); the selected check's raw values show under the list                                                                   |
-| `Ctrl` `C`     | Copy a plain-text report, with IP / MAC addresses and the Wi-Fi name masked by default (setting `maskAddresses`)                                            |
-| `Ctrl` `⇧` `C` | Copy the report with addresses (for your own admin)                                                                                                         |
-| `Ctrl` `K`     | Menu: Speed Test, Wi-Fi networks (Quick Settings), install missing programs, copy report, clear history (hold `Del`)                                        |
+| Key            | Action                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Ctrl` `R`     | Run the checks again; stops a running check                                                                              |
+| `Ctrl` `Enter` | The verdict's next step: open the sign-in page (captive portal) or copy the fix command (clock, MTU). Never starts a run |
+| `↑` `↓`        | Move between Summary, the checks and Earlier results (hold to repeat); the selected row shows on the right               |
+| `Enter` / `→`  | Focus the right panel, only when it overflows (e.g. a long history); otherwise the key does nothing and is not shown     |
+| `↑` `↓`        | With the right panel focused: scroll it                                                                                  |
+| `←` / `Esc`    | Back to the list                                                                                                         |
+| `Ctrl` `C`     | Copy a plain-text report, with IP / MAC addresses and the Wi-Fi name masked by default (setting `maskAddresses`)         |
+| `Ctrl` `⇧` `C` | Copy the report with addresses (for your own admin)                                                                      |
+| `Ctrl` `K`     | Menu: Speed Test, Wi-Fi networks (Quick Settings), install missing programs, copy report, clear history (hold `Del`)     |
 
 Opening the tool starts a run, unless the last one finished less than a minute ago (coming back from Speed Test shows it). Closing the tool cancels a running check.
 
@@ -149,7 +152,7 @@ Opening the tool starts a run, unless the last one finished less than a minute a
 
 **Example 1 — Slow page loads:** system DNS 380 ms, public DNS 11 ms. Verdict: "Your DNS server is slow …". Score 62 (Average).
 
-**Example 2 — Hotel Wi-Fi:** the captive portal check gets a 302 to a login page. Enter opens it in the browser.
+**Example 2 — Hotel Wi-Fi:** the captive portal check gets a 302 to a login page. Ctrl+Enter opens it in the browser.
 
 **Example 3 — Video calls stutter:** gateway loss 0 %, internet loss 0 %, but jitter to the gateway is 35 ms on 2.4 GHz with 9 neighbouring networks on channel 6. Verdict: "Wi-Fi is congested on channel 6. Use the 5 GHz network."
 
@@ -245,15 +248,13 @@ network-doctor/
   manifest.json  settings.json  backend.ts  controller.ts  frontend.ts
   nuxy-tool-network-doctor.ts  types.ts
   utils/
-    exec.ts             core.shell.spawn wrapper: stderr merged, missing program, watchdog, cancel
     parse-ip.ts         ip -j route/addr/route get → routes, addresses, interface kind
     parse-ping.ts       iputils output → { sent, received, lossPct, rtts, min, avg, max, mdev, mtuHint }
     parse-nmcli.ts      nmcli -t (escaped ':') → Wi-Fi list, neighbours per channel; /proc/net/wireless
     parse-dig.ts        dig +stats → query time, status, timeout
     parse-system.ts     timedatectl, resolvectl, resolv.conf, proxy variable names
     checks.ts           the check table: id, stage, deps, skip(results), run(ctx) → outcome
-    runner.ts           runs the waves, parallel within a wave, cancellation, reconcile
-    results.ts          typed read access to a run's results
+    runner.ts           the waves and check context for the shared runner, then reconcile
     diagnose.ts         CheckResult[] → Verdict (ordered rules)
     score.ts            → HealthScore (shared metricScore / combineScores)
     report.ts           → plain text, with masking
@@ -265,8 +266,8 @@ network-doctor/
 ```
 
 - **Types:** `CheckId`, `CheckStatus = 'running' | 'pass' | 'warn' | 'fail' | 'skipped'`, `CheckResult { id, status, details: Record<string, string | number | boolean | null>, reason?, error? }`, `Verdict { rule, params, nextStep? }`, `RunSnapshot { status, results, verdict, score, startedAt, finishedAt, error }`. The backend returns raw values only; the controller formats the short row text (`value`) in the user's language.
-- **IPC (private):** `run` → snapshot; `status` → `{ run, history, maskAddresses }` (polled every 200 ms while running, as in Speed Test); `cancel`; `clearHistory`; `openPortal` (opens only the portal URL the finished run found; the payload is ignored). Public: `eval` for the provider and `open` (its `execute` target, returns `{ toolId }`).
-- **Shared code:** `median`, `jitter`, `metricScore`, `gradeOf` and `combineScores` live in `extensions/shared/measure.ts` (AGENTS.md §6). Speed Test and Network Doctor import them from there; the `nxt` bundles inline them.
+- **IPC (private):** `run` → snapshot; `status` → `{ run, history, maskAddresses }` (polled every 200 ms while running, as in Speed Test); `cancel`; `clearHistory`; `openPortal` (opens only the portal URL the finished run found; the payload is ignored). Public: `eval` for the provider, `open` (its `execute` target, returns `{ toolId }`) and `diagSummary` for the PC Health hub: the latest verdict and score. It never starts a run (`extensions/shared/diag-summary.ts`).
+- **Shared code:** `median`, `jitter`, `metricScore`, `gradeOf` and `combineScores` live in `extensions/shared/measure.ts` (AGENTS.md §6). Speed Test and Network Doctor import them from there; the `nxt` bundles inline them. The command wrapper (`shell-exec.ts`), the wave runner and results reader (`check-runner.ts`), the run lifecycle and history (`run-session.ts`) and the status polling (`run-view.ts`) are shared with PC Health and Speed Test the same way.
 
 ---
 
@@ -303,7 +304,7 @@ network-doctor/
 - **MTU:** 9 common sizes in parallel instead of a binary search. A lost probe costs the whole `-W 1`, so a sequential search took up to 4 s on a PPPoE line. The result is "at least N"; a size a router reports is verified exactly.
 - **"DNS not answering"** needs at least half the lookups to fail. One lost lookup out of five on a busy local resolver is not that.
 - **HTTPS by name** uses `cloudflare.com`, whatever the ping target, as `/cdn-cgi/trace` exists there.
-- **Enter** runs the next step only when it is a local, safe one: opening the portal page or copying a command. Opening another tool (Wi-Fi networks, Speed Test) is in the Ctrl+K menu.
+- **Ctrl+Enter** runs the next step only when it is a local, safe one: opening the portal page or copying a command. Opening another tool (Wi-Fi networks, Speed Test) is in the Ctrl+K menu.
 - **Interface kind** comes from the name (`wl*` Wi-Fi, VPN prefixes, else Ethernet), as in the README's VPN rule.
 - **"Open network settings"** is not in the menu: it depends on the desktop (GNOME, KDE…). Wi-Fi networks go through Quick Settings.
 

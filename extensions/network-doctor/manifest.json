@@ -5,18 +5,20 @@
   "type": "tool",
   "category": "system",
   "icon": "globe",
+  "listedUnder": "com.nuxy.pc-health",
   "permissions": ["shell", "network", "storage"],
   "capabilities": {
     "callable": true,
     "caller": false
   },
   "ipc": {
-    "public": ["eval", "open"],
+    "public": ["eval", "open", "diagSummary"],
     "samples": {
       "eval": {
         "text": "internet"
       },
-      "open": {}
+      "open": {},
+      "diagSummary": {}
     }
   },
   "entry": {

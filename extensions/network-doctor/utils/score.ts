@@ -1,6 +1,6 @@
 import { combineScores, gradeOf, metricScore, type Thresholds } from '../../shared/measure.ts'
 import type { CheckResult, HealthScore } from '../types.ts'
-import { readResults } from './results.ts'
+import { readResults } from '../../shared/check-runner.ts'
 import { LIMITS, SCORE } from './thresholds.ts'
 
 /**

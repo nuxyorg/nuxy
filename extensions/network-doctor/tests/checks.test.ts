@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { runChecks } from '../utils/runner.ts'
 import { CHECKS, classifyFetchError } from '../utils/checks.ts'
-import type { ExecResult } from '../utils/exec.ts'
+import type { ExecResult } from '../../shared/shell-exec.ts'
 import type { CheckId, CheckResult } from '../types.ts'
 import { readFileSync } from 'node:fs'
 

@@ -1,4 +1,7 @@
 import type { Grade } from '../shared/measure.ts'
+import type { CheckStatus, DetailValue, Results as ResultsOf } from '../shared/check-runner.ts'
+
+export type { CheckStatus, DetailValue }
 
 /** The checks, in display order. */
 export const CHECK_IDS = [
@@ -20,8 +23,6 @@ export type CheckId = (typeof CHECK_IDS)[number]
 
 /** Stages run one after the other; the checks of one stage run in parallel. */
 export type Stage = 'local' | 'router' | 'dns' | 'internet' | 'path'
-
-export type CheckStatus = 'running' | 'pass' | 'warn' | 'fail' | 'skipped'
 
 /**
  * Why a check was skipped, or a note on its status:
@@ -45,8 +46,6 @@ export type CheckReason =
   | 'unreachable'
   | 'ignoresPing'
   | 'cancelled'
-
-export type DetailValue = string | number | boolean | null
 
 /**
  * One check's outcome. `details` holds raw values (numbers, addresses, names); the
@@ -128,3 +127,6 @@ export interface DoctorSettings {
   keepHistory: boolean
   maskAddresses: boolean
 }
+
+/** Read access to a run's results by check id. */
+export type Results = ResultsOf<CheckResult>

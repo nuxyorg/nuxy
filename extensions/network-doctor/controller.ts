@@ -15,7 +15,15 @@ import {
 } from './types.ts'
 import { QUICK_SETTINGS_ID, SPEED_TEST_ID } from './utils/diagnose.ts'
 import { buildReport } from './utils/report.ts'
+import { verdictSentence } from './utils/summary.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
+import {
+  StatusPoller,
+  historyTimeLabel,
+  missingPackages,
+  shouldAutoRun,
+} from '../shared/run-view.ts'
 
 /** How often a running check is polled. */
 export const POLL_MS = 200
@@ -39,6 +47,8 @@ export interface NetworkDoctorState {
   history: HistoryEntry[]
   maskAddresses: boolean
   selectedIndex: number
+  /** Right panel has keyboard focus: ↑↓ scroll it instead of changing the row. */
+  detailFocused: boolean
   error: string | null
 }
 
@@ -57,9 +67,25 @@ export interface CheckRow {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export class NetworkDoctorController extends BaseExtensionController<NetworkDoctorState> {
-  private pollTimer: ReturnType<typeof setTimeout> | null = null
-  private generation = 0
+  private readonly poller = new StatusPoller<StatusResult>({
+    fetch: () => invoke<StatusResult>('status'),
+    intervalMs: POLL_MS,
+    isActive: () => this.connected,
+    isRunning: () => this.running,
+    onData: (res) =>
+      this.apply({ run: res.run, history: res.history, maskAddresses: res.maskAddresses }),
+    onError: (err) =>
+      this.store.setState({
+        loaded: true,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+  })
   private connected = false
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
 
   constructor(onUpdate: () => void) {
     super(
@@ -70,6 +96,7 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
         history: [],
         maskAddresses: true,
         selectedIndex: 0,
+        detailFocused: false,
         error: null,
       },
       onUpdate
@@ -95,8 +122,9 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     // Nothing runs while the tool is closed: closing it stops the spawned commands.
     if (this.running) void invoke('cancel').catch(() => undefined)
     this.connected = false
-    this.stopPolling()
-    this.generation++
+    this.poller.stop()
+    this.detailPanel.destroy()
+    this.poller.invalidate()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this.t.destroy()
@@ -107,46 +135,23 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
   }
 
   private shouldAutoRun(): boolean {
-    const run = this.state.run
-    if (!this.state.loaded || this.state.error) return false
-    if (!run) return true
-    if (run.status === 'running' || run.finishedAt === null) return false
-    return Date.now() - run.finishedAt > RERUN_AFTER_MS
+    return shouldAutoRun(this.state, Date.now(), RERUN_AFTER_MS)
   }
 
   // ── Loading ─────────────────────────────────────────────────────────────────
 
   private apply(patch: Partial<NetworkDoctorState>): void {
     this.store.setState({ ...patch, loaded: true, error: null })
-    window.core?.shell?.refreshShellActions()
-    this.schedulePoll()
-  }
-
-  async load(): Promise<void> {
-    const generation = ++this.generation
-    try {
-      const res = await invoke<StatusResult>('status')
-      if (generation !== this.generation) return
-      this.apply({ run: res.run, history: res.history, maskAddresses: res.maskAddresses })
-    } catch (err) {
-      if (generation !== this.generation) return
-      this.store.setState({ loaded: true, error: err instanceof Error ? err.message : String(err) })
+    // Clearing the history removes its row; keep the selection on the list.
+    if (this.state.selectedIndex > this.lastIndex) {
+      this.store.setState({ selectedIndex: this.lastIndex })
     }
+    window.core?.shell?.refreshShellActions()
+    this.poller.schedule()
   }
 
-  private stopPolling(): void {
-    if (this.pollTimer) clearTimeout(this.pollTimer)
-    this.pollTimer = null
-  }
-
-  /** Polls only while a run is in progress. */
-  private schedulePoll(): void {
-    this.stopPolling()
-    if (!this.connected || !this.running) return
-    this.pollTimer = setTimeout(() => {
-      this.pollTimer = null
-      void this.load()
-    }, POLL_MS)
+  load(): Promise<void> {
+    return this.poller.load()
   }
 
   setQuery(_query: string): void {}
@@ -258,16 +263,8 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
   }
 
   private verdictSentence(rule: Verdict['rule'], params: Verdict['params']): string {
-    const t = this.t.t
-    if (rule === 'dnsSlow') {
-      if (params.public === undefined) return t('verdict.dnsSlowAlone', params)
-      const server = (this.detail('dnsPublic', 'server') as string | undefined) ?? '1.1.1.1'
-      return t('verdict.dnsSlow', { ...params, server })
-    }
-    if (rule === 'someFailed') {
-      return t('verdict.someFailed', { check: this.checkLabel(String(params.check)) })
-    }
-    return t(`verdict.${rule}`, params)
+    const server = this.detail('dnsPublic', 'server')
+    return verdictSentence(this.t.t, rule, params, typeof server === 'string' ? server : null)
   }
 
   // ── Derived ─────────────────────────────────────────────────────────────────
@@ -337,8 +334,33 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     })
   }
 
+  /** Row 0 of the list: the overall verdict, shown when the tool opens. */
+  get summarySelected(): boolean {
+    return this.state.selectedIndex === 0
+  }
+
+  /** Earlier results get their own row after the checks, when there are any. */
+  get hasHistoryRow(): boolean {
+    return this.state.history.length > 0
+  }
+
+  get historySelected(): boolean {
+    return this.hasHistoryRow && this.state.selectedIndex === CHECK_IDS.length + 1
+  }
+
+  /** Index of the last list row: summary, the checks, then history when present. */
+  private get lastIndex(): number {
+    return CHECK_IDS.length + (this.hasHistoryRow ? 1 : 0)
+  }
+
+  get historyCountLabel(): string {
+    const count = this.state.history.length
+    return this.t.t('history.count', { count }, count)
+  }
+
   get selectedRow(): CheckRow | null {
-    return this.checkRows[this.state.selectedIndex] ?? null
+    if (this.summarySelected || this.historySelected) return null
+    return this.checkRows[this.state.selectedIndex - 1] ?? null
   }
 
   /** The selected check's raw values, labelled. */
@@ -364,10 +386,8 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
 
   get historyRows(): Row[] {
     return this.state.history.map((h) => {
-      const d = new Date(h.at)
-      const date = d.toLocaleDateString(this.locale, { day: 'numeric', month: 'short' })
       return {
-        label: `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        label: historyTimeLabel(h.at, this.locale),
         value: this.t.t('history.value', {
           score: h.score.overall,
           verdict: this.verdictSentence(h.rule, h.params),
@@ -378,10 +398,7 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
 
   /** Programs a check needed but did not find. */
   get missingPackages(): string[] {
-    const missing = (this.state.run?.results ?? [])
-      .filter((r) => r.reason === 'missing' && typeof r.details.missing === 'string')
-      .map((r) => PACKAGE_OF[r.details.missing as string] ?? (r.details.missing as string))
-    return [...new Set(missing)]
+    return missingPackages(this.state.run?.results ?? [], PACKAGE_OF)
   }
 
   private get nextStep() {
@@ -413,7 +430,7 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
   private async call(channel: string): Promise<void> {
     try {
       const res = await invoke<RunSnapshot | null>(channel)
-      this.generation++
+      this.poller.invalidate()
       if (res)
         this.apply({ run: res, selectedIndex: channel === 'run' ? 0 : this.state.selectedIndex })
       else await this.load()
@@ -424,10 +441,26 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
   }
 
   move(delta: number): void {
-    const max = CHECK_IDS.length - 1
+    // Row 0 is the summary; the checks follow it, then the history row.
+    const max = this.lastIndex
     const next = Math.min(Math.max(this.state.selectedIndex + delta, 0), max)
-    this.store.setState({ selectedIndex: next })
+    if (next !== this.state.selectedIndex) this.detailPanel.reset()
+    this.store.setState({ selectedIndex: next, detailFocused: false })
     window.core?.shell?.refreshShellActions()
+  }
+
+  // ── Right panel ─────────────────────────────────────────────────────────────
+
+  setDetailEl(el: HTMLElement | null): void {
+    this.detailPanel.setEl(el)
+  }
+
+  syncDetailScroll(): void {
+    this.detailPanel.sync()
+  }
+
+  focusDetail(): void {
+    this.detailPanel.focus()
   }
 
   private async writeClipboard(text: string, toast: string): Promise<void> {
@@ -444,8 +477,13 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     if (text) await this.writeClipboard(text, 'actions.copied')
   }
 
-  async primary(): Promise<void> {
-    if (this.running) return this.call('cancel')
+  /** Ctrl+R: run the checks again, or stop the running ones. */
+  runOrStop(): Promise<void> {
+    return this.call(this.running ? 'cancel' : 'run')
+  }
+
+  /** Ctrl+Enter: the verdict's local, safe next step — never a new run. */
+  async nextStepAction(): Promise<void> {
     const step = this.nextStep
     if (step?.kind === 'openPortal') {
       try {
@@ -458,7 +496,6 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     if (step?.kind === 'copyCommand') {
       return this.writeClipboard(step.command, 'actions.commandCopied')
     }
-    return this.call('run')
   }
 
   private openTool(toolId: string, query = ''): void {
@@ -471,42 +508,57 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     const t = this.t.t
     const step = this.nextStep
     const loaded = () => this.state.loaded
-    const idle = () => this.state.loaded && !this.running
     const reportable = () => this.finished !== null
     const missing = this.missingPackages
-    const primaryLabel = this.running
-      ? t('actions.stop')
-      : step?.kind === 'openPortal'
+    const hasStep = () =>
+      !this.running &&
+      (this.nextStep?.kind === 'openPortal' || this.nextStep?.kind === 'copyCommand')
+    const stepLabel =
+      step?.kind === 'openPortal'
         ? t('actions.openPortal')
         : step?.kind === 'copyCommand'
           ? t('actions.copyCommand')
-          : t('actions.again')
+          : ''
 
     return [
-      {
-        id: 'network-doctor-primary',
-        key: 'Enter',
-        label: primaryLabel,
-        hint: '↵',
-        activeOn: loaded,
-        handler: () => void this.primary(),
-      },
       pairedKeyAction({
         id: 'network-doctor-navigate',
         label: t('actions.navigate'),
-        activeOn: loaded,
+        allowRepeat: true,
+        activeOn: () => loaded() && !this.state.detailFocused,
         negative: () => this.move(-1),
         positive: () => this.move(1),
       }),
+      ...this.detailPanel.actions(
+        'network-doctor',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+        },
+        { focusable: true, enabled: loaded }
+      ),
       {
         id: 'network-doctor-again',
         key: 'r',
         modifiers: ['ctrl'],
-        label: t('actions.again'),
+        label: this.running ? t('actions.stop') : t('actions.again'),
+        hint: ['⌃', 'R'],
         section: 'actions',
-        showInMenu: !this.running,
-        activeOn: idle,
-        handler: () => void this.call('run'),
+        showInMenu: true,
+        activeOn: loaded,
+        handler: () => void this.runOrStop(),
+      },
+      {
+        id: 'network-doctor-next-step',
+        key: 'Enter',
+        modifiers: ['ctrl'],
+        label: stepLabel,
+        hint: ['⌃', '↵'],
+        section: 'actions',
+        showInMenu: hasStep(),
+        activeOn: hasStep,
+        handler: () => void this.nextStepAction(),
       },
       {
         id: 'network-doctor-copy',

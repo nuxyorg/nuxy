@@ -1,5 +1,5 @@
 import type { CheckResult, Verdict } from '../types.ts'
-import { readResults } from './results.ts'
+import { readResults } from '../../shared/check-runner.ts'
 import { LIMITS } from './thresholds.ts'
 
 export const QUICK_SETTINGS_ID = 'com.nuxy.quick-settings'

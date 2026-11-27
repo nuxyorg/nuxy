@@ -3,7 +3,7 @@
     "name": "Ağ Doktoru"
   },
   "search": {
-    "placeholder": "Enter kontrolleri yeniden çalıştırır"
+    "placeholder": "Ctrl+R kontrolleri yeniden çalıştırır"
   },
   "loading": "Yükleniyor…",
   "provider": {
@@ -178,8 +178,8 @@
   },
   "advice": {
     "offline": "Bir Wi-Fi ağı seç ya da kablo tak (Ctrl+K → Wi-Fi ağları).",
-    "captive": "Enter giriş sayfasını açar.",
-    "clock": "Otomatik saati aç: Enter \"timedatectl set-ntp true\" komutunu kopyalar.",
+    "captive": "Ctrl+Enter giriş sayfasını açar.",
+    "clock": "Otomatik saati aç: Ctrl+Enter \"timedatectl set-ntp true\" komutunu kopyalar.",
     "weakWifi": "Router'a yaklaş ya da 5 GHz ağını kullan.",
     "gatewayLoss": "Router'ı yeniden başlat. Devam ederse kabloyu ya da Wi-Fi parazitini kontrol et.",
     "crowdedWifi": "5 GHz ağını kullan.",
@@ -189,7 +189,7 @@
     "tlsFails": "Bir güvenlik duvarı, antivirüs ya da proxy güvenli bağlantılara müdahale ediyor olabilir.",
     "tlsFailsVia": "{via} ayarını kontrol et: güvenli bağlantıları engelliyor ya da araya giriyor olabilir.",
     "ipv6Broken": "Bu bağlantıda IPv6'yı kapat ya da sağlayıcına sor.",
-    "mtuLow": "VPN arayüzünün MTU değerini {mtu} yap: Enter komutu kopyalar.",
+    "mtuLow": "VPN arayüzünün MTU değerini {mtu} yap: Ctrl+Enter komutu kopyalar.",
     "someFailed": "Ayrıntılar {check} satırında.",
     "healthy": "Ctrl+K → Hız Testi ne kadar hızlı olduğunu ölçer."
   },
@@ -206,11 +206,18 @@
     "copyFull": "Raporu adreslerle kopyala",
     "copied": "Rapor kopyalandı",
     "install": "Kur: {packages}",
-    "clear": "Geçmişi temizle"
+    "clear": "Geçmişi temizle",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Ayrıntı paneli",
+    "focusList": "Listeye dön"
   },
   "history": {
     "title": "Önceki sonuçlar",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} çalıştırma",
+      "other": "{count} çalıştırma"
+    }
   },
   "panel": {
     "checks": "Kontroller"
@@ -241,5 +248,11 @@
       "label": "Kopyalanan raporda adresleri gizle",
       "description": "Ctrl+C IP ve MAC adreslerini ve Wi-Fi adını gizler. Ctrl+Shift+C her zaman adreslerle kopyalar."
     }
+  },
+  "summary": {
+    "title": "Özet"
+  },
+  "hub": {
+    "title": "Ağ Doktoru"
   }
 }

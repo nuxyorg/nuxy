@@ -1,14 +1,20 @@
 import { jitter, median } from '../../shared/measure.ts'
 import type {
-  CheckId,
+  CheckResult,
   CheckReason,
-  CheckStatus,
   DetailValue,
   DoctorSettings,
   InterfaceKind,
+  Results,
   Stage,
 } from '../types.ts'
-import type { Exec, ExecResult } from './exec.ts'
+import type { CheckDefBase, CheckOutcomeOf } from '../../shared/check-runner.ts'
+import {
+  requireCommand,
+  MissingCommandError,
+  type Exec,
+  type ExecResult,
+} from '../../shared/shell-exec.ts'
 import {
   interfaceKind,
   parseAddr,
@@ -26,19 +32,8 @@ import {
   parseResolvectl,
   parseTimedatectl,
 } from './parse-system.ts'
-import type { Results } from './results.ts'
 import { LIMITS } from './thresholds.ts'
 import { CAPTIVE_URL } from './diagnose.ts'
-
-/** A required program is not installed: the check is skipped and names it. */
-export class MissingCommandError extends Error {
-  readonly command: string
-  constructor(command: string) {
-    super(`required: ${command}`)
-    this.name = 'MissingCommandError'
-    this.command = command
-  }
-}
 
 export interface CheckContext {
   exec: Exec
@@ -52,21 +47,10 @@ export interface CheckContext {
   now: () => number
 }
 
-export interface CheckOutcome {
-  status: Exclude<CheckStatus, 'running'>
-  details: Record<string, DetailValue>
-  reason?: CheckReason
-}
+export type CheckOutcome = CheckOutcomeOf<CheckResult>
 
-export interface CheckDef {
-  id: CheckId
-  stage: Stage
-  /** Checks of the same stage this one waits for. */
-  deps?: CheckId[]
-  /** A reason to skip the check, from the results so far. */
-  skip?: (results: Results) => CheckReason | null
-  run: (ctx: CheckContext) => Promise<CheckOutcome>
-}
+/** `deps`: checks of the same stage it waits for; `skip`: a reason to skip, from the results so far. */
+export type CheckDef = CheckDefBase<CheckResult, Stage, CheckContext>
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -78,10 +62,7 @@ const IPV6_PROBE = 'https://[2606:4700:4700::1111]/cdn-cgi/trace'
 const NAMED_HTTPS = 'https://cloudflare.com/cdn-cgi/trace'
 
 /** Throws when the program is not installed. */
-function need(res: ExecResult, command: string): ExecResult {
-  if (res.missing) throw new MissingCommandError(command)
-  return res
-}
+const need = requireCommand
 
 const round1 = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10)
 

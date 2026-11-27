@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { MissingCommandError, type CheckDef } from '../utils/checks.ts'
+import type { CheckDef } from '../utils/checks.ts'
+import { MissingCommandError } from '../../shared/shell-exec.ts'
 import { reconcile, runChecks } from '../utils/runner.ts'
 import { healthyResults, patch } from './helpers.ts'
 import type { CheckId, CheckResult } from '../types.ts'

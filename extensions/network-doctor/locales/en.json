@@ -3,7 +3,7 @@
     "name": "Network Doctor"
   },
   "search": {
-    "placeholder": "Enter runs the checks again"
+    "placeholder": "Ctrl+R runs the checks again"
   },
   "loading": "Loading…",
   "provider": {
@@ -178,8 +178,8 @@
   },
   "advice": {
     "offline": "Pick a Wi-Fi network or plug in a cable (Ctrl+K → Wi-Fi networks).",
-    "captive": "Enter opens the sign-in page.",
-    "clock": "Turn on automatic time: Enter copies \"timedatectl set-ntp true\".",
+    "captive": "Ctrl+Enter opens the sign-in page.",
+    "clock": "Turn on automatic time: Ctrl+Enter copies \"timedatectl set-ntp true\".",
     "weakWifi": "Move closer to the router or use the 5 GHz network.",
     "gatewayLoss": "Restart the router. If it continues, check the cable or Wi-Fi interference.",
     "crowdedWifi": "Use the 5 GHz network.",
@@ -189,7 +189,7 @@
     "tlsFails": "A firewall, antivirus or proxy may be intercepting secure connections.",
     "tlsFailsVia": "Check {via}: it may block or intercept secure connections.",
     "ipv6Broken": "Disable IPv6 on this connection or ask your provider.",
-    "mtuLow": "Lower the MTU of the VPN interface to {mtu}: Enter copies the command.",
+    "mtuLow": "Lower the MTU of the VPN interface to {mtu}: Ctrl+Enter copies the command.",
     "someFailed": "The {check} row has the details.",
     "healthy": "Ctrl+K → Speed Test measures how fast it is."
   },
@@ -206,11 +206,18 @@
     "copyFull": "Copy report with addresses",
     "copied": "Report copied",
     "install": "Install {packages}",
-    "clear": "Clear history"
+    "clear": "Clear history",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Details panel",
+    "focusList": "Back to list"
   },
   "history": {
     "title": "Earlier results",
-    "value": "{score} · {verdict}"
+    "value": "{score} · {verdict}",
+    "count": {
+      "one": "{count} run",
+      "other": "{count} runs"
+    }
   },
   "panel": {
     "checks": "Checks"
@@ -241,5 +248,11 @@
       "label": "Mask addresses in copied reports",
       "description": "Ctrl+C replaces IP and MAC addresses and the Wi-Fi name. Ctrl+Shift+C always copies them."
     }
+  },
+  "summary": {
+    "title": "Summary"
+  },
+  "hub": {
+    "title": "Network Doctor"
   }
 }

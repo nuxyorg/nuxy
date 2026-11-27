@@ -126,7 +126,7 @@ describe('NetworkDoctorController', () => {
     expect(c.running).toBe(true)
     expect(c.stateLabel).toBe('Checking…')
     expect(c.verdictText).toBe('Checking the connection…')
-    expect(action(c, 'network-doctor-primary').label).toBe('Stop')
+    expect(action(c, 'network-doctor-again').label).toBe('Stop')
   })
 
   it('does not start a second run when one is already running', async () => {
@@ -206,59 +206,130 @@ describe('NetworkDoctorController', () => {
     expect(c.verdictText).toBe('Your DNS server is slow (420 ms per lookup, 1.1.1.1: 12 ms).')
   })
 
-  it('↑↓ selects a check; the selected one shows its details', async () => {
+  it('opens on the summary; ↑↓ then walk the checks and show their details', async () => {
     await open({ run: done(healthyResults()) })
     const nav = all(c).filter((a) => a.id?.startsWith('network-doctor-navigate'))
     expect(nav.length).toBeGreaterThan(0)
     expect(c.state.selectedIndex).toBe(0)
+    expect(c.summarySelected).toBe(true)
+    expect(c.selectedRow).toBeNull()
+    expect(c.detailRows).toEqual([])
+    c.move(1)
+    expect(c.summarySelected).toBe(false)
+    expect(c.selectedRow?.id).toBe('interface')
     c.move(1)
     c.move(1)
     c.move(-1)
     expect(c.selectedRow?.id).toBe('link')
-    c.move(-5)
-    expect(c.selectedRow?.id).toBe('interface')
+    c.move(-1)
     const rows = c.detailRows
     expect(rows[0]).toEqual({ label: 'Status', value: 'OK' })
     expect(rows).toContainEqual({ label: 'IPv4 address', value: '192.0.2.152' })
     expect(rows).toContainEqual({ label: 'Default routes', value: '1' })
     expect(rows.at(-1)!.label).toBe('What it checks')
+    c.move(-5)
+    expect(c.summarySelected).toBe(true)
+    c.move(50)
+    expect(c.selectedRow?.id).toBe('mtu')
   })
 
-  it('Enter runs again, or stops a running check', async () => {
+  /** A right panel whose content is `content` px tall in a `view` px viewport. */
+  const panel = (content: number, view = 200) =>
+    ({ scrollHeight: content, clientHeight: view, scrollTop: 0 }) as unknown as HTMLElement
+
+  it('Ctrl+R runs again, or stops a running check; Enter never runs', async () => {
     await open({ run: done(healthyResults()) })
-    const primary = action(c, 'network-doctor-primary')
-    expect(primary.label).toBe('Run again')
-    primary.handler!()
+    expect(
+      all(c).some((a) => a.key === 'Enter' && !a.modifiers?.length && a.id?.includes('primary'))
+    ).toBe(false)
+    const again = action(c, 'network-doctor-again')
+    expect(again.key).toBe('r')
+    expect(again.modifiers).toEqual(['ctrl'])
+    expect(again.label).toBe('Run again')
+    again.handler!()
     await settle()
     expect(channels()).toContain('run')
-    action(c, 'network-doctor-primary').handler!()
+    expect(action(c, 'network-doctor-again').label).toBe('Stop')
+    action(c, 'network-doctor-again').handler!()
     await settle()
     expect(channels().at(-1)).toBe('cancel')
   })
 
-  it('Enter opens the captive portal page through the backend', async () => {
+  it('Enter and → focus the right panel only when it scrolls', async () => {
+    await open({ run: done(healthyResults()) })
+    const enter = () => action(c, 'network-doctor-focus-detail')
+    const right = () => action(c, 'network-doctor-focus-detail-arrow')
+    expect(enter().key).toBe('Enter')
+    expect(right().key).toBe('ArrowRight')
+    c.setDetailEl(panel(100))
+    expect(enter().activeOn?.()).toBe(false)
+    expect(right().activeOn?.()).toBe(false)
+    c.setDetailEl(panel(800))
+    expect(enter().activeOn?.()).toBe(true)
+    enter().handler!()
+    expect(c.state.detailFocused).toBe(true)
+    expect(action(c, 'network-doctor-navigate-pos').activeOn?.()).toBe(false)
+    expect(action(c, 'network-doctor-scroll-pos').activeOn?.()).toBe(true)
+    expect(enter().activeOn?.()).toBe(false)
+    action(c, 'network-doctor-blur-detail').handler!()
+    expect(c.state.detailFocused).toBe(false)
+    expect(action(c, 'network-doctor-navigate-pos').activeOn?.()).toBe(true)
+  })
+
+  it('Esc leaves the right panel; changing rows resets its scroll', async () => {
+    await open({ run: done(healthyResults()) })
+    const el = panel(800)
+    c.setDetailEl(el)
+    c.focusDetail()
+    expect(action(c, 'network-doctor-escape').activeOn?.()).toBe(true)
+    action(c, 'network-doctor-escape').handler!()
+    expect(c.state.detailFocused).toBe(false)
+    el.scrollTop = 300
+    c.move(1)
+    expect(el.scrollTop).toBe(0)
+  })
+
+  it('a panel that stops overflowing drops focus back to the list', async () => {
+    await open({ run: done(healthyResults()) })
+    const el = panel(800)
+    c.setDetailEl(el)
+    c.focusDetail()
+    ;(el as unknown as { scrollHeight: number }).scrollHeight = 100
+    c.syncDetailScroll()
+    expect(c.state.detailFocused).toBe(false)
+  })
+
+  it('Ctrl+Enter opens the captive portal page through the backend', async () => {
     const r = patch(healthyResults(), 'captive', {
       status: 'fail',
       details: { status: 302, location: 'http://login.example.net/' },
     })
     await open({ run: done(r) })
-    const primary = action(c, 'network-doctor-primary')
-    expect(primary.label).toBe('Open sign-in page')
-    primary.handler!()
+    const step = action(c, 'network-doctor-next-step')
+    expect(step.key).toBe('Enter')
+    expect(step.modifiers).toEqual(['ctrl'])
+    expect(step.label).toBe('Open sign-in page')
+    step.handler!()
     await settle()
     expect(channels().at(-1)).toBe('openPortal')
     expect(action(c, 'network-doctor-again').activeOn?.()).toBe(true)
   })
 
-  it('Enter copies a fix command, never runs it', async () => {
+  it('Ctrl+Enter copies a fix command, never runs it', async () => {
     let r = patch(healthyResults(), 'clock', { status: 'warn', details: { synced: false } })
     r = patch(r, 'https', { status: 'fail', details: { error: 'tls' } })
     await open({ run: done(r) })
-    const primary = action(c, 'network-doctor-primary')
-    expect(primary.label).toBe('Copy command')
-    primary.handler!()
+    const step = action(c, 'network-doctor-next-step')
+    expect(step.label).toBe('Copy command')
+    step.handler!()
     await settle()
     expect(clipboard).toHaveBeenCalledWith('timedatectl set-ntp true')
+    expect(channels()).not.toContain('run')
+  })
+
+  it('without a next step, Ctrl+Enter is not offered', async () => {
+    await open({ run: done(healthyResults()) })
+    expect(action(c, 'network-doctor-next-step').activeOn?.()).toBe(false)
   })
 
   it('Ctrl+C copies a masked report, Ctrl+Shift+C keeps the addresses', async () => {
@@ -334,6 +405,31 @@ describe('NetworkDoctorController', () => {
     clear.handler!()
     await settle()
     expect(channels()).toContain('clearHistory')
+  })
+
+  it('puts earlier results on their own row after the checks', async () => {
+    await open({
+      run: done(healthyResults()),
+      history: [
+        { at: AT, score: { overall: 71, grade: 'good' }, rule: 'dnsSlow', params: { system: 200 } },
+      ],
+    })
+    expect(c.hasHistoryRow).toBe(true)
+    c.move(50)
+    expect(c.historySelected).toBe(true)
+    expect(c.summarySelected).toBe(false)
+    expect(c.selectedRow).toBeNull()
+    expect(c.historyCountLabel).toBe('1 run')
+    c.move(-1)
+    expect(c.selectedRow?.id).toBe('mtu')
+  })
+
+  it('has no history row when there are no earlier results', async () => {
+    await open({ run: done(healthyResults()) })
+    expect(c.hasHistoryRow).toBe(false)
+    c.move(50)
+    expect(c.historySelected).toBe(false)
+    expect(c.selectedRow?.id).toBe('mtu')
   })
 
   it('shows a failed run as an error', async () => {
