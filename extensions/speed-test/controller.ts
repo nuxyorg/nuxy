@@ -5,6 +5,8 @@ import type { HistoryEntry, RunSnapshot, SpeedResult, StatusResult } from './typ
 import { formatBytes, formatMbps, formatMs, overallProgress } from './utils/format.ts'
 import { scoreResult, type Grade, type QualityScore } from './utils/score.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
+import { StatusPoller, historyTimeLabel } from '../shared/run-view.ts'
 
 /** How often a running test is polled. */
 export const POLL_MS = 250
@@ -21,12 +23,26 @@ export interface Row {
   value: string
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 export class SpeedTestController extends BaseExtensionController<SpeedTestViewState> {
-  private pollTimer: ReturnType<typeof setTimeout> | null = null
-  private generation = 0
+  private readonly poller = new StatusPoller<StatusResult>({
+    fetch: () => invoke<StatusResult>('status'),
+    intervalMs: POLL_MS,
+    isActive: () => this.connected,
+    isRunning: () => this.running,
+    onData: (res) => this.apply({ run: res.run, history: res.history }),
+    onError: (err) =>
+      this.store.setState({
+        loaded: true,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+  })
   private connected = false
+  /** No list on the left: ↑↓ scroll the right panel directly while it overflows. */
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => false,
+    setFocused: () => undefined,
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
 
   constructor(onUpdate: () => void) {
     super(EXT_ID, { loaded: false, run: null, history: [], error: null }, onUpdate)
@@ -46,8 +62,9 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
 
   disconnect(): void {
     this.connected = false
-    this.stopPolling()
-    this.generation++
+    this.poller.stop()
+    this.detailPanel.destroy()
+    this.poller.invalidate()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     this.t.destroy()
@@ -62,34 +79,11 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
   private apply(patch: Partial<SpeedTestViewState>): void {
     this.store.setState({ ...patch, loaded: true, error: null })
     window.core?.shell?.refreshShellActions()
-    this.schedulePoll()
+    this.poller.schedule()
   }
 
-  async load(): Promise<void> {
-    const generation = ++this.generation
-    try {
-      const res = await invoke<StatusResult>('status')
-      if (generation !== this.generation) return
-      this.apply({ run: res.run, history: res.history })
-    } catch (err) {
-      if (generation !== this.generation) return
-      this.store.setState({ loaded: true, error: err instanceof Error ? err.message : String(err) })
-    }
-  }
-
-  private stopPolling(): void {
-    if (this.pollTimer) clearTimeout(this.pollTimer)
-    this.pollTimer = null
-  }
-
-  /** Polls only while a test runs. */
-  private schedulePoll(): void {
-    this.stopPolling()
-    if (!this.connected || this.state.run?.status !== 'running') return
-    this.pollTimer = setTimeout(() => {
-      this.pollTimer = null
-      void this.load()
-    }, POLL_MS)
+  load(): Promise<void> {
+    return this.poller.load()
   }
 
   setQuery(_query: string): void {}
@@ -262,10 +256,8 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
   get historyRows(): Row[] {
     const t = this.t.t
     return this.state.history.map((h) => {
-      const d = new Date(h.at)
-      const date = d.toLocaleDateString(this.locale, { day: 'numeric', month: 'short' })
       return {
-        label: `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        label: historyTimeLabel(h.at, this.locale),
         value: t('history.value', {
           down: this.mbps(h.downloadMbps),
           up: this.mbps(h.uploadMbps),
@@ -289,7 +281,7 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
   private async call(channel: string): Promise<void> {
     try {
       const res = await invoke<RunSnapshot | null>(channel)
-      this.generation++
+      this.poller.invalidate()
       if (res) this.apply({ run: res })
       else await this.load()
     } catch (err) {
@@ -298,6 +290,15 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
     }
   }
 
+  setDetailEl(el: HTMLElement | null): void {
+    this.detailPanel.setEl(el)
+  }
+
+  syncDetailScroll(): void {
+    this.detailPanel.sync()
+  }
+
+  /** Ctrl+R: start a test, or stop the running one. */
   async primary(): Promise<void> {
     await this.call(this.running ? 'cancel' : 'start')
   }
@@ -332,13 +333,23 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
     const hasHistory = this.state.history.length > 0
     return [
       {
-        id: 'speed-test-primary',
-        key: 'Enter',
+        id: 'speed-test-again',
+        key: 'r',
+        modifiers: ['ctrl'],
         label: this.running ? t('actions.stop') : run ? t('actions.again') : t('actions.start'),
-        hint: '↵',
+        hint: ['⌃', 'R'],
         activeOn: () => this.state.loaded,
         handler: () => void this.primary(),
       },
+      ...this.detailPanel.actions(
+        'speed-test',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: '',
+          back: '',
+        },
+        { focusable: false, enabled: () => this.state.loaded }
+      ),
       {
         id: 'speed-test-copy',
         key: 'c',

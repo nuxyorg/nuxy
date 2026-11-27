@@ -3,7 +3,7 @@
     "name": "Speed Test"
   },
   "search": {
-    "placeholder": "Enter starts a speed test"
+    "placeholder": "Ctrl+R starts a speed test"
   },
   "loading": "Loading…",
   "phase": {
@@ -47,7 +47,8 @@
     "stop": "Stop",
     "copy": "Copy result",
     "copied": "Result copied",
-    "clear": "Clear history"
+    "clear": "Clear history",
+    "scrollDetail": "Scroll panel"
   },
   "panel": {
     "score": "Score",
@@ -73,5 +74,9 @@
   },
   "speedValue": "{avg} · peak {peak}",
   "pingValue": "{median} · {min}–{max}",
-  "loadedValue": "{median} · jitter {jitter}"
+  "loadedValue": "{median} · jitter {jitter}",
+  "hub": {
+    "title": "Speed Test",
+    "headline": "↓ {down} · ↑ {up} Mbps · ping {ping} ms"
+  }
 }

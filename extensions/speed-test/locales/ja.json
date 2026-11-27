@@ -3,7 +3,7 @@
     "name": "スピードテスト"
   },
   "search": {
-    "placeholder": "Enter でスピードテストを開始"
+    "placeholder": "Ctrl+R でスピードテストを開始"
   },
   "loading": "読み込み中…",
   "phase": {
@@ -47,7 +47,8 @@
     "stop": "停止",
     "copy": "結果をコピー",
     "copied": "結果をコピーしました",
-    "clear": "履歴を消去"
+    "clear": "履歴を消去",
+    "scrollDetail": "パネルをスクロール"
   },
   "panel": {
     "score": "スコア",
@@ -73,5 +74,9 @@
   },
   "speedValue": "{avg} · 最大 {peak}",
   "pingValue": "{median} · {min}–{max}",
-  "loadedValue": "{median} · ジッター {jitter}"
+  "loadedValue": "{median} · ジッター {jitter}",
+  "hub": {
+    "title": "スピードテスト",
+    "headline": "↓ {down} · ↑ {up} Mbps · ping {ping} ms"
+  }
 }

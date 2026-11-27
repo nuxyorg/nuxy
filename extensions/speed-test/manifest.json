@@ -5,9 +5,10 @@
   "type": "tool",
   "category": "utilities",
   "icon": "gauge",
+  "listedUnder": "com.nuxy.pc-health",
   "permissions": ["network", "storage"],
   "capabilities": {
-    "callable": false,
+    "callable": true,
     "caller": false
   },
   "entry": {
@@ -18,5 +19,11 @@
   "locales": {
     "default": "en",
     "supported": ["en", "tr", "ja"]
+  },
+  "ipc": {
+    "public": ["diagSummary"],
+    "samples": {
+      "diagSummary": {}
+    }
   }
 }

@@ -4,9 +4,11 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 import { SpeedTestController, type Row } from './controller.ts'
 import type { Grade } from './utils/score.ts'
 
@@ -51,8 +53,16 @@ export class NuxyToolSpeedTestElement extends LitElement implements NuxyToolElem
     this.controller.connect()
   }
 
+  /** Right slot: measured so the scroll keys only show when it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
+  updated(): void {
+    this.detailBinding.schedule()
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -70,7 +80,7 @@ export class NuxyToolSpeedTestElement extends LitElement implements NuxyToolElem
       ${error ? html`<nuxy-alert variant="error">${error}</nuxy-alert>` : nothing}
       <nuxy-two-panel min-scale="1/4" default-position="1/2">
         <div slot="left">${this.renderGauge(c)}</div>
-        <div slot="right">${this.renderDetails(c)}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderDetails(c)}</div>
       </nuxy-two-panel>
     `
   }

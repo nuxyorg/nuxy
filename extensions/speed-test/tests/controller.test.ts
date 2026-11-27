@@ -135,20 +135,20 @@ describe('SpeedTestController', () => {
     vi.useRealTimers()
   })
 
-  it('loads the status; Enter starts a test', async () => {
+  it('loads the status; Ctrl+R starts a test', async () => {
     expect(calls).toEqual(['status'])
     expect(c.headline).toBe('—')
-    const primary = action(c, 'speed-test-primary')
+    const primary = action(c, 'speed-test-again')
     expect(primary.label).toBe('Start test')
     primary.handler!()
     await settle()
     expect(calls).toContain('start')
     expect(c.state.run?.status).toBe('running')
-    expect(action(c, 'speed-test-primary').label).toBe('Stop')
+    expect(action(c, 'speed-test-again').label).toBe('Stop')
   })
 
   it('polls while a test runs and stops polling once it is done', async () => {
-    action(c, 'speed-test-primary').handler!()
+    action(c, 'speed-test-again').handler!()
     await settle()
     server = { ...server, run: running({ phase: 'download', phaseProgress: 0.5, liveMbps: 312.3 }) }
     await vi.advanceTimersByTimeAsync(POLL_MS)
@@ -165,13 +165,13 @@ describe('SpeedTestController', () => {
     const n = calls.length
     await vi.advanceTimersByTimeAsync(POLL_MS * 5)
     expect(calls.length).toBe(n)
-    expect(action(c, 'speed-test-primary').label).toBe('Run again')
+    expect(action(c, 'speed-test-again').label).toBe('Run again')
   })
 
-  it('Enter while running stops the test', async () => {
-    action(c, 'speed-test-primary').handler!()
+  it('Ctrl+R while running stops the test', async () => {
+    action(c, 'speed-test-again').handler!()
     await settle()
-    action(c, 'speed-test-primary').handler!()
+    action(c, 'speed-test-again').handler!()
     await settle()
     expect(calls.at(-1)).toBe('cancel')
     expect(c.phaseLabel).toBe('Stopped')
@@ -275,5 +275,23 @@ describe('SpeedTestController', () => {
     await c.load()
     expect(c.phaseLabel).toBe('Failed')
     expect(c.errorText).toBe('Speed test failed: fetch failed')
+  })
+  it('Ctrl+R is the run key; Enter does nothing', () => {
+    const again = action(c, 'speed-test-again')
+    expect(again.key).toBe('r')
+    expect(again.modifiers).toEqual(['ctrl'])
+    expect(flattenShellActions(c.getKeyActions()).some((a) => a.key === 'Enter')).toBe(false)
+  })
+
+  it('↑↓ scroll the right panel only when it overflows; no PgUp/PgDn', () => {
+    const el = { scrollHeight: 100, clientHeight: 200, scrollTop: 0 } as unknown as HTMLElement
+    c.setDetailEl(el)
+    expect(action(c, 'speed-test-scroll-pos').activeOn?.()).toBe(false)
+    ;(el as unknown as { scrollHeight: number }).scrollHeight = 900
+    c.syncDetailScroll()
+    expect(action(c, 'speed-test-scroll-pos').activeOn?.()).toBe(true)
+    const keys = flattenShellActions(c.getKeyActions()).map((a) => a.key)
+    expect(keys).not.toContain('PageUp')
+    expect(keys).not.toContain('PageDown')
   })
 })

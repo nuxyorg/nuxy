@@ -3,7 +3,7 @@
     "name": "Hız Testi"
   },
   "search": {
-    "placeholder": "Enter ile hız testini başlatın"
+    "placeholder": "Ctrl+R ile hız testini başlatın"
   },
   "loading": "Yükleniyor…",
   "phase": {
@@ -47,7 +47,8 @@
     "stop": "Durdur",
     "copy": "Sonucu kopyala",
     "copied": "Sonuç kopyalandı",
-    "clear": "Geçmişi temizle"
+    "clear": "Geçmişi temizle",
+    "scrollDetail": "Paneli kaydır"
   },
   "panel": {
     "score": "Puan",
@@ -73,5 +74,9 @@
   },
   "speedValue": "{avg} · en yüksek {peak}",
   "pingValue": "{median} · {min}–{max}",
-  "loadedValue": "{median} · jitter {jitter}"
+  "loadedValue": "{median} · jitter {jitter}",
+  "hub": {
+    "title": "Hız Testi",
+    "headline": "↓ {down} · ↑ {up} Mbps · ping {ping} ms"
+  }
 }

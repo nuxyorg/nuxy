@@ -92,10 +92,12 @@ describe('speed-test backend', () => {
     vi.useRealTimers()
   })
 
-  it('registers the tool and keeps every channel private', () => {
+  it('registers the tool; only diagSummary is public', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'speed-test' })
-    expect(publicChannels.size).toBe(0)
-    expect((manifest as { ipc?: unknown }).ipc).toBeUndefined()
+    expect([...publicChannels]).toEqual(['diagSummary'])
+    expect(manifest.ipc.public).toEqual(['diagSummary'])
+    expect(manifest.capabilities.callable).toBe(true)
+    expect((manifest as { listedUnder?: string }).listedUnder).toBe('com.nuxy.pc-health')
     expect(manifest.permissions).toEqual(['network', 'storage'])
   })
 
@@ -192,5 +194,18 @@ describe('speed-test backend', () => {
     await handlers.clearHistory()
     expect(stored).toEqual([])
     expect((await status()).history).toEqual([])
+  })
+
+  it('diagSummary: the latest saved test for the PC Health hub, never starting one', async () => {
+    setup([entry(5)])
+    core.i18n.t = vi.fn((key: string) => key)
+    expect(await handlers.diagSummary({})).toMatchObject({
+      toolId: 'com.nuxy.speed-test',
+      title: 'hub.title',
+      headline: 'hub.headline',
+      running: false,
+      finishedAt: 5,
+    })
+    expect(runner.calls).toHaveLength(0)
   })
 })
