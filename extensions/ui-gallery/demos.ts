@@ -759,6 +759,33 @@ export const DEMOS: Record<string, () => TemplateResult> = {
         )}
       </nuxy-grid>`
     ),
+  tile: () => html`
+    ${ex(
+      t('example.states'),
+      html`<div class="ui-gallery__tiles">
+        <nuxy-tile icon="wifi" label="Wi-Fi" sublabel="Home" on menu></nuxy-tile>
+        <nuxy-tile icon="bluetooth" label="Bluetooth" sublabel="Off" menu active></nuxy-tile>
+        <nuxy-tile icon="sunset" label="Night light" sublabel="On" on></nuxy-tile>
+        <nuxy-tile icon="bell-off" label="Do not disturb" sublabel="Off" busy></nuxy-tile>
+      </div>`
+    )}
+    ${ex(
+      t('example.expandedPanel'),
+      html`<div class="ui-gallery__tiles">
+          <nuxy-tile icon="wifi" label="Wi-Fi" sublabel="Home" on menu expanded></nuxy-tile>
+          <nuxy-tile icon="plane" label="Airplane mode" sublabel="Off" dimmed></nuxy-tile>
+        </div>
+        <nuxy-tile-panel icon="wifi" label="Wi-Fi">
+          <nuxy-list active-index="0">
+            <nuxy-list-item active><nuxy-list-item-body>Home</nuxy-list-item-body></nuxy-list-item>
+            <nuxy-list-item><nuxy-list-item-body>Office</nuxy-list-item-body></nuxy-list-item>
+          </nuxy-list>
+        </nuxy-tile-panel>
+        <nuxy-tile icon="volume" label="Speakers" dimmed>
+          <nuxy-slider min="0" max="100" value="40" show-value></nuxy-slider>
+        </nuxy-tile>`
+    )}
+  `,
   'scroll-area': () =>
     ex(
       t('example.maxHeight120px'),

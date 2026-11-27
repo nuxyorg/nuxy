@@ -20,9 +20,11 @@ export class NuxyCircularProgressElement extends LitElement {
     }
 
     .nuxy-circular-progress__fill {
-      stroke: var(--control-accent);
+      stroke: var(--nuxy-circular-progress-color, var(--control-accent));
       stroke-linecap: round;
-      transition: stroke-dashoffset var(--motion-duration-moderate) var(--motion-ease-standard);
+      transition:
+        stroke-dashoffset var(--motion-duration-moderate) var(--motion-ease-standard),
+        stroke var(--motion-duration-moderate) var(--motion-ease-standard);
     }
 
     .nuxy-circular-progress__fill--indeterminate {
@@ -42,6 +44,15 @@ export class NuxyCircularProgressElement extends LitElement {
       }
     }
 
+    .nuxy-circular-progress__center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
     .nuxy-circular-progress__label {
       position: absolute;
       font-size: var(--font-xs);
@@ -59,6 +70,9 @@ export class NuxyCircularProgressElement extends LitElement {
   declare strokeWidth: string
   @property({ type: Boolean, attribute: 'show-label' })
   declare showLabel: boolean
+  /** Fill color: a CSS color or a `--token` name. Defaults to `--control-accent`. */
+  @property({ type: String })
+  declare color: string
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -72,6 +86,15 @@ export class NuxyCircularProgressElement extends LitElement {
 
     this.style.width = `${size}px`
     this.style.height = `${size}px`
+
+    const color = (this.color || '').trim()
+    if (color.startsWith('--')) {
+      this.style.setProperty('--nuxy-circular-progress-color', `var(${color})`)
+    } else if (color) {
+      this.style.setProperty('--nuxy-circular-progress-color', color)
+    } else {
+      this.style.removeProperty('--nuxy-circular-progress-color')
+    }
 
     if (!indeterminate && valueNum !== undefined) {
       this.setAttribute('aria-valuenow', String(valueNum))
@@ -122,6 +145,7 @@ export class NuxyCircularProgressElement extends LitElement {
           fill="none"
         />
       </svg>
+      <div class="nuxy-circular-progress__center"><slot></slot></div>
       ${this.showLabel && !indeterminate && valueNum !== undefined
         ? html`<span class="nuxy-circular-progress__label">${Math.round(valueNum)}%</span>`
         : nothing}

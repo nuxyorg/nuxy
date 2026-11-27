@@ -112,6 +112,7 @@ export const CATALOG: CatalogEntry[] = [
   entry('Layout', 'collapsible', 'Collapsible', 'nuxy-collapsible'),
   entry('Layout', 'accordion', 'Accordion', 'nuxy-accordion'),
   entry('Layout', 'grid', 'Grid', 'nuxy-grid'),
+  entry('Layout', 'tile', 'Tile', 'nuxy-tile'),
   entry('Layout', 'scroll-area', 'Scroll area', 'nuxy-scroll-area'),
   entry('Layout', 'wizard-section', 'Wizard section', 'nuxy-wizard-section'),
   entry('Layout', 'two-panel', 'Two panel', 'nuxy-two-panel'),
