@@ -428,8 +428,8 @@ describe('DiskUsageController', () => {
     expect(c.headerText).not.toMatch(/scanned/)
     expect(c.notices.map((n) => n.text)).not.toContain(c.t.t('scan.partial'))
     expect(c.scanDetailNotes()).toEqual([
-      { label: '', value: c.t.t('header.scanned', { age: c.t.t('age.min', { n: 2 }) }) },
-      { label: '', value: c.t.t('scan.partial') },
+      c.t.t('header.scanned', { age: c.t.t('age.min', { n: 2 }) }),
+      c.t.t('scan.partial'),
     ])
   })
 })

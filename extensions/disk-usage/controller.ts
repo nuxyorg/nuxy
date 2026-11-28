@@ -685,17 +685,16 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     return out
   }
 
-  /** Scan age / lower-bound note for the bottom of the right detail panel. */
-  scanDetailNotes(): PropRow[] {
+  /** Scan age / lower-bound lines for the footer of the right detail panel. */
+  scanDetailNotes(): string[] {
     const t = this.t.t
     const s = this.state
     const status = s.view === 'folder' ? s.folder : s.view === 'largest' ? s.largest : null
     if (!status) return []
-    const rows: PropRow[] = []
-    if (status.cachedAt)
-      rows.push({ label: '', value: t('header.scanned', { age: this.age(status.cachedAt) }) })
-    if (status.partial) rows.push({ label: '', value: t('scan.partial') })
-    return rows
+    const lines: string[] = []
+    if (status.cachedAt) lines.push(t('header.scanned', { age: this.age(status.cachedAt) }))
+    if (status.partial) lines.push(t('scan.partial'))
+    return lines
   }
 
   private gapReason(r: GapReason): string {

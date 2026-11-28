@@ -80,8 +80,23 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
     }
     const index = c.selectedIndex
     const selected = c.selected
+    const notes = c.scanDetailNotes()
     return html`
       ${header}
+      <style>
+        nuxy-tool-disk-usage [slot='right'] {
+          justify-content: space-between;
+        }
+        nuxy-tool-disk-usage .du-scan-meta {
+          flex-shrink: 0;
+          padding: var(--space-3) var(--space-4);
+          font-size: var(--font-xs);
+          color: var(--syntax-comment);
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-1);
+        }
+      </style>
       <nuxy-two-panel min-scale="1/4" default-position="3/5">
         <div slot="left">
           <nuxy-list active-index=${index}>
@@ -90,6 +105,9 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
         </div>
         <div slot="right" ${ref(this.detailBinding.bind)}>
           ${selected ? this.renderDetails(c, selected) : nothing}
+          ${notes.length
+            ? html`<div class="du-scan-meta">${notes.map((line) => html`<div>${line}</div>`)}</div>`
+            : nothing}
         </div>
       </nuxy-two-panel>
     `
@@ -148,7 +166,7 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
         : row.kind === 'candidate'
           ? t(`candidate.${row.view.id}.title`)
           : row.name
-    return this.panel(title, [...c.detailRows(row), ...c.scanDetailNotes()])
+    return this.panel(title, c.detailRows(row))
   }
 }
 
