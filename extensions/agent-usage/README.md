@@ -13,6 +13,17 @@
 
 Shows, for each AI coding agent found in your home folder, how much of its plan limit is used, when each window resets, a **7-day sparkline** of daily tokens, per-day and per-model breakdowns when available, and today's token split. The left panel lists the agents; the right panel shows the selected agent in detail. The data reloads every minute while the tool is open.
 
+## Should I use Claude now?
+
+The Claude Code page shows a verdict above the limit bars:
+
+- **Peak hours** are weekdays 05:00–11:00 America/Los_Angeles (13:00–19:00 GMT). During peak, the 5-hour session limit drains faster; weekly limits are unaffected. Weekends are off-peak.
+- **Good time**: off-peak, with a countdown to the next peak.
+- **Usable, limits drain faster**: peak hours, with a countdown to the end of peak.
+- **Better to wait**: peak hours with the session at 60% or more, or any session/weekly limit at 90% or more (with a countdown to its reset).
+
+The peak window is a fixed rule in `utils/peak.ts`; update it if Anthropic changes it.
+
 ## Agents and data sources
 
 | Agent       | Plan limits                                                                                                                                                                                           | History + today                                                                              |

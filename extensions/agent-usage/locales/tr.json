@@ -57,5 +57,17 @@
   "empty": {
     "title": "Ajan bulunamadı",
     "message": "Ana klasörünüzde Claude Code, Cursor, Codex veya OpenCode bulunamadı."
+  },
+  "advice": {
+    "verdict": {
+      "go": "Claude kullanmak için iyi zaman",
+      "caution": "Kullanılabilir ama limit daha hızlı biter",
+      "wait": "Beklemek daha iyi"
+    },
+    "offPeak": "Yoğun saat dışı: 5 saatlik oturum daha uzun dayanır. Yoğun saat {time} sonra başlıyor.",
+    "peak": "Yoğun saatler (hafta içi 05–11 PT): 5 saatlik oturum daha hızlı tükenir. {time} sonra bitiyor.",
+    "peakSessionHigh": "Yoğun saatler ve oturumun zaten epey kullanılmış. Yoğunluk {time} sonra bitiyor.",
+    "sessionFull": "5 saatlik oturumun neredeyse dolu. {time} sonra sıfırlanıyor.",
+    "weeklyFull": "Haftalık limitin neredeyse dolu. {time} sonra sıfırlanıyor."
   }
 }

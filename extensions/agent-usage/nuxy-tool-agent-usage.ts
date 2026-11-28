@@ -24,6 +24,7 @@ import {
   todayRows,
   windowTitle,
 } from './utils/view.ts'
+import { ADVICE_VARIANT, adviceText, nowAdvice } from './utils/peak.ts'
 
 /** Purely structural layout; spacing comes from theme tokens. */
 const COLUMN =
@@ -214,6 +215,7 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
     const models = modelRows(agent, t)
     const series = agentHistorySeries(agent)
     const hasHistory = series.some((v) => v > 0)
+    const advice = nowAdvice(agent, now)
     return html`
       <div style=${COLUMN}>
         <nuxy-section-header
@@ -226,6 +228,13 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
             : nothing}
           ${c.state.failed
             ? html`<nuxy-callout variant="error">${t('error.load')}</nuxy-callout>`
+            : nothing}
+          ${advice
+            ? html`<nuxy-callout
+                variant=${ADVICE_VARIANT[advice.verdict]}
+                title=${t(`advice.verdict.${advice.verdict}`)}
+                >${adviceText(advice, now, t)}</nuxy-callout
+              >`
             : nothing}
           <div style=${LIMITS}>
             ${limitBarSlots(agent.windows).map((w) => this.renderLimitBar(w, now))}

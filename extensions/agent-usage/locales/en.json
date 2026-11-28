@@ -57,5 +57,17 @@
   "empty": {
     "title": "No agents found",
     "message": "Claude Code, Cursor, Codex and OpenCode were not found in your home folder."
+  },
+  "advice": {
+    "verdict": {
+      "go": "Good time to use Claude",
+      "caution": "Usable, but limits drain faster",
+      "wait": "Better to wait"
+    },
+    "offPeak": "Off-peak: your 5-hour session lasts longer. Peak starts in {time}.",
+    "peak": "Peak hours (weekdays 5–11 AM PT): the 5-hour session drains faster. Ends in {time}.",
+    "peakSessionHigh": "Peak hours and your session is already well used. Peak ends in {time}.",
+    "sessionFull": "Your 5-hour session is nearly full. It resets in {time}.",
+    "weeklyFull": "Your weekly limit is nearly full. It resets in {time}."
   }
 }
