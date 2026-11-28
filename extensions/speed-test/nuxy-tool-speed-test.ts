@@ -4,22 +4,20 @@ import {
   nothing,
   customElement,
   property,
+  createRef,
   ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { DetailPanelBinding } from '../shared/detail-panel.ts'
 import { SpeedTestController, type Row } from './controller.ts'
-import type { Grade } from './utils/score.ts'
-
-const RING_SIZE = 168
-
-const GRADE_VARIANT: Record<Grade, string> = {
-  great: 'green',
-  good: 'accent',
-  average: 'orange',
-  poor: 'red',
-}
+import {
+  SCORE_RING_STYLES,
+  ScoreRingPop,
+  renderScoreRing,
+  scoreRingLook,
+  type ScoreRingLook,
+} from '../shared/score-ring.ts'
 
 @customElement('nuxy-tool-speed-test')
 export class NuxyToolSpeedTestElement extends LitElement implements NuxyToolElement {
@@ -56,8 +54,13 @@ export class NuxyToolSpeedTestElement extends LitElement implements NuxyToolElem
   /** Right slot: measured so the scroll keys only show when it overflows. */
   private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
 
+  /** Pops the ring core in when a new verdict appears. */
+  private ringPop = new ScoreRingPop()
+  private coreRef = createRef<HTMLElement>()
+
   updated(): void {
     this.detailBinding.schedule()
+    this.ringPop.update(this.coreRef.value)
   }
 
   disconnectedCallback(): void {
@@ -79,41 +82,35 @@ export class NuxyToolSpeedTestElement extends LitElement implements NuxyToolElem
     return html`
       ${error ? html`<nuxy-alert variant="error">${error}</nuxy-alert>` : nothing}
       <nuxy-two-panel min-scale="1/4" default-position="1/2">
-        <div slot="left">${this.renderGauge(c)}</div>
+        <div slot="left" style="display:flex;flex-direction:column">${this.renderGauge(c)}</div>
         <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderDetails(c)}</div>
       </nuxy-two-panel>
     `
   }
 
+  private ringLook(c: SpeedTestController): ScoreRingLook {
+    const run = c.state.run
+    const look = scoreRingLook(c.score?.grade ?? null, run?.status === 'running')
+    // A failed or cancelled run has no grade but still needs a tag color.
+    if (look.mark === 'idle' && run) look.variant = run.status === 'error' ? 'red' : 'orange'
+    return look
+  }
+
   private renderGauge(c: SpeedTestController): TemplateResult {
     const t = c.t.t
-    const run = c.state.run
     const score = c.score
-    const variant = score
-      ? GRADE_VARIANT[score.grade]
-      : !run
-        ? ''
-        : run.status === 'running'
-          ? 'blue'
-          : run.status === 'error'
-            ? 'red'
-            : 'orange'
-    const tag = score ? t(`score.grade.${score.grade}`) : c.phaseLabel
-    return html`
-      <div
-        style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);height:100%;padding:var(--space-4)"
-      >
-        <nuxy-circular-progress
-          value=${String(c.percent)}
-          size=${String(RING_SIZE)}
-          stroke-width="6"
-          aria-label=${c.phaseLabel}
-        ></nuxy-circular-progress>
-        <nuxy-heading level="1">${c.headline}</nuxy-heading>
-        <nuxy-text size="sm" variant="muted">${c.headlineUnit}</nuxy-text>
-        <nuxy-tag variant=${variant}>${tag}</nuxy-tag>
-      </div>
-    `
+    return html`${SCORE_RING_STYLES}
+    ${renderScoreRing({
+      look: this.ringLook(c),
+      percent: c.percent,
+      idleIcon: 'gauge',
+      label: c.headlineUnit,
+      value: c.headline,
+      showMax: !!score,
+      ariaLabel: c.phaseLabel,
+      tagText: score ? t(`score.grade.${score.grade}`) : c.phaseLabel,
+      coreRef: this.coreRef,
+    })}`
   }
 
   private panel(title: string, rows: Row[]): TemplateResult | typeof nothing {

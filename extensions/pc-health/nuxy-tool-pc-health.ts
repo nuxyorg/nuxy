@@ -4,6 +4,7 @@ import {
   nothing,
   customElement,
   property,
+  createRef,
   ref,
   type TemplateResult,
 } from '@nuxyorg/core'
@@ -21,8 +22,13 @@ import {
 } from './controller.ts'
 import type { CheckStatus, HealthScore } from './types.ts'
 import type { DiagGrade } from '../shared/diag-summary.ts'
-
-const RING_SIZE = 148
+import {
+  SCORE_RING_STYLES,
+  ScoreRingPop,
+  renderScoreRing,
+  scoreRingLook,
+  type ScoreRingLook,
+} from '../shared/score-ring.ts'
 
 const GRADE_VARIANT: Record<HealthScore['grade'], string> = {
   great: 'green',
@@ -146,8 +152,13 @@ export class NuxyToolPcHealthElement extends LitElement implements NuxyToolEleme
   /** Right slot: measured so the scroll keys only show when it overflows. */
   private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
 
+  /** Pops the ring core in when a new verdict appears. */
+  private ringPop = new ScoreRingPop()
+  private coreRef = createRef<HTMLElement>()
+
   updated(): void {
     this.detailBinding.schedule()
+    this.ringPop.update(this.coreRef.value)
   }
 
   disconnectedCallback(): void {
@@ -175,29 +186,31 @@ export class NuxyToolPcHealthElement extends LitElement implements NuxyToolEleme
     `
   }
 
+  private ringLook(c: PcHealthController): ScoreRingLook {
+    const run = c.state.run
+    const score = run?.status === 'done' ? run.score : null
+    return scoreRingLook(score?.grade ?? null, run?.status === 'running')
+  }
+
   private renderVerdict(c: PcHealthController): TemplateResult {
     const t = c.t.t
     const run = c.state.run
     const score = run?.status === 'done' ? run.score : null
-    const variant = score ? GRADE_VARIANT[score.grade] : run?.status === 'running' ? 'blue' : ''
     const advice = c.adviceText
-    return html`
-      <div
-        style="box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);min-height:100%;padding:var(--space-4);text-align:center"
-      >
-        <nuxy-circular-progress
-          value=${String(c.percent)}
-          size=${String(RING_SIZE)}
-          stroke-width="6"
-          aria-label=${c.stateLabel}
-        ></nuxy-circular-progress>
-        <nuxy-heading level="1">${c.headline}</nuxy-heading>
-        <nuxy-text size="sm" variant="muted">${t('score.unit')}</nuxy-text>
-        <nuxy-tag variant=${variant}>${c.gradeLabel ?? c.stateLabel}</nuxy-tag>
-        ${c.verdictText ? html`<nuxy-text>${c.verdictText}</nuxy-text>` : nothing}
-        ${advice ? html`<nuxy-text size="sm" variant="muted">${advice}</nuxy-text>` : nothing}
-      </div>
-    `
+    return html`${SCORE_RING_STYLES}
+    ${renderScoreRing({
+      look: this.ringLook(c),
+      percent: c.percent,
+      idleIcon: 'gauge',
+      label: t('score.unit'),
+      value: c.headline,
+      showMax: !!score,
+      ariaLabel: c.stateLabel,
+      tagText: c.gradeLabel ?? c.stateLabel,
+      coreRef: this.coreRef,
+      extra: html`${c.verdictText ? html`<nuxy-text>${c.verdictText}</nuxy-text>` : nothing}
+      ${advice ? html`<nuxy-text size="sm" variant="muted">${advice}</nuxy-text>` : nothing}`,
+    })}`
   }
 
   private renderRow(row: CheckRow, active: boolean): TemplateResult {
@@ -310,7 +323,7 @@ export class NuxyToolPcHealthElement extends LitElement implements NuxyToolEleme
     const t = c.t.t
     const run = c.state.run
     const score = run?.status === 'done' ? run.score : null
-    const variant = score ? GRADE_VARIANT[score.grade] : run?.status === 'running' ? 'blue' : ''
+    const variant = this.ringLook(c).variant
     return html`
       <nuxy-list-item ?active=${active}>
         <nuxy-list-item-body>
