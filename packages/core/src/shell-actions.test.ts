@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
+  computeEscapeBreadcrumb,
   computeKeyHints,
   computeMenuActions,
   flattenShellActions,
@@ -145,5 +146,49 @@ describe('computeMenuActions', () => {
       },
     ]
     expect(computeMenuActions(actions).map((a) => a.id)).toEqual(['remove'])
+  })
+})
+
+describe('computeEscapeBreadcrumb', () => {
+  it('is empty with no active Escape action (Esc closes the tool)', () => {
+    expect(computeEscapeBreadcrumb([])).toEqual([])
+    expect(
+      computeEscapeBreadcrumb([
+        action({ key: 'Escape', breadcrumb: ['Largest Files'], activeOn: () => false }),
+      ])
+    ).toEqual([])
+  })
+
+  it('returns the breadcrumb of the first active Escape action, the one Esc runs', () => {
+    const crumbs = computeEscapeBreadcrumb([
+      action({ key: 'Escape', breadcrumb: ['Scanning'], activeOn: () => false }),
+      action({ key: 'Enter', breadcrumb: ['Ignored'] }),
+      action({ key: 'Escape', breadcrumb: ['Largest Files'], activeOn: () => true }),
+      action({ key: 'Escape', breadcrumb: ['Later'] }),
+    ])
+    expect(crumbs).toEqual(['Largest Files'])
+  })
+
+  it('ignores modified Escape bindings and finds Escape inside display groups', () => {
+    const crumbs = computeEscapeBreadcrumb([
+      action({ key: 'Escape', modifiers: ['shift'], breadcrumb: ['Shifted'] }),
+      {
+        label: 'Back',
+        hint: 'Esc',
+        activeOn: () => true,
+        children: [action({ key: 'Escape', breadcrumb: ['Detail'] })],
+      },
+    ])
+    expect(crumbs).toEqual(['Detail'])
+  })
+
+  it('drops empty labels and warns when an active Escape action has no breadcrumb', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(computeEscapeBreadcrumb([action({ key: 'Escape', id: 'x-back' })])).toEqual([])
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('x-back'))
+    expect(computeEscapeBreadcrumb([action({ key: 'Escape', breadcrumb: ['', 'A'] })])).toEqual([
+      'A',
+    ])
+    warn.mockRestore()
   })
 })

@@ -579,6 +579,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         id: 'world-clock-escape',
         key: 'Escape',
         label: t('actions.clearSelection'),
+        breadcrumb: [t('summary.selected', { count: this.state.checked.length })],
         hint: 'Esc',
         activeOn: () => this.state.checked.length > 0,
         handler: () => this.clearChecked(),

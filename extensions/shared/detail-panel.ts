@@ -20,6 +20,8 @@ export interface DetailPanelLabels {
   scroll: string
   focus: string
   back: string
+  /** Omnibar breadcrumb while the panel has focus (Esc returns to the list), e.g. the row name. */
+  breadcrumb: string[]
 }
 
 /**
@@ -154,6 +156,7 @@ export class DetailPanel {
         id: `${prefix}-escape`,
         key: 'Escape',
         label: '',
+        breadcrumb: labels.breadcrumb,
         activeOn: () => this.opts.isFocused(),
         handler: () => this.blur(),
       },

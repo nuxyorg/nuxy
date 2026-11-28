@@ -357,6 +357,18 @@ export class StremioController extends BaseExtensionController<StremioState> {
   }
 
   /** True on the meta view while the omnibar or submitted search is showing results. */
+  /** Omnibar breadcrumb past the tool name: the title, then the episode (`S01E05`). */
+  private screenBreadcrumb(): string[] {
+    const { view, selectedMeta, selectedEpisode } = this.state
+    if (view === 'meta') return [this.t.t('actions.search')]
+    const crumbs = selectedMeta ? [selectedMeta.name] : []
+    if (view === 'streams' && selectedEpisode) {
+      const pad = (n: number) => String(n).padStart(2, '0')
+      crumbs.push(`S${pad(selectedEpisode.season)}E${pad(selectedEpisode.episode)}`)
+    }
+    return crumbs
+  }
+
   private isMetaSearchActive(): boolean {
     return (
       this.state.view === 'meta' &&
@@ -1166,6 +1178,7 @@ export class StremioController extends BaseExtensionController<StremioState> {
         id: 'stremio-back',
         key: 'Escape',
         label: t('actions.back'),
+        breadcrumb: this.screenBreadcrumb(),
         hint: 'Esc',
         activeOn: () => this.state.view !== 'meta' || this.isMetaSearchActive(),
         handler: () => this.goBack(),

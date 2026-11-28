@@ -9,6 +9,7 @@ const hoisted = vi.hoisted(async () => {
       refreshShellActions: vi.fn(),
       controlOmniBar: vi.fn(),
       setSearchPlaceholder: vi.fn(),
+      setOmniBarLoading: vi.fn(),
     },
     events: { on: vi.fn(() => () => {}) },
   })
@@ -217,6 +218,29 @@ describe('DiskUsageController', () => {
     expect(calls.find((x) => x.channel === 'cancel')?.payload).toEqual({ id: 'folder-1' })
   })
 
+  it('a running scan shows the omnibar spinner, not a breadcrumb; done clears it', async () => {
+    const setLoading = window.core!.shell!.setOmniBarLoading as ReturnType<typeof vi.fn>
+    setLoading.mockClear()
+    c.move(1)
+    scanReplies.push(status(HOME, [], 'running'))
+    action(c, 'du-open').handler!()
+    await settle()
+    expect(setLoading).toHaveBeenLastCalledWith(true)
+    expect(action(c, 'du-cancel').breadcrumb).toEqual([])
+    statusReplies.push(status(HOME, [entry('big', 9e9)], 'done'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(setLoading).toHaveBeenLastCalledWith(false)
+  })
+
+  it('Esc breadcrumb names the sub-view: Largest files', async () => {
+    c.move(1)
+    action(c, 'du-open').handler!()
+    await settle()
+    c.showLargest()
+    await settle()
+    expect(action(c, 'du-escape-back').breadcrumb).toEqual(['Largest files'])
+  })
+
   it('Del (hold) trashes the selected entry; blocked entries cannot be trashed', async () => {
     c.move(1)
     scanReplies.push(
@@ -387,5 +411,25 @@ describe('DiskUsageController', () => {
     const byLabel = Object.fromEntries(rows.map((r) => [r.label, r.value]))
     expect(byLabel.Used).toBe('773 GB (96 %)')
     expect(byLabel['Reserved for root']).toBe('43.4 GB · only root can write here')
+  })
+
+  it('scan age and partial note sit in the right panel, not the header or alerts', async () => {
+    const now = Date.now()
+    vi.setSystemTime(now)
+    c.move(1)
+    const scanned = status(HOME, [entry('proj', 5e8)])
+    scanned.cachedAt = now - 2 * 60 * 1000
+    scanned.partial = true
+    scanReplies.push(scanned)
+    action(c, 'du-open').handler!()
+    await settle()
+
+    expect(c.headerText).toBe('~ · 500 MB')
+    expect(c.headerText).not.toMatch(/scanned/)
+    expect(c.notices.map((n) => n.text)).not.toContain(c.t.t('scan.partial'))
+    expect(c.scanDetailNotes()).toEqual([
+      { label: '', value: c.t.t('header.scanned', { age: c.t.t('age.min', { n: 2 }) }) },
+      { label: '', value: c.t.t('scan.partial') },
+    ])
   })
 })

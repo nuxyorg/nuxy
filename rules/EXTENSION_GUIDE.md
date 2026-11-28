@@ -1140,6 +1140,7 @@ _useToolKeyActions([
   {
     key: 'Escape',
     label: 'Back',
+    breadcrumb: ['Details'], // required on every Escape action, see below
     hint: 'Esc',
     handler: () => {
       /* ... */
@@ -1147,6 +1148,20 @@ _useToolKeyActions([
   },
 ])
 ```
+
+#### `breadcrumb` — an Esc that does not close the tool (mandatory)
+
+Without an active Escape action, Esc closes the tool. An Escape action that is active instead keeps the user in the tool (a sub-view, a form, a focused detail panel, a selection, a running scan), so it **must** declare `breadcrumb`: the screens it steps back from, outermost first, localized like `label`. While the action is active the omnibar shows them after the tool name, so the user always sees where Esc goes:
+
+```
+🔍 › Disk Usage › Largest files
+🔍 › Calendar › New event
+🔍 › World Clock › 2 selected
+```
+
+The shell reads the first active, unmodified Escape action (the one Esc runs). Build the label from current state (the action getter runs on every `refreshShellActions`). `extensions/escape-breadcrumb.test.ts` fails for any `key: 'Escape'` action without `breadcrumb`, and the shell logs a warning for one at runtime. `DetailPanel.actions()` takes it as `labels.breadcrumb` (usually the selected row's name).
+
+A running task (a scan, a generation) is not a screen: do not name it in the breadcrumb. Show it with `core.shell.setOmniBarLoading(true)` (the omnibar spinner; cleared when the tool changes) and keep only the screens in the breadcrumb, or `breadcrumb: []` when there are none.
 
 #### `activeOn` — conditional activation
 

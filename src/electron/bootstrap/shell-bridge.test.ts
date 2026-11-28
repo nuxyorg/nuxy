@@ -127,4 +127,35 @@ describe('createShellBridge', () => {
     expect(bridge.getSnapshot().keyActionHints).toHaveLength(1)
     expect(bridge.getSnapshot().keyActionHints[0]?.label).toBe('New')
   })
+
+  it('exposes the active Escape action breadcrumb, empty when Esc closes the tool', () => {
+    const bridge = createShellBridge()
+    let inSubView = true
+    bridge.registerShellActions(() => [
+      {
+        key: 'Escape',
+        label: '',
+        breadcrumb: ['Largest Files'],
+        activeOn: () => inSubView,
+        handler: vi.fn(),
+      },
+    ])
+    expect(bridge.getSnapshot().escapeBreadcrumb).toEqual(['Largest Files'])
+    inSubView = false
+    expect(bridge.getSnapshot().escapeBreadcrumb).toEqual([])
+    bridge.resetToolState()
+    expect(bridge.getSnapshot().escapeBreadcrumb).toEqual([])
+  })
+
+  it('setOmniBarLoading shows the omnibar spinner until the tool clears it or changes', () => {
+    const bridge = createShellBridge()
+    const listener = vi.fn()
+    bridge.subscribe(listener)
+    expect(bridge.getSnapshot().omniBarLoading).toBe(false)
+    bridge.setOmniBarLoading(true)
+    expect(bridge.getSnapshot().omniBarLoading).toBe(true)
+    expect(listener).toHaveBeenCalled()
+    bridge.resetToolState()
+    expect(bridge.getSnapshot().omniBarLoading).toBe(false)
+  })
 })

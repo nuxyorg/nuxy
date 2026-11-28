@@ -522,6 +522,7 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         id: 'ollama-vision-dismiss',
         key: 'Escape',
         label: t('vision.dismiss'),
+        breadcrumb: [t('vision.pickerTitle')],
         hint: 'Esc',
         activeOn: () => this.state.visionAlert && !this.state.loading,
         handler: () => this.dismissVision(),
@@ -530,6 +531,8 @@ export class OllamaController extends BaseExtensionController<OllamaState> {
         id: 'ollama-stop',
         key: 'Escape',
         label: t('actions.stop'),
+        // A running generation is no screen: the thinking indicator shows it.
+        breadcrumb: [],
         hint: 'Esc',
         activeOn: () => this.state.loading,
         handler: () => this.handleAbort(),

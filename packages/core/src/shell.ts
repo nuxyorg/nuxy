@@ -12,6 +12,14 @@ export interface ShellAction {
   key?: string
   modifiers?: ('ctrl' | 'shift' | 'alt' | 'meta')[]
   label: string
+  /**
+   * Required on every `key: 'Escape'` action: the screens past the tool's root that
+   * this Esc steps back from, outermost first (e.g. `['Largest Files']`). While the
+   * action is active the omnibar shows them after the tool name
+   * (`🔍 › Disk Usage › Largest Files`), so an Esc that does not close the tool always
+   * says where the user is. Localize the labels like `label`.
+   */
+  breadcrumb?: string[]
   /** Footer chip text. Presence of this field makes the action show up in the footer. */
   hint?: string | string[]
   /**
@@ -59,6 +67,10 @@ export interface ShellBridgeSnapshot {
   footerPortal: HTMLElement | null
   /** Omnibar placeholder set by the active tool at runtime. */
   searchPlaceholder: string | null
+  /** `breadcrumb` of the active Escape action; empty when Esc closes the tool. */
+  escapeBreadcrumb: string[]
+  /** The active tool is busy (a scan, a generation): the omnibar shows its spinner. */
+  omniBarLoading: boolean
 }
 
 /**
@@ -84,6 +96,11 @@ export interface CoreShell {
   setFooterPortal(element: HTMLElement | null): void
   /** Override omnibar placeholder while this tool is active. Pass null to clear. */
   setSearchPlaceholder(placeholder: string | null): void
+  /**
+   * Show the omnibar spinner while the tool works in the background (a scan, a
+   * generation). Cleared when the tool changes. Prefer it to a status breadcrumb.
+   */
+  setOmniBarLoading(loading: boolean): void
 
   /** Used by shell keyboard routing — not for extension authors. */
   getShellActionsGetter(): (() => ShellAction[]) | null

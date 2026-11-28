@@ -192,7 +192,8 @@
       "title": "Arch kısmi güncellemeyi desteklemez",
       "body": "Yalnızca bazı paketleri güncellemek kütüphaneleri uyumsuz bırakıp programları bozabilir. Güvenli seçenek her şeyi güncellemektir.",
       "hint": "↑↓ ile seçin, Enter ile onaylayın, Esc ile vazgeçin",
-      "packages": "Seçilenler"
+      "packages": "Seçilenler",
+      "crumb": "Kısmi güncelleme"
     },
     "choice": {
       "all": "Tümünü güncelle",

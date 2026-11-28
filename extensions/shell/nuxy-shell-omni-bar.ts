@@ -84,6 +84,16 @@ export class NuxyShellOmniBarElement extends LitElement {
       opacity: 0.6;
     }
 
+    /* Inner screens can be long (a file or note name): they shrink, the input keeps room. */
+    .nuxy-shell-omni-bar__tool-name--screen {
+      flex-shrink: 1;
+      min-width: 3ch;
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* The icon already sets a parent apart from the active tool's name; dimming
        it too made it read as another color. */
     .nuxy-shell-omni-bar__tool-name--icon {
@@ -352,10 +362,11 @@ export class NuxyShellOmniBarElement extends LitElement {
       <span class="nuxy-shell-omni-bar__icon" aria-hidden="true"> ${this._renderIcon()} </span>
       ${path.map((seg, i) => {
         const parent = i < path.length - 1
-        // Parents read as their icon (the active tool stays a name); the name
-        // moves to title / aria-label. No icon, or one that looks like the
-        // leading search icon, keeps the name.
-        const asIcon = parent && seg.icon && seg.icon.toLowerCase() !== OMNI_ICON
+        // Parent tools read as their icon (the active tool stays a name, also
+        // before its inner screens); the name moves to title / aria-label. No
+        // icon, or one that looks like the leading search icon, keeps the name.
+        const parentTool = parent && !seg.screen && !path[i + 1].screen
+        const asIcon = parentTool && seg.icon && seg.icon.toLowerCase() !== OMNI_ICON
         return html`
           <span class="nuxy-shell-omni-bar__sep" aria-hidden="true"
             ><nuxy-icon name="chevron-right" size="14" opacity="1"></nuxy-icon
@@ -371,7 +382,8 @@ export class NuxyShellOmniBarElement extends LitElement {
             : html`<span
                 class="nuxy-shell-omni-bar__tool-name ${parent
                   ? 'nuxy-shell-omni-bar__tool-name--parent'
-                  : ''}"
+                  : ''} ${seg.screen ? 'nuxy-shell-omni-bar__tool-name--screen' : ''}"
+                title=${seg.screen ? seg.name : nothing}
                 >${seg.name}</span
               >`}
         `

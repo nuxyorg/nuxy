@@ -5,7 +5,7 @@ import type {
   ShellAction,
   ShellBridgeSnapshot,
 } from '@nuxyorg/core'
-import { computeKeyHints, computeMenuActions } from '@nuxyorg/core'
+import { computeEscapeBreadcrumb, computeKeyHints, computeMenuActions } from '@nuxyorg/core'
 
 export function createShellBridge(): CoreShell {
   let actionsGetter: (() => ShellAction[]) | null = null
@@ -13,6 +13,7 @@ export function createShellBridge(): CoreShell {
   let omniBarPortal: HTMLElement | null = null
   let footerPortal: HTMLElement | null = null
   let searchPlaceholder: string | null = null
+  let omniBarLoading = false
   let returnToShellHandler: (() => void) | null = null
   let openToolHandler: ((toolId: string, query: string) => void) | null = null
   let shellResetPaused = false
@@ -34,6 +35,8 @@ export function createShellBridge(): CoreShell {
       return {
         toolActions: computeMenuActions(actions),
         keyActionHints: computeKeyHints(actions),
+        escapeBreadcrumb: computeEscapeBreadcrumb(actions),
+        omniBarLoading,
         omniBarPortal,
         footerPortal,
         searchPlaceholder,
@@ -76,6 +79,12 @@ export function createShellBridge(): CoreShell {
       notify()
     },
 
+    setOmniBarLoading(loading) {
+      if (omniBarLoading === loading) return
+      omniBarLoading = loading
+      notify()
+    },
+
     getShellActionsGetter() {
       return actionsGetter
     },
@@ -94,6 +103,7 @@ export function createShellBridge(): CoreShell {
       actionsGetter = null
       omniBarPortal = null
       footerPortal = null
+      omniBarLoading = false
       if (options?.clearSearchPlaceholder !== false) {
         searchPlaceholder = null
       }

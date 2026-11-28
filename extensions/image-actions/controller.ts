@@ -312,6 +312,7 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
         id: 'image-actions-escape',
         key: 'Escape',
         label: t('actions.clearSelection'),
+        breadcrumb: [t('summary.selected', { count: this.state.checked.length })],
         hint: 'Esc',
         activeOn: () => this.state.checked.length > 0,
         handler: () => this.clearChecked(),

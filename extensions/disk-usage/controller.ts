@@ -110,6 +110,18 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    // A running scan shows the omnibar spinner (Esc cancels it; no breadcrumb needed).
+    let spinning = false
+    const syncSpinner = () => {
+      const scanning = this.scanning !== null
+      if (scanning === spinning) return
+      spinning = scanning
+      window.core?.shell?.setOmniBarLoading?.(scanning)
+    }
+    this.cleanups.push(this.store.subscribe(syncSpinner))
+    this.cleanups.push(() => {
+      if (spinning) window.core?.shell?.setOmniBarLoading?.(false)
+    })
     void this.loadHome()
   }
 
@@ -441,6 +453,18 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     }
   }
 
+  /** Omnibar breadcrumb of the sub-view past the tool name (Largest files, Reclaimable › Trash). */
+  viewBreadcrumb(): string[] {
+    const { view, itemsOf } = this.state
+    const t = this.t.t
+    if (view === 'largest') return [t('view.largest')]
+    if (view === 'reclaimable') return [t('view.reclaimable')]
+    if (view === 'items') {
+      return [t('view.reclaimable'), ...(itemsOf ? [t(`candidate.${itemsOf}.title`)] : [])]
+    }
+    return []
+  }
+
   canGoBack(): boolean {
     return this.state.view !== 'home'
   }
@@ -592,7 +616,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     }
   }
 
-  /** Breadcrumb line: the folder, its size, what is being read or how old the numbers are. */
+  /** Breadcrumb line: the folder, its size, and live scan progress. */
   get headerText(): string {
     const t = this.t.t
     const s = this.state
@@ -619,13 +643,11 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
           ? t('header.reading', { path: this.tilde(status.current) })
           : t('header.scanning')
       )
-    } else if (status.cachedAt) {
-      parts.push(t('header.scanned', { age: this.age(status.cachedAt) }))
     }
     return parts.join(' · ')
   }
 
-  /** Notices above the list: partial numbers, a missing scanner, df ≠ du. */
+  /** Notices above the list: a missing scanner, failed/cancelled scan, df ≠ du. */
   get notices(): Array<{ variant: 'warning' | 'info' | 'error'; text: string }> {
     const t = this.t.t
     const s = this.state
@@ -646,7 +668,6 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
       if (status.state === 'failed')
         out.push({ variant: 'error', text: t('scan.failed', { error: status.error ?? '' }) })
       if (status.state === 'cancelled') out.push({ variant: 'info', text: t('scan.cancelled') })
-      if (status.partial) out.push({ variant: 'info', text: t('scan.partial') })
       if (status.gap) {
         out.push({
           variant: 'info',
@@ -662,6 +683,19 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
       }
     }
     return out
+  }
+
+  /** Scan age / lower-bound note for the bottom of the right detail panel. */
+  scanDetailNotes(): PropRow[] {
+    const t = this.t.t
+    const s = this.state
+    const status = s.view === 'folder' ? s.folder : s.view === 'largest' ? s.largest : null
+    if (!status) return []
+    const rows: PropRow[] = []
+    if (status.cachedAt)
+      rows.push({ label: '', value: t('header.scanned', { age: this.age(status.cachedAt) }) })
+    if (status.partial) rows.push({ label: '', value: t('scan.partial') })
+    return rows
   }
 
   private gapReason(r: GapReason): string {
@@ -965,6 +999,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
           scroll: t('actions.scrollDetail'),
           focus: t('actions.focusDetail'),
           back: t('actions.focusList'),
+          breadcrumb: [...this.viewBreadcrumb(), row?.name ?? ''],
         },
         { focusable: true, enterFocuses: false }
       ),
@@ -972,6 +1007,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         id: 'du-cancel',
         key: 'Escape',
         label: t('actions.cancelScan'),
+        breadcrumb: this.viewBreadcrumb(),
         hint: 'Esc',
         activeOn: () => this.scanning !== null,
         handler: () => this.cancelScan(),
@@ -981,6 +1017,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         id: 'du-escape-back',
         key: 'Escape',
         label: '',
+        breadcrumb: this.viewBreadcrumb(),
         activeOn: () =>
           this.scanning === null &&
           !this.state.detailFocused &&

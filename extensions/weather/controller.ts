@@ -667,6 +667,9 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         id: 'weather-escape',
         key: 'Escape',
         label: detailFocused ? t('actions.focusList') : t('actions.clearSelection'),
+        breadcrumb: detailFocused
+          ? [this.selected?.loc.name ?? '']
+          : [t('summary.selected', { count: this.state.checked.length })],
         hint: 'Esc',
         activeOn: () => detailFocused || this.state.checked.length > 0,
         handler: () => {

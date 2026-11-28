@@ -347,6 +347,7 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
           scroll: t('actions.scrollDetail'),
           focus: '',
           back: '',
+          breadcrumb: [],
         },
         { focusable: false, enabled: () => this.state.loaded }
       ),

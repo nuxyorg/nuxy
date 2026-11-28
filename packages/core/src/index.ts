@@ -305,6 +305,7 @@ export type {
   ResetToolStateOptions,
 } from './shell'
 export {
+  computeEscapeBreadcrumb,
   computeKeyHints,
   computeMenuActions,
   flattenShellActions,

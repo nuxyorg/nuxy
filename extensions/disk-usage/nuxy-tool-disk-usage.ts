@@ -148,7 +148,7 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
         : row.kind === 'candidate'
           ? t(`candidate.${row.view.id}.title`)
           : row.name
-    return this.panel(title, c.detailRows(row))
+    return this.panel(title, [...c.detailRows(row), ...c.scanDetailNotes()])
   }
 }
 

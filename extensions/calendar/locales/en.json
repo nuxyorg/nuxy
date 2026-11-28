@@ -1,5 +1,7 @@
 {
-  "meta": { "name": "Calendar" },
+  "meta": {
+    "name": "Calendar"
+  },
   "search": {
     "placeholder": "Search events, @today @week, a date…",
     "formPlaceholder": "Type the field value"
@@ -19,12 +21,19 @@
     "installTitle": "Calendar",
     "missingDeps": "Install evolution-data-server to use the calendar"
   },
-  "glance": { "next": "Next: {time} {title}" },
+  "glance": {
+    "next": "Next: {time} {title}"
+  },
   "summary": {
-    "events": { "one": "{count} event", "other": "{count} events" },
+    "events": {
+      "one": "{count} event",
+      "other": "{count} events"
+    },
     "selected": "{count} selected"
   },
-  "month": { "more": "+{count}" },
+  "month": {
+    "more": "+{count}"
+  },
   "upcoming": "Upcoming",
   "empty": {
     "agenda": "Nothing planned",
@@ -40,7 +49,10 @@
     "missingDepsTitle": "Calendar backend missing",
     "missingDepsHint": "Press Enter to install {packages} with the Package Manager"
   },
-  "item": { "recurring": "Repeats", "readOnly": "Read-only" },
+  "item": {
+    "recurring": "Repeats",
+    "readOnly": "Read-only"
+  },
   "detail": {
     "select": "Select an event to see its details",
     "untitled": "(No title)",
@@ -53,10 +65,22 @@
     "attendees": "Attendees"
   },
   "repeat": {
-    "daily": { "one": "Every day", "other": "Every {count} days" },
-    "weekly": { "one": "Every week", "other": "Every {count} weeks" },
-    "monthly": { "one": "Every month", "other": "Every {count} months" },
-    "yearly": { "one": "Every year", "other": "Every {count} years" }
+    "daily": {
+      "one": "Every day",
+      "other": "Every {count} days"
+    },
+    "weekly": {
+      "one": "Every week",
+      "other": "Every {count} weeks"
+    },
+    "monthly": {
+      "one": "Every month",
+      "other": "Every {count} months"
+    },
+    "yearly": {
+      "one": "Every year",
+      "other": "Every {count} years"
+    }
   },
   "form": {
     "createTitle": "New event",
@@ -79,7 +103,10 @@
       "description": "Optional"
     },
     "reminderNone": "None",
-    "reminderBefore": { "one": "{count} minute before", "other": "{count} minutes before" },
+    "reminderBefore": {
+      "one": "{count} minute before",
+      "other": "{count} minutes before"
+    },
     "errors": {
       "title": "Enter a title",
       "start": "Could not understand the start",
@@ -93,18 +120,31 @@
       "one": "Delete a repeating event?",
       "other": "Delete {count} events, some repeating?"
     },
-    "deleteThis": { "one": "Only this occurrence", "other": "Only these occurrences" },
-    "deleteAll": { "one": "All occurrences", "other": "All occurrences of each series" },
+    "deleteThis": {
+      "one": "Only this occurrence",
+      "other": "Only these occurrences"
+    },
+    "deleteAll": {
+      "one": "All occurrences",
+      "other": "All occurrences of each series"
+    },
     "updateTitle": "Change a repeating event?",
     "updateThis": "Only this occurrence",
     "updateAll": "All occurrences",
-    "hint": "↑↓ to choose, Enter to confirm, Esc to cancel"
+    "hint": "↑↓ to choose, Enter to confirm, Esc to cancel",
+    "deleteCrumb": "Delete event"
   },
   "toast": {
     "created": "Added “{title}”",
     "updated": "Saved “{title}”",
-    "deleted": { "one": "Event deleted", "other": "{count} events deleted" },
-    "moved": { "one": "Moved to {calendar}", "other": "{count} events moved to {calendar}" }
+    "deleted": {
+      "one": "Event deleted",
+      "other": "{count} events deleted"
+    },
+    "moved": {
+      "one": "Moved to {calendar}",
+      "other": "{count} events moved to {calendar}"
+    }
   },
   "actions": {
     "navigate": "Navigate",
@@ -115,13 +155,19 @@
     "toggle": "Select",
     "selectAll": "Select all",
     "delete": "Delete",
-    "deleteMany": { "one": "Delete {count} event", "other": "Delete {count} events" },
+    "deleteMany": {
+      "one": "Delete {count} event",
+      "other": "Delete {count} events"
+    },
     "back": "Back",
     "clearSelection": "Clear selection",
     "install": "Install with Package Manager",
     "refresh": "Refresh",
     "newEvent": "New event",
-    "moveTo": { "one": "Move to calendar…", "other": "Move {count} events to calendar…" },
+    "moveTo": {
+      "one": "Move to calendar…",
+      "other": "Move {count} events to calendar…"
+    },
     "openMap": "Open location in map",
     "field": "Field",
     "change": "Change",
@@ -133,9 +179,16 @@
   },
   "menu": {
     "view": "View",
-    "views": { "agenda": "Agenda", "month": "Month" },
+    "views": {
+      "agenda": "Agenda",
+      "month": "Month"
+    },
     "range": "Range",
-    "ranges": { "today": "Today", "week": "Next 7 days", "month": "Next month" },
+    "ranges": {
+      "today": "Today",
+      "week": "Next 7 days",
+      "month": "Next month"
+    },
     "calendar": "Calendar",
     "clear": "Clear filters"
   },
@@ -153,6 +206,8 @@
       "label": "Default reminder",
       "description": "Reminder for new events (shown by GNOME's own reminder service)"
     },
-    "weekStart": { "label": "First day of the week" }
+    "weekStart": {
+      "label": "First day of the week"
+    }
   }
 }

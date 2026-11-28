@@ -192,7 +192,8 @@
       "title": "Partial upgrades are unsupported on Arch",
       "body": "Updating only some packages can leave libraries out of sync and break programs. Updating everything is the safe choice.",
       "hint": "↑↓ to choose, Enter to confirm, Esc to cancel",
-      "packages": "Selected"
+      "packages": "Selected",
+      "crumb": "Partial upgrade"
     },
     "choice": {
       "all": "Update all",

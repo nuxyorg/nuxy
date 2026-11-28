@@ -376,6 +376,10 @@ export class IpcExplorerController {
       {
         key: 'Escape',
         label: this.state.payloadView === 'response' ? 'Back to request' : 'Focus channels',
+        breadcrumb: [
+          this.state.selectedChannel,
+          this.state.payloadView === 'response' ? 'Response' : 'Request',
+        ],
         handler: () => this.leavePayloadPanel(),
       },
       {

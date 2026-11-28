@@ -7,6 +7,8 @@ const emptyBridge = {
   omniBarPortal: null,
   footerPortal: null,
   searchPlaceholder: null,
+  escapeBreadcrumb: [],
+  omniBarLoading: false,
 }
 
 describe('resolveOmniBarPlaceholder', () => {

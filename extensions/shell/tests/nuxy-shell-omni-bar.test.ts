@@ -73,6 +73,43 @@ describe('nuxy-shell-omni-bar tool path', () => {
   })
 })
 
+describe('nuxy-shell-omni-bar tool screens', () => {
+  async function mount(path: NuxyShellOmniBarElement['toolPath']) {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    render(html`<nuxy-shell-omni-bar></nuxy-shell-omni-bar>`, container)
+    const bar = container.querySelector('nuxy-shell-omni-bar') as NuxyShellOmniBarElement
+    bar.toolPath = path
+    await bar.updateComplete
+    return bar.shadowRoot!
+  }
+
+  it('keeps the tool as its name when an inner screen follows, the screen last', async () => {
+    const root = await mount([
+      { name: 'Disk Usage', icon: 'hard-drive' },
+      { name: 'Largest Files', screen: true },
+    ])
+    const names = [...root.querySelectorAll('.nuxy-shell-omni-bar__tool-name')]
+    expect(names.map((n) => n.textContent?.trim())).toEqual(['Disk Usage', 'Largest Files'])
+    expect(names[0].querySelector('nuxy-icon')).toBeNull()
+    expect(names[0].classList.contains('nuxy-shell-omni-bar__tool-name--parent')).toBe(true)
+    expect(names[1].classList.contains('nuxy-shell-omni-bar__tool-name--parent')).toBe(false)
+    expect(root.querySelectorAll('.nuxy-shell-omni-bar__sep')).toHaveLength(3)
+  })
+
+  it('still shows a parent tool as its icon before the active tool and its screen', async () => {
+    const root = await mount([
+      { name: 'Nyaa Search', icon: 'play' },
+      { name: 'qBittorrent', icon: 'download' },
+      { name: 'Add Torrent', screen: true },
+    ])
+    const names = [...root.querySelectorAll('.nuxy-shell-omni-bar__tool-name')]
+    expect(names[0].querySelector('nuxy-icon')?.getAttribute('name')).toBe('play')
+    expect(names[1].textContent?.trim()).toBe('qBittorrent')
+    expect(names[2].textContent?.trim()).toBe('Add Torrent')
+  })
+})
+
 describe('nuxy-shell-omni-bar long queries', () => {
   async function mountBar() {
     const container = document.createElement('div')

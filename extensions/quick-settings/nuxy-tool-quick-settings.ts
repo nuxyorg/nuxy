@@ -17,6 +17,7 @@ import {
   type MenuId,
   type Tile,
   type VolumeSlider,
+  MENU_LABELS,
 } from './utils/dashboard.ts'
 import type { ToggleId } from './types.ts'
 import { volumePercent } from './utils/wpctl.ts'
@@ -29,15 +30,6 @@ const MENU_ICONS: Record<MenuId, string> = {
   power: SECTION_ICONS.power,
   output: SECTION_ICONS.output,
   input: SECTION_ICONS.input,
-}
-
-const MENU_LABELS: Record<MenuId, string> = {
-  wifi: 'toggles.wifi',
-  vpn: 'sections.vpnShort',
-  bluetooth: 'toggles.bluetooth',
-  power: 'sections.power',
-  output: 'sections.output',
-  input: 'sections.input',
 }
 
 /** Light-DOM layout for the dashboard (tile colors live in `<nuxy-tile>`). */

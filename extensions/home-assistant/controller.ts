@@ -483,6 +483,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         id: 'ha-back',
         key: 'Escape',
         label: t('actions.back'),
+        breadcrumb: [detailEntity?.name ?? detailEntityId ?? ''],
         hint: 'Esc',
         activeOn: () => inDetail,
         handler: () => this.exitDetail(),

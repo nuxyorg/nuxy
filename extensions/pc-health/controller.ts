@@ -422,6 +422,13 @@ export class PcHealthController extends BaseExtensionController<PcHealthState> {
     return this.t.t('history.count', { count }, count)
   }
 
+  /** Name of the selected list row (the detail panel's subject). */
+  get selectedTitle(): string {
+    if (this.summarySelected) return this.t.t('summary.title')
+    if (this.historySelected) return this.t.t('history.title')
+    return this.selectedRelated?.title ?? this.selectedRow?.label ?? ''
+  }
+
   get selectedRow(): CheckRow | null {
     if (this.summarySelected || this.historySelected || this.selectedRelated) return null
     return this.checkRows[this.state.selectedIndex - 1] ?? null
@@ -700,6 +707,7 @@ export class PcHealthController extends BaseExtensionController<PcHealthState> {
           scroll: t('actions.scrollDetail'),
           focus: t('actions.focusDetail'),
           back: t('actions.focusList'),
+          breadcrumb: [this.selectedTitle],
         },
         { focusable: true, enabled: loaded }
       ),

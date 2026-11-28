@@ -603,6 +603,11 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         id: 'reminders-escape',
         key: 'Escape',
         label: editing ? t('actions.cancel') : t('actions.clearSelection'),
+        breadcrumb: [
+          editing
+            ? t('form.editTitle')
+            : t('summary.selected', { count: this.state.checked.length }),
+        ],
         hint: 'Esc',
         activeOn: () => this.state.edit !== null || this.state.checked.length > 0,
         handler: () => (this.state.edit ? this.closeEdit() : this.clearChecked()),

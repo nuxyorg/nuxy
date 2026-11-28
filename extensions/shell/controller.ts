@@ -95,6 +95,8 @@ const EMPTY_SNAPSHOT: ShellBridgeSnapshot = {
   omniBarPortal: null,
   footerPortal: null,
   searchPlaceholder: null,
+  escapeBreadcrumb: [],
+  omniBarLoading: false,
 }
 
 /** Retry delay for auto-size measurement while a width transition is running. */
@@ -568,9 +570,15 @@ export class ShellController {
     return this.tools.activeToolName
   }
 
-  /** Omnibar breadcrumb: the tools that led here, then the active one. */
+  /**
+   * Omnibar breadcrumb: the tools that led here, the active one, then its inner
+   * screens (the active Escape action's `breadcrumb`) when Esc would not close it.
+   */
   get activeToolPath(): ToolPathSegment[] {
-    return this.tools.toolPath
+    const tools = this.tools.toolPath
+    if (!tools.length) return tools
+    const screens = this.store.getState().bridge.escapeBreadcrumb ?? []
+    return [...tools, ...screens.map((name) => ({ name, screen: true }))]
   }
 
   get activeToolPlaceholder(): string | null {

@@ -384,6 +384,7 @@ export class NotesController extends BaseExtensionController<NotesState> {
         id: 'notes-exit-edit-dirty',
         key: 'Escape',
         label: t('actions.exitWithoutSaving'),
+        breadcrumb: [this.state.selected?.title || t('actions.editNote')],
         hint: 'Esc',
         trigger: 'hold',
         activeOn: () => editMode && this.isDirty(),
@@ -393,6 +394,7 @@ export class NotesController extends BaseExtensionController<NotesState> {
         id: 'notes-exit-edit',
         key: 'Escape',
         label: t('actions.focusSearchExitEdit'),
+        breadcrumb: [this.state.selected?.title || t('actions.editNote')],
         hint: 'Esc',
         activeOn: () => editMode && !this.isDirty(),
         handler: () => {

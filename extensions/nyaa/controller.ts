@@ -389,6 +389,9 @@ export class NyaaController extends BaseExtensionController<NyaaState> {
         id: 'nyaa-exit-select',
         key: 'Escape',
         label: t('actions.exitSelectMultiple'),
+        breadcrumb: [
+          t('item.selectedCount').replace('{count}', String(this.state.checkedIds.size)),
+        ],
         hint: 'Esc',
         activeOn: () => multiSelectMode,
         handler: () => this.setMultiSelectMode(false),

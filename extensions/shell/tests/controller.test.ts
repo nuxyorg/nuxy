@@ -1537,6 +1537,19 @@ describe('ShellController nested tools (core.shell.openTool from a tool)', () =>
     expect(ctrl.activeToolPath).toEqual([{ name: 'Downloads' }])
   })
 
+  it("appends the active tool's inner screens from its Escape breadcrumb", () => {
+    const ctrl = new ShellController(() => {})
+    ctrl.tools.setTools(tools as never[])
+    ctrl.openTool('com.nuxy.beaver')
+    ctrl.store.setState({
+      bridge: { ...ctrl.store.getState().bridge, escapeBreadcrumb: ['Largest Files'] },
+    })
+    expect(ctrl.activeToolPath).toEqual([
+      { name: 'Beaver' },
+      { name: 'Largest Files', screen: true },
+    ])
+  })
+
   it('opening a tool from the main screen starts a fresh path', () => {
     const ctrl = new ShellController(() => {})
     ctrl.tools.setTools(tools as never[])

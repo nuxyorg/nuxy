@@ -418,6 +418,7 @@ export class FileTransferController extends BaseExtensionController<FileTransfer
         {
           key: 'Escape',
           label: t('keys.back'),
+          breadcrumb: [s.mode === 'receive' ? t('receive.title') : t('send.title')],
           hint: 'Esc',
           handler: () => void this.backToMenu(),
         },
@@ -429,6 +430,7 @@ export class FileTransferController extends BaseExtensionController<FileTransfer
         {
           key: 'Escape',
           label: t('keys.back'),
+          breadcrumb: [t('send.title')],
           hint: 'Esc',
           activeOn: () => s.phase === 'idle' || s.phase === 'waiting',
           handler: () => void this.backToMenu(),
@@ -467,6 +469,7 @@ export class FileTransferController extends BaseExtensionController<FileTransfer
         {
           key: 'Escape',
           label: t('keys.back'),
+          breadcrumb: [t('receive.title')],
           hint: 'Esc',
           activeOn: () => s.phase === 'idle',
           handler: () => void this.backToMenu(),

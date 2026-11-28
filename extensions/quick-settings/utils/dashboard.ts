@@ -14,6 +14,16 @@ export const TILE_COLS = 4
 /** Panels a tile or slider expands below its row. */
 export type MenuId = 'wifi' | 'bluetooth' | 'vpn' | 'power' | 'output' | 'input'
 
+/** Locale key of each menu's title (panel heading, omnibar breadcrumb). */
+export const MENU_LABELS: Record<MenuId, string> = {
+  wifi: 'toggles.wifi',
+  vpn: 'sections.vpnShort',
+  bluetooth: 'toggles.bluetooth',
+  power: 'sections.power',
+  output: 'sections.output',
+  input: 'sections.input',
+}
+
 export type Tile =
   | { key: string; kind: 'toggle'; toggle: ToggleState; menu: MenuId | null }
   | { key: 'power'; kind: 'power'; active: PowerProfile | null; menu: 'power' }

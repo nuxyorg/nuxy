@@ -777,6 +777,9 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         id: 'dm-exit-select',
         key: 'Escape',
         label: t('actions.exitSelectMultiple'),
+        breadcrumb: [
+          t('item.selectedCount').replace('{count}', String(this.state.checkedIds.size)),
+        ],
         hint: 'Esc',
         activeOn: () => multiSelectMode,
         handler: () => this.setMultiSelectMode(false),

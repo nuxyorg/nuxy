@@ -34,7 +34,7 @@ import {
   upcomingEvents,
   type DayGroup,
 } from './utils/events.ts'
-import { type DayLabels } from './utils/format.ts'
+import { dayLabel, type DayLabels } from './utils/format.ts'
 import {
   FORM_FIELDS,
   REMINDER_OPTIONS,
@@ -1031,6 +1031,7 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
             id: 'calendar-form-cancel',
             key: 'Escape',
             label: t('actions.cancel'),
+            breadcrumb: [form.mode === 'create' ? t('form.createTitle') : t('form.editTitle')],
             hint: 'Esc',
             activeOn: () => this.mode === 'form',
             handler: () => this.closeForm(),
@@ -1059,6 +1060,9 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
             id: 'calendar-confirm-cancel',
             key: 'Escape',
             label: t('actions.cancel'),
+            breadcrumb: [
+              confirm.action === 'delete' ? t('confirm.deleteCrumb') : t('form.editTitle'),
+            ],
             hint: 'Esc',
             activeOn: () => this.mode === 'confirm',
             handler: () => this.cancelConfirm(),
@@ -1178,6 +1182,7 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         id: 'calendar-leave-day',
         key: 'Escape',
         label: t('actions.back'),
+        breadcrumb: [dayLabel(this.selectedDay, this.state.now, this.locale, this.dayLabels)],
         hint: 'Esc',
         activeOn: () => canLeaveDay(ks()) && !canClearSelection(ks()),
         handler: () => this.setDayFocus(false),
@@ -1186,6 +1191,7 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         id: 'calendar-clear',
         key: 'Escape',
         label: t('actions.clearSelection'),
+        breadcrumb: [t('summary.selected', { count: this.state.checked.length })],
         hint: 'Esc',
         activeOn: () => canClearSelection(ks()),
         handler: () => this.clearChecked(),

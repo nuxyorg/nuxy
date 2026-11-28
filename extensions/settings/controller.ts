@@ -559,6 +559,7 @@ export class SettingsController extends BaseExtensionController<SettingsControll
         {
           key: 'Escape',
           label: t('actions.closeSetting'),
+          breadcrumb: [row?.label ?? ''],
           handler: () => this.setActivePriorityList(null),
         }
       )

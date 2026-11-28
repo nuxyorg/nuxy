@@ -43,3 +43,30 @@ export function isShellActionClickable(action: ShellAction): boolean {
   if (action.children?.length && typeof action.handler !== 'function') return false
   return typeof action.handler === 'function'
 }
+
+const warnedMissingBreadcrumb = new Set<string>()
+
+/**
+ * Omnibar breadcrumb past the tool name: the `breadcrumb` of the first active,
+ * unmodified Escape action (the one Esc runs). Empty when Esc closes the tool.
+ */
+export function computeEscapeBreadcrumb(actions: ShellAction[]): string[] {
+  const esc = flattenShellActions(actions).find(
+    (a) =>
+      a.key === 'Escape' &&
+      !a.modifiers?.length &&
+      (typeof a.activeOn !== 'function' || a.activeOn())
+  )
+  if (!esc) return []
+  if (!esc.breadcrumb) {
+    const name = esc.id ?? esc.label
+    if (!warnedMissingBreadcrumb.has(name)) {
+      warnedMissingBreadcrumb.add(name)
+      console.warn(
+        `[nuxy] Escape action "${name}" has no breadcrumb: an Esc that does not close the tool must name its screen in the omnibar.`
+      )
+    }
+    return []
+  }
+  return esc.breadcrumb.filter((label) => label !== '')
+}

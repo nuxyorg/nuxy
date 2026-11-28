@@ -14,6 +14,7 @@ import {
 } from './types.ts'
 import { buildRows, parseQsQuery, QS_TOKEN_SPEC, sectionToken, type Row } from './utils/rows.ts'
 import {
+  MENU_LABELS,
   TILE_COLS,
   buildDashboard,
   clampFocus,
@@ -977,6 +978,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         id: 'qs-cancel-form',
         key: 'Escape',
         label: t('actions.cancel'),
+        breadcrumb: [this.state.form?.ssid ?? ''],
         hint: 'Esc',
         activeOn: () => this.state.form !== null,
         handler: () => this.cancelForm(),
@@ -985,6 +987,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         id: 'qs-close-menu',
         key: 'Escape',
         label: t('actions.close'),
+        breadcrumb: this.state.menu ? [t(MENU_LABELS[this.state.menu.id])] : [],
         hint: 'Esc',
         activeOn: () =>
           this.state.form === null && this.state.menu !== null && this.mode === 'dashboard',

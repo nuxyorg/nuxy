@@ -10,10 +10,14 @@ export interface Tool {
   }
 }
 
-/** One omnibar breadcrumb step: a tool's name and its manifest icon, if any. */
+/**
+ * One omnibar breadcrumb step: a tool's name and its manifest icon, if any, or
+ * (`screen`) an inner screen of the active tool from its Escape action's `breadcrumb`.
+ */
 export interface ToolPathSegment {
   name: string
   icon?: string
+  screen?: boolean
 }
 
 export interface Provider {

@@ -1,11 +1,18 @@
 {
-  "meta": { "name": "Takvim" },
+  "meta": {
+    "name": "Takvim"
+  },
   "search": {
     "placeholder": "Etkinlik ara, @today @week, bir tarih…",
     "formPlaceholder": "Alanın değerini yazın"
   },
   "loading": "Etkinlikler yükleniyor…",
-  "day": { "today": "Bugün", "tomorrow": "Yarın", "yesterday": "Dün", "allDay": "Tüm gün" },
+  "day": {
+    "today": "Bugün",
+    "tomorrow": "Yarın",
+    "yesterday": "Dün",
+    "allDay": "Tüm gün"
+  },
   "provider": {
     "todayTitle": "Bugün · {date}",
     "noEventsToday": "Bugün etkinlik yok",
@@ -14,12 +21,19 @@
     "installTitle": "Takvim",
     "missingDeps": "Takvim için evolution-data-server kurun"
   },
-  "glance": { "next": "Sıradaki: {time} {title}" },
+  "glance": {
+    "next": "Sıradaki: {time} {title}"
+  },
   "summary": {
-    "events": { "one": "{count} etkinlik", "other": "{count} etkinlik" },
+    "events": {
+      "one": "{count} etkinlik",
+      "other": "{count} etkinlik"
+    },
     "selected": "{count} seçili"
   },
-  "month": { "more": "+{count}" },
+  "month": {
+    "more": "+{count}"
+  },
   "upcoming": "Yaklaşanlar",
   "empty": {
     "agenda": "Planlanmış bir şey yok",
@@ -35,7 +49,10 @@
     "missingDepsTitle": "Takvim altyapısı eksik",
     "missingDepsHint": "{packages} paketlerini Paket Yöneticisi ile kurmak için Enter"
   },
-  "item": { "recurring": "Tekrarlı", "readOnly": "Salt okunur" },
+  "item": {
+    "recurring": "Tekrarlı",
+    "readOnly": "Salt okunur"
+  },
   "detail": {
     "select": "Ayrıntılar için bir etkinlik seçin",
     "untitled": "(Başlıksız)",
@@ -48,10 +65,22 @@
     "attendees": "Katılımcılar"
   },
   "repeat": {
-    "daily": { "one": "Her gün", "other": "{count} günde bir" },
-    "weekly": { "one": "Her hafta", "other": "{count} haftada bir" },
-    "monthly": { "one": "Her ay", "other": "{count} ayda bir" },
-    "yearly": { "one": "Her yıl", "other": "{count} yılda bir" }
+    "daily": {
+      "one": "Her gün",
+      "other": "{count} günde bir"
+    },
+    "weekly": {
+      "one": "Her hafta",
+      "other": "{count} haftada bir"
+    },
+    "monthly": {
+      "one": "Her ay",
+      "other": "{count} ayda bir"
+    },
+    "yearly": {
+      "one": "Her yıl",
+      "other": "{count} yılda bir"
+    }
   },
   "form": {
     "createTitle": "Yeni etkinlik",
@@ -74,7 +103,10 @@
       "description": "İsteğe bağlı"
     },
     "reminderNone": "Yok",
-    "reminderBefore": { "one": "{count} dakika önce", "other": "{count} dakika önce" },
+    "reminderBefore": {
+      "one": "{count} dakika önce",
+      "other": "{count} dakika önce"
+    },
     "errors": {
       "title": "Bir başlık girin",
       "start": "Başlangıç anlaşılamadı",
@@ -88,17 +120,27 @@
       "one": "Tekrarlı etkinlik silinsin mi?",
       "other": "Bazıları tekrarlı {count} etkinlik silinsin mi?"
     },
-    "deleteThis": { "one": "Yalnızca bu tekrar", "other": "Yalnızca bu tekrarlar" },
-    "deleteAll": { "one": "Tüm tekrarlar", "other": "Her serinin tüm tekrarları" },
+    "deleteThis": {
+      "one": "Yalnızca bu tekrar",
+      "other": "Yalnızca bu tekrarlar"
+    },
+    "deleteAll": {
+      "one": "Tüm tekrarlar",
+      "other": "Her serinin tüm tekrarları"
+    },
     "updateTitle": "Tekrarlı etkinlik değiştirilsin mi?",
     "updateThis": "Yalnızca bu tekrar",
     "updateAll": "Tüm tekrarlar",
-    "hint": "Seçmek için ↑↓, onaylamak için Enter, vazgeçmek için Esc"
+    "hint": "Seçmek için ↑↓, onaylamak için Enter, vazgeçmek için Esc",
+    "deleteCrumb": "Etkinliği sil"
   },
   "toast": {
     "created": "“{title}” eklendi",
     "updated": "“{title}” kaydedildi",
-    "deleted": { "one": "Etkinlik silindi", "other": "{count} etkinlik silindi" },
+    "deleted": {
+      "one": "Etkinlik silindi",
+      "other": "{count} etkinlik silindi"
+    },
     "moved": {
       "one": "{calendar} takvimine taşındı",
       "other": "{count} etkinlik {calendar} takvimine taşındı"
@@ -113,13 +155,19 @@
     "toggle": "Seç",
     "selectAll": "Tümünü seç",
     "delete": "Sil",
-    "deleteMany": { "one": "{count} etkinliği sil", "other": "{count} etkinliği sil" },
+    "deleteMany": {
+      "one": "{count} etkinliği sil",
+      "other": "{count} etkinliği sil"
+    },
     "back": "Geri",
     "clearSelection": "Seçimi temizle",
     "install": "Paket Yöneticisi ile kur",
     "refresh": "Yenile",
     "newEvent": "Yeni etkinlik",
-    "moveTo": { "one": "Takvime taşı…", "other": "{count} etkinliği takvime taşı…" },
+    "moveTo": {
+      "one": "Takvime taşı…",
+      "other": "{count} etkinliği takvime taşı…"
+    },
     "openMap": "Konumu haritada aç",
     "field": "Alan",
     "change": "Değiştir",
@@ -131,9 +179,16 @@
   },
   "menu": {
     "view": "Görünüm",
-    "views": { "agenda": "Ajanda", "month": "Ay" },
+    "views": {
+      "agenda": "Ajanda",
+      "month": "Ay"
+    },
     "range": "Aralık",
-    "ranges": { "today": "Bugün", "week": "Önümüzdeki 7 gün", "month": "Önümüzdeki ay" },
+    "ranges": {
+      "today": "Bugün",
+      "week": "Önümüzdeki 7 gün",
+      "month": "Önümüzdeki ay"
+    },
     "calendar": "Takvim",
     "clear": "Filtreleri temizle"
   },
@@ -151,6 +206,8 @@
       "label": "Varsayılan hatırlatıcı",
       "description": "Yeni etkinliklerin hatırlatıcısı (GNOME'un kendi hatırlatma servisi gösterir)"
     },
-    "weekStart": { "label": "Haftanın ilk günü" }
+    "weekStart": {
+      "label": "Haftanın ilk günü"
+    }
   }
 }

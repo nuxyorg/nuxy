@@ -1,11 +1,18 @@
 {
-  "meta": { "name": "カレンダー" },
+  "meta": {
+    "name": "カレンダー"
+  },
   "search": {
     "placeholder": "予定を検索、@today @week、日付…",
     "formPlaceholder": "項目の値を入力"
   },
   "loading": "予定を読み込み中…",
-  "day": { "today": "今日", "tomorrow": "明日", "yesterday": "昨日", "allDay": "終日" },
+  "day": {
+    "today": "今日",
+    "tomorrow": "明日",
+    "yesterday": "昨日",
+    "allDay": "終日"
+  },
   "provider": {
     "todayTitle": "今日 · {date}",
     "noEventsToday": "今日の予定はありません",
@@ -14,12 +21,18 @@
     "installTitle": "カレンダー",
     "missingDeps": "カレンダーを使うには evolution-data-server をインストールしてください"
   },
-  "glance": { "next": "次: {time} {title}" },
+  "glance": {
+    "next": "次: {time} {title}"
+  },
   "summary": {
-    "events": { "other": "{count} 件の予定" },
+    "events": {
+      "other": "{count} 件の予定"
+    },
     "selected": "{count} 件選択"
   },
-  "month": { "more": "+{count}" },
+  "month": {
+    "more": "+{count}"
+  },
   "upcoming": "今後の予定",
   "empty": {
     "agenda": "予定はありません",
@@ -35,7 +48,10 @@
     "missingDepsTitle": "カレンダーのバックエンドがありません",
     "missingDepsHint": "Enter でパッケージマネージャーから {packages} をインストール"
   },
-  "item": { "recurring": "繰り返し", "readOnly": "読み取り専用" },
+  "item": {
+    "recurring": "繰り返し",
+    "readOnly": "読み取り専用"
+  },
   "detail": {
     "select": "予定を選ぶと詳細が表示されます",
     "untitled": "（タイトルなし）",
@@ -48,10 +64,18 @@
     "attendees": "参加者"
   },
   "repeat": {
-    "daily": { "other": "{count} 日ごと" },
-    "weekly": { "other": "{count} 週間ごと" },
-    "monthly": { "other": "{count} か月ごと" },
-    "yearly": { "other": "{count} 年ごと" }
+    "daily": {
+      "other": "{count} 日ごと"
+    },
+    "weekly": {
+      "other": "{count} 週間ごと"
+    },
+    "monthly": {
+      "other": "{count} か月ごと"
+    },
+    "yearly": {
+      "other": "{count} 年ごと"
+    }
   },
   "form": {
     "createTitle": "新しい予定",
@@ -74,7 +98,9 @@
       "description": "任意"
     },
     "reminderNone": "なし",
-    "reminderBefore": { "other": "{count} 分前" },
+    "reminderBefore": {
+      "other": "{count} 分前"
+    },
     "errors": {
       "title": "タイトルを入力してください",
       "start": "開始日時を解釈できません",
@@ -84,19 +110,30 @@
     }
   },
   "confirm": {
-    "deleteTitle": { "other": "繰り返しの予定を含む {count} 件を削除しますか？" },
-    "deleteThis": { "other": "この回のみ" },
-    "deleteAll": { "other": "すべての回" },
+    "deleteTitle": {
+      "other": "繰り返しの予定を含む {count} 件を削除しますか？"
+    },
+    "deleteThis": {
+      "other": "この回のみ"
+    },
+    "deleteAll": {
+      "other": "すべての回"
+    },
     "updateTitle": "繰り返しの予定を変更しますか？",
     "updateThis": "この回のみ",
     "updateAll": "すべての回",
-    "hint": "↑↓ で選択、Enter で確定、Esc で取消"
+    "hint": "↑↓ で選択、Enter で確定、Esc で取消",
+    "deleteCrumb": "予定を削除"
   },
   "toast": {
     "created": "「{title}」を追加しました",
     "updated": "「{title}」を保存しました",
-    "deleted": { "other": "{count} 件の予定を削除しました" },
-    "moved": { "other": "{count} 件を {calendar} に移動しました" }
+    "deleted": {
+      "other": "{count} 件の予定を削除しました"
+    },
+    "moved": {
+      "other": "{count} 件を {calendar} に移動しました"
+    }
   },
   "actions": {
     "navigate": "移動",
@@ -107,13 +144,17 @@
     "toggle": "選択",
     "selectAll": "すべて選択",
     "delete": "削除",
-    "deleteMany": { "other": "{count} 件を削除" },
+    "deleteMany": {
+      "other": "{count} 件を削除"
+    },
     "back": "戻る",
     "clearSelection": "選択を解除",
     "install": "パッケージマネージャーでインストール",
     "refresh": "更新",
     "newEvent": "新しい予定",
-    "moveTo": { "other": "カレンダーに移動…" },
+    "moveTo": {
+      "other": "カレンダーに移動…"
+    },
     "openMap": "場所を地図で開く",
     "field": "項目",
     "change": "変更",
@@ -125,9 +166,16 @@
   },
   "menu": {
     "view": "表示",
-    "views": { "agenda": "予定リスト", "month": "月" },
+    "views": {
+      "agenda": "予定リスト",
+      "month": "月"
+    },
     "range": "期間",
-    "ranges": { "today": "今日", "week": "今後 7 日間", "month": "今後 1 か月" },
+    "ranges": {
+      "today": "今日",
+      "week": "今後 7 日間",
+      "month": "今後 1 か月"
+    },
     "calendar": "カレンダー",
     "clear": "フィルターを解除"
   },
@@ -145,6 +193,8 @@
       "label": "既定のリマインダー",
       "description": "新しい予定のリマインダー（GNOME のリマインダーサービスが表示）"
     },
-    "weekStart": { "label": "週の始まり" }
+    "weekStart": {
+      "label": "週の始まり"
+    }
   }
 }

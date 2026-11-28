@@ -881,6 +881,13 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         id: 'packages-escape',
         key: 'Escape',
         label: picking ? t('actions.cancel') : t('actions.clearSelection'),
+        breadcrumb: [
+          this.state.updateWarning
+            ? t('update.warning.crumb')
+            : this.state.picker
+              ? t('detail.sources')
+              : t('summary.selected', { count: this.state.checked.length }),
+        ],
         hint: 'Esc',
         activeOn: () => picking || this.state.checked.length > 0,
         handler: () => {
