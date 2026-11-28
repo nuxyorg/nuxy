@@ -7,7 +7,7 @@ export class NuxySectionHeaderElement extends LitElement {
     :host {
       padding: 8px 12px 0;
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 8px;
     }
 
@@ -17,6 +17,7 @@ export class NuxySectionHeaderElement extends LitElement {
       margin-left: auto;
       display: flex;
       align-items: center;
+      align-self: center;
       height: 0;
       overflow: visible;
     }
@@ -31,11 +32,22 @@ export class NuxySectionHeaderElement extends LitElement {
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 0 1 auto;
     }
 
     .nuxy-section-header__desc {
       font-size: var(--font-sm);
       color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      /* Gives up its width before the label does. */
+      flex: 0 4 auto;
     }
   `
 

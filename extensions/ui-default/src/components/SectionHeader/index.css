@@ -1,7 +1,7 @@
 .nuxy-section-header {
   padding: 8px 12px 4px;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
 }
 
@@ -10,6 +10,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
+  align-self: center;
   height: 0;
   overflow: visible;
 }
@@ -24,9 +25,20 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .nuxy-section-header__desc {
   font-size: 0.75rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  /* Gives up its width before the label does. */
+  flex: 0 4 auto;
 }
