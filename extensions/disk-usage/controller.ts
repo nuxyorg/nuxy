@@ -616,7 +616,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     }
   }
 
-  /** Breadcrumb line: the folder, its size, and live scan progress. */
+  /** Top section label for home / reclaimable / items (folder paths sit in the left footer). */
   get headerText(): string {
     const t = this.t.t
     const s = this.state
@@ -631,20 +631,38 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
       const total = s.candidates?.totalBytes ?? 0
       return `${t('view.reclaimable')}${name} · ${t('header.canFree', { size: formatBytes(total) })}`
     }
+    return ''
+  }
+
+  /** Path · size for the folder / largest left-panel footer. */
+  listFooterTitle(): string {
+    const s = this.state
+    if (s.view !== 'folder' && s.view !== 'largest') return ''
     const status = s.view === 'folder' ? s.folder : s.largest
     const path = this.tilde(s.path ?? '')
-    const label = s.view === 'largest' ? `${t('view.largest')} · ${path}` : path
+    const label = s.view === 'largest' ? `${this.t.t('view.largest')} · ${path}` : path
     if (!status) return label
-    const parts = [label]
-    if (s.view === 'folder' && status.total !== null) parts.push(formatBytes(status.total))
-    if (status.state === 'running') {
-      parts.push(
-        status.current
-          ? t('header.reading', { path: this.tilde(status.current) })
-          : t('header.scanning')
-      )
-    }
-    return parts.join(' · ')
+    if (s.view === 'folder' && status.total !== null)
+      return `${label} · ${formatBytes(status.total)}`
+    return label
+  }
+
+  /** Live reading / scanning line for the left-panel footer. */
+  scanProgressText(): string {
+    const status = this.scanning
+    if (!status) return ''
+    const t = this.t.t
+    return status.current
+      ? t('header.reading', { path: this.tilde(status.current) })
+      : t('header.scanning')
+  }
+
+  /** Path/size + live progress lines for the bottom of the left list panel. */
+  listFooterLines(): string[] {
+    const title = this.listFooterTitle()
+    if (!title) return []
+    const progress = this.scanProgressText()
+    return progress ? [title, progress] : [title]
   }
 
   /** Notices above the list: a missing scanner, failed/cancelled scan, df ≠ du. */

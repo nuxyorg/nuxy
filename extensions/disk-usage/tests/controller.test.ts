@@ -424,12 +424,27 @@ describe('DiskUsageController', () => {
     action(c, 'du-open').handler!()
     await settle()
 
-    expect(c.headerText).toBe('~ · 500 MB')
-    expect(c.headerText).not.toMatch(/scanned/)
+    expect(c.headerText).toBe('')
+    expect(c.listFooterLines()).toEqual(['~ · 500 MB'])
     expect(c.notices.map((n) => n.text)).not.toContain(c.t.t('scan.partial'))
     expect(c.scanDetailNotes()).toEqual([
       c.t.t('header.scanned', { age: c.t.t('age.min', { n: 2 }) }),
       c.t.t('scan.partial'),
+    ])
+  })
+
+  it('path/size and live reading sit together in the left-panel footer', async () => {
+    c.move(1)
+    const running = status(HOME, [], 'running')
+    running.current = `${HOME}/.swiftpm/toolset`
+    scanReplies.push(running)
+    action(c, 'du-open').handler!()
+    await settle()
+
+    expect(c.headerText).toBe('')
+    expect(c.listFooterLines()).toEqual([
+      '~ · 0 B',
+      c.t.t('header.reading', { path: '~/.swiftpm/toolset' }),
     ])
   })
 })

@@ -69,10 +69,13 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
     if (!c.state.loaded) {
       return html`<nuxy-loading-state message=${t('loading')}></nuxy-loading-state>`
     }
+    const listFooter = c.listFooterLines()
     const header = html`
       ${c.scanning ? html`<nuxy-progress-bar size="sm"></nuxy-progress-bar>` : nothing}
       ${c.notices.map((n) => html`<nuxy-alert variant=${n.variant}>${n.text}</nuxy-alert>`)}
-      <nuxy-section-header label=${c.headerText}></nuxy-section-header>
+      ${c.headerText
+        ? html`<nuxy-section-header label=${c.headerText}></nuxy-section-header>`
+        : nothing}
     `
     const rows = c.rows
     if (rows.length === 0) {
@@ -84,30 +87,55 @@ export class NuxyToolDiskUsageElement extends LitElement implements NuxyToolElem
     return html`
       ${header}
       <style>
-        nuxy-tool-disk-usage [slot='right'] {
+        nuxy-tool-disk-usage .du-pane {
+          display: flex;
+          flex-direction: column;
           justify-content: space-between;
+          height: 100%;
+          min-height: 0;
         }
-        nuxy-tool-disk-usage .du-scan-meta {
+        nuxy-tool-disk-usage .du-pane__body {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+        }
+        nuxy-tool-disk-usage .du-panel-meta {
           flex-shrink: 0;
           padding: var(--space-3) var(--space-4);
           font-size: var(--font-xs);
-          color: var(--syntax-comment);
+          color: var(--text-secondary);
           display: flex;
           flex-direction: column;
           gap: var(--space-1);
+          border-top: 1px solid var(--panel-divider, var(--border));
         }
       </style>
       <nuxy-two-panel min-scale="1/4" default-position="3/5">
         <div slot="left">
-          <nuxy-list active-index=${index}>
-            ${rows.map((row, i) => this.renderRow(c, row, i === index))}
-          </nuxy-list>
+          <div class="du-pane">
+            <div class="du-pane__body">
+              <nuxy-list active-index=${index}>
+                ${rows.map((row, i) => this.renderRow(c, row, i === index))}
+              </nuxy-list>
+            </div>
+            ${listFooter.length
+              ? html`<div class="du-panel-meta">
+                  ${listFooter.map((line) => html`<div>${line}</div>`)}
+                </div>`
+              : nothing}
+          </div>
         </div>
-        <div slot="right" ${ref(this.detailBinding.bind)}>
-          ${selected ? this.renderDetails(c, selected) : nothing}
-          ${notes.length
-            ? html`<div class="du-scan-meta">${notes.map((line) => html`<div>${line}</div>`)}</div>`
-            : nothing}
+        <div slot="right">
+          <div class="du-pane">
+            <div class="du-pane__body" ${ref(this.detailBinding.bind)}>
+              ${selected ? this.renderDetails(c, selected) : nothing}
+            </div>
+            ${notes.length
+              ? html`<div class="du-panel-meta">
+                  ${notes.map((line) => html`<div>${line}</div>`)}
+                </div>`
+              : nothing}
+          </div>
         </div>
       </nuxy-two-panel>
     `
