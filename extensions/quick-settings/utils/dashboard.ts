@@ -8,8 +8,13 @@ import type {
 } from '../types.ts'
 import { buildRows, type QsQuery, type Row } from './rows.ts'
 
-/** Tiles per row on the dashboard. */
-export const TILE_COLS = 4
+/** Tiles per row on the dashboard (GNOME's quick settings grid). */
+export const TILE_COLS = 2
+
+/** Columns for `n` tiles: two, or one for a lone tile. */
+export function tileCols(n: number): number {
+  return Math.min(Math.max(1, n), TILE_COLS)
+}
 
 /** Panels a tile or slider expands below its row. */
 export type MenuId = 'wifi' | 'bluetooth' | 'vpn' | 'power' | 'output' | 'input'
@@ -44,6 +49,8 @@ export interface VolumeSlider {
 export interface Dashboard {
   tiles: Tile[]
   sliders: VolumeSlider[]
+  /** Tile columns ({@link tileCols}). */
+  cols: number
 }
 
 /** Keyboard focus; `col` remembers the tile column when moving to and from sliders. */
@@ -88,7 +95,7 @@ export function buildDashboard(snap: QuickSettingsSnapshot): Dashboard {
   const source = snap.audio?.sources.find((d) => d.isDefault)
   if (source) sliders.push({ key: 'input', device: source, menu: 'input' })
 
-  return { tiles, sliders }
+  return { tiles, sliders, cols: tileCols(tiles.length) }
 }
 
 export function tileRowCount(tiles: number, cols = TILE_COLS): number {
@@ -102,7 +109,7 @@ const tileFocus = (index: number, cols: number): Focus => ({
 })
 
 /** Keeps focus on something that exists after the dashboard changed. */
-export function clampFocus(d: Dashboard, f: Focus, cols = TILE_COLS): Focus {
+export function clampFocus(d: Dashboard, f: Focus, cols = d.cols): Focus {
   if (f.zone === 'tiles') {
     if (d.tiles.length) return tileFocus(Math.min(Math.max(f.index, 0), d.tiles.length - 1), cols)
     if (d.sliders.length) return { zone: 'sliders', index: 0, col: 0 }
@@ -119,7 +126,7 @@ export function moveFocus(
   d: Dashboard,
   f: Focus,
   dir: 'up' | 'down' | 'left' | 'right',
-  cols = TILE_COLS
+  cols = d.cols
 ): Focus {
   const n = d.tiles.length
   if (f.zone === 'tiles') {

@@ -23,7 +23,7 @@
     "nightLight": "Gece ışığı",
     "dnd": "Rahatsız etme",
     "darkStyle": "Karanlık stil",
-    "idleLock": "Otomatik ekran kilidi"
+    "idleLock": "Ekran kilidi"
   },
   "power": {
     "power-saver": "Güç tasarrufu",
@@ -61,7 +61,8 @@
     "degraded": "Sınırlı",
     "battery": "%{percent}",
     "signal": "%{signal}",
-    "secured": "Şifreli"
+    "secured": "Şifreli",
+    "wgQuick": "wg-quick · başlatmak / durdurmak için Ctrl+K"
   },
   "detail": {
     "address": "IP adresi",
@@ -102,20 +103,27 @@
     "expand": "Aç",
     "devices": "Cihazlar",
     "outputDevice": "Çıkış cihazı",
-    "close": "Kapat"
+    "close": "Kapat",
+    "tunnelStart": "{name} başlat (parola sorar)",
+    "tunnelStop": "{name} durdur (parola sorar)"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "Ses",
     "power": "Güç",
-    "network": "Ağ"
+    "network": "Ağ",
+    "display": "Ekranlar",
+    "notifications": "Bildirimler",
+    "background": "Görünüm",
+    "privacy": "Gizlilik ve Güvenlik"
   },
   "toast": {
     "connected": "{name} ağına bağlanıldı",
     "forgot": "{name} unutuldu",
     "removed": "{name} kaldırıldı",
-    "failed": "Başarısız: {error}"
+    "failed": "Başarısız: {error}",
+    "tunnelAuth": "{name} için parolanı gir"
   },
   "empty": {
     "noMatching": "Eşleşen ayar yok. @wifi, @vpn, @bluetooth, @audio, @power veya @toggles deneyin.",
@@ -130,7 +138,8 @@
     "noDevice": "Varsayılan ses cihazı yok",
     "unknownNetwork": "{name} kayıtlı bir ağ değil",
     "unsupportedSecurity": "Bu ağ türü burada desteklenmiyor; GNOME Ayarları'nı kullanın",
-    "invalidPassword": "Parola 8–64 karakter olmalı"
+    "invalidPassword": "Parola 8–64 karakter olmalı",
+    "tunnelBusy": "Başka bir tünel isteği hâlâ parola bekliyor"
   },
   "tile": {
     "devices": "{count} cihaz",

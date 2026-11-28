@@ -11,16 +11,15 @@ import type { NuxyToolElement } from '@nuxyorg/core'
 import { QuickSettingsController } from './controller.ts'
 import type { Row } from './utils/rows.ts'
 import {
-  TILE_COLS,
   tileRowCount,
   type Focus,
+  MENU_LABELS,
   type MenuId,
   type Tile,
   type VolumeSlider,
-  MENU_LABELS,
 } from './utils/dashboard.ts'
 import type { ToggleId } from './types.ts'
-import { volumePercent } from './utils/wpctl.ts'
+import { shortDeviceName, volumePercent } from './utils/wpctl.ts'
 import { TOGGLE_ICONS, SECTION_ICONS } from './utils/icons.ts'
 
 const MENU_ICONS: Record<MenuId, string> = {
@@ -34,11 +33,6 @@ const MENU_ICONS: Record<MenuId, string> = {
 
 /** Light-DOM layout for the dashboard (tile colors live in `<nuxy-tile>`). */
 const STYLE = html`<style>
-  nuxy-tool-quick-settings .qs-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
   nuxy-tool-quick-settings .qs-dash,
   nuxy-tool-quick-settings .qs-sliders {
     display: flex;
@@ -50,8 +44,32 @@ const STYLE = html`<style>
   }
   nuxy-tool-quick-settings .qs-tiles {
     display: grid;
-    grid-template-columns: repeat(${TILE_COLS}, minmax(0, 1fr));
     gap: var(--space-2);
+  }
+  nuxy-tool-quick-settings .qs-volume {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  nuxy-tool-quick-settings .qs-volume nuxy-slider {
+    flex: 1;
+    min-width: 0;
+  }
+  nuxy-tool-quick-settings .qs-volume__pct {
+    flex-shrink: 0;
+    min-width: 4ch;
+    text-align: end;
+    font-size: var(--font-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+  nuxy-tool-quick-settings .qs-volume__name {
+    font-size: var(--font-sm);
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   nuxy-tool-quick-settings .qs-menu-empty {
     padding: var(--space-2) var(--space-3);
@@ -100,6 +118,9 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
     this.style.flexDirection = 'column'
     this.style.flex = '1'
     this.style.minHeight = '0'
+    // The element itself scrolls: the shell's auto height (manifest windowSize)
+    // reads the content height from this element's overflow.
+    this.style.overflowY = 'auto'
     this.controller = new QuickSettingsController(() => this.requestUpdate())
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
@@ -136,7 +157,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
         return html`${missing}<nuxy-empty-state message=${t('empty.nothing')}></nuxy-empty-state>`
       }
       return html`${STYLE}
-        <div class="qs-scroll">${missing}${this.renderDashboard()}</div>`
+        <div>${missing}${this.renderDashboard()}</div>`
     }
 
     const rows = c.rows
@@ -144,7 +165,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       return html`${missing}<nuxy-empty-state message=${t('empty.noMatching')}></nuxy-empty-state>`
     }
     return html`${STYLE}
-      <div class="qs-scroll">${missing}${this.renderList(rows)}</div>`
+      <div>${missing}${this.renderList(rows)}</div>`
   }
 
   // ── Dashboard ───────────────────────────────────────────────────────────────
@@ -153,16 +174,17 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
     const c = this.controller!
     const { tiles, sliders } = c.dashboard
     const { focus, menu } = c.state
-    const menuRow = menu && focus.zone === 'tiles' ? Math.floor(focus.index / TILE_COLS) : -1
-    const rows = Array.from({ length: tileRowCount(tiles.length) }, (_, r) =>
-      tiles.slice(r * TILE_COLS, (r + 1) * TILE_COLS)
+    const cols = c.dashboard.cols
+    const menuRow = menu && focus.zone === 'tiles' ? Math.floor(focus.index / cols) : -1
+    const rows = Array.from({ length: tileRowCount(tiles.length, cols) }, (_, r) =>
+      tiles.slice(r * cols, (r + 1) * cols)
     )
     return html`
       <div class="qs-dash">
         ${rows.map(
           (row, r) => html`
-            <div class="qs-tiles">
-              ${row.map((tile, i) => this.renderTile(tile, r * TILE_COLS + i))}
+            <div class="qs-tiles" style=${`grid-template-columns: repeat(${cols}, minmax(0, 1fr))`}>
+              ${row.map((tile, i) => this.renderTile(tile, r * cols + i))}
             </div>
             ${r === menuRow ? this.renderMenu() : nothing}
           `
@@ -193,7 +215,11 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
     const wasOrigin = c.state.menu !== null && this.isFocused(zone, index)
     c.closeMenu()
     if (wasOrigin) return
-    c.setFocus({ zone, index, col: zone === 'tiles' ? index % TILE_COLS : c.state.focus.col })
+    c.setFocus({
+      zone,
+      index,
+      col: zone === 'tiles' ? index % c.dashboard.cols : c.state.focus.col,
+    })
     void c.activateFocused()
   }
 
@@ -235,7 +261,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       ?expanded=${menuOpen && focused}
       ?active=${focused && !menuOpen}
       ?dimmed=${menuOpen && !focused}
-      ?busy=${c.state.busy === tile.key}
+      ?busy=${c.state.busy === tile.key || (tile.kind === 'vpn' && c.tunnelPending !== null)}
       @click=${() => this.onCellClick('tiles', index)}
     ></nuxy-tile>`
   }
@@ -263,7 +289,6 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
     const percent = volumePercent(slider.device)
     return html`<nuxy-tile
       icon=${slider.device.muted ? 'volume-x' : SECTION_ICONS[slider.key]}
-      label=${`${slider.device.name} · ${percent}%`}
       title=${slider.device.name}
       ?on=${!slider.device.muted}
       menu
@@ -280,14 +305,19 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
         this.onCellClick('sliders', index)
       }}
     >
-      <nuxy-slider
-        min="0"
-        max="150"
-        step="1"
-        value=${percent}
-        @nuxy-slider-change=${(e: CustomEvent<{ value: number }>) =>
-          c.setVolume(slider.device.id, e.detail.value)}
-      ></nuxy-slider>
+      <div class="qs-volume">
+        <nuxy-slider
+          min="0"
+          max="150"
+          step="1"
+          value=${percent}
+          aria-label=${slider.device.name}
+          @nuxy-slider-change=${(e: CustomEvent<{ value: number }>) =>
+            c.setVolume(slider.device.id, e.detail.value)}
+        ></nuxy-slider>
+        <span class="qs-volume__pct">${percent}%</span>
+      </div>
+      <div class="qs-volume__name">${shortDeviceName(slider.device.name)}</div>
     </nuxy-tile>`
   }
 
@@ -357,7 +387,9 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
 
   private renderRow(row: Row, active: boolean, onSelect: () => void): TemplateResult {
     const c = this.controller!
-    const busy = c.state.busy === row.key
+    const busy =
+      c.state.busy === row.key ||
+      (row.kind === 'vpn' && row.vpn.managedBy === 'wg-quick' && c.tunnelPending === row.vpn.name)
     const form =
       row.kind === 'wifi' && c.state.form?.ssid === row.network.ssid ? this.renderForm() : nothing
     return html`
@@ -439,7 +471,14 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       case 'vpn':
         return html`${row.vpn.active
             ? html`<nuxy-tag variant="green">${t('item.connected')}</nuxy-tag>`
-            : nothing} <nuxy-tag>${row.vpn.type === 'wireguard' ? 'WireGuard' : 'VPN'}</nuxy-tag>`
+            : nothing}
+          <nuxy-tag
+            >${row.vpn.managedBy === 'wg-quick'
+              ? 'wg-quick'
+              : row.vpn.type === 'wireguard'
+                ? 'WireGuard'
+                : 'VPN'}</nuxy-tag
+          >`
       case 'bluetooth':
         return html`${row.device.connected
           ? html`<nuxy-tag variant="green">${t('item.connected')}</nuxy-tag>`
@@ -470,6 +509,9 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
           row
         )}</nuxy-list-item-meta
       >`
+    }
+    if (row.kind === 'vpn' && row.vpn.managedBy === 'wg-quick') {
+      return html`<nuxy-list-item-meta>${t('item.wgQuick')}</nuxy-list-item-meta>`
     }
     if (row.kind === 'power' && row.profile.degraded) {
       return html`<nuxy-list-item-meta

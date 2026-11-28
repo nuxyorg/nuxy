@@ -89,6 +89,11 @@ describe('nuxy-tile', () => {
     expect(label().active).toBe(true)
   })
 
+  it('has no label line when it has no label (slider rows)', async () => {
+    const el = await mountTile({ icon: 'volume' })
+    expect(el.shadowRoot!.querySelector('.nuxy-tile__label')).toBeNull()
+  })
+
   it('renders slotted content (e.g. a slider) in the body', async () => {
     const el = await mountTile({ icon: 'volume', label: 'Speakers' })
     expect(el.shadowRoot!.querySelector('.nuxy-tile__body slot:not([name])')).not.toBeNull()
@@ -98,6 +103,9 @@ describe('nuxy-tile', () => {
     const css = tileStyles()
     const on = css.match(/:host\(\[on\]\) \.nuxy-tile__icon\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(on).toContain('var(--control-accent)')
+    // The whole tile is lightly tinted, so on / off reads at a glance.
+    const tile = css.match(/:host\(\[on\]\) \.nuxy-tile\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(tile).toMatch(/background:\s*color-mix\(in srgb, var\(--control-accent\)/)
     const dimmed = css.match(/:host\(\[dimmed\]\)\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(dimmed).toContain('opacity')
     expect(css).toMatch(/transition:[^;]*var\(--motion-duration-[a-z]+\)/)

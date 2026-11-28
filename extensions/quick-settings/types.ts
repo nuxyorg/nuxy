@@ -113,9 +113,24 @@ export interface BluetoothState {
 /** A NetworkManager VPN or WireGuard profile. */
 export interface VpnConnection {
   name: string
+  /** NetworkManager uuid; `wg-quick@<name>` for wg-quick tunnels. */
   uuid: string
   type: 'vpn' | 'wireguard'
   active: boolean
+  /**
+   * `wg-quick` tunnels are shown read-only: NetworkManager only mirrors them, and
+   * switching them needs root (Ctrl+K → systemctl, which asks for the password).
+   */
+  managedBy: 'networkmanager' | 'wg-quick'
+}
+
+/** The last Ctrl+K start / stop of a wg-quick tunnel (systemctl waits for the password). */
+export interface TunnelOp {
+  id: number
+  name: string
+  on: boolean
+  state: 'pending' | 'failed'
+  error?: string
 }
 
 /** Everything the tool shows; a null part means its CLI is missing. */
@@ -127,6 +142,7 @@ export interface QuickSettingsSnapshot {
   bluetooth: BluetoothState | null
   /** VPN / WireGuard profiles; null (or absent) when nmcli is missing. */
   vpn?: VpnConnection[] | null
+  tunnelOp?: TunnelOp | null
   missing: Dependency[]
 }
 
@@ -193,11 +209,29 @@ export interface VpnPayload {
   uuid: string
 }
 
+export interface TunnelPayload {
+  name: string
+  on: boolean
+}
+
 export interface MacPayload {
   mac: string
 }
 
-export type SettingsPage = 'wifi' | 'bluetooth' | 'sound' | 'power' | 'network'
+/** `gnome-control-center` panel ids Quick Settings opens. */
+export const SETTINGS_PAGES = [
+  'wifi',
+  'bluetooth',
+  'sound',
+  'power',
+  'network',
+  'display',
+  'notifications',
+  'background',
+  'privacy',
+] as const
+
+export type SettingsPage = (typeof SETTINGS_PAGES)[number]
 
 export interface StatePayload {
   /** Ask NetworkManager for a fresh scan before listing Wi-Fi networks. */

@@ -1,4 +1,4 @@
-// cspell:words cret nmconnection pipi Toshiaki
+// cspell:words cret Navi nmconnection pipi Toshiaki
 import { describe, it, expect } from 'vitest'
 import {
   BLUETOOTHCTL_INFO,
@@ -24,6 +24,7 @@ import {
   wpctlSetVolume,
   wpctlToggleMute,
   clampPercent,
+  shortDeviceName,
 } from '../utils/wpctl.ts'
 import {
   splitTerse,
@@ -55,6 +56,12 @@ import {
   bluetoothctl,
 } from '../utils/bluetooth.ts'
 import { parsePowerProfiles, powerProfileSet } from '../utils/power-profiles.ts'
+import {
+  isValidTunnelName,
+  parseWgQuickUnits,
+  systemctlTunnel,
+  WG_QUICK_LIST,
+} from '../utils/wg-quick.ts'
 import { GSETTINGS_TOGGLES, gsettingsIsOn, gsettingsSetArgs } from '../utils/gsettings.ts'
 
 describe('wpctl', () => {
@@ -97,6 +104,27 @@ describe('wpctl', () => {
     expect(clampPercent(-5)).toBe(0)
     expect(clampPercent(42.4)).toBe(42)
     expect(clampPercent(400)).toBe(150)
+  })
+})
+
+describe('shortDeviceName', () => {
+  it('uses the monitor name in brackets for HDMI / DisplayPort outputs', () => {
+    expect(
+      shortDeviceName('AD104 High Definition Audio Controller Digital Stereo (HDMI) [AORUS FO32U2]')
+    ).toBe('AORUS FO32U2')
+  })
+
+  it('drops the generic controller / profile words', () => {
+    expect(shortDeviceName('Ryzen HD Audio Controller Analog Stereo')).toBe('Ryzen')
+    expect(shortDeviceName('Navi 21/23 HDMI/DP Audio Controller Digital Stereo (HDMI 2)')).toBe(
+      'Navi 21/23 HDMI/DP'
+    )
+  })
+
+  it('keeps names that are already short', () => {
+    expect(shortDeviceName('TestPods')).toBe('TestPods')
+    expect(shortDeviceName('RØDE PodMic USB Mono')).toBe('RØDE PodMic USB Mono')
+    expect(shortDeviceName('Audio Controller')).toBe('Audio Controller')
   })
 })
 
@@ -247,13 +275,21 @@ describe('nmcli VPN', () => {
         uuid: '22222222-2222-2222-2222-222222222222',
         type: 'wireguard',
         active: true,
+        managedBy: 'networkmanager',
       },
-      { name: 'Home', uuid: '44444444-4444-4444-4444-444444444444', type: 'vpn', active: false },
+      {
+        name: 'Home',
+        uuid: '44444444-4444-4444-4444-444444444444',
+        type: 'vpn',
+        active: false,
+        managedBy: 'networkmanager',
+      },
       {
         name: 'Office: Berlin',
         uuid: '33333333-3333-3333-3333-333333333333',
         type: 'vpn',
         active: false,
+        managedBy: 'networkmanager',
       },
     ])
     expect(parseVpnList('')).toEqual([])
@@ -279,6 +315,35 @@ describe('nmcli VPN', () => {
     })
     expect(nmcliVpnDown(uuid)).toEqual({ cmd: 'nmcli', args: ['connection', 'down', 'uuid', uuid] })
     expect(() => nmcliVpnUp('nope')).toThrow()
+  })
+})
+
+describe('wg-quick', () => {
+  it('lists wg-quick@ instances with their state', () => {
+    const out = [
+      'wg-quick@wg0.service loaded active exited WireGuard via wg-quick(8) for wg0',
+      'wg-quick@office.service loaded inactive dead WireGuard via wg-quick(8) for office',
+      'wg-quick@bad.service not-found inactive dead wg-quick@bad.service',
+      '',
+    ].join('\n')
+    expect(parseWgQuickUnits(out)).toEqual([
+      { name: 'wg0', active: true },
+      { name: 'office', active: false },
+    ])
+    expect(parseWgQuickUnits('')).toEqual([])
+  })
+
+  it('lists units without a pager and builds start / stop for checked names only', () => {
+    expect(WG_QUICK_LIST.args).toContain('--no-pager')
+    expect(isValidTunnelName('wg0')).toBe(true)
+    expect(isValidTunnelName('wg0; reboot')).toBe(false)
+    expect(isValidTunnelName('a'.repeat(16))).toBe(false)
+    expect(systemctlTunnel('wg0', true)).toEqual({
+      cmd: 'systemctl',
+      args: ['start', 'wg-quick@wg0.service'],
+    })
+    expect(systemctlTunnel('wg0', false).args[0]).toBe('stop')
+    expect(() => systemctlTunnel('../x', true)).toThrow()
   })
 })
 

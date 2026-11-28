@@ -47,6 +47,8 @@ describe('quick-settings frontend', () => {
       'nuxy-tool-quick-settings'
     )
     expect(manifest.category).toBe('system')
+    // Narrow like GNOME's quick settings; the height grows when a menu opens.
+    expect((manifest as any).behavior?.windowSize).toEqual({ width: 460, height: 'auto' })
   })
 
   it('renders into light DOM', () => {
@@ -83,6 +85,15 @@ describe('quick-settings frontend', () => {
     expect(tiles[0].hasAttribute('active')).toBe(true)
     const slider = el.querySelector('.qs-sliders nuxy-tile nuxy-slider')
     expect(slider?.getAttribute('value')).toBe('42')
+    // One compact line: slider + percent, short device name under it, no big title.
+    const row = el.querySelector('.qs-sliders nuxy-tile')!
+    expect(row.getAttribute('label') ?? '').toBe('')
+    expect(row.querySelector('.qs-volume__pct')?.textContent?.trim()).toBe('42%')
+    expect(row.querySelector('.qs-volume__name')?.textContent?.trim()).toBe('TestPods')
+    // Two tiles: two columns, no empty cells.
+    expect((el.querySelector('.qs-tiles') as HTMLElement).style.gridTemplateColumns).toContain(
+      'repeat(2'
+    )
     expect(el.querySelector('nuxy-alert[variant="warning"]')?.textContent).toContain(
       'networkmanager, bluez-utils'
     )
@@ -108,8 +119,8 @@ describe('quick-settings frontend', () => {
     const el = await mount({
       ...snapshot,
       vpn: [
-        { name: 'wg0', uuid: 'u1', type: 'wireguard', active: true },
-        { name: 'Office', uuid: 'u2', type: 'vpn', active: false },
+        { name: 'wg0', uuid: 'u1', type: 'wireguard', active: true, managedBy: 'networkmanager' },
+        { name: 'Office', uuid: 'u2', type: 'vpn', active: false, managedBy: 'networkmanager' },
       ],
     })
     const vpn = [...el.querySelectorAll('.qs-tiles nuxy-tile')].find(
@@ -124,6 +135,31 @@ describe('quick-settings frontend', () => {
       expect.stringContaining('wg0'),
       expect.stringContaining('Office'),
     ])
+  })
+
+  it('a wg-quick tunnel is read-only: hint to Ctrl+K, shimmer while the password is asked', async () => {
+    const el = await mount({
+      ...snapshot,
+      vpn: [
+        {
+          name: 'wg0',
+          uuid: 'wg-quick@wg0',
+          type: 'wireguard',
+          active: true,
+          managedBy: 'wg-quick',
+        },
+      ],
+      tunnelOp: { id: 1, name: 'wg0', on: false, state: 'pending' },
+    })
+    const tile = [...el.querySelectorAll('.qs-tiles nuxy-tile')].find(
+      (x) => x.getAttribute('label') === 'VPN'
+    )!
+    expect(tile.hasAttribute('busy')).toBe(true)
+    ;(el as any).controller.openMenu('vpn')
+    await el.updateComplete
+    const item = el.querySelector('nuxy-tile-panel nuxy-list-item')!
+    expect(item.querySelector('nuxy-list-item-meta')?.textContent).toContain('Ctrl+K')
+    expect(item.querySelector('nuxy-shimmer-text')?.getAttribute('text')).toBe('wg0')
   })
 
   it('a Wi-Fi menu with the radio off says Enter turns it on', async () => {

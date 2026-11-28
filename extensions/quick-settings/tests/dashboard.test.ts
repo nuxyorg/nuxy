@@ -9,6 +9,7 @@ import {
   menuRows,
   moveFocus,
   tileRowCount,
+  tileCols,
   type Dashboard,
   type Focus,
 } from '../utils/dashboard.ts'
@@ -112,10 +113,47 @@ describe('buildDashboard', () => {
   })
 })
 
+describe('tileCols', () => {
+  it('uses two columns like GNOME (one when there is a single tile)', () => {
+    expect([0, 1, 2, 3, 7, 10].map((n) => tileCols(n))).toEqual([1, 1, 2, 2, 2, 2])
+  })
+
+  it('buildDashboard uses it, and focus moves by that many', () => {
+    const vpn = [
+      {
+        name: 'wg0',
+        uuid: 'u',
+        type: 'wireguard' as const,
+        active: false,
+        managedBy: 'networkmanager' as const,
+      },
+    ]
+    const d = buildDashboard(snap({ vpn })) // 9 tiles
+    expect(d.cols).toBe(2)
+    expect(moveFocus(d, { zone: 'tiles', index: 1, col: 1 }, 'down')).toEqual({
+      zone: 'tiles',
+      index: 3,
+      col: 1,
+    })
+  })
+})
+
 describe('VPN tile', () => {
   const vpn = [
-    { name: 'wg0', uuid: 'u-wg', type: 'wireguard' as const, active: true },
-    { name: 'Office', uuid: 'u-office', type: 'vpn' as const, active: false },
+    {
+      name: 'wg0',
+      uuid: 'u-wg',
+      type: 'wireguard' as const,
+      active: true,
+      managedBy: 'networkmanager' as const,
+    },
+    {
+      name: 'Office',
+      uuid: 'u-office',
+      type: 'vpn' as const,
+      active: false,
+      managedBy: 'networkmanager' as const,
+    },
   ]
 
   it('comes right after Bluetooth with a menu, only when a VPN profile exists', () => {
@@ -142,7 +180,7 @@ describe('VPN tile', () => {
 })
 
 describe('moveFocus', () => {
-  const d: Dashboard = buildDashboard(snap()) // 8 tiles = 2 rows of 4, 2 sliders
+  const d: Dashboard = buildDashboard(snap()) // 8 tiles = 4 rows of 2, 2 sliders
   const tile = (index: number): Focus => ({ zone: 'tiles', index, col: index % TILE_COLS })
 
   it('moves left/right through tiles and clamps at the ends', () => {
@@ -153,20 +191,20 @@ describe('moveFocus', () => {
   })
 
   it('moves up/down a tile row', () => {
-    expect(moveFocus(d, tile(1), 'down')).toEqual(tile(5))
-    expect(moveFocus(d, tile(5), 'up')).toEqual(tile(1))
+    expect(moveFocus(d, tile(1), 'down')).toEqual(tile(3))
+    expect(moveFocus(d, tile(3), 'up')).toEqual(tile(1))
     expect(moveFocus(d, tile(1), 'up')).toEqual(tile(1))
   })
 
   it('goes from the last tile row to the first slider and back to the same column', () => {
-    const s0 = moveFocus(d, tile(6), 'down')
-    expect(s0).toEqual({ zone: 'sliders', index: 0, col: 2 })
-    expect(moveFocus(d, s0, 'down')).toEqual({ zone: 'sliders', index: 1, col: 2 })
-    expect(moveFocus(d, s0, 'up')).toEqual(tile(6))
-    expect(moveFocus(d, { zone: 'sliders', index: 1, col: 2 }, 'down')).toEqual({
+    const s0 = moveFocus(d, tile(7), 'down')
+    expect(s0).toEqual({ zone: 'sliders', index: 0, col: 1 })
+    expect(moveFocus(d, s0, 'down')).toEqual({ zone: 'sliders', index: 1, col: 1 })
+    expect(moveFocus(d, s0, 'up')).toEqual(tile(7))
+    expect(moveFocus(d, { zone: 'sliders', index: 1, col: 1 }, 'down')).toEqual({
       zone: 'sliders',
       index: 1,
-      col: 2,
+      col: 1,
     })
   })
 
@@ -174,7 +212,7 @@ describe('moveFocus', () => {
     const seven = buildDashboard(
       snap({ toggles: snap().toggles.filter((x) => x.id !== 'idleLock') })
     )
-    expect(moveFocus(seven, tile(3), 'down')).toEqual(tile(6))
+    expect(moveFocus(seven, tile(5), 'down')).toEqual(tile(6))
   })
 
   it('left/right do not move off a slider', () => {
@@ -183,16 +221,16 @@ describe('moveFocus', () => {
   })
 
   it('clampFocus falls back to sliders, then tiles', () => {
-    const noTiles: Dashboard = { tiles: [], sliders: d.sliders }
+    const noTiles: Dashboard = { tiles: [], sliders: d.sliders, cols: 1 }
     expect(clampFocus(noTiles, tile(3))).toEqual({ zone: 'sliders', index: 0, col: 0 })
-    const noSliders: Dashboard = { tiles: d.tiles, sliders: [] }
+    const noSliders: Dashboard = { tiles: d.tiles, sliders: [], cols: d.cols }
     expect(clampFocus(noSliders, { zone: 'sliders', index: 1, col: 1 })).toEqual(tile(7))
     expect(clampFocus(d, tile(20))).toEqual(tile(7))
   })
 
   it('tileRowCount rounds up', () => {
-    expect(tileRowCount(8)).toBe(2)
-    expect(tileRowCount(9)).toBe(3)
+    expect(tileRowCount(8)).toBe(4)
+    expect(tileRowCount(9)).toBe(5)
     expect(tileRowCount(0)).toBe(0)
   })
 })

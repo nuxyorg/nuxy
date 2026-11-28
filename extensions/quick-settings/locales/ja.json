@@ -23,7 +23,7 @@
     "nightLight": "夜間モード",
     "dnd": "通知を停止",
     "darkStyle": "ダークスタイル",
-    "idleLock": "自動画面ロック"
+    "idleLock": "画面ロック"
   },
   "power": {
     "power-saver": "省電力",
@@ -61,7 +61,8 @@
     "degraded": "制限中",
     "battery": "{percent}%",
     "signal": "{signal}%",
-    "secured": "保護"
+    "secured": "保護",
+    "wgQuick": "wg-quick · 開始 / 停止は Ctrl+K"
   },
   "detail": {
     "address": "IP アドレス",
@@ -102,20 +103,27 @@
     "expand": "展開",
     "devices": "デバイス",
     "outputDevice": "出力デバイス",
-    "close": "閉じる"
+    "close": "閉じる",
+    "tunnelStart": "{name} を開始(パスワードが必要)",
+    "tunnelStop": "{name} を停止(パスワードが必要)"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "サウンド",
     "power": "電源",
-    "network": "ネットワーク"
+    "network": "ネットワーク",
+    "display": "ディスプレイ",
+    "notifications": "通知",
+    "background": "外観",
+    "privacy": "プライバシーとセキュリティ"
   },
   "toast": {
     "connected": "{name} に接続しました",
     "forgot": "{name} を削除しました",
     "removed": "{name} を解除しました",
-    "failed": "失敗: {error}"
+    "failed": "失敗: {error}",
+    "tunnelAuth": "{name} を切り替えるにはパスワードを入力してください"
   },
   "empty": {
     "noMatching": "一致する設定がありません。@wifi、@vpn、@bluetooth、@audio、@power、@toggles を試してください。",
@@ -130,7 +138,8 @@
     "noDevice": "既定のオーディオデバイスがありません",
     "unknownNetwork": "{name} は保存済みのネットワークではありません",
     "unsupportedSecurity": "この種類のネットワークはここでは未対応です。GNOME 設定を使用してください",
-    "invalidPassword": "パスワードは 8〜64 文字です"
+    "invalidPassword": "パスワードは 8〜64 文字です",
+    "tunnelBusy": "別のトンネル操作がパスワード入力を待っています"
   },
   "tile": {
     "devices": "{count} 台",

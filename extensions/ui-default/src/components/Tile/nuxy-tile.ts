@@ -52,6 +52,12 @@ export class NuxyTileElement extends LitElement {
       background: var(--syntax-comment);
     }
 
+    /* Before [active]: keyboard focus wins over the on tint. */
+    :host([on]) .nuxy-tile {
+      background: color-mix(in srgb, var(--control-accent) 7%, transparent);
+      border-color: color-mix(in srgb, var(--control-accent) 30%, var(--syntax-comment));
+    }
+
     :host([active]) .nuxy-tile {
       background: var(--highlight-bg, var(--syntax-comment));
       border-color: var(--highlight-border, var(--control-accent));
@@ -161,11 +167,13 @@ export class NuxyTileElement extends LitElement {
           ><nuxy-icon name=${this.icon ?? ''} size="18"></nuxy-icon
         ></span>
         <span class="nuxy-tile__body">
-          <span class="nuxy-tile__label"
-            >${this.busy
-              ? html`<nuxy-shimmer-text size="inherit" text=${label}></nuxy-shimmer-text>`
-              : html`<nuxy-truncate ?active=${scroll}>${label}</nuxy-truncate>`}</span
-          >
+          ${label
+            ? html`<span class="nuxy-tile__label"
+                >${this.busy
+                  ? html`<nuxy-shimmer-text size="inherit" text=${label}></nuxy-shimmer-text>`
+                  : html`<nuxy-truncate ?active=${scroll}>${label}</nuxy-truncate>`}</span
+              >`
+            : nothing}
           ${this.sublabel
             ? html`<span class="nuxy-tile__sublabel"
                 ><nuxy-truncate ?active=${scroll}>${this.sublabel}</nuxy-truncate></span

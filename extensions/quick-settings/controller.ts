@@ -1,7 +1,7 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { applyToken, hasToken, logCaughtError, removeToken, waitForKeyRelease } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import { dualAxisKeyAction, pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import {
   SECTION_TOKENS,
   type AudioDevice,
@@ -10,12 +10,11 @@ import {
   type SectionId,
   type SettingsPage,
   type ToggleId,
+  type VpnConnection,
   type WifiDetails,
 } from './types.ts'
 import { buildRows, parseQsQuery, QS_TOKEN_SPEC, sectionToken, type Row } from './utils/rows.ts'
 import {
-  MENU_LABELS,
-  TILE_COLS,
   buildDashboard,
   clampFocus,
   initialMenuIndex,
@@ -24,6 +23,7 @@ import {
   moveFocus,
   type Dashboard,
   type Focus,
+  MENU_LABELS,
   type MenuId,
   type Tile,
   type VolumeSlider,
@@ -62,6 +62,27 @@ const SETTINGS_PAGE: Record<SectionId, SettingsPage> = {
   wifi: 'wifi',
   vpn: 'network',
   bluetooth: 'bluetooth',
+}
+
+/** GNOME Settings panel of each quick toggle. */
+const TOGGLE_PAGE: Record<ToggleId, SettingsPage> = {
+  wifi: 'wifi',
+  bluetooth: 'bluetooth',
+  airplane: 'wifi',
+  nightLight: 'display',
+  dnd: 'notifications',
+  darkStyle: 'background',
+  idleLock: 'privacy',
+}
+
+/** GNOME Settings panel of a dashboard menu. */
+const MENU_PAGE: Record<MenuId, SettingsPage> = {
+  wifi: 'wifi',
+  bluetooth: 'bluetooth',
+  vpn: 'network',
+  power: 'power',
+  output: 'sound',
+  input: 'sound',
 }
 
 export interface PasswordForm {
@@ -182,7 +203,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   get dashboard(): Dashboard {
     const { snapshot } = this.state
     if (this.dashCache?.snapshot === snapshot) return this.dashCache.dashboard
-    const dashboard = snapshot ? buildDashboard(snapshot) : { tiles: [], sliders: [] }
+    const dashboard = snapshot ? buildDashboard(snapshot) : { tiles: [], sliders: [], cols: 1 }
     this.dashCache = { snapshot, dashboard }
     return dashboard
   }
@@ -264,6 +285,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         loading: false,
         error: null,
       })
+      this.reportTunnelFailure(snapshot)
     } catch (err) {
       if (generation !== this.generation) return
       this.store.setState({ loading: false, error: message(err) })
@@ -330,7 +352,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   private menuOrigin(id: MenuId): Focus | null {
     const { tiles, sliders } = this.dashboard
     const t = tiles.findIndex((x) => x.menu === id)
-    if (t >= 0) return { zone: 'tiles', index: t, col: t % TILE_COLS }
+    if (t >= 0) return { zone: 'tiles', index: t, col: t % this.dashboard.cols }
     const s = sliders.findIndex((x) => x.menu === id)
     if (s >= 0) return { zone: 'sliders', index: s, col: this.state.focus.col }
     return null
@@ -435,17 +457,72 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   /** VPN tile Space: disconnect every active profile, or connect the first one. */
+  /** NetworkManager VPN profiles the tile can switch (wg-quick tunnels are read-only). */
+  private switchableVpn(tile: Extract<Tile, { kind: 'vpn' }>): VpnConnection[] {
+    return tile.connections.filter((v) => v.managedBy === 'networkmanager')
+  }
+
   private async toggleVpn(tile: Extract<Tile, { kind: 'vpn' }>): Promise<void> {
     if (this.state.busy) return
-    if (tile.active.length === 0) {
-      const first = tile.connections[0]
+    const switchable = this.switchableVpn(tile)
+    const active = switchable.filter((v) => v.active)
+    if (active.length === 0) {
+      const first = switchable[0]
       if (first) await this.runFor(tile.key, 'vpn:up', { uuid: first.uuid })
       return
     }
-    for (const [i, vpn] of tile.active.entries()) {
-      const last = i === tile.active.length - 1
+    for (const [i, vpn] of active.entries()) {
+      const last = i === active.length - 1
       if (!(await this.runFor(tile.key, 'vpn:down', { uuid: vpn.uuid }, undefined, last))) return
     }
+  }
+
+  /** The selected row is a wg-quick tunnel: shown, but switched only from Ctrl+K. */
+  private get rowReadOnly(): boolean {
+    const row = this.selectedRow
+    return row?.kind === 'vpn' && row.vpn.managedBy === 'wg-quick'
+  }
+
+  /** Space has something to do on the focused tile / slider. */
+  private get spaceAvailable(): boolean {
+    const tile = this.focusedTile
+    if (tile?.kind === 'vpn') return this.switchableVpn(tile).length > 0
+    return tile !== null || this.focusedSlider !== null
+  }
+
+  /** wg-quick tunnels (Ctrl+K start / stop). */
+  get tunnels(): VpnConnection[] {
+    return (this.state.snapshot?.vpn ?? []).filter((v) => v.managedBy === 'wg-quick')
+  }
+
+  /** A Ctrl+K tunnel request is waiting for the password. */
+  get tunnelPending(): string | null {
+    const op = this.state.snapshot?.tunnelOp
+    return op?.state === 'pending' ? op.name : null
+  }
+
+  /**
+   * Ctrl+K start / stop of a wg-quick tunnel: systemd asks for the password, so
+   * the backend returns at once and the result comes with the next refreshes.
+   */
+  async setTunnel(name: string, on: boolean): Promise<void> {
+    try {
+      await invoke('tunnel:set', { name, on })
+      window.UI?.toast?.(this.t.t('toast.tunnelAuth', { name }), { type: 'info' })
+    } catch (err) {
+      logCaughtError(EXT_ID, err, 'tunnel:set')
+      window.UI?.toast?.(this.t.t('toast.failed', { error: message(err) }), { type: 'error' })
+    }
+    await this.reload(false)
+  }
+
+  private lastTunnelFailure = 0
+
+  private reportTunnelFailure(snapshot: QuickSettingsSnapshot): void {
+    const op = snapshot.tunnelOp
+    if (op?.state !== 'failed' || op.id === this.lastTunnelFailure) return
+    this.lastTunnelFailure = op.id
+    window.UI?.toast?.(this.t.t('toast.failed', { error: op.error ?? op.name }), { type: 'error' })
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
@@ -538,6 +615,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         await this.connectWifi(row)
         return
       case 'vpn':
+        if (row.vpn.managedBy === 'wg-quick') return
         await this.runFor(row.key, row.vpn.active ? 'vpn:down' : 'vpn:up', { uuid: row.vpn.uuid })
         return
     }
@@ -734,6 +812,20 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     }
   }
 
+  /** Settings panel for what is focused: tile / slider, open menu, or list row. */
+  get settingsPage(): SettingsPage | null {
+    if (this.mode === 'dashboard') {
+      if (this.state.menu) return MENU_PAGE[this.state.menu.id]
+      const tile = this.focusedTile
+      if (tile?.kind === 'toggle') return TOGGLE_PAGE[tile.toggle.id]
+      if (tile) return MENU_PAGE[tile.menu]
+      return this.focusedSlider ? 'sound' : null
+    }
+    const row = this.selectedRow
+    if (!row) return null
+    return row.kind === 'toggle' ? TOGGLE_PAGE[row.toggle.id] : SETTINGS_PAGE[row.section]
+  }
+
   async openSettings(page: SettingsPage): Promise<void> {
     try {
       await invoke('openSettings', { page })
@@ -839,8 +931,11 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     const t = this.t.t
     const tile = this.focusedTile
     if (tile?.kind === 'toggle') return t(tile.toggle.on ? 'actions.turnOff' : 'actions.turnOn')
-    if (tile?.kind === 'vpn')
-      return t(tile.active.length ? 'actions.disconnect' : 'actions.connect')
+    if (tile?.kind === 'vpn') {
+      const switchable = this.switchableVpn(tile)
+      if (!switchable.length) return ''
+      return t(switchable.some((v) => v.active) ? 'actions.disconnect' : 'actions.connect')
+    }
     const slider = this.focusedSlider
     if (slider) return t(slider.device.muted ? 'actions.unmute' : 'actions.mute')
     return ''
@@ -867,22 +962,25 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         id: 'qs-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
+        // On tiles the ↑↓←→ group below takes over (one status-bar entry).
         activeOn: () =>
           !this.state.form &&
+          !onTiles() &&
           (this.mode === 'list'
             ? this.rows.length > 0
             : this.dashboard.tiles.length + this.dashboard.sliders.length > 0),
         negative: () => this.navigate(-1),
         positive: () => this.navigate(1),
       }),
-      pairedKeyAction({
-        id: 'qs-tiles-horizontal',
+      dualAxisKeyAction({
+        id: 'qs-tiles-nav',
         label: t('actions.navigate'),
-        axis: 'horizontal',
         allowRepeat: true,
-        activeOn: onTiles,
-        negative: () => this.move('left'),
-        positive: () => this.move('right'),
+        activeOn: () => onTiles() && !this.state.form,
+        up: () => this.move('up'),
+        down: () => this.move('down'),
+        left: () => this.move('left'),
+        right: () => this.move('right'),
       }),
       {
         id: 'qs-primary',
@@ -893,7 +991,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
           idle() &&
           (this.onDashboard
             ? this.focusedTile !== null || this.focusedSlider !== null
-            : this.selectedRow !== null || this.radioOffMenu !== null),
+            : (this.selectedRow !== null && !this.rowReadOnly) || this.radioOffMenu !== null),
         handler: () => {
           if (this.onDashboard) return this.activateFocused()
           if (!this.selectedRow && this.radioOffMenu) return this.turnOnMenuRadio()
@@ -908,9 +1006,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         activeOn: () =>
           this.listKeysActive &&
           idle() &&
-          (this.onDashboard
-            ? this.focusedTile !== null || this.focusedSlider !== null
-            : this.selectedRow !== null),
+          (this.onDashboard ? this.spaceAvailable : this.selectedRow !== null && !this.rowReadOnly),
         handler: () => (this.onDashboard ? this.toggleFocused() : this.primaryAction()),
       },
       pairedKeyAction({
@@ -1004,14 +1100,33 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
       },
       ...this.sectionMenu(),
     ]
-    if (row) {
-      const page = SETTINGS_PAGE[row.section]
+    for (const tunnel of this.tunnels) {
       actions.push({
-        id: 'qs-open-settings-current',
-        label: `${t('actions.openSettings')} · ${t(`settingsPages.${page}`)}`,
+        id: `qs-tunnel-${tunnel.name}`,
+        label: t(tunnel.active ? 'actions.tunnelStop' : 'actions.tunnelStart', {
+          name: tunnel.name,
+        }),
         section: 'actions',
         showInMenu: true,
-        handler: () => void this.openSettings(page),
+        menuActiveOn: () => this.tunnelPending === null,
+        handler: () => this.setTunnel(tunnel.name, !tunnel.active),
+      })
+    }
+    const page = this.settingsPage
+    if (page) {
+      actions.push({
+        id: 'qs-open-settings-current',
+        key: 'Enter',
+        modifiers: ['ctrl'],
+        label: `${t('actions.openSettings')} · ${t(`settingsPages.${page}`)}`,
+        hint: ['⌃', '↵'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => this.settingsPage !== null && this.state.form === null,
+        handler: () => {
+          const current = this.settingsPage
+          return current ? this.openSettings(current) : undefined
+        },
       })
     }
     if (this.missingPackages.length) {

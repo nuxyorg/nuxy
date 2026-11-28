@@ -77,3 +77,21 @@ export function wpctlToggleMute(id: number): Command {
 export function volumePercent(device: Pick<AudioDevice, 'volume'>): number {
   return Math.round(device.volume * 100)
 }
+
+/**
+ * A short device name for the dashboard: the monitor in brackets for HDMI /
+ * DisplayPort outputs, otherwise the name without the generic controller and
+ * profile words. The full name stays in the device menu.
+ */
+export function shortDeviceName(name: string): string {
+  const bracket = /\[([^\]]+)\]\s*$/.exec(name)?.[1]?.trim()
+  if (bracket) return bracket
+  const short = name
+    .replace(/\((HDMI|IEC958|DisplayPort)[^)]*\)/gi, '')
+    .replace(/\b(High Definition|HD)\s+Audio Controller\b/gi, '')
+    .replace(/\bAudio Controller\b/gi, '')
+    .replace(/\b(Digital|Analog) Stereo\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return short || name
+}

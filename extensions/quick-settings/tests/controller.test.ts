@@ -258,8 +258,20 @@ describe('QuickSettingsController', () => {
   describe('VPN', () => {
     beforeEach(async () => {
       snapshot.vpn = [
-        { name: 'wg0', uuid: 'u-wg', type: 'wireguard', active: false },
-        { name: 'Office', uuid: 'u-office', type: 'vpn', active: false },
+        {
+          name: 'wg0',
+          uuid: 'u-wg',
+          type: 'wireguard',
+          active: false,
+          managedBy: 'networkmanager',
+        },
+        {
+          name: 'Office',
+          uuid: 'u-office',
+          type: 'vpn',
+          active: false,
+          managedBy: 'networkmanager',
+        },
       ]
       await c.reload(false)
     })
@@ -290,6 +302,64 @@ describe('QuickSettingsController', () => {
       c.setMenuIndex(1)
       await active(c, 'Enter')[0].handler!()
       expect(calls).toContainEqual({ channel: 'vpn:up', payload: { uuid: 'u-office' } })
+    })
+  })
+
+  describe('wg-quick tunnels (read-only; Ctrl+K asks for the password)', () => {
+    const home = {
+      name: 'home',
+      uuid: 'wg-quick@home',
+      type: 'wireguard' as const,
+      active: true,
+      managedBy: 'wg-quick' as const,
+    }
+
+    beforeEach(async () => {
+      snapshot.vpn = [home]
+      await c.reload(false)
+    })
+
+    const focusVpn = (): void => {
+      const index = c.dashboard.tiles.findIndex((x) => x.key === 'vpn')
+      c.setFocus({ zone: 'tiles', index, col: index })
+    }
+
+    it('shows the tunnel but Space / Enter never switch it', async () => {
+      focusVpn()
+      expect(active(c, ' ')).toEqual([])
+      await active(c, 'Enter')[0].handler!() // opens the menu
+      expect(c.state.menu?.id).toBe('vpn')
+      expect(c.selectedRow?.key).toBe('vpn:wg-quick@home')
+      expect(active(c, 'Enter')).toEqual([])
+      expect(active(c, ' ')).toEqual([])
+      expect(calls.some((x) => x.channel.startsWith('vpn:') || x.channel === 'tunnel:set')).toBe(
+        false
+      )
+    })
+
+    it('Ctrl+K offers Stop / Start, which asks the system for the password', async () => {
+      responses['tunnel:set'] = () => ({ id: 1 })
+      const stop = computeMenuActions(c.getKeyActions()).find((a) => a.id === 'qs-tunnel-home')!
+      expect(stop.label).toBe('Stop home (asks for password)')
+      expect(stop.key).toBeUndefined()
+      await stop.handler!()
+      expect(calls).toContainEqual({ channel: 'tunnel:set', payload: { name: 'home', on: false } })
+    })
+
+    it('a failed request (cancelled password dialog) toasts once', async () => {
+      snapshot.tunnelOp = {
+        id: 7,
+        name: 'home',
+        on: false,
+        state: 'failed',
+        error: 'Access denied',
+      }
+      await c.reload(false)
+      await c.reload(false)
+      const toasts = ((window as any).UI.toast as ReturnType<typeof vi.fn>).mock.calls.filter(
+        (args: unknown[]) => String(args[0]).includes('Access denied')
+      )
+      expect(toasts).toHaveLength(1)
     })
   })
 
@@ -341,7 +411,7 @@ describe('QuickSettingsController', () => {
   })
 
   it('Space on a plain tile flips it at once (before the command returns)', () => {
-    c.setFocus({ zone: 'tiles', index: 2, col: 2 }) // night light, off
+    c.setFocus({ zone: 'tiles', index: 2, col: 0 }) // night light, off
     void active(c, ' ')[0].handler!()
     expect(c.dashboard.tiles[2].kind === 'toggle' && c.dashboard.tiles[2].toggle.on).toBe(true)
   })
@@ -349,14 +419,16 @@ describe('QuickSettingsController', () => {
   it('arrow keys move focus across tiles and down to the sliders', () => {
     active(c, 'ArrowRight')[0].handler!()
     expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
+    active(c, 'ArrowDown')[0].handler!() // shorter second row: night light
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 2 })
     active(c, 'ArrowDown')[0].handler!()
     expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
     active(c, 'ArrowUp')[0].handler!()
-    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
+    expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 2 })
   })
 
   it('Enter toggles a plain tile and reloads', async () => {
-    c.setFocus({ zone: 'tiles', index: 2, col: 2 }) // night light
+    c.setFocus({ zone: 'tiles', index: 2, col: 0 }) // night light
     await active(c, 'Enter')[0].handler!()
     expect(calls).toContainEqual({ channel: 'toggle', payload: { id: 'nightLight', on: true } })
     expect(calls.filter((x) => x.channel === 'state').length).toBeGreaterThan(1)
@@ -406,6 +478,44 @@ describe('QuickSettingsController', () => {
     expect(calls).toContainEqual({ channel: 'audio:default', payload: { id: 76 } })
   })
 
+  describe('Ctrl+Enter opens the GNOME Settings panel of what is focused', () => {
+    const openCtrlEnter = async (): Promise<unknown> => {
+      const [a] = active(c, 'Enter', ['ctrl'])
+      expect(a).toBeTruthy()
+      calls = []
+      await a.handler!()
+      return calls.find((x) => x.channel === 'openSettings')?.payload
+    }
+
+    it('on tiles: wifi → wifi, power → power, night light → display', async () => {
+      c.setFocus({ zone: 'tiles', index: 0, col: 0 })
+      expect(await openCtrlEnter()).toEqual({ page: 'wifi' })
+      c.setFocus({ zone: 'tiles', index: 1, col: 1 })
+      expect(await openCtrlEnter()).toEqual({ page: 'power' })
+      c.setFocus({ zone: 'tiles', index: 2, col: 0 })
+      expect(await openCtrlEnter()).toEqual({ page: 'display' })
+    })
+
+    it("on a volume slider → sound; inside an open menu → that menu's panel", async () => {
+      c.setFocus({ zone: 'sliders', index: 0, col: 0 })
+      expect(await openCtrlEnter()).toEqual({ page: 'sound' })
+      c.setQuery('@wifi')
+      expect(c.state.menu?.id).toBe('wifi')
+      expect(await openCtrlEnter()).toEqual({ page: 'wifi' })
+    })
+
+    it("in the search list → the selected row's panel", async () => {
+      c.setQuery('nex')
+      expect(await openCtrlEnter()).toEqual({ page: 'wifi' })
+    })
+
+    it('stays off while the password form is open', () => {
+      c.state.form = { ssid: 'x', security: 'WPA2', connecting: false, error: null }
+      expect(active(c, 'Enter', ['ctrl'])).toEqual([])
+      c.state.form = null
+    })
+  })
+
   it('Ctrl+O is off in the search list (no dashboard to expand)', () => {
     c.setQuery('wif')
     expect(active(c, 'o', ['ctrl'])).toEqual([])
@@ -422,6 +532,14 @@ describe('QuickSettingsController', () => {
     expect(calls.filter((x) => x.channel === 'audio:volume')).toEqual([
       { channel: 'audio:volume', payload: { id: 79, percent: 51 } },
     ])
+  })
+
+  it('the status bar shows one ↑↓←→ Navigate on tiles, ↑↓ elsewhere', () => {
+    const navigateActions = (): ShellAction[] =>
+      c.getKeyActions().filter((a) => a.label === 'Navigate' && (a.activeOn ? a.activeOn() : true))
+    expect(navigateActions().map((a) => a.hint)).toEqual(['↑↓←→'])
+    c.setFocus({ zone: 'sliders', index: 0, col: 0 })
+    expect(navigateActions().map((a) => a.hint)).toEqual(['↑↓'])
   })
 
   it('Shift+arrows do nothing on tiles', () => {

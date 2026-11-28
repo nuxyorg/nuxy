@@ -258,7 +258,7 @@ export function parseVpnList(output: string): VpnConnection[] {
     const [name, uuid, type, active, filename] = splitTerse(line)
     if ((type !== 'vpn' && type !== 'wireguard') || !name || !uuid) continue
     if (!filename || filename.startsWith('/run/')) continue
-    out.push({ name, uuid, type, active: active === 'yes' })
+    out.push({ name, uuid, type, active: active === 'yes', managedBy: 'networkmanager' })
   }
   return out.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
 }

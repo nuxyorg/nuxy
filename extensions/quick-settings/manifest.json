@@ -15,9 +15,23 @@
   "ipc": {
     "public": ["eval", "qs:apply", "qs:open"],
     "samples": {
-      "eval": { "text": "ses 40" },
-      "qs:apply": { "kind": "toggle", "id": "nightLight", "on": true },
-      "qs:open": { "section": "wifi" }
+      "eval": {
+        "text": "ses 40"
+      },
+      "qs:apply": {
+        "kind": "toggle",
+        "id": "nightLight",
+        "on": true
+      },
+      "qs:open": {
+        "section": "wifi"
+      }
+    }
+  },
+  "behavior": {
+    "windowSize": {
+      "width": 460,
+      "height": "auto"
     }
   },
   "entry": {

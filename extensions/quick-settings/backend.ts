@@ -13,12 +13,14 @@ import {
   type MacPayload,
   type VpnConnection,
   type VpnPayload,
+  type TunnelOp,
+  type TunnelPayload,
   type OpenSectionPayload,
   type OpenToolResult,
   type PowerProfile,
   type QuickSettingsSnapshot,
   type SectionToken,
-  type SettingsPage,
+  SETTINGS_PAGES,
   type StatePayload,
   type ToggleId,
   type TogglePayload,
@@ -72,6 +74,13 @@ import {
   type RadioState,
 } from './utils/nmcli.ts'
 import {
+  WG_QUICK_LIST,
+  isValidTunnelName,
+  parseWgQuickUnits,
+  systemctlTunnel,
+  type WgQuickTunnel,
+} from './utils/wg-quick.ts'
+import {
   bluetoothctl,
   isValidMac,
   parseBluetoothInfo,
@@ -90,7 +99,6 @@ const DEPENDENCY_ORDER: Dependency[] = [
   'nmcli',
   'bluetoothctl',
 ]
-const SETTINGS_PAGES: SettingsPage[] = ['wifi', 'bluetooth', 'sound', 'power', 'network']
 const MAX_WIFI_ITEMS = 5
 
 type ExecResult = { stdout: string; stderr?: string; code: number }
@@ -196,6 +204,31 @@ export function register(core: CoreContext): void {
     return { device, enabled: true, networks, known }
   }
 
+  /** `wg-quick@` tunnels from systemd (empty when systemctl is missing). */
+  async function readTunnels(): Promise<WgQuickTunnel[]> {
+    const res = await probe(WG_QUICK_LIST.cmd, WG_QUICK_LIST.args)
+    return res && res.code === 0 ? parseWgQuickUnits(res.stdout) : []
+  }
+
+  /** NetworkManager profiles plus wg-quick tunnels: active first, then by name. */
+  function mergeVpn(nm: VpnConnection[] | null, tunnels: WgQuickTunnel[]): VpnConnection[] | null {
+    if (nm === null && tunnels.length === 0) return null
+    const wg: VpnConnection[] = tunnels.map((x) => ({
+      name: x.name,
+      uuid: `wg-quick@${x.name}`,
+      type: 'wireguard',
+      active: x.active,
+      managedBy: 'wg-quick',
+    }))
+    return [...wg, ...(nm ?? [])].sort(
+      (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)
+    )
+  }
+
+  /** Last Ctrl+K tunnel start / stop; failures stay until the next request. */
+  let tunnelOp: TunnelOp | null = null
+  let tunnelOpId = 0
+
   /** VPN / WireGuard profiles; null when nmcli is missing (reported by readRadio). */
   async function readVpn(): Promise<VpnConnection[] | null> {
     const { cmd, args } = nmcliConnectionList()
@@ -273,13 +306,14 @@ export function register(core: CoreContext): void {
 
   async function snapshot(rescan: boolean): Promise<QuickSettingsSnapshot> {
     const missing = new Set<Dependency>()
-    const [gsettings, power, audio, radio, btPowered, vpn] = await Promise.all([
+    const [gsettings, power, audio, radio, btPowered, nmVpn, tunnels] = await Promise.all([
       readGsettings(missing),
       readPower(missing),
       readAudio(missing),
       readRadio(missing),
       readBluetoothPower(missing),
       readVpn(),
+      readTunnels(),
     ])
     const [wifi, bluetooth] = await Promise.all([readWifi(radio, rescan), readBluetooth(btPowered)])
     return {
@@ -290,7 +324,8 @@ export function register(core: CoreContext): void {
       audio,
       wifi,
       bluetooth,
-      vpn,
+      vpn: mergeVpn(nmVpn, tunnels),
+      tunnelOp,
       missing: DEPENDENCY_ORDER.filter((d) => missing.has(d)),
     }
   }
@@ -689,6 +724,40 @@ export function register(core: CoreContext): void {
     await run(nmcliVpnDown(await vpnUuid(payload)))
   })
 
+  /**
+   * Ctrl+K start / stop of a wg-quick tunnel. systemd asks polkit, so a password
+   * dialog may wait longer than an IPC call may take: this returns at once and
+   * the outcome shows up as `tunnelOp` in the next state.
+   */
+  core.ipc.handle('tunnel:set', async (payload: unknown): Promise<{ id: number }> => {
+    const { name, on } = (payload as Partial<TunnelPayload> | null) ?? {}
+    if (!isValidTunnelName(name) || typeof on !== 'boolean') throw new Error('Invalid tunnel')
+    if (tunnelOp?.state === 'pending') throw new Error(t('error.tunnelBusy'))
+    if (!(await readTunnels()).some((x) => x.name === name)) throw new Error('Unknown tunnel')
+    const { cmd, args } = systemctlTunnel(name, on)
+    const id = ++tunnelOpId
+    tunnelOp = { id, name, on, state: 'pending' }
+    let output = ''
+    const handle = core.shell.spawn(cmd, args)
+    handle.onData((data: string) => {
+      output += data
+    })
+    handle.onClose((code: number | null) => {
+      if (tunnelOp?.id !== id) return
+      tunnelOp =
+        code === 0
+          ? null
+          : {
+              id,
+              name,
+              on,
+              state: 'failed',
+              error: output.trim() || `systemctl exited with code ${code}`,
+            }
+    })
+    return { id }
+  })
+
   core.ipc.handle('bt:connect', async (payload: unknown): Promise<void> => {
     await run(bluetoothctl('connect', macOf(payload)))
   })
@@ -703,7 +772,7 @@ export function register(core: CoreContext): void {
 
   core.ipc.handle('openSettings', async (payload: unknown): Promise<void> => {
     const page = (payload as { page?: unknown } | null)?.page
-    if (typeof page !== 'string' || !(SETTINGS_PAGES as string[]).includes(page)) {
+    if (typeof page !== 'string' || !(SETTINGS_PAGES as readonly string[]).includes(page)) {
       throw new Error('Invalid settings page')
     }
     const handle = core.shell.spawn('gnome-control-center', [page])

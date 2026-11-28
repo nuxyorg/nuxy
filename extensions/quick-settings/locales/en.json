@@ -23,7 +23,7 @@
     "nightLight": "Night light",
     "dnd": "Do not disturb",
     "darkStyle": "Dark style",
-    "idleLock": "Automatic screen lock"
+    "idleLock": "Screen lock"
   },
   "power": {
     "power-saver": "Power saver",
@@ -61,7 +61,8 @@
     "degraded": "Limited",
     "battery": "{percent}%",
     "signal": "{signal}%",
-    "secured": "Secured"
+    "secured": "Secured",
+    "wgQuick": "wg-quick · Ctrl+K to start or stop"
   },
   "detail": {
     "address": "IP address",
@@ -102,20 +103,27 @@
     "expand": "Expand",
     "devices": "Devices",
     "outputDevice": "Output device",
-    "close": "Close"
+    "close": "Close",
+    "tunnelStart": "Start {name} (asks for password)",
+    "tunnelStop": "Stop {name} (asks for password)"
   },
   "settingsPages": {
     "wifi": "Wi-Fi",
     "bluetooth": "Bluetooth",
     "sound": "Sound",
     "power": "Power",
-    "network": "Network"
+    "network": "Network",
+    "display": "Displays",
+    "notifications": "Notifications",
+    "background": "Appearance",
+    "privacy": "Privacy & Security"
   },
   "toast": {
     "connected": "Connected to {name}",
     "forgot": "Forgot {name}",
     "removed": "Removed {name}",
-    "failed": "Failed: {error}"
+    "failed": "Failed: {error}",
+    "tunnelAuth": "Enter your password to switch {name}"
   },
   "empty": {
     "noMatching": "No matching setting. Try @wifi, @vpn, @bluetooth, @audio, @power or @toggles.",
@@ -130,7 +138,8 @@
     "noDevice": "No default audio device",
     "unknownNetwork": "{name} is not a saved network",
     "unsupportedSecurity": "This network type is not supported here; use GNOME Settings",
-    "invalidPassword": "The password must be 8–64 characters"
+    "invalidPassword": "The password must be 8–64 characters",
+    "tunnelBusy": "Another tunnel request is still waiting for the password"
   },
   "tile": {
     "devices": "{count} devices",

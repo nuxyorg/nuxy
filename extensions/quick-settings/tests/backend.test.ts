@@ -47,6 +47,9 @@ function defaultSystem(radio = 'enabled:enabled:missing:enabled\n'): Handler {
     }
     if (cmd === 'nmcli' && a.includes('device wifi list')) return ok(NMCLI_WIFI_LIST)
     if (cmd === 'nmcli' && a.includes('device show')) return ok(NMCLI_DEV_SHOW)
+    if (cmd === 'systemctl' && args.includes('list-units')) {
+      return ok('wg-quick@home.service loaded active exited WireGuard via wg-quick(8) for home\n')
+    }
     if (cmd === 'bluetoothctl' && a === 'show') return ok(BLUETOOTHCTL_SHOW)
     if (cmd === 'bluetoothctl' && a === 'devices Paired') return ok(BLUETOOTHCTL_PAIRED)
     if (cmd === 'bluetoothctl' && args[0] === 'info') {
@@ -133,15 +136,16 @@ describe('quick-settings backend', () => {
       expect(snap.wifi.networks[0]).toMatchObject({ ssid: 'Nexus', inUse: true, known: true })
       expect(snap.bluetooth.devices).toHaveLength(4)
       expect(snap.bluetooth.devices[3]).toMatchObject({ name: 'TestPods', connected: true })
-      expect(snap.vpn.map((v: any) => [v.name, v.active])).toEqual([
-        ['wg0', true],
-        ['Office', false],
+      expect(snap.vpn.map((v: any) => [v.name, v.active, v.managedBy])).toEqual([
+        ['home', true, 'wg-quick'],
+        ['wg0', true, 'networkmanager'],
+        ['Office', false, 'networkmanager'],
       ])
     })
 
-    it('reports no VPN list when nmcli is missing', async () => {
+    it('reports no VPN list when neither nmcli nor wg-quick tunnels exist', async () => {
       const base = defaultSystem()
-      system = (cmd, args) => (cmd === 'nmcli' ? enoent() : base(cmd, args))
+      system = (cmd, args) => (cmd === 'nmcli' || cmd === 'systemctl' ? enoent() : base(cmd, args))
       const snap = await handlers.state({})
       expect(snap.vpn).toBeNull()
     })
@@ -264,6 +268,10 @@ describe('quick-settings backend', () => {
     it('opens GNOME Settings on a whitelisted page', async () => {
       await handlers.openSettings({ page: 'bluetooth' })
       expect(core.shell.spawn).toHaveBeenCalledWith('gnome-control-center', ['bluetooth'])
+      for (const page of ['display', 'notifications', 'background', 'privacy']) {
+        await handlers.openSettings({ page })
+        expect(core.shell.spawn).toHaveBeenCalledWith('gnome-control-center', [page])
+      }
       await expect(handlers.openSettings({ page: '--evil' })).rejects.toThrow()
     })
   })
@@ -288,6 +296,49 @@ describe('quick-settings backend', () => {
       ).rejects.toThrow()
       await expect(handlers['vpn:down']({ uuid: 'x; reboot' })).rejects.toThrow()
       expect(calls.some((c) => c.args.includes('up') || c.args.includes('down'))).toBe(false)
+    })
+  })
+
+  describe('wg-quick tunnels', () => {
+    let closeSpawn: (code: number) => void
+    let spawnOut: (data: string) => void
+
+    beforeEach(() => {
+      core.shell.spawn.mockImplementation(() => ({
+        onData: (cb: (d: string) => void) => (spawnOut = cb),
+        onClose: (cb: (code: number) => void) => (closeSpawn = cb),
+        kill: vi.fn(),
+      }))
+    })
+
+    it('starts / stops through systemctl (polkit asks for the password) without waiting', async () => {
+      const res = await handlers['tunnel:set']({ name: 'home', on: false })
+      expect(core.shell.spawn).toHaveBeenCalledWith('systemctl', ['stop', 'wg-quick@home.service'])
+      expect(res).toEqual({ id: expect.any(Number) })
+      const snap = await handlers.state({})
+      expect(snap.tunnelOp).toMatchObject({ name: 'home', on: false, state: 'pending' })
+      closeSpawn(0)
+      expect((await handlers.state({})).tunnelOp).toBeNull()
+    })
+
+    it('reports a failure (e.g. the password dialog was cancelled) in the next state', async () => {
+      await handlers['tunnel:set']({ name: 'home', on: false })
+      spawnOut('Failed to stop wg-quick@home.service: Access denied\n')
+      closeSpawn(1)
+      const snap = await handlers.state({})
+      expect(snap.tunnelOp).toMatchObject({
+        name: 'home',
+        state: 'failed',
+        error: 'Failed to stop wg-quick@home.service: Access denied',
+      })
+    })
+
+    it('refuses unknown or invalid tunnels and a second request while one is pending', async () => {
+      await expect(handlers['tunnel:set']({ name: 'other', on: true })).rejects.toThrow()
+      await expect(handlers['tunnel:set']({ name: 'x;y', on: true })).rejects.toThrow()
+      expect(core.shell.spawn).not.toHaveBeenCalled()
+      await handlers['tunnel:set']({ name: 'home', on: false })
+      await expect(handlers['tunnel:set']({ name: 'home', on: true })).rejects.toThrow()
     })
   })
 
