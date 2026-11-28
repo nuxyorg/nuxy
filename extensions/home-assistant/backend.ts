@@ -1,19 +1,28 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
+import type { ProviderEvalPayload } from '@nuxyorg/core'
 import { createHaClient, normalizeHost, probeHaStatus } from './utils/ha-client.ts'
 import { filterEntities, parseDomainAllowlist, parseRefreshSeconds } from './utils/domains.ts'
 import { attachClimateRelated } from './utils/related.ts'
+import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
 import type {
   CallServicePayload,
   EntityIdPayload,
   HaCredentials,
   HaEntity,
+  HaEvalItem,
   HaStatusResult,
   ListEntitiesPayload,
+  OpenToolPayload,
+  OpenToolResult,
   SetClimatePayload,
 } from './types.ts'
 
 export function register(core: CoreContext): void {
   core.registry.registerTool({ name: 'home-assistant' })
+  core.registry.registerProvider({ name: 'home-assistant' })
+
+  /** How long omnibar lookups reuse one `/api/states` fetch (keystrokes come in bursts). */
+  const STATES_CACHE_MS = 10_000
 
   async function getCredentials(): Promise<HaCredentials> {
     const host = (await core.settings.read<string>('host')) ?? 'http://homeassistant.local:8123'
@@ -27,6 +36,19 @@ export function register(core: CoreContext): void {
   }
 
   const client = createHaClient(getCredentials)
+
+  let statesCache: { at: number; entities: Promise<HaEntity[]> } | null = null
+
+  function cachedStates(): Promise<HaEntity[]> {
+    if (statesCache && Date.now() - statesCache.at < STATES_CACHE_MS) return statesCache.entities
+    const entities = client.listStates()
+    statesCache = { at: Date.now(), entities }
+    // A failed fetch must not stick in the cache.
+    entities.catch(() => {
+      if (statesCache?.entities === entities) statesCache = null
+    })
+    return entities
+  }
 
   core.ipc.handle(
     'getStatus',
@@ -80,8 +102,7 @@ export function register(core: CoreContext): void {
     await client.callService(domain, service, { entity_id: entityId, ...data })
   }
 
-  core.ipc.handle('toggle', async (payload: unknown): Promise<void> => {
-    const { entityId } = payload as EntityIdPayload
+  async function toggleEntity(entityId: string): Promise<void> {
     const domain = entityId.split('.')[0] ?? ''
     if (domain === 'lock') {
       const entities = await client.listStates()
@@ -95,6 +116,11 @@ export function register(core: CoreContext): void {
       return
     }
     await entityService(entityId, 'homeassistant', 'toggle')
+  }
+
+  core.ipc.handle('toggle', async (payload: unknown): Promise<void> => {
+    const { entityId } = payload as EntityIdPayload
+    await toggleEntity(entityId)
   })
 
   core.ipc.handle('turnOn', async (payload: unknown): Promise<void> => {
@@ -146,4 +172,53 @@ export function register(core: CoreContext): void {
     if (!url) throw new Error('Home Assistant URL is not configured')
     await core.shell.open(url)
   })
+
+  // ── omnibar ────────────────────────────────────────────────────────────────
+
+  core.ipc.handle(
+    'eval',
+    async (payload: unknown): Promise<{ items: HaEvalItem[] }> => {
+      const p = (payload ?? {}) as Partial<ProviderEvalPayload>
+      if (p.glance) return { items: [] }
+      const text = p.text ?? ''
+      if (text.trim().length < 2) return { items: [] }
+      try {
+        const { token } = await getCredentials()
+        if (!token.trim()) return { items: [] }
+        const domains = await getDomains()
+        const entities = filterEntities(await cachedStates(), domains)
+        const t = (key: string, params?: Record<string, string | number>): string =>
+          core.i18n.t(key, params)
+        return {
+          items: matchEntities(entities, text).map((m) => buildEvalItem(m.entity, m.confidence, t)),
+        }
+      } catch (err) {
+        core.logger.silly('home-assistant: omnibar lookup failed', err)
+        return { items: [] }
+      }
+    },
+    { expose: 'public' }
+  )
+
+  core.ipc.handle(
+    'ha:toggle',
+    async (payload: unknown): Promise<void> => {
+      const entityId = (payload as Partial<EntityIdPayload> | null)?.entityId
+      if (typeof entityId !== 'string' || !/^[a-z_]+\.[\w]+$/.test(entityId)) {
+        throw new Error('Invalid entity id')
+      }
+      statesCache = null
+      await toggleEntity(entityId)
+    },
+    { expose: 'public' }
+  )
+
+  core.ipc.handle(
+    'ha:open',
+    async (payload: unknown): Promise<OpenToolResult> => {
+      const query = (payload as Partial<OpenToolPayload> | null)?.query
+      return { toolId: EXT_ID, query: typeof query === 'string' ? query : '' }
+    },
+    { expose: 'public' }
+  )
 }

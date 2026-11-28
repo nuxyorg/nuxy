@@ -107,8 +107,90 @@ describe('home-assistant backend', () => {
     expect(core.registry.registerTool).toHaveBeenCalledWith({ name: 'home-assistant' })
   })
 
-  it('exposes only getStatus publicly', () => {
-    expect(publicChannels).toEqual(new Set(['getStatus']))
+  it('registers as an omnibar provider', () => {
+    expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'home-assistant' })
+  })
+
+  it('exposes getStatus and the omnibar channels publicly', () => {
+    expect(publicChannels).toEqual(new Set(['getStatus', 'eval', 'ha:toggle', 'ha:open']))
+  })
+
+  describe('eval (omnibar)', () => {
+    const BEDROOM: RawHaState = {
+      entity_id: 'light.bedroom',
+      state: 'off',
+      attributes: { friendly_name: 'Bedroom Light' },
+    }
+
+    it('returns matching entities as provider items', async () => {
+      mockFetchRouter({ states: [...SAMPLE_STATES, BEDROOM] })
+      const res = (await handlers.eval({ text: 'bedroom light' })) as {
+        items: Array<{ title: string; execute: { channel: string; payload: unknown } }>
+      }
+      expect(res.items.map((i) => i.title)).toEqual(['Bedroom Light'])
+      expect(res.items[0]!.execute).toEqual({
+        channel: 'ha:toggle',
+        payload: { entityId: 'light.bedroom' },
+      })
+    })
+
+    it('skips the network for short text and glance calls', async () => {
+      const fetchMock = mockFetchRouter()
+      expect(await handlers.eval({ text: 'b' })).toEqual({ items: [] })
+      expect(await handlers.eval({ text: '', glance: true })).toEqual({ items: [] })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('returns no items instead of throwing when HA is unreachable', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')))
+      expect(await handlers.eval({ text: 'kitchen' })).toEqual({ items: [] })
+    })
+
+    it('returns no items when not configured', async () => {
+      const fetchMock = mockFetchRouter()
+      core.settings.read = vi.fn().mockImplementation(async (key: string) => {
+        if (key === 'host') return 'http://homeassistant.local:8123'
+        if (key === 'token') return ''
+        return null
+      })
+      expect(await handlers.eval({ text: 'kitchen' })).toEqual({ items: [] })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('caches states between keystrokes', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.eval({ text: 'ki' })
+      await handlers.eval({ text: 'kit' })
+      await handlers.eval({ text: 'kitchen' })
+      const stateCalls = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/states'))
+      expect(stateCalls.length).toBe(1)
+    })
+  })
+
+  describe('ha:toggle / ha:open', () => {
+    it('toggles the entity and refreshes the cache', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.eval({ text: 'kitchen' })
+      await handlers['ha:toggle']({ entityId: 'light.kitchen' })
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/services/light/toggle'))).toBe(
+        true
+      )
+      await handlers.eval({ text: 'kitchen' })
+      const stateCalls = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/states'))
+      expect(stateCalls.length).toBe(2)
+    })
+
+    it('rejects an invalid entity id', async () => {
+      mockFetchRouter()
+      await expect(handlers['ha:toggle']({ entityId: 'nope' })).rejects.toThrow()
+    })
+
+    it('opens the tool with the entity query', async () => {
+      expect(await handlers['ha:open']({ query: 'AC' })).toEqual({
+        toolId: 'com.nuxy.home-assistant',
+        query: 'AC',
+      })
+    })
   })
 
   describe('getStatus', () => {

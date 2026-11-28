@@ -1,3 +1,4 @@
+import type { ProviderEvalPayload } from '@nuxyorg/core'
 import type { IpcChannelMap } from '@nuxyorg/extension-sdk'
 
 export interface HaCredentials {
@@ -81,6 +82,29 @@ export interface HaServiceCall {
   data: Record<string, unknown>
 }
 
+export interface OpenToolPayload {
+  query: string
+}
+
+export interface OpenToolResult {
+  toolId: string
+  query: string
+}
+
+/** Item returned by the omnibar `eval` channel. */
+export interface HaEvalItem {
+  id: string
+  title: string
+  subtitle: string
+  icon: string
+  execute:
+    | { channel: 'ha:toggle'; payload: EntityIdPayload }
+    | { channel: 'ha:open'; payload: OpenToolPayload }
+  /** Shift+Enter opens the tool filtered to this entity. */
+  toolQuery: string
+  confidence: number
+}
+
 export interface IpcChannels extends IpcChannelMap {
   getStatus: { input: void; output: HaStatusResult }
   list: { input: ListEntitiesPayload | void; output: HaEntity[] }
@@ -91,4 +115,7 @@ export interface IpcChannels extends IpcChannelMap {
   setClimate: { input: SetClimatePayload; output: void }
   getRefreshSeconds: { input: void; output: number }
   openUi: { input: void; output: void }
+  eval: { input: ProviderEvalPayload; output: { items: HaEvalItem[] } }
+  'ha:toggle': { input: EntityIdPayload; output: void }
+  'ha:open': { input: OpenToolPayload; output: OpenToolResult }
 }

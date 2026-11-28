@@ -89,5 +89,9 @@
         "30": "Every 30 seconds"
       }
     }
+  },
+  "provider": {
+    "toggleSubtitle": "{state} · Enter to toggle",
+    "openSubtitle": "{state} · Enter to control"
   }
 }

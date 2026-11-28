@@ -89,5 +89,9 @@
         "30": "Her 30 saniye"
       }
     }
+  },
+  "provider": {
+    "toggleSubtitle": "{state} · Aç/kapat için Enter",
+    "openSubtitle": "{state} · Kontrol için Enter"
   }
 }

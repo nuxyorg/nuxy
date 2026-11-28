@@ -5,6 +5,8 @@
   "type": "tool",
   "category": "utilities",
   "icon": "zap",
+  "providerGroup": "actions",
+  "providerGroupLabel": "Home Assistant",
   "description": "Control Home Assistant lights, switches, climate, covers and locks from the launcher.",
   "permissions": ["network", "shell"],
   "capabilities": {
@@ -12,9 +14,18 @@
     "caller": false
   },
   "ipc": {
-    "public": ["getStatus"],
+    "public": ["getStatus", "eval", "ha:toggle", "ha:open"],
     "samples": {
-      "getStatus": {}
+      "getStatus": {},
+      "eval": {
+        "text": "bedroom light"
+      },
+      "ha:toggle": {
+        "entityId": "light.bedroom"
+      },
+      "ha:open": {
+        "query": "AC"
+      }
     }
   },
   "behavior": {

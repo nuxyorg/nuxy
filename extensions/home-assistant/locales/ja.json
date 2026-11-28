@@ -89,5 +89,9 @@
         "30": "30 秒ごと"
       }
     }
+  },
+  "provider": {
+    "toggleSubtitle": "{state} · Enter で切り替え",
+    "openSubtitle": "{state} · Enter で操作"
   }
 }
