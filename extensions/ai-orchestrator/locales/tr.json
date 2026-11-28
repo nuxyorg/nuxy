@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "Yapay Zekâ Yönlendirici",
+    "description": "Omnibar'a doğal dille yazılanı yerel bir llama.cpp modeliyle hesap makinesi, hava durumu, dünya saati, hatırlatıcı veya takvim sorgusuna çevirir."
+  },
+  "settings": {
+    "model": {
+      "label": "Model",
+      "description": "Hugging Face repo:quant (ilk kullanımda indirilir) ya da bir .gguf dosyasının tam yolu"
+    },
+    "idleMinutes": {
+      "label": "Bellekten silme",
+      "description": "Model Nuxy açılınca VRAM'e yüklenir, bu süre kullanılmazsa silinir",
+      "options": {
+        "1": "1 dakika",
+        "5": "5 dakika",
+        "15": "15 dakika",
+        "60": "1 saat"
+      }
+    },
+    "fallback": {
+      "label": "Hiçbir araç uymazsa",
+      "description": "İstek hesap, çevirme, hava, saat, hatırlatıcı ya da etkinlik değilse Enter ne yapsın",
+      "options": {
+        "none": "Hiçbir şey",
+        "ollama": "Ollama'ya sor"
+      }
+    },
+    "port": {
+      "label": "Port",
+      "description": "Bu eklentinin başlattığı llama-server'ın yerel portu"
+    },
+    "binary": {
+      "label": "llama-server",
+      "description": "llama.cpp sunucusunun adı ya da tam yolu"
+    },
+    "serverUrl": {
+      "label": "Çalışan sunucuyu kullan",
+      "description": "İsteğe bağlı. Kendi çalıştırdığın bir llama-server; o zaman hiçbir şey başlatılmaz veya bellekten silinmez"
+    }
+  }
+}

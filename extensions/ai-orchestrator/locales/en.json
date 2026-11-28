@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "AI Orchestrator",
+    "description": "Turns natural-language omnibar text into a calculator, weather, world clock, reminder or calendar query with a local llama.cpp model."
+  },
+  "settings": {
+    "model": {
+      "label": "Model",
+      "description": "Hugging Face repo:quant (downloaded on first use) or an absolute path to a .gguf file"
+    },
+    "idleMinutes": {
+      "label": "Unload after",
+      "description": "The model is loaded into VRAM when Nuxy opens and freed after this long without use",
+      "options": {
+        "1": "1 minute",
+        "5": "5 minutes",
+        "15": "15 minutes",
+        "60": "1 hour"
+      }
+    },
+    "fallback": {
+      "label": "When no tool fits",
+      "description": "What Enter does when the request is not a calculation, conversion, weather, time, reminder or event",
+      "options": {
+        "none": "Do nothing",
+        "ollama": "Ask in Ollama"
+      }
+    },
+    "port": {
+      "label": "Port",
+      "description": "Local port of the llama-server this extension starts"
+    },
+    "binary": {
+      "label": "llama-server",
+      "description": "Name or absolute path of the llama.cpp server binary"
+    },
+    "serverUrl": {
+      "label": "Use running server",
+      "description": "Optional. Use an llama-server you run yourself; then nothing is started or unloaded"
+    }
+  }
+}

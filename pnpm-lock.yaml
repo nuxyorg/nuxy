@@ -310,6 +310,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/extension-sdk
 
+  extensions/ai-orchestrator:
+    dependencies:
+      '@nuxyorg/extension-sdk':
+        specifier: workspace:*
+        version: link:../../packages/extension-sdk
+
   extensions/apps:
     dependencies:
       '@nuxyorg/extension-sdk':

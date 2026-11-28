@@ -152,6 +152,8 @@ export interface ShellCoreState {
   attachments: QueryAttachment[]
   /** Last chip selected by Backspace on empty text. */
   attachmentSelected: boolean
+  /** Enter sent the query to an orchestrator and its answer is pending (omnibar shows loading). */
+  routing: boolean
 }
 
 // Keep the old alias for any code that still reads ctrl.state
@@ -325,6 +327,7 @@ export class ShellController {
       extensionSummary: null,
       attachments: [],
       attachmentSelected: false,
+      routing: false,
     })
     ;(this._host as any).store = this.store
 
@@ -1234,10 +1237,17 @@ export class ShellController {
     }
   }
 
+  /**
+   * Enter on text nothing matched: asks the first orchestrator where it goes.
+   * Its answer opens a tool (`toolCalled` + `initialQuery`) or rewrites the
+   * omnibar (`query`) so a provider shows the result for the user to confirm.
+   * An answer that arrives after the user changed the text is dropped.
+   */
   async tryOrchestratorRoute(): Promise<void> {
-    const { savedQuery } = this.store.getState()
+    const { savedQuery, routing } = this.store.getState()
     const { orchestrators } = this.tools
-    if (!savedQuery.trim() || orchestrators.length === 0) return
+    if (routing || !savedQuery.trim() || orchestrators.length === 0) return
+    this.store.setState({ routing: true })
     try {
       const res = await window.core.ipc.invoke(
         orchestrators[0].id,
@@ -1245,16 +1255,25 @@ export class ShellController {
         { text: savedQuery },
         { callerExtId: SHELL_EXT_ID }
       )
+      if (this.store.getState().savedQuery !== savedQuery || this.tools.activeTool) return
       const r = res as {
         success?: boolean
-        data?: { ok?: boolean; data?: { toolCalled?: string; initialQuery?: string } }
+        data?: {
+          ok?: boolean
+          data?: { toolCalled?: string; initialQuery?: string; query?: string } | null
+        }
       } | null
       const route = r?.success ? r.data : null
-      if (route?.ok && route.data?.toolCalled) {
+      if (!route?.ok || !route.data) return
+      if (route.data.toolCalled) {
         this.openTool(route.data.toolCalled, route.data.initialQuery ?? '')
+      } else if (route.data.query) {
+        this.handleQueryChange(route.data.query)
       }
     } catch {
-      /* ignore */
+      /* the orchestrator logs its own failures; Enter just does nothing */
+    } finally {
+      this.store.setState({ routing: false })
     }
   }
 

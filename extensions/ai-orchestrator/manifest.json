@@ -1,0 +1,30 @@
+{
+  "id": "com.nuxy.ai-orchestrator",
+  "name": "AI Orchestrator",
+  "version": "2.0.0",
+  "type": "orchestrator",
+  "icon": "ai",
+  "description": "Turns natural-language omnibar text into a calculator, weather, world clock, reminder or calendar query with a local llama.cpp model.",
+  "providerType": "result",
+  "providerGlance": true,
+  "permissions": ["network", "shell"],
+  "capabilities": {
+    "callable": true,
+    "caller": true
+  },
+  "ipc": {
+    "public": ["eval", "route"],
+    "samples": {
+      "eval": { "text": "" },
+      "route": { "text": "what is 8 times 84" }
+    }
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr", "ja"]
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "settings": "settings.json"
+  }
+}

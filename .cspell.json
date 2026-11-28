@@ -2,6 +2,10 @@
   "version": "0.2",
   "language": "en",
   "words": [
+    "gguf",
+    "kwargs",
+    "qwen",
+    "webui",
     "opencode",
     "creds",
     "Automator",

@@ -674,6 +674,7 @@ export class NuxyShellViewElement extends LitElement {
     const activeToolName = ctrl.activeToolName
     const t = ctrl.t.t
     const isLoading =
+      ctrl.state.routing ||
       bridge.omniBarLoading ||
       Object.values(ctrl.state.providerStates).some((s) => s.loading)
     const showPortalRegion = bridge.omniBarPortal != null

@@ -1,4 +1,4 @@
-// cspell:words Arama
+// cspell:words Arama artı eder hava kere
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ShellController } from '../controller.ts'
 import { parseCoordinate } from '../utils.ts'
@@ -223,6 +223,70 @@ describe('ShellController tryOrchestratorRoute', () => {
     vi.mocked(window.core!.ipc.invoke).mockClear()
     await ctrl.tryOrchestratorRoute()
     expect(window.core!.ipc.invoke).not.toHaveBeenCalled()
+  })
+
+  it('puts a routed query in the omnibar for the providers', async () => {
+    vi.mocked(window.core!.ipc.invoke).mockResolvedValue({
+      success: true,
+      data: { ok: true, data: { query: '8*84', tool: 'calculate' } },
+    })
+    const ctrl = new ShellController(() => {})
+    ctrl.store.setState({ savedQuery: '8 kere 84 kaç eder?' })
+    ctrl.tools.setOrchestrators(orchestrators as never[])
+    await ctrl.tryOrchestratorRoute()
+    expect(ctrl.state.activeTool).toBeNull()
+    expect(ctrl.state.query).toBe('8*84')
+    expect(ctrl.state.savedQuery).toBe('8*84')
+  })
+
+  it('shows the loading state while the orchestrator thinks', async () => {
+    let answer: (v: unknown) => void = () => {}
+    vi.mocked(window.core!.ipc.invoke).mockReturnValue(new Promise((r) => (answer = r)))
+    const ctrl = new ShellController(() => {})
+    ctrl.store.setState({ savedQuery: 'ankara hava' })
+    ctrl.tools.setOrchestrators(orchestrators as never[])
+    const pending = ctrl.tryOrchestratorRoute()
+    expect(ctrl.state.routing).toBe(true)
+    answer({ success: true, data: { ok: true, data: null } })
+    await pending
+    expect(ctrl.state.routing).toBe(false)
+  })
+
+  it('sends one request when Enter is pressed again while routing', async () => {
+    let answer: (v: unknown) => void = () => {}
+    vi.mocked(window.core!.ipc.invoke).mockReturnValue(new Promise((r) => (answer = r)))
+    const ctrl = new ShellController(() => {})
+    ctrl.store.setState({ savedQuery: 'ankara hava' })
+    ctrl.tools.setOrchestrators(orchestrators as never[])
+    const first = ctrl.tryOrchestratorRoute()
+    await ctrl.tryOrchestratorRoute()
+    answer({ success: true, data: { ok: true, data: null } })
+    await first
+    const routeCalls = vi.mocked(window.core!.ipc.invoke).mock.calls.filter((c) => c[1] === 'route')
+    expect(routeCalls).toHaveLength(1)
+  })
+
+  it('drops a late answer when the user kept typing', async () => {
+    let answer: (v: unknown) => void = () => {}
+    vi.mocked(window.core!.ipc.invoke).mockReturnValue(new Promise((r) => (answer = r)))
+    const ctrl = new ShellController(() => {})
+    ctrl.store.setState({ savedQuery: '8 kere 84' })
+    ctrl.tools.setOrchestrators(orchestrators as never[])
+    const pending = ctrl.tryOrchestratorRoute()
+    ctrl.store.setState({ savedQuery: '8 kere 84 artı 1' })
+    answer({ success: true, data: { ok: true, data: { query: '8*84' } } })
+    await pending
+    expect(ctrl.state.query).not.toBe('8*84')
+    expect(ctrl.state.routing).toBe(false)
+  })
+
+  it('clears the loading state when the call fails', async () => {
+    vi.mocked(window.core!.ipc.invoke).mockRejectedValue(new Error('IPC timeout'))
+    const ctrl = new ShellController(() => {})
+    ctrl.store.setState({ savedQuery: 'hava' })
+    ctrl.tools.setOrchestrators(orchestrators as never[])
+    await ctrl.tryOrchestratorRoute()
+    expect(ctrl.state.routing).toBe(false)
   })
 })
 

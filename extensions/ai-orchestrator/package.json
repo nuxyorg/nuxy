@@ -1,0 +1,9 @@
+{
+  "name": "@nuxy-ext/ai-orchestrator",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "dependencies": {
+    "@nuxyorg/extension-sdk": "workspace:*"
+  }
+}

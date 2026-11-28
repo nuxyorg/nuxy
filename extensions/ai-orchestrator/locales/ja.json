@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "name": "AI オーケストレーター",
+    "description": "オムニバーに自然な言葉で入力した内容を、ローカルの llama.cpp モデルで電卓・天気・世界時計・リマインダー・カレンダーのクエリに変換します。"
+  },
+  "settings": {
+    "model": {
+      "label": "モデル",
+      "description": "Hugging Face の repo:quant（初回使用時にダウンロード）または .gguf ファイルの絶対パス"
+    },
+    "idleMinutes": {
+      "label": "アンロードまで",
+      "description": "Nuxy を開くとモデルを VRAM に読み込み、この時間使われないと解放します",
+      "options": {
+        "1": "1 分",
+        "5": "5 分",
+        "15": "15 分",
+        "60": "1 時間"
+      }
+    },
+    "fallback": {
+      "label": "該当ツールがない場合",
+      "description": "計算・換算・天気・時刻・リマインダー・予定のいずれでもないとき Enter で何をするか",
+      "options": {
+        "none": "何もしない",
+        "ollama": "Ollama に聞く"
+      }
+    },
+    "port": {
+      "label": "ポート",
+      "description": "この拡張機能が起動する llama-server のローカルポート"
+    },
+    "binary": {
+      "label": "llama-server",
+      "description": "llama.cpp サーバーの名前または絶対パス"
+    },
+    "serverUrl": {
+      "label": "起動中のサーバーを使う",
+      "description": "任意。自分で起動した llama-server を使います。この場合は起動もアンロードもしません"
+    }
+  }
+}
