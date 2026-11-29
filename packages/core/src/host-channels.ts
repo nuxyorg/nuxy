@@ -28,6 +28,10 @@ export const HostChannel = {
   ISLAND_DISMISS: 'island:dismiss',
   ISLAND_SET_STATUS: 'island:setStatus',
   ISLAND_SET_LIVE: 'island:setLive',
+  ELEVATE_RUN: 'elevate:run',
+  ELEVATE_STATUS: 'elevate:status',
+  ELEVATE_START: 'elevate:start',
+  ELEVATE_STOP: 'elevate:stop',
 } as const
 
 export type HostChannelName = (typeof HostChannel)[keyof typeof HostChannel]

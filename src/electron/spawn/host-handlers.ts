@@ -27,6 +27,7 @@ import {
   validateIslandStatus,
   validateIslandLive,
 } from '../island/validate.js'
+import { getElevationService } from '../elevate/service.js'
 
 const log = kernelLogger.child('HostHandlers')
 
@@ -381,6 +382,31 @@ export async function handleHostCall(
         setIslandStatus(extId, status)
         return { result: true }
       }
+
+      case HostChannel.ELEVATE_RUN: {
+        if (typeof payload !== 'object' || payload === null) {
+          return { error: 'ELEVATE_RUN: payload must be { cmd, args, timeoutSecs? }' }
+        }
+        const req = payload as { cmd: string; args: string[]; timeoutSecs?: number }
+        log.info(`elevate:run from "${extId}"`, { cmd: req.cmd, args: req.args })
+        return { result: await getElevationService().run(req) }
+      }
+
+      case HostChannel.ELEVATE_STATUS:
+        return { result: getElevationService().status() }
+
+      case HostChannel.ELEVATE_START: {
+        const minutes = (payload as { minutes?: unknown } | null)?.minutes
+        if (typeof minutes !== 'number') {
+          return { error: 'ELEVATE_START: payload must be { minutes: number }' }
+        }
+        log.info(`elevate:start from "${extId}"`, { minutes })
+        return { result: await getElevationService().start(minutes) }
+      }
+
+      case HostChannel.ELEVATE_STOP:
+        log.info(`elevate:stop from "${extId}"`)
+        return { result: getElevationService().stop() }
 
       default:
         return { error: `Unknown host channel: ${channel}` }

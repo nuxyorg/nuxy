@@ -77,6 +77,8 @@ export type ExtensionPermission =
   | 'db'
   | 'settings.read'
   | 'settings.write'
+  | 'elevate'
+  | 'elevate.session'
 
 export type ExtensionSettingType =
   | 'text'

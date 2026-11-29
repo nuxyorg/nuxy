@@ -95,3 +95,25 @@ describe('assertHostPermission', () => {
     expect(assertHostPermission(ok, HostChannel.MEDIA_LIST_PLAYERS)).toBeNull()
   })
 })
+
+describe('assertHostPermission: elevate', () => {
+  it('run and status need elevate', () => {
+    expect(assertHostPermission(base, HostChannel.ELEVATE_RUN)?.code).toBe('PERMISSION_DENIED')
+    expect(assertHostPermission(base, HostChannel.ELEVATE_STATUS)?.code).toBe('PERMISSION_DENIED')
+    const ext = { ...base, permissions: ['elevate'] as ExtensionManifest['permissions'] }
+    expect(assertHostPermission(ext, HostChannel.ELEVATE_RUN)).toBeNull()
+    expect(assertHostPermission(ext, HostChannel.ELEVATE_STATUS)).toBeNull()
+  })
+
+  it('opening and ending a session needs elevate.session, not just elevate', () => {
+    const ext = { ...base, permissions: ['elevate'] as ExtensionManifest['permissions'] }
+    expect(assertHostPermission(ext, HostChannel.ELEVATE_START)?.code).toBe('PERMISSION_DENIED')
+    expect(assertHostPermission(ext, HostChannel.ELEVATE_STOP)?.code).toBe('PERMISSION_DENIED')
+    const owner = {
+      ...base,
+      permissions: ['elevate.session'] as ExtensionManifest['permissions'],
+    }
+    expect(assertHostPermission(owner, HostChannel.ELEVATE_START)).toBeNull()
+    expect(assertHostPermission(owner, HostChannel.ELEVATE_STOP)).toBeNull()
+  })
+})

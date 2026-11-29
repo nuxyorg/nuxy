@@ -365,6 +365,33 @@ describe('createCoreProxy', () => {
     })
   })
 
+  describe('elevate', () => {
+    it('run / status need "elevate"; start / stop need "elevate.session"', () => {
+      const none = build([]).core
+      expect(() => none.elevate.run({ cmd: 'id', args: [] })).toThrow(/Permission Denied/)
+      expect(() => none.elevate.status()).toThrow(/Permission Denied/)
+      const user = build(['elevate']).core
+      expect(() => user.elevate.start(5)).toThrow(/Permission Denied/)
+      expect(() => user.elevate.stop()).toThrow(/Permission Denied/)
+    })
+
+    it('delegates to the elevate host channels', async () => {
+      const { core } = build(['elevate', 'elevate.session'])
+      await core.elevate.run({ cmd: 'kill', args: ['42'], timeoutSecs: 5 })
+      expect(callHost).toHaveBeenCalledWith('elevate:run', {
+        cmd: 'kill',
+        args: ['42'],
+        timeoutSecs: 5,
+      })
+      await core.elevate.status()
+      expect(callHost).toHaveBeenLastCalledWith('elevate:status', undefined)
+      await core.elevate.start(15)
+      expect(callHost).toHaveBeenLastCalledWith('elevate:start', { minutes: 15 })
+      await core.elevate.stop()
+      expect(callHost).toHaveBeenLastCalledWith('elevate:stop', undefined)
+    })
+  })
+
   describe('island', () => {
     it('throws without the "island" permission', () => {
       const { core } = build([])

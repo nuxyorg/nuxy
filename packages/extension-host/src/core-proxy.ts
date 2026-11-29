@@ -17,6 +17,8 @@ import type {
   IslandEvent,
   DeeplinkPayload,
   IslandShowResult,
+  ElevateRunResult,
+  ElevateStatus,
 } from '@nuxyorg/core'
 import {
   HostChannel,
@@ -287,6 +289,24 @@ export function createCoreProxy(
         return () => {
           islandListeners.delete(listener)
         }
+      },
+    },
+    elevate: {
+      run: (req) => {
+        checkPermission('elevate', 'core.elevate.run')
+        return callHost(HostChannel.ELEVATE_RUN, req) as Promise<ElevateRunResult>
+      },
+      status: () => {
+        checkPermission('elevate', 'core.elevate.status')
+        return callHost(HostChannel.ELEVATE_STATUS, undefined) as Promise<ElevateStatus>
+      },
+      start: (minutes: number) => {
+        checkPermission('elevate.session', 'core.elevate.start')
+        return callHost(HostChannel.ELEVATE_START, { minutes }) as Promise<ElevateStatus>
+      },
+      stop: () => {
+        checkPermission('elevate.session', 'core.elevate.stop')
+        return callHost(HostChannel.ELEVATE_STOP, undefined) as Promise<ElevateStatus>
       },
     },
     deeplinks: {

@@ -27,6 +27,12 @@ const HOST_CHANNEL_PERMISSION: Partial<Record<string, ExtensionPermission>> = {
   [HostChannel.ISLAND_DISMISS]: 'island',
   [HostChannel.ISLAND_SET_STATUS]: 'island',
   [HostChannel.ISLAND_SET_LIVE]: 'island',
+
+  [HostChannel.ELEVATE_RUN]: 'elevate',
+  [HostChannel.ELEVATE_STATUS]: 'elevate',
+  // Opening a password-free admin window for every `elevate` extension is a separate grant.
+  [HostChannel.ELEVATE_START]: 'elevate.session',
+  [HostChannel.ELEVATE_STOP]: 'elevate.session',
 }
 
 /** Default when manifest omits permissions (backward compatible). */

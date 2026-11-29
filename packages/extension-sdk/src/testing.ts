@@ -180,6 +180,12 @@ export function createMockCore(overrides?: any): {
       setLive: vi.fn().mockResolvedValue({ available: false }),
       onAction: vi.fn(() => () => {}),
     },
+    elevate: {
+      run: vi.fn().mockResolvedValue({ code: 0, stdout: '', stderr: '', viaSession: false }),
+      status: vi.fn().mockResolvedValue({ active: false, startedAt: null, expiresAt: null }),
+      start: vi.fn(),
+      stop: vi.fn().mockResolvedValue({ active: false, startedAt: null, expiresAt: null }),
+    },
     deeplinks: { onBackground: vi.fn(() => () => {}) },
     extensions: { invoke: vi.fn() },
     logger: {

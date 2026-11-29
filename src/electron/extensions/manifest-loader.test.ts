@@ -309,3 +309,11 @@ describe('bundled extensions pass the Node built-in import scan', () => {
     expect(violations).toEqual([])
   })
 })
+
+describe('ALLOWED_PERMISSIONS: elevate', () => {
+  it('accepts the admin-command permissions', async () => {
+    const { ALLOWED_PERMISSIONS } = await import('./manifest-loader.js')
+    expect(ALLOWED_PERMISSIONS.has('elevate')).toBe(true)
+    expect(ALLOWED_PERMISSIONS.has('elevate.session')).toBe(true)
+  })
+})

@@ -13,6 +13,7 @@ import type {
   IslandLive,
 } from './island'
 import type { DeeplinkPayload } from './deeplink'
+import type { ElevateRunRequest, ElevateRunResult, ElevateStatus } from './elevate'
 
 export type { NowPlaying, MediaCommand, MediaControlOptions } from './media'
 export { MEDIA_COMMANDS } from './media'
@@ -158,6 +159,20 @@ export interface CoreContext {
     setLive: (live: IslandLive | null) => Promise<{ available: boolean }>
     /** Subscribe to island clicks / action presses. Returns an unsubscribe function. */
     onAction: (listener: (event: IslandEvent) => void) => () => void
+  }
+  /**
+   * Admin (root) commands. `run` and `status` need the `elevate` permission; `start` and
+   * `stop` (opening / ending a timed admin session) need `elevate.session`.
+   * Errors start with an `ElevateErrorCode` (`dismissed: …`), see `elevateErrorCode`.
+   */
+  elevate: {
+    /** Runs as root: through the open admin session, else through pkexec (asks). */
+    run: (req: ElevateRunRequest) => Promise<ElevateRunResult>
+    status: () => Promise<ElevateStatus>
+    /** Asks for the password once; then no asking for `minutes`. Extends an open session. */
+    start: (minutes: number) => Promise<ElevateStatus>
+    /** Ends the admin session now. */
+    stop: () => Promise<ElevateStatus>
   }
   /** Deeplinks addressed to this extension. No permission needed. */
   deeplinks: {
@@ -329,6 +344,13 @@ export type {
   ExtensionCallerConfig,
 } from './deeplink'
 export { NOTIFICATION_EVENT_TYPE } from './notifications'
+export { ELEVATE_MAX_MINUTES, ELEVATE_ERROR_CODES, elevateErrorCode } from './elevate'
+export type {
+  ElevateStatus,
+  ElevateRunRequest,
+  ElevateRunResult,
+  ElevateErrorCode,
+} from './elevate'
 export { ISLAND_EVENT_TYPE, ISLAND_LIVE_ID } from './island'
 export type {
   IslandPriority,

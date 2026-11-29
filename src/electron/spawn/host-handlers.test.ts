@@ -55,6 +55,10 @@ vi.mock('@nuxyorg/core', () => ({
     ISLAND_DISMISS: 'island:dismiss',
     ISLAND_SET_STATUS: 'island:setStatus',
     ISLAND_SET_LIVE: 'island:setLive',
+    ELEVATE_RUN: 'elevate:run',
+    ELEVATE_STATUS: 'elevate:status',
+    ELEVATE_START: 'elevate:start',
+    ELEVATE_STOP: 'elevate:stop',
   },
   MEDIA_COMMANDS: ['play', 'pause', 'playPause', 'next', 'previous'],
   kernelLogger: {
@@ -117,6 +121,15 @@ vi.mock('../island/service.js', () => ({
   setIslandStatus: vi.fn(),
   setIslandLive: vi.fn(() => ({ available: true })),
 }))
+
+const elevate = vi.hoisted(() => ({
+  run: vi.fn(async () => ({ code: 0, stdout: 'ok', stderr: '', viaSession: true })),
+  status: vi.fn(() => ({ active: false, startedAt: null, expiresAt: null })),
+  start: vi.fn(async (m: number) => ({ active: true, startedAt: 1, expiresAt: 1 + m * 60_000 })),
+  stop: vi.fn(() => ({ active: false, startedAt: null, expiresAt: null })),
+}))
+
+vi.mock('../elevate/service.js', () => ({ getElevationService: () => elevate }))
 
 vi.mock('../config/atomic-write.js', () => ({
   writeFileAtomic: vi.fn().mockResolvedValue(undefined),
@@ -878,6 +891,51 @@ describe('handleHostCall', () => {
   it('MEDIA_LIST_PLAYERS: returns every player', async () => {
     expect(await handleHostCall('com.nuxy.test', 'media:listPlayers', undefined)).toEqual({
       result: [{ playing: true, source: 'spotify' }],
+    })
+  })
+
+  describe('elevate', () => {
+    it('ELEVATE_RUN forwards the request and returns the result', async () => {
+      const req = { cmd: 'kill', args: ['-TERM', '42'], timeoutSecs: 10 }
+      expect(await handleHostCall('com.nuxy.test', 'elevate:run', req)).toEqual({
+        result: { code: 0, stdout: 'ok', stderr: '', viaSession: true },
+      })
+      expect(elevate.run).toHaveBeenCalledWith(req)
+    })
+
+    it('ELEVATE_RUN rejects a payload that is not an object', async () => {
+      expect((await handleHostCall('com.nuxy.test', 'elevate:run', 'rm -rf /')).error).toMatch(
+        /ELEVATE_RUN/
+      )
+      expect(elevate.run).not.toHaveBeenCalled()
+    })
+
+    it('ELEVATE_START / STATUS / STOP drive the session', async () => {
+      expect(await handleHostCall('com.nuxy.test', 'elevate:start', { minutes: 15 })).toEqual({
+        result: { active: true, startedAt: 1, expiresAt: 1 + 15 * 60_000 },
+      })
+      expect(elevate.start).toHaveBeenCalledWith(15)
+      expect((await handleHostCall('com.nuxy.test', 'elevate:status', undefined)).result).toEqual({
+        active: false,
+        startedAt: null,
+        expiresAt: null,
+      })
+      await handleHostCall('com.nuxy.test', 'elevate:stop', undefined)
+      expect(elevate.stop).toHaveBeenCalled()
+    })
+
+    it('ELEVATE_START rejects a payload without minutes', async () => {
+      expect((await handleHostCall('com.nuxy.test', 'elevate:start', {})).error).toMatch(
+        /ELEVATE_START/
+      )
+      expect(elevate.start).not.toHaveBeenCalled()
+    })
+
+    it('passes service errors through as the error message', async () => {
+      elevate.start.mockRejectedValueOnce(new Error('dismissed: password dialog dismissed'))
+      expect((await handleHostCall('com.nuxy.test', 'elevate:start', { minutes: 5 })).error).toBe(
+        'dismissed: password dialog dismissed'
+      )
     })
   })
 })

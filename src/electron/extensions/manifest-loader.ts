@@ -40,6 +40,8 @@ export const ALLOWED_PERMISSIONS = new Set([
   'settings.read',
   'settings.write',
   'extensions.manage',
+  'elevate',
+  'elevate.session',
 ])
 
 const BUILTIN_LIST = new Set([

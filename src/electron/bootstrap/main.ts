@@ -28,6 +28,7 @@ import { resolveSocketPath, restrictSocketPermissions } from './socket-path.js'
 import { attachCommandReader, MAX_SOCKET_COMMAND_BYTES } from './socket-commands.js'
 import { cleanupAttachments } from '../attachments/store.js'
 import { handleIslandSocketCommand } from '../island/service.js'
+import { getElevationService } from '../elevate/service.js'
 
 // Linux: disable Vulkan (breaks on Wayland). Do not force X11 or disable GPU by default —
 // both break transparent windows on Wayland desktops.
@@ -275,6 +276,11 @@ if (!gotTheLock) {
       }
       log.info(`Listening on UNIX socket at ${socketPath}`)
     })
+  })
+
+  // The admin helper also exits when its stdin closes; ending it here is the explicit path.
+  app.on('will-quit', () => {
+    getElevationService().stop()
   })
 
   app.on('window-all-closed', () => {
