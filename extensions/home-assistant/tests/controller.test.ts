@@ -868,7 +868,7 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('filter alert is a button right under the gauge; its popover Enter presses Reset', async () => {
+    it('filter alert (on) sits right under the gauge; its popover Enter presses Reset', async () => {
       const entity = acWithExtras()
       entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
       const calls = setup(entity)
@@ -876,9 +876,10 @@ describe('HomeAssistantController', () => {
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
       const rows = controller.climateControlRows(controller.state.entities[0])
       const ids = rows.flat().map((c) => c.id)
-      // Its own row straight after the temperature row.
+      // On: its own row straight after the temperature (the gauge's bottom gap).
       const tempRow = rows.findIndex((r) => r.some((c) => c.id === 'temp'))
       expect(rows[tempRow + 1]!.map((c) => c.id)).toEqual(['filter'])
+      expect(rows[0]!.map((c) => c.id)).not.toContain('filter')
       expect(ids).not.toContain('filter-reset')
       expect(ids).not.toContain('more:filter_reset')
 

@@ -76,9 +76,9 @@ const INTERACTIVE_EXTRA_DOMAINS = new Set(['switch', 'select', 'number', 'button
 /**
  * Focus rows in the card's reading order (fallback model when the view has not supplied
  * on-screen boxes; spatial navigation uses the same ids):
- *   header  = same-device switch icons, power
- *   left    = temperature, filter alert (popover), fan levels/extras + air-flow and AI
- *             wind buttons (popovers)
+ *   header  = filter alert icon while off (popover), same-device switch icons, power
+ *   left    = temperature, filter alert while on (gauge gap, popover), fan levels/extras
+ *             + air-flow and AI wind buttons (popovers)
  *   right   = mode cards, preset cards (only usable options)
  *   bottom  = More toggle (+ its items while expanded)
  * While off the card collapses to the header (and the bottom rows).
@@ -88,6 +88,10 @@ export function buildClimateControlRows(
   opts: { showMore?: boolean } = {}
 ): ClimateControl[][] {
   const header: ClimateControl[] = [
+    // Off (small card): the filter alert sits in the header.
+    ...(entity.state === 'off' && filterAlert(entity)
+      ? [{ id: 'filter', kind: 'filterMenu' as const }]
+      : []),
     ...(entity.linked ?? []).map((l) => ({
       id: `linked:${l.entityId}`,
       kind: 'linked' as const,
@@ -97,14 +101,10 @@ export function buildClimateControlRows(
   ]
   const rows: ClimateControl[][] = [header]
 
-  const filterRow: ClimateControl[] = filterAlert(entity)
-    ? [{ id: 'filter', kind: 'filterMenu' }]
-    : []
-  if (entity.state === 'off' && filterRow.length) rows.push(filterRow)
-
   if (entity.state !== 'off') {
     rows.push([{ id: 'temp', kind: 'temp' }])
-    if (filterRow.length) rows.push(filterRow)
+    // On: the filter alert sits in the gauge's bottom gap.
+    if (filterAlert(entity)) rows.push([{ id: 'filter', kind: 'filterMenu' }])
 
     const fanRow: ClimateControl[] = []
     const fan = climateStringList(entity.attributes, 'fan_modes')

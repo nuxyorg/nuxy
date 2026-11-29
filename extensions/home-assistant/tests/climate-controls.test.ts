@@ -85,7 +85,7 @@ describe('buildClimateControlRows', () => {
     expect(ids(buildClimateControlRows(climate({ state: 'off' })))).toEqual([['power']])
   })
 
-  it('puts the filter alert button right after the temperature when the filter needs washing', () => {
+  it('filter alert: under the gauge while on, first in the header while off', () => {
     const wash = climate({
       extras: [
         {
@@ -105,9 +105,10 @@ describe('buildClimateControlRows', () => {
       ],
     })
     const on = ids(buildClimateControlRows(wash))
+    expect(on[0]).toEqual(['power'])
     expect(on[on.findIndex((r) => r.includes('temp')) + 1]).toEqual(['filter'])
-    // Off keeps the alert button (and does not put filter_reset under More).
-    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([['power'], ['filter']])
+    // Off (small card): header icon (and filter_reset does not go under More).
+    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([['filter', 'power']])
   })
 
   it('keeps power + temp when mode lists are empty', () => {
