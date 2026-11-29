@@ -1,5 +1,6 @@
 import type { KeyAction } from './useToolKeyActions'
 import { dualAxisKeyAction } from './paired-key-action'
+import { OMNIBAR_INDEX, syncOmniBarFocus } from './list-focus'
 
 export interface GridNavigationOptions {
   getActiveIndex: () => number
@@ -24,8 +25,8 @@ export function createGridKeyActions(options: GridNavigationOptions): KeyAction[
           const cols = getCols()
           const next = prev - cols
           if (next < 0) {
-            if (omnibarHandoff) window.core?.shell?.controlOmniBar('show')
-            return -1
+            if (omnibarHandoff) syncOmniBarFocus(prev, OMNIBAR_INDEX)
+            return OMNIBAR_INDEX
           }
           return next
         })
@@ -33,9 +34,10 @@ export function createGridKeyActions(options: GridNavigationOptions): KeyAction[
       down: () => {
         const total = getItemCount()
         setActiveIndex((prev) => {
-          if (prev === -1) {
-            if (omnibarHandoff) window.core?.shell?.controlOmniBar('hide')
-            return total > 0 ? 0 : -1
+          if (prev === OMNIBAR_INDEX) {
+            const next = total > 0 ? 0 : OMNIBAR_INDEX
+            if (omnibarHandoff) syncOmniBarFocus(prev, next)
+            return next
           }
           const cols = getCols()
           const next = prev + cols

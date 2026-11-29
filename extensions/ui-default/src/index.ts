@@ -109,6 +109,18 @@ export { useListNavigation } from './hooks/useListNavigation'
 export type { UseListNavigationOptions, UseListNavigationResult } from './hooks/useListNavigation'
 export { createGridKeyActions } from './hooks/grid-navigation'
 export type { GridNavigationOptions } from './hooks/grid-navigation'
+export {
+  OMNIBAR_INDEX,
+  bindListFocus,
+  listHasFocus,
+  syncOmniBarFocus,
+  moveListFocus,
+  nextListIndex,
+  clampListFocus,
+  releaseListFocus,
+  listNavKeyAction,
+} from './hooks/list-focus'
+export type { ListNavKeyActionOptions } from './hooks/list-focus'
 export { useTwoPanelNav } from './hooks/useTwoPanelNav'
 export type {
   TwoPanelNavSection,
@@ -129,6 +141,8 @@ export type {
   SmoothScrollIntoViewOptions,
   ScrollListActiveItemOptions,
 } from './hooks/scroll-into-view'
+export { smoothScrollInlineIntoView } from './hooks/scroll-inline'
+export type { InlineScrollBias, SmoothScrollInlineOptions } from './hooks/scroll-inline'
 export {
   Motion,
   INDICATOR_SLIDE_MS,

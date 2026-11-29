@@ -294,19 +294,56 @@ describe('KeyboardController', () => {
     expect(openActiveToolSettings).not.toHaveBeenCalled()
   })
 
-  it('routes Space tool actions even when the omnibar input is focused', () => {
-    const handler = vi.fn()
-    keyActions = [{ key: ' ', label: 'Select', handler }]
+  describe('list focus rule: unmodified row keys never fire from the omnibar', () => {
+    let input: HTMLInputElement
+    const press = (key: string, init: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      input.dispatchEvent(e)
+      return e
+    }
 
-    const input = document.createElement('input')
-    input.className = 'nuxy-shell-omni-bar__input'
-    document.body.appendChild(input)
-    input.focus()
+    beforeEach(() => {
+      input = document.createElement('input')
+      input.className = 'nuxy-shell-omni-bar__input'
+      document.body.appendChild(input)
+      input.focus()
+    })
 
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    expect(handler).toHaveBeenCalledTimes(1)
+    afterEach(() => input.remove())
 
-    input.remove()
+    it.each([' ', 'Delete', 'x'])('leaves %j to the omnibar', (key) => {
+      const handler = vi.fn()
+      keyActions = [{ key, label: 'Row action', handler }]
+      const e = press(key)
+      expect(handler).not.toHaveBeenCalled()
+      expect(e.defaultPrevented).toBe(false)
+    })
+
+    it('still routes modified row keys (Shift+Delete)', () => {
+      const handler = vi.fn()
+      keyActions = [{ key: 'Delete', modifiers: ['shift'], label: 'Remove', handler }]
+      press('Delete', { shiftKey: true })
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
+    it('still routes Backspace (back on an empty omnibar)', () => {
+      const handler = vi.fn()
+      keyActions = [{ key: 'Backspace', label: 'Back', handler }]
+      press('Backspace')
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
+    it('routes Space and Delete once the list has focus (omnibar disabled)', () => {
+      const handler = vi.fn()
+      keyActions = [
+        { key: ' ', label: 'Toggle', handler },
+        { key: 'Delete', label: 'Remove', handler },
+      ]
+      input.blur()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+      expect(handler).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('routes keyboard events to flattened display-group children', () => {

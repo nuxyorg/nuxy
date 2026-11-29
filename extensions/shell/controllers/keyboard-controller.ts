@@ -3,6 +3,12 @@ import { flattenShellActions } from '@nuxyorg/core'
 import type { HoldProgress } from '../types.ts'
 import { hasTextSelection, isNativeClipboardKey, isWritingElement } from '../utils/keyboard.ts'
 
+/** Multi-character key names that act on a list row (Space is also spelled `' '`). */
+function isRowKey(key: string): boolean {
+  const k = key.toLowerCase()
+  return k === 'space' || k === 'delete'
+}
+
 export interface KeyboardControllerCallbacks {
   /** True when the command palette is currently open */
   isCommandPaletteOpen: () => boolean
@@ -139,9 +145,10 @@ export class KeyboardController {
             if (e.repeat && !a.allowRepeat) return false
             if (isInput) {
               if (isOmniBar) {
-                const key = a.key!
-                const isSpace = key === ' ' || key.toLowerCase() === 'space'
-                if (!a.modifiers?.length && key.length === 1 && !isSpace) return false
+                // List focus rule: unmodified keys that act on a row (letters, Space,
+                // Delete) need list focus (ArrowDown disables the omnibar). Only
+                // Backspace passes: "back" on an empty omnibar (EXTENSION_GUIDE.md).
+                if (!a.modifiers?.length && (a.key!.length === 1 || isRowKey(a.key!))) return false
               } else {
                 if (!a.modifiers?.length) return false
               }

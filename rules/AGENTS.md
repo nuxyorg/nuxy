@@ -71,6 +71,7 @@ Files under `extensions/shared/` are cross-extension utilities. Import from ther
 | File                                               | Purpose                                                                                             |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `extensions/ui-default/src/hooks/two-panel-nav.ts` | Dual-pane keyboard navigation (`TwoPanelNav` class)                                                 |
+| `extensions/ui-default/src/hooks/list-focus.ts`    | List focus rule: `-1` = omnibar, ↓/↑ handoff (`listNavKeyAction`, `bindListFocus`; EXTENSION_GUIDE) |
 | `extensions/store.ts`                              | Reactive store (`createStore`)                                                                      |
 | `extensions/shell-i18n.ts`                         | Shell i18n translator factory                                                                       |
 | `extensions/shared/measure.ts`                     | `median`, `jitter`, `metricScore`, `gradeOf`, `combineScores` (Speed Test, Network Doctor)          |
