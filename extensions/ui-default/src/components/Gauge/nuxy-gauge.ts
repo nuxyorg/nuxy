@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing, customElement, property, ref } from '@nuxyorg/core'
+import { LitElement, html, svg, css, nothing, customElement, property, ref } from '@nuxyorg/core'
 import type { TemplateResult } from '@nuxyorg/core'
 import {
   GAUGE_SVG_ROTATE_DEG,
@@ -251,6 +251,8 @@ export class NuxyGaugeElement extends LitElement {
     const secondary = hasSecondary ? gaugePoint(cx, cy, radius, secondaryProgress) : null
     const secondaryR = Math.max(2.5, stroke * 0.28)
 
+    // Conditional parts inside <svg> use svg``: html`` creates HTML-namespace
+    // <path>/<circle> elements that never paint.
     return html`
       <svg
         class="nuxy-gauge__svg"
@@ -268,9 +270,9 @@ export class NuxyGaugeElement extends LitElement {
           stroke-dasharray=${`${track.dash} ${track.gap}`}
           transform=${rotate}
         ></circle>
-        ${fillPath ? html`<path class="nuxy-gauge__fill" d=${fillPath}></path>` : nothing}
+        ${fillPath ? svg`<path class="nuxy-gauge__fill" d=${fillPath}></path>` : nothing}
         ${secondary
-          ? html`<circle
+          ? svg`<circle
               class="nuxy-gauge__secondary"
               cx=${secondary.x}
               cy=${secondary.y}

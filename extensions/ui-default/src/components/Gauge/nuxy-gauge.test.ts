@@ -74,6 +74,16 @@ describe('nuxy-gauge', () => {
     expect(Number(thumb().getAttribute('cy'))).toBeGreaterThan(cy)
   })
 
+  it('creates the fill and secondary marker in the SVG namespace (else they never paint)', async () => {
+    const el = await mount(
+      html`<nuxy-gauge value="23" min="16" max="30" secondary="24" size="144"></nuxy-gauge>`
+    )
+    const root = el.shadowRoot!
+    const SVG_NS = 'http://www.w3.org/2000/svg'
+    expect(root.querySelector('.nuxy-gauge__fill')?.namespaceURI).toBe(SVG_NS)
+    expect(root.querySelector('.nuxy-gauge__secondary')?.namespaceURI).toBe(SVG_NS)
+  })
+
   it('omits fill at minimum and still shows the thumb', async () => {
     const el = await mount(html`<nuxy-gauge value="16" min="16" max="30"></nuxy-gauge>`)
     expect(el.shadowRoot!.querySelector('.nuxy-gauge__fill')).toBeNull()
