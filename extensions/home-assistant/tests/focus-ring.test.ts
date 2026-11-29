@@ -105,6 +105,37 @@ describe('minSquare / focusTarget', () => {
     })
   })
 
+  it('hugs a round control (border-radius 50%) with a circular ring', () => {
+    const btn = document.createElement('button')
+    btn.style.borderRadius = '50%'
+    document.body.append(btn)
+    Object.defineProperty(btn, 'getBoundingClientRect', {
+      value: () => ({ left: 10, top: 20, right: 38, bottom: 48, width: 28, height: 28 }),
+    })
+    expect(focusTarget(btn)).toEqual({
+      rect: { left: 10, top: 20, right: 38, bottom: 48 },
+      radius: 14,
+    })
+    btn.remove()
+  })
+
+  it('covers the own border of a bordered control and follows its corner radius', () => {
+    const btn = document.createElement('button')
+    btn.style.border = '1px solid red'
+    btn.style.borderRadius = '4px'
+    document.body.append(btn)
+    Object.defineProperty(btn, 'getBoundingClientRect', {
+      value: () => ({ left: 10, top: 20, right: 50, bottom: 44, width: 40, height: 24 }),
+    })
+    // Inset by the 1px border so the ring sits on it (one edge, no double line / gap);
+    // the ring's inner radius matches the border's inner curve.
+    expect(focusTarget(btn)).toEqual({
+      rect: { left: 11, top: 21, right: 49, bottom: 43 },
+      radius: 3,
+    })
+    btn.remove()
+  })
+
   it('falls back to a square ring for other controls', () => {
     const btn = document.createElement('button')
     Object.defineProperty(btn, 'getBoundingClientRect', {

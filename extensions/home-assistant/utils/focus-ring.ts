@@ -48,7 +48,8 @@ function isGaugeThumbHost(el: Element): el is GaugeThumbHost {
 
 /**
  * Box the sliding focus ring should hug. For the temperature control, that is the
- * gauge's value thumb (the arc point) with a circular ring.
+ * gauge's value thumb (the arc point) with a circular ring; round controls (the filter
+ * alert icon) get a circular ring too, everything else a square one.
  */
 export function focusTarget(target: HTMLElement): FocusTarget {
   if (target.dataset.navId === 'temp') {
@@ -64,7 +65,29 @@ export function focusTarget(target: HTMLElement): FocusTarget {
       }
     }
   }
-  return { rect: clientRect(target), radius: 0 }
+  const outer = clientRect(target)
+  if (typeof getComputedStyle !== 'function') return { rect: outer, radius: 0 }
+  const cs = getComputedStyle(target)
+  // Client px per CSS px (Nuxy zooms the document); 1 when layout is unavailable.
+  const width = outer.right - outer.left
+  const offset = (target as HTMLElement).offsetWidth
+  const scale = offset > 0 ? width / offset : 1
+  // Sit on the control's own border (one edge instead of border + ring with a seam).
+  const border = (parseFloat(cs.borderTopWidth) || 0) * scale
+  const rect = {
+    left: outer.left + border,
+    top: outer.top + border,
+    right: outer.right - border,
+    bottom: outer.bottom - border,
+  }
+  const size = Math.min(rect.right - rect.left, rect.bottom - rect.top)
+  const raw = cs.borderTopLeftRadius.trim()
+  const n = parseFloat(raw)
+  if (!raw || !Number.isFinite(n) || size <= 0) return { rect, radius: 0 }
+  // Round controls (filter alert, header icons) get a circle; others follow their corners.
+  if (raw.endsWith('%')) return { rect, radius: n >= 50 ? size / 2 : 0 }
+  const inner = n * scale - border
+  return { rect, radius: inner >= size / 2 - 0.5 ? size / 2 : Math.max(0, inner) }
 }
 
 /**
