@@ -15,9 +15,11 @@
     "hint": "Loading your entities."
   },
   "pending": {
-    "updating": "Updating…"
+    "updating": "Updating…",
+    "sending": "Applying…"
   },
   "climate": {
+    "controls": "Controls",
     "room": "Room",
     "target": "Target",
     "power": "Power",
@@ -31,7 +33,45 @@
     "off": "Off",
     "metrics": "Sensors",
     "warning": "Alert",
-    "openHint": "Enter to control"
+    "openHint": "Enter to control",
+    "modes": {
+      "auto": "Auto",
+      "cool": "Cool",
+      "dry": "Dry",
+      "purify": "Purify",
+      "heat": "Heat",
+      "fan": "Fan"
+    },
+    "tempHint": "← → adjust · Enter done",
+    "motionWind": "AI motion wind",
+    "airflow": "Air flow",
+    "more": "More settings",
+    "outdoor": "Outdoor",
+    "vertical": "Vertical",
+    "horizontal": "Horizontal",
+    "swing": "Swing",
+    "fixed": "Fixed",
+    "bothSwing": "Both directions swinging",
+    "swingRange": "Range",
+    "range": {
+      "all": "All",
+      "left": "Left",
+      "right": "Right"
+    },
+    "padHint": "Arrows aim · Enter done",
+    "filterWash": "Filter needs washing",
+    "filterReplace": "Filter needs replacing",
+    "filterUsage": "{n}% used",
+    "filterReset": "Reset",
+    "humidity": "Humidity",
+    "airGood": "Air good",
+    "airBad": "Air poor",
+    "whenOn": "When turned on",
+    "lockedV": "Vertical fixed — unlock to swing",
+    "swingingV": "Vertical swinging — lock to fix",
+    "lockedH": "Horizontal fixed — unlock to swing",
+    "swingingH": "Horizontal swinging — lock to fix",
+    "filterResetHint": "Reset the filter counter after washing"
   },
   "error": {
     "loadFailed": "Failed to connect to Home Assistant",
@@ -61,7 +101,14 @@
     "refresh": "Refresh",
     "showSensors": "Show sensors",
     "hideSensors": "Hide sensors",
-    "openUi": "Open Home Assistant UI"
+    "openUi": "Open Home Assistant UI",
+    "done": "Done",
+    "choose": "Choose",
+    "adjustTemp": "Adjust",
+    "aim": "Aim",
+    "lockVertical": "Lock vertical",
+    "lockHorizontal": "Lock horizontal",
+    "swingRange": "Swing range"
   },
   "settings": {
     "host": {
@@ -93,5 +140,97 @@
   "provider": {
     "toggleSubtitle": "{state} · Enter to toggle",
     "openSubtitle": "{state} · Enter to control"
+  },
+  "errors": {
+    "noConfirm": "{name} didn't confirm the change — showing its real state."
+  },
+  "presets": {
+    "none": "None",
+    "sleep": "Sleep",
+    "quiet": "Quiet",
+    "smart": "Smart",
+    "boost": "Fast",
+    "motion_indirect": "Motion Indirect",
+    "wind_free": "WindFree",
+    "wind_free_sleep": "WindFree Sleep",
+    "dry_comfort": "Dry Comfort",
+    "eco": "Eco",
+    "notInMode": "Not in {mode}"
+  },
+  "extrasGroups": {
+    "cleaning": "Cleaning",
+    "sensing": "Sensing",
+    "saving": "Saving",
+    "sleep": "Sleep",
+    "air": "Air",
+    "room": "Room"
+  },
+  "extras": {
+    "auto_dry": "Auto dry",
+    "auto_clean_mode": "Auto clean",
+    "unoccupied_clean": "Clean when away",
+    "filter_reset": "Reset filter",
+    "motion_detection": "Motion detection",
+    "motion_wind_direction": "Wind towards people",
+    "absence_monitoring": "Absence detection",
+    "away_power_saving": "Saving while away",
+    "away_saver_mode": "Away mode",
+    "away_operating_mode": "Away operation",
+    "away_saver_level": "Away saving level",
+    "abnormal_load_detection": "Abnormal load detection",
+    "abnormal_load_mode": "Abnormal load action",
+    "abnormal_load_saving_time": "Abnormal load saving time",
+    "display_night_mode": "Display night mode",
+    "good_sleep_start": "AI sleep start",
+    "good_sleep_end": "AI sleep end",
+    "tropical_night_hours": "Tropical night hours",
+    "periodic_sensing": "Periodic air sensing",
+    "periodic_sensing_interval": "Sensing interval",
+    "periodic_auto_mode": "Sensing action",
+    "periodic_auto_setting": "Sensing auto run",
+    "periodic_sensing_now": "Sense air now",
+    "welcome_cooling": "Welcome cooling",
+    "welcome_heating": "Welcome heating",
+    "odor_notification": "Odor notification",
+    "room_size": "Room size"
+  },
+  "extrasValues": {
+    "notNow": "Not in this mode",
+    "press": "Press",
+    "swing": "Swing",
+    "fixed": "Fixed",
+    "direct": "Direct",
+    "indirect": "Indirect",
+    "surround": "Surround",
+    "longReach": "Long reach",
+    "down": "Down",
+    "power": "Power",
+    "windFree": "WindFree",
+    "aiDirect": "AI direct",
+    "aiIndirect": "AI indirect",
+    "keepCoolingHeating": "Keep heating/cooling",
+    "keepCooling": "Keep cooling",
+    "standby": "Standby",
+    "powerOff": "Power off",
+    "normal": "Normal",
+    "softOff": "Soft off",
+    "eco": "Eco",
+    "comfort": "Comfort",
+    "alarm": "Alarm",
+    "powerSaving": "Power saving",
+    "Airpurify": "Purify",
+    "Alarm": "Alarm",
+    "Sensing": "Sense",
+    "On": "On",
+    "Off": "Off",
+    "speedClean": "Speed clean",
+    "quietClean": "Quiet clean",
+    "timedClean": "Timed clean"
+  },
+  "extrasActions": {
+    "filter_reset": "Reset",
+    "periodic_sensing_now": "Sense",
+    "auto_clean_stop": "Stop",
+    "auto_dry_stop": "Stop"
   }
 }

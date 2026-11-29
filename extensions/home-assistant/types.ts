@@ -32,6 +32,13 @@ export interface HaEntity {
   attributes: Record<string, unknown>
   /** Populated for climate entities from sibling HA sensors. */
   related?: HaRelatedMetric[]
+  /** Climate only: same-device toggles (display light, beep…) folded into the card. */
+  linked?: HaEntity[]
+  /**
+   * Climate only: entities from the SmartThings Extras HA integration on the same device
+   * (air-flow direction, AI Motion Wind, cleaning, away saving, …).
+   */
+  extras?: HaEntity[]
 }
 
 export type HaConnectionState = 'ready' | 'misconfigured' | 'unreachable' | 'auth_failed' | 'error'
@@ -52,6 +59,10 @@ export interface CallServicePayload {
   domain: string
   service: string
   data?: Record<string, unknown>
+}
+
+export interface StatesPayload {
+  entityIds: string[]
 }
 
 export interface EntityIdPayload {
@@ -108,7 +119,8 @@ export interface HaEvalItem {
 export interface IpcChannels extends IpcChannelMap {
   getStatus: { input: void; output: HaStatusResult }
   list: { input: ListEntitiesPayload | void; output: HaEntity[] }
-  callService: { input: CallServicePayload; output: void }
+  callService: { input: CallServicePayload; output: HaEntity[] }
+  states: { input: StatesPayload; output: HaEntity[] }
   toggle: { input: EntityIdPayload; output: void }
   turnOn: { input: EntityIdPayload; output: void }
   turnOff: { input: EntityIdPayload; output: void }

@@ -17,7 +17,7 @@ function climate(overrides: Partial<HaEntity> = {}): HaEntity {
     attributes: {
       hvac_modes: ['off', 'heat', 'cool'],
       fan_modes: ['auto', 'low'],
-      preset_modes: ['none', 'sleep'],
+      preset_modes: ['none', 'sleep', 'quiet'],
       ...overrides.attributes,
     },
     ...overrides,
@@ -34,40 +34,109 @@ describe('splitFanModes', () => {
 })
 
 describe('buildClimateControlRows', () => {
-  it('builds a 2D grid matching the card: top band then mode/preset rows', () => {
-    const rows = buildClimateControlRows(climate())
-    expect(rows.map((r) => r.map((c) => c.id))).toEqual([
-      // Left (−/+) then right top-row (fan + power icon)
-      ['cooler', 'warmer', 'fan:low', 'fan:auto', 'power'],
-      ['hvac:off', 'hvac:heat', 'hvac:cool'],
-      ['preset:none', 'preset:sleep'],
+  const ids = (rows: ReturnType<typeof buildClimateControlRows>) =>
+    rows.map((r) => r.map((c) => c.id))
+
+  it('follows the card: header toolbar + power, temperature, fan row, modes, preset cards', () => {
+    expect(ids(buildClimateControlRows(climate()))).toEqual([
+      ['power'],
+      ['temp'],
+      ['fan:low', 'fan:auto'],
+      ['hvac:cool', 'hvac:heat'],
+      ['preset:sleep', 'preset:quiet'],
     ])
   })
 
-  it('keeps temp + power when mode lists are empty', () => {
+  it('puts same-device switches in the header toolbar, before power', () => {
+    const rows = buildClimateControlRows(
+      climate({
+        linked: [
+          {
+            entityId: 'switch.ac_display',
+            domain: 'switch',
+            name: 'Display',
+            state: 'on',
+            attributes: {},
+          },
+        ],
+      })
+    )
+    expect(rows[0]).toEqual([
+      { id: 'linked:switch.ac_display', kind: 'linked', entityId: 'switch.ac_display' },
+      { id: 'power', kind: 'power' },
+    ])
+  })
+
+  it('shows only the presets the current mode allows (Samsung purify → WindFree)', () => {
+    const rows = buildClimateControlRows(
+      climate({
+        state: 'fan_only',
+        attributes: {
+          hvac_modes: ['off', 'cool', 'fan_only'],
+          fan_modes: [],
+          preset_modes: ['none', 'quiet', 'wind_free', 'dry_comfort'],
+        },
+      })
+    )
+    expect(rows.at(-1)).toEqual([{ id: 'preset:wind_free', kind: 'preset', mode: 'wind_free' }])
+  })
+
+  it('is just the header while off', () => {
+    expect(ids(buildClimateControlRows(climate({ state: 'off' })))).toEqual([['power']])
+  })
+
+  it('keeps the filter Reset control when the filter needs washing', () => {
+    const wash = climate({
+      extras: [
+        {
+          entityId: 'sensor.ac_filter_status',
+          domain: 'sensor',
+          name: 'Filter',
+          state: 'wash',
+          attributes: {},
+        },
+        {
+          entityId: 'button.ac_filter_reset',
+          domain: 'button',
+          name: 'Reset',
+          state: 'unknown',
+          attributes: {},
+        },
+      ],
+    })
+    expect(ids(buildClimateControlRows(wash)).flat()).toContain('filter-reset')
+    // Off keeps the alert Reset (and does not put filter_reset under More).
+    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([
+      ['power'],
+      ['filter-reset'],
+    ])
+  })
+
+  it('keeps power + temp when mode lists are empty', () => {
     const rows = buildClimateControlRows(
       climate({ attributes: { hvac_modes: [], fan_modes: [], preset_modes: [] } })
     )
-    expect(rows.map((r) => r.map((c) => c.id))).toEqual([['cooler', 'warmer', 'power']])
+    expect(ids(rows)).toEqual([['power'], ['temp']])
   })
 })
 
 describe('moveClimateFocus', () => {
   const rows = buildClimateControlRows(climate())
 
-  it('moves across the top band into fan/power, then down into modes', () => {
-    expect(moveClimateFocus(rows, 0, 0, 'right')).toEqual({ row: 0, col: 1 }) // warmer
-    expect(moveClimateFocus(rows, 0, 1, 'right')).toEqual({ row: 0, col: 2 }) // fan:low
-    expect(moveClimateFocus(rows, 0, 4, 'right')).toEqual({ row: 0, col: 4 }) // clamp power
-    expect(moveClimateFocus(rows, 0, 2, 'down')).toEqual({ row: 1, col: 1 }) // relative → heat
-    expect(moveClimateFocus(rows, 1, 0, 'up')).toEqual({ row: 0, col: 0 }) // cooler
-    expect(moveClimateFocus(rows, 1, 2, 'down')).toEqual({ row: 2, col: 1 }) // preset:sleep
+  it('moves between rows by relative position and clamps at the edges', () => {
+    // rows: [power], [temp], [fan:low, fan:auto], [hvac:cool, hvac:heat], [preset:sleep, preset:quiet]
+    expect(moveClimateFocus(rows, 1, 0, 'down')).toEqual({ row: 2, col: 0 }) // fan:low
+    expect(moveClimateFocus(rows, 2, 0, 'right')).toEqual({ row: 2, col: 1 }) // fan:auto
+    expect(moveClimateFocus(rows, 2, 1, 'right')).toEqual({ row: 2, col: 1 }) // clamp
+    expect(moveClimateFocus(rows, 2, 1, 'down')).toEqual({ row: 3, col: 1 }) // hvac:heat
+    expect(moveClimateFocus(rows, 0, 0, 'up')).toEqual({ row: 0, col: 0 })
   })
 
   it('clamps to valid cells', () => {
-    expect(clampClimateFocus(rows, 99, 99)).toEqual({ row: 2, col: 1 })
-    expect(climateControlAt(rows, 0, 1)?.kind).toBe('warmer')
-    expect(climateControlAt(rows, 0, 2)?.kind).toBe('fan')
-    expect(climateControlAt(rows, 0, 4)?.kind).toBe('power')
+    expect(clampClimateFocus(rows, 99, 99)).toEqual({ row: 4, col: 1 })
+    expect(climateControlAt(rows, 1, 0)?.kind).toBe('temp')
+    expect(climateControlAt(rows, 2, 0)?.kind).toBe('fan')
+    expect(climateControlAt(rows, 0, 0)?.kind).toBe('power')
+    expect(climateControlAt(rows, 4, 0)?.kind).toBe('preset')
   })
 })

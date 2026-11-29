@@ -9,7 +9,21 @@ import type {
 export interface HaClient {
   probe(): Promise<void>
   listStates(): Promise<HaEntity[]>
-  callService(domain: string, service: string, data: Record<string, unknown>): Promise<void>
+  /** Renders a Jinja template (`POST /api/template`), read-only. */
+  renderTemplate(template: string): Promise<string>
+  /** Current state per id (`/api/states/<id>`); ids HA does not know are skipped. */
+  getStates(entityIds: string[]): Promise<HaEntity[]>
+  /** Returns the states HA reports as changed while the service ran. */
+  callService(domain: string, service: string, data: Record<string, unknown>): Promise<HaEntity[]>
+}
+
+function isRawState(v: unknown): v is RawHaState {
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    typeof (v as RawHaState).entity_id === 'string' &&
+    typeof (v as RawHaState).state === 'string'
+  )
 }
 
 export function normalizeHost(host: string): string {
@@ -134,12 +148,44 @@ export function createHaClient(getCredentials: () => Promise<HaCredentials>): Ha
       return raw.map(normalizeEntity)
     },
 
+    async renderTemplate(template) {
+      const res = await authedFetch('/api/template', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template }),
+      })
+      return res.text()
+    },
+
+    async getStates(entityIds) {
+      const results = await Promise.all(
+        entityIds.map(async (id) => {
+          try {
+            const res = await authedFetch(`/api/states/${encodeURIComponent(id)}`)
+            const raw = (await res.json()) as unknown
+            return isRawState(raw) ? normalizeEntity(raw) : null
+          } catch (err) {
+            if (err instanceof Error && err.message.includes('HTTP 404')) return null
+            throw err
+          }
+        })
+      )
+      return results.filter((e): e is HaEntity => e !== null)
+    },
+
     async callService(domain, service, data) {
-      await authedFetch(`/api/services/${domain}/${service}`, {
+      const res = await authedFetch(`/api/services/${domain}/${service}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
+      let body: unknown = null
+      try {
+        body = await res.json()
+      } catch {
+        return []
+      }
+      return Array.isArray(body) ? body.filter(isRawState).map(normalizeEntity) : []
     },
   }
 }

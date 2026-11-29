@@ -15,9 +15,11 @@
     "hint": "Varlıklar yükleniyor."
   },
   "pending": {
-    "updating": "Güncelleniyor…"
+    "updating": "Güncelleniyor…",
+    "sending": "Uygulanıyor…"
   },
   "climate": {
+    "controls": "Kontroller",
     "room": "Oda",
     "target": "Hedef",
     "power": "Güç",
@@ -31,7 +33,45 @@
     "off": "Kapalı",
     "metrics": "Sensörler",
     "warning": "Uyarı",
-    "openHint": "Kontrol için Enter"
+    "openHint": "Kontrol için Enter",
+    "modes": {
+      "auto": "Otomatik",
+      "cool": "Soğutma",
+      "dry": "Nem alma",
+      "purify": "Arındırma",
+      "heat": "Isıtma",
+      "fan": "Fan"
+    },
+    "tempHint": "← → ayarla · Enter bitti",
+    "motionWind": "AI hareket rüzgârı",
+    "airflow": "Hava yönü",
+    "more": "Diğer ayarlar",
+    "outdoor": "Dış",
+    "vertical": "Dikey",
+    "horizontal": "Yatay",
+    "swing": "Salınım",
+    "fixed": "Sabit",
+    "bothSwing": "İki yönde de salınım",
+    "swingRange": "Aralık",
+    "range": {
+      "all": "Tümü",
+      "left": "Sol",
+      "right": "Sağ"
+    },
+    "padHint": "Oklar yönlendirir · Enter bitti",
+    "filterWash": "Filtrenin yıkanması gerekiyor",
+    "filterReplace": "Filtrenin değişmesi gerekiyor",
+    "filterUsage": "%{n} kullanıldı",
+    "filterReset": "Sıfırla",
+    "humidity": "Nem",
+    "airGood": "Hava iyi",
+    "airBad": "Hava kötü",
+    "whenOn": "Açınca",
+    "lockedV": "Dikey sabit — salınım için kilidi aç",
+    "swingingV": "Dikey salınımda — sabitlemek için kilitle",
+    "lockedH": "Yatay sabit — salınım için kilidi aç",
+    "swingingH": "Yatay salınımda — sabitlemek için kilitle",
+    "filterResetHint": "Yıkadıktan sonra filtre sayacını sıfırla"
   },
   "error": {
     "loadFailed": "Home Assistant'a bağlanılamadı",
@@ -61,7 +101,14 @@
     "refresh": "Yenile",
     "showSensors": "Sensörleri göster",
     "hideSensors": "Sensörleri gizle",
-    "openUi": "Home Assistant arayüzünü aç"
+    "openUi": "Home Assistant arayüzünü aç",
+    "done": "Bitti",
+    "choose": "Seç",
+    "adjustTemp": "Ayarla",
+    "aim": "Yönlendir",
+    "lockVertical": "Dikey kilit",
+    "lockHorizontal": "Yatay kilit",
+    "swingRange": "Salınım aralığı"
   },
   "settings": {
     "host": {
@@ -93,5 +140,97 @@
   "provider": {
     "toggleSubtitle": "{state} · Aç/kapat için Enter",
     "openSubtitle": "{state} · Kontrol için Enter"
+  },
+  "errors": {
+    "noConfirm": "{name} değişikliği onaylamadı — gerçek durumu gösteriliyor."
+  },
+  "presets": {
+    "none": "Yok",
+    "sleep": "Uyku",
+    "quiet": "Sessiz",
+    "smart": "Akıllı",
+    "boost": "Hızlı",
+    "motion_indirect": "Motion Indirect",
+    "wind_free": "WindFree",
+    "wind_free_sleep": "WindFree Uyku",
+    "dry_comfort": "Dry Comfort",
+    "eco": "Eko",
+    "notInMode": "{mode} modunda yok"
+  },
+  "extrasGroups": {
+    "cleaning": "Temizlik",
+    "sensing": "Algılama",
+    "saving": "Tasarruf",
+    "sleep": "Uyku",
+    "air": "Hava",
+    "room": "Oda"
+  },
+  "extras": {
+    "auto_dry": "Otomatik kurutma",
+    "auto_clean_mode": "Otomatik temizleme",
+    "unoccupied_clean": "Boşken temizle",
+    "filter_reset": "Filtreyi sıfırla",
+    "motion_detection": "Hareket algılama",
+    "motion_wind_direction": "Rüzgâr kişiye",
+    "absence_monitoring": "Yokluk algılama",
+    "away_power_saving": "Yokken tasarruf",
+    "away_saver_mode": "Yokken mod",
+    "away_operating_mode": "Yokken çalışma",
+    "away_saver_level": "Tasarruf seviyesi",
+    "abnormal_load_detection": "Aşırı yük algılama",
+    "abnormal_load_mode": "Aşırı yükte",
+    "abnormal_load_saving_time": "Aşırı yük tasarruf süresi",
+    "display_night_mode": "Ekran gece modu",
+    "good_sleep_start": "AI uyku başlangıcı",
+    "good_sleep_end": "AI uyku bitişi",
+    "tropical_night_hours": "Tropik gece saati",
+    "periodic_sensing": "Periyodik hava ölçümü",
+    "periodic_sensing_interval": "Ölçüm aralığı",
+    "periodic_auto_mode": "Ölçüm sonrası",
+    "periodic_auto_setting": "Otomatik çalıştır",
+    "periodic_sensing_now": "Havayı şimdi ölç",
+    "welcome_cooling": "Karşılama soğutması",
+    "welcome_heating": "Karşılama ısıtması",
+    "odor_notification": "Koku bildirimi",
+    "room_size": "Oda boyutu"
+  },
+  "extrasValues": {
+    "notNow": "Bu modda yok",
+    "press": "Bas",
+    "swing": "Salınım",
+    "fixed": "Sabit",
+    "direct": "Direkt",
+    "indirect": "Endirekt",
+    "surround": "Surround",
+    "longReach": "Uzun mesafe",
+    "down": "Aşağı",
+    "power": "Güçlü",
+    "windFree": "WindFree",
+    "aiDirect": "AI direkt",
+    "aiIndirect": "AI endirekt",
+    "keepCoolingHeating": "Isıtma/soğutmayı sürdür",
+    "keepCooling": "Soğutmayı sürdür",
+    "standby": "Bekleme",
+    "powerOff": "Kapat",
+    "normal": "Normal",
+    "softOff": "Hafif kapanma",
+    "eco": "Eko",
+    "comfort": "Konfor",
+    "alarm": "Alarm",
+    "powerSaving": "Güç tasarrufu",
+    "Airpurify": "Arındır",
+    "Alarm": "Alarm",
+    "Sensing": "Ölç",
+    "On": "Açık",
+    "Off": "Kapalı",
+    "speedClean": "Hızlı temizlik",
+    "quietClean": "Sessiz temizlik",
+    "timedClean": "Zamanlı temizlik"
+  },
+  "extrasActions": {
+    "filter_reset": "Sıfırla",
+    "periodic_sensing_now": "Ölç",
+    "auto_clean_stop": "Durdur",
+    "auto_dry_stop": "Durdur"
   }
 }

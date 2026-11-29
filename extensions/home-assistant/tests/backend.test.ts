@@ -36,6 +36,11 @@ const SAMPLE_STATES: RawHaState[] = [
     attributes: { friendly_name: 'AC PM10', unit_of_measurement: 'µg/m³' },
   },
   {
+    entity_id: 'switch.ac_display',
+    state: 'on',
+    attributes: { friendly_name: 'AC Display' },
+  },
+  {
     entity_id: 'lock.front',
     state: 'locked',
     attributes: { friendly_name: 'Front Door' },
@@ -53,7 +58,7 @@ function makeResponse(body: unknown, opts: { ok?: boolean; status?: number } = {
 }
 
 function mockFetchRouter(
-  opts: { states?: RawHaState[]; probeOk?: boolean; authOk?: boolean } = {}
+  opts: { states?: RawHaState[]; probeOk?: boolean; authOk?: boolean; extras?: string[] } = {}
 ): ReturnType<typeof vi.fn> {
   const { states = SAMPLE_STATES, probeOk = true, authOk = true } = opts
 
@@ -65,6 +70,16 @@ function mockFetchRouter(
     }
     if (String(url).endsWith('/api/states')) {
       return Promise.resolve(makeResponse(states))
+    }
+    if (String(url).endsWith('/api/template')) {
+      return Promise.resolve(makeResponse(JSON.stringify(opts.extras ?? [])))
+    }
+    const single = /\/api\/states\/(.+)$/.exec(String(url))
+    if (single) {
+      const found = states.find((s) => s.entity_id === single[1])
+      return Promise.resolve(
+        found ? makeResponse(found) : makeResponse('Not found', { ok: false, status: 404 })
+      )
     }
     if (String(url).includes('/api/services/')) {
       return Promise.resolve(makeResponse([]))
@@ -254,6 +269,63 @@ describe('home-assistant backend', () => {
       ])
     })
 
+    it('lists ACs first with same-device switches folded into the card', async () => {
+      mockFetchRouter()
+      const result = (await handlers.list()) as Array<{
+        entityId: string
+        linked?: Array<{ entityId: string; name: string }>
+      }>
+      expect(result[0]?.entityId).toBe('climate.ac')
+      expect(result.some((e) => e.entityId === 'switch.ac_display')).toBe(false)
+      expect(result[0]?.linked).toEqual([
+        expect.objectContaining({ entityId: 'switch.ac_display', name: 'Display' }),
+      ])
+    })
+
+    it('attaches SmartThings Extras entities to their AC, outside the allowlist', async () => {
+      mockFetchRouter({
+        states: [
+          ...SAMPLE_STATES,
+          {
+            entity_id: 'select.ac_vertical_airflow',
+            state: 'swing',
+            attributes: { friendly_name: 'AC Vertical airflow', options: ['swing', 'fixed'] },
+          },
+          {
+            entity_id: 'switch.ac_auto_dry',
+            state: 'off',
+            attributes: { friendly_name: 'AC Auto dry' },
+          },
+          {
+            entity_id: 'sensor.ac_outdoor_temperature',
+            state: '12',
+            attributes: { friendly_name: 'AC Outdoor temperature', unit_of_measurement: '°C' },
+          },
+        ],
+        extras: [
+          'select.ac_vertical_airflow',
+          'switch.ac_auto_dry',
+          'sensor.ac_outdoor_temperature',
+        ],
+      })
+      const result = (await handlers.list()) as Array<{
+        entityId: string
+        linked?: Array<{ entityId: string }>
+        related?: Array<{ entityId: string }>
+        extras?: Array<{ entityId: string }>
+      }>
+      const ac = result.find((e) => e.entityId === 'climate.ac')!
+      expect(ac.extras?.map((e) => e.entityId).sort()).toEqual([
+        'select.ac_vertical_airflow',
+        'sensor.ac_outdoor_temperature',
+        'switch.ac_auto_dry',
+      ])
+      // Not duplicated as Controls toggles, sensor metrics or standalone tiles.
+      expect(ac.linked?.map((e) => e.entityId)).toEqual(['switch.ac_display'])
+      expect(ac.related?.some((m) => m.entityId === 'sensor.ac_outdoor_temperature')).toBe(false)
+      expect(result.some((e) => e.entityId === 'switch.ac_auto_dry')).toBe(false)
+    })
+
     it('filters by query payload', async () => {
       mockFetchRouter()
       const result = (await handlers.list({ query: 'tapo' })) as Array<{ entityId: string }>
@@ -272,6 +344,24 @@ describe('home-assistant backend', () => {
       })
       const call = fetchMock.mock.calls.find(([u]) => String(u).includes('/services/light/turn_on'))
       expect(call?.[1]?.body).toBe(JSON.stringify({ entity_id: 'light.kitchen', brightness: 200 }))
+    })
+  })
+
+  describe('states', () => {
+    it('returns current states for the requested entity ids', async () => {
+      mockFetchRouter()
+      const result = (await handlers.states({ entityIds: ['switch.ac_display'] })) as Array<{
+        entityId: string
+        state: string
+      }>
+      expect(result).toEqual([
+        expect.objectContaining({ entityId: 'switch.ac_display', state: 'on' }),
+      ])
+    })
+
+    it('rejects invalid entity ids', async () => {
+      mockFetchRouter()
+      await expect(handlers.states({ entityIds: ['../api/config'] })).rejects.toThrow(/entity id/)
     })
   })
 

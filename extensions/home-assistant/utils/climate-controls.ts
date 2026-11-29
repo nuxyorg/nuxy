@@ -1,13 +1,26 @@
 import type { HaEntity } from '../types.ts'
 import { climateStringList } from './domains.ts'
+import { acModes, presetOptions } from './samsung-ac.ts'
+import { airflowModel, filterAlert, moreGroups, motionWindModel } from './ac-extras.ts'
 
 export type ClimateControl =
-  | { id: string; kind: 'cooler' }
-  | { id: string; kind: 'warmer' }
+  /** Target temperature (the gauge): Enter starts editing with the arrow keys. */
+  | { id: string; kind: 'temp' }
   | { id: string; kind: 'power' }
-  | { id: string; kind: 'hvac'; mode: string }
+  /** A same-device switch shown as a header toolbar icon (display light, sound, …). */
+  | { id: string; kind: 'linked'; entityId: string }
   | { id: string; kind: 'fan'; mode: string }
+  /** Air-flow button next to the fan: opens the popover and starts aiming. */
+  | { id: string; kind: 'air' }
+  | { id: string; kind: 'hvac'; mode: string }
+  /** A preset card (only presets the current mode allows); Enter on the active one → none. */
   | { id: string; kind: 'preset'; mode: string }
+  /** An AI Motion Wind card (only modes available now); Enter on the active one → off. */
+  | { id: string; kind: 'wind'; mode: string }
+  /** Shows/hides the "More settings" list. */
+  | { id: string; kind: 'moreToggle' }
+  /** A SmartThings Extras entity (More list, filter reset). */
+  | { id: string; kind: 'extra'; entityId: string; key: string }
 
 const FAN_LEVEL_ORDER = [
   'quiet',
@@ -55,40 +68,101 @@ export function splitFanModes(modes: string[]): { levels: string[]; extras: stri
   return { levels, extras }
 }
 
-/**
- * Focus rows matching the climate card’s 2-column layout:
- *   top band  = left (−/+) then right (fan levels/extras + power)
- *   next rows = HVAC modes, then presets
- */
-export function buildClimateControlRows(entity: HaEntity): ClimateControl[][] {
-  const top: ClimateControl[] = [
-    { id: 'cooler', kind: 'cooler' },
-    { id: 'warmer', kind: 'warmer' },
-  ]
+/** Domains that can be acted on from the "More" list. */
+const INTERACTIVE_EXTRA_DOMAINS = new Set(['switch', 'select', 'number', 'button'])
 
-  const fan = climateStringList(entity.attributes, 'fan_modes')
-  if (fan.length) {
-    const { levels, extras } = splitFanModes(fan)
-    for (const mode of [...levels, ...extras]) {
-      top.push({ id: `fan:${mode}`, kind: 'fan', mode })
+/**
+ * Focus rows in the card's reading order (fallback model when the view has not supplied
+ * on-screen boxes; spatial navigation uses the same ids):
+ *   header  = same-device switch icons, power
+ *   left    = temperature, fan levels/extras + air-flow button
+ *   right   = mode cards, preset cards, AI wind cards (only usable options)
+ *   bottom  = full-width filter Reset (when the alert shows), More toggle (+ its items while expanded)
+ * While off the card collapses to the header (and the bottom rows).
+ */
+export function buildClimateControlRows(
+  entity: HaEntity,
+  opts: { showMore?: boolean } = {}
+): ClimateControl[][] {
+  const header: ClimateControl[] = [
+    ...(entity.linked ?? []).map((l) => ({
+      id: `linked:${l.entityId}`,
+      kind: 'linked' as const,
+      entityId: l.entityId,
+    })),
+    { id: 'power', kind: 'power' },
+  ]
+  const rows: ClimateControl[][] = [header]
+
+  if (entity.state !== 'off') {
+    rows.push([{ id: 'temp', kind: 'temp' }])
+
+    const fanRow: ClimateControl[] = []
+    const fan = climateStringList(entity.attributes, 'fan_modes')
+    if (fan.length) {
+      const { levels, extras } = splitFanModes(fan)
+      for (const mode of [...levels, ...extras])
+        fanRow.push({ id: `fan:${mode}`, kind: 'fan', mode })
+    }
+    if (airflowModel(entity)) fanRow.push({ id: 'air', kind: 'air' })
+    if (fanRow.length) rows.push(fanRow)
+
+    const modes = acModes(entity)
+    if (modes.length) {
+      rows.push(modes.map(({ mode }) => ({ id: `hvac:${mode}`, kind: 'hvac' as const, mode })))
+    }
+
+    const presets = usablePresets(entity)
+    if (presets.length) {
+      rows.push(presets.map((mode) => ({ id: `preset:${mode}`, kind: 'preset' as const, mode })))
+    }
+
+    const winds = usableWinds(entity)
+    if (winds.length) {
+      rows.push(winds.map((mode) => ({ id: `wind:${mode}`, kind: 'wind' as const, mode })))
     }
   }
 
-  top.push({ id: 'power', kind: 'power' })
-
-  const rows: ClimateControl[][] = [top]
-
-  const hvac = climateStringList(entity.attributes, 'hvac_modes')
-  if (hvac.length) {
-    rows.push(hvac.map((mode) => ({ id: `hvac:${mode}`, kind: 'hvac' as const, mode })))
+  const filter = filterAlert(entity)
+  if (filter?.resetEntityId) {
+    rows.push([
+      { id: 'filter-reset', kind: 'extra', entityId: filter.resetEntityId, key: 'filter_reset' },
+    ])
   }
 
-  const preset = climateStringList(entity.attributes, 'preset_modes')
-  if (preset.length) {
-    rows.push(preset.map((mode) => ({ id: `preset:${mode}`, kind: 'preset' as const, mode })))
+  const groups = moreGroups(entity)
+  if (groups.length) {
+    rows.push([{ id: 'more', kind: 'moreToggle' }])
+    if (opts.showMore) {
+      for (const g of groups) {
+        const row = g.items
+          .filter((i) => INTERACTIVE_EXTRA_DOMAINS.has(i.entity.domain))
+          .map((i) => ({
+            id: `more:${i.key}`,
+            kind: 'extra' as const,
+            entityId: i.entity.entityId,
+            key: i.key,
+          }))
+        if (row.length) rows.push(row)
+      }
+    }
   }
 
   return rows
+}
+
+/** Preset cards: what the current mode allows ("none" = no card active). */
+export function usablePresets(entity: HaEntity): string[] {
+  return presetOptions(entity)
+    .filter((o) => o.allowed && o.mode !== 'none')
+    .map((o) => o.mode)
+}
+
+/** AI Motion Wind cards: modes available right now ("off" = no card active). */
+export function usableWinds(entity: HaEntity): string[] {
+  return (motionWindModel(entity)?.options ?? [])
+    .filter((o) => o.allowed && o.mode !== 'off')
+    .map((o) => o.mode)
 }
 
 export function clampClimateFocus(

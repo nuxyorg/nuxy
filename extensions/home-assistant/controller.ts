@@ -3,74 +3,62 @@ import type { ShellAction } from '@nuxyorg/core'
 import { dualAxisKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { mapHaError } from './utils/ha-client.ts'
+import { actionsForDomain, primaryAction } from './utils/domains.ts'
 import {
-  actionsForDomain,
-  buildServiceCall,
-  climateTemperatureStep,
-  nextClimateTemperature,
-  primaryAction,
-} from './utils/domains.ts'
+  confirmDelay,
+  planIntent,
+  reconcile,
+  upsertPending,
+  type HaIntent,
+  type PendingChange,
+} from './utils/pending.ts'
 import {
   buildClimateControlRows,
   climateControlAt,
   moveClimateFocus,
   type ClimateControl,
 } from './utils/climate-controls.ts'
+import { entityMatchesQuery, patchEntity } from './utils/grouping.ts'
+import { tempAdjustable } from './utils/samsung-ac.ts'
+import {
+  airflowModel,
+  motionWindModel,
+  nextSelectOption,
+  type AirflowAxis,
+} from './utils/ac-extras.ts'
+
+/** Temperature edits are sent once the arrows have been still this long. */
+export const TEMP_SEND_DELAY_MS = 600
+import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
+import {
+  spatialMoveWithMemory,
+  type NavMemory,
+  type SpatialDir,
+  type SpatialItem,
+} from './utils/spatial-nav.ts'
+
+/**
+ * On-screen boxes supplied by the view so arrows follow real positions. `controls` are
+ * the focused climate card's controls (id = control id); `tiles` are the grid cards
+ * (id = list index). Without it (tests, first paint) the row/col model is used.
+ */
+export interface NavLayoutProvider {
+  controls(): SpatialItem[]
+  tiles(): SpatialItem[]
+}
 import type { HaActionId, HaConnectionState, HaEntity } from './types.ts'
 
 const EXT_ID = 'com.nuxy.home-assistant'
 
-/** Instant UI feedback for simple on/off-style actions before HA confirms. */
-export function optimisticEntityState(
-  entity: HaEntity,
-  action: HaActionId
-): Partial<HaEntity> | null {
-  switch (action) {
-    case 'toggle': {
-      if (entity.domain === 'lock') {
-        return { state: entity.state === 'locked' ? 'unlocked' : 'locked' }
-      }
-      if (entity.domain === 'cover') return null
-      if (entity.domain === 'climate') return null
-      return { state: entity.state === 'on' ? 'off' : 'on' }
-    }
-    case 'turnOn':
-    case 'open':
-    case 'unlock':
-      if (entity.domain === 'climate') {
-        const modes = entity.attributes.hvac_modes
-        const preferred =
-          Array.isArray(modes) && modes.includes('heat')
-            ? 'heat'
-            : Array.isArray(modes) && modes.includes('cool')
-              ? 'cool'
-              : 'heat'
-        return { state: preferred }
-      }
-      return {
-        state: action === 'unlock' ? 'unlocked' : action === 'open' ? 'open' : 'on',
-      }
-    case 'turnOff':
-    case 'close':
-    case 'lock':
-      return {
-        state: action === 'lock' ? 'locked' : action === 'close' ? 'closed' : 'off',
-      }
-    case 'warmer':
-    case 'cooler': {
-      if (entity.domain !== 'climate') return null
-      const step = climateTemperatureStep(entity.attributes)
-      const temperature = nextClimateTemperature(
-        entity.attributes,
-        action === 'warmer' ? step : -step
-      )
-      return {
-        attributes: { ...entity.attributes, temperature },
-      }
-    }
-    default:
-      return null
-  }
+/**
+ * Last entity list seen in this window session: reopening the tool shows it at once
+ * (no loading screen) while a fresh list loads behind it.
+ */
+let entitySnapshot: HaEntity[] | null = null
+
+/** Test hook: forget the snapshot. */
+export function resetEntitySnapshot(): void {
+  entitySnapshot = null
 }
 
 export interface HomeAssistantState {
@@ -84,17 +72,41 @@ export interface HomeAssistantState {
   /** Focused control row/col inside the climate card. */
   climateFocusRow: number
   climateFocusCol: number
+  /** Inside the card: arrows adjust the temperature, or move in the open preset list. */
+  climateEdit: 'temp' | 'airflow' | 'number' | null
+  /** Number entity being edited with the arrows (climateEdit === 'number'). */
+  editEntityId: string | null
+  /** Inside the air-flow popover: what the arrows / Enter act on. */
+  airFocus: 'pad' | 'lockH' | 'lockV' | 'range'
+  /** Highlighted swing-range option while airFocus === 'range'. */
+  airRangeIndex: number
+  /** "More" settings (SmartThings Extras) expanded in the AC card. */
+  showMore: boolean
   /** Full related-sensor grid on climate cards (Ctrl+K toggle). */
   showClimateSensors: boolean
   loading: boolean
   error: string | null
   connectionState: HaConnectionState | null
   actionError: string | null
+  /** Entity whose fire-and-forget call (e.g. cover stop) is in flight. */
   pendingEntityId: string | null
+  /** Sent but not yet confirmed by HA; drawn optimistically with a busy indicator. */
+  pending: PendingChange[]
 }
 
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
   private pollTimer: ReturnType<typeof setInterval> | null = null
+  private confirmTimer: ReturnType<typeof setTimeout> | null = null
+  private confirmAttempt = 0
+  private disposed = false
+  private layout: NavLayoutProvider | null = null
+  private controlMemory: NavMemory | null = null
+  private tileMemory: NavMemory | null = null
+  /** Debounced service calls (temperature, air-flow position, numbers), by entity id. */
+  private queued = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; send: () => Promise<void> }
+  >()
 
   constructor(onUpdate: () => void) {
     super(
@@ -107,15 +119,25 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         detailEntityId: null,
         climateFocusRow: 0,
         climateFocusCol: 0,
+        climateEdit: null,
+        editEntityId: null,
+        airFocus: 'pad',
+        airRangeIndex: 0,
+        showMore: false,
         showClimateSensors: false,
         loading: false,
         error: null,
         connectionState: null,
         actionError: null,
         pendingEntityId: null,
+        pending: [],
       },
       onUpdate
     )
+  }
+
+  setLayoutProvider(provider: NavLayoutProvider | null): void {
+    this.layout = provider
   }
 
   setGridCols(cols: number): void {
@@ -130,10 +152,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     return this.state.entities.find((e) => e.entityId === id) ?? null
   }
 
+  /** Control rows for the card, including the expanded "More" section. */
+  private rowsFor(entity: HaEntity): ClimateControl[][] {
+    return buildClimateControlRows(entity, { showMore: this.state.showMore })
+  }
+
   climateControlRows(entity?: HaEntity | null): ReturnType<typeof buildClimateControlRows> {
     const target = entity ?? this.detailEntity
     if (!target) return []
-    return buildClimateControlRows(target)
+    return this.rowsFor(target)
   }
 
   enterDetail(entityId: string, focusId?: string): void {
@@ -142,10 +169,12 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const entity = items[idx] ?? this.state.entities.find((e) => e.entityId === entityId)
     let climateFocusRow = 0
     let climateFocusCol = 0
-    if (entity && focusId) {
-      const rows = buildClimateControlRows(entity)
+    // Default focus: the temperature (the card's main control), else the first control.
+    const target = focusId ?? 'temp'
+    if (entity) {
+      const rows = this.rowsFor(entity)
       outer: for (let r = 0; r < rows.length; r++) {
-        const c = rows[r]!.findIndex((ctrl) => ctrl.id === focusId)
+        const c = rows[r]!.findIndex((ctrl) => ctrl.id === target)
         if (c >= 0) {
           climateFocusRow = r
           climateFocusCol = c
@@ -153,6 +182,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         }
       }
     }
+    this.controlMemory = null
+    this.endEdit()
     this.store.setState({
       detailEntityId: entityId,
       selectedIndex: idx >= 0 ? idx : this.state.selectedIndex,
@@ -166,6 +197,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   exitDetail(): void {
     if (!this.state.detailEntityId) return
+    this.controlMemory = null
+    this.endEdit()
     this.store.setState({
       detailEntityId: null,
       climateFocusRow: 0,
@@ -175,18 +208,43 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
-  moveClimateFocus(dir: 'up' | 'down' | 'left' | 'right'): void {
+  moveClimateFocus(dir: SpatialDir): void {
     const entity = this.detailEntity
     if (!entity) return
-    const next = moveClimateFocus(
-      buildClimateControlRows(entity),
-      this.state.climateFocusRow,
-      this.state.climateFocusCol,
-      dir
-    )
+    const rows = this.rowsFor(entity)
+    const spatial = this.spatialClimateFocus(rows, dir)
+    const next =
+      spatial === undefined
+        ? moveClimateFocus(rows, this.state.climateFocusRow, this.state.climateFocusCol, dir)
+        : spatial
+    if (!next) return
     if (next.row === this.state.climateFocusRow && next.col === this.state.climateFocusCol) return
     this.store.setState({ climateFocusRow: next.row, climateFocusCol: next.col })
     window.core?.shell?.refreshShellActions()
+  }
+
+  /** `undefined` = no usable geometry (fall back); `null` = nothing in that direction. */
+  private spatialClimateFocus(
+    rows: ClimateControl[][],
+    dir: SpatialDir
+  ): { row: number; col: number } | null | undefined {
+    const items = this.layout?.controls() ?? []
+    const currentId = climateControlAt(
+      rows,
+      this.state.climateFocusRow,
+      this.state.climateFocusCol
+    )?.id
+    if (!currentId || !items.some((i) => i.id === currentId)) return undefined
+    const nextId = spatialMoveWithMemory(items, currentId, dir, this.controlMemory)
+    if (!nextId) return null
+    for (let r = 0; r < rows.length; r++) {
+      const c = rows[r]!.findIndex((ctrl) => ctrl.id === nextId)
+      if (c >= 0) {
+        this.controlMemory = { from: currentId, to: nextId, dir }
+        return { row: r, col: c }
+      }
+    }
+    return null
   }
 
   toggleClimateSensors(): void {
@@ -203,7 +261,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const entity = this.detailEntity
     if (!entity) return
     const control = climateControlAt(
-      buildClimateControlRows(entity),
+      this.rowsFor(entity),
       this.state.climateFocusRow,
       this.state.climateFocusCol
     )
@@ -212,15 +270,21 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   async runClimateControl(entity: HaEntity, control: ClimateControl): Promise<void> {
     switch (control.kind) {
-      case 'cooler':
-        await this.runAction(entity, 'cooler')
+      case 'temp':
+        this.startTempEdit()
         return
-      case 'warmer':
-        await this.runAction(entity, 'warmer')
+      case 'air':
+        this.startAirflowEdit()
+        return
+      case 'moreToggle':
+        this.toggleMore()
+        return
+      case 'extra':
+        await this.activateExtra(entity, control.entityId, control.id)
         return
       case 'power': {
         const off = entity.state.toLowerCase() === 'off'
-        await this.runAction(entity, off ? 'turnOn' : 'turnOff')
+        await this.runAction(entity, off ? 'turnOn' : 'turnOff', 'power')
         return
       }
       case 'hvac':
@@ -229,32 +293,377 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       case 'fan':
         await this.setClimateFanMode(entity, control.mode)
         return
-      case 'preset':
-        await this.setClimatePresetMode(entity, control.mode)
+      case 'preset': {
+        // Cards: Enter on the active preset turns it off.
+        const on = entity.attributes.preset_mode === control.mode
+        await this.setClimatePresetMode(entity, on ? 'none' : control.mode)
+        return
+      }
+      case 'wind': {
+        const model = motionWindModel(entity)
+        const target = model && this.extraEntity(entity, model.entityId)
+        if (!target) return
+        const option = model.current === control.mode ? 'off' : control.mode
+        await this.perform(target, { kind: 'select', option }, control.id)
+        return
+      }
+      case 'linked': {
+        const linked = entity.linked?.find((l) => l.entityId === control.entityId)
+        if (linked) await this.runAction(linked, 'toggle', control.id)
+        return
+      }
+    }
+  }
+
+  // ── In-card editing: temperature / air-flow pad / numbers (arrows), lists ──────
+
+  startTempEdit(): void {
+    const entity = this.detailEntity
+    if (!entity || !tempAdjustable(entity)) return
+    this.store.setState({ climateEdit: 'temp' })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /**
+   * One step warmer/cooler. The value shows at once; the service call waits until the
+   * arrows have been still for TEMP_SEND_DELAY_MS, so holding → sends one command.
+   */
+  nudgeTemperature(direction: 1 | -1): void {
+    const entity = this.detailEntity
+    if (!entity || !tempAdjustable(entity)) return
+    const plan = planIntent(
+      entity,
+      { kind: 'action', action: direction > 0 ? 'warmer' : 'cooler' },
+      'temp'
+    )
+    if (!plan.change) return
+    this.applyPlan(entity, plan)
+    this.queueSend(entity.entityId)
+  }
+
+  /** Same-device extra (air-flow select, motion wind, …) of the AC, by entity id. */
+  private extraEntity(climate: HaEntity, entityId: string): HaEntity | null {
+    return climate.extras?.find((e) => e.entityId === entityId) ?? null
+  }
+
+  /** Opens the air-flow popover; arrows aim the fixed axes, V/H lock, A cycles the range. */
+  startAirflowEdit(): void {
+    const entity = this.detailEntity
+    const air = entity ? airflowModel(entity) : null
+    if (!air) return
+    const range = air.swingRange
+    this.store.setState({
+      climateEdit: 'airflow',
+      airFocus: 'pad',
+      airRangeIndex: Math.max(0, range ? range.options.indexOf(range.value ?? '') : 0),
+    })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Lock (fixed) ↔ unlock (swing) one axis. */
+  async toggleAirflowAxis(axisName: 'vertical' | 'horizontal'): Promise<void> {
+    const entity = this.detailEntity
+    const axis = entity ? airflowModel(entity)?.[axisName] : null
+    const target = entity && axis ? this.extraEntity(entity, axis.modeEntityId) : null
+    if (!target || !axis) return
+    await this.perform(
+      target,
+      { kind: 'select', option: axis.fixed ? 'swing' : 'fixed' },
+      axisName === 'vertical' ? 'air-lock-v' : 'air-lock-h'
+    )
+  }
+
+  /** Horizontal swing range: next of all / left / right (only while it swings). */
+  async cycleSwingRange(value?: string): Promise<void> {
+    const entity = this.detailEntity
+    const air = entity ? airflowModel(entity) : null
+    const range = air?.swingRange
+    const target = entity && range ? this.extraEntity(entity, range.entityId) : null
+    if (!air || air.horizontal.fixed || !range || !target || !range.options.length) return
+    const index = range.options.indexOf(range.value ?? '')
+    const option = value ?? range.options[(index + 1) % range.options.length]!
+    if (option === range.value) return
+    await this.perform(target, { kind: 'select', option }, 'air-range')
+  }
+
+  /**
+   * Moves a fixed axis one position (vertical 1 = top, horizontal 1 = left). Shown at
+   * once; each axis is sent once the arrows have been still for TEMP_SEND_DELAY_MS.
+   */
+  nudgeAirflow(axisName: 'vertical' | 'horizontal', direction: 1 | -1): void {
+    const entity = this.detailEntity
+    const axis = entity ? airflowModel(entity)?.[axisName] : null
+    if (!entity || !axis?.fixed || !axis.positionEntityId) return
+    const target = this.extraEntity(entity, axis.positionEntityId)
+    const index = axis.positions.indexOf(axis.position ?? '')
+    const next = axis.positions[Math.max(0, Math.min(axis.positions.length - 1, index + direction))]
+    if (!target || next == null || next === axis.position) return
+    this.applyPlan(target, planIntent(target, { kind: 'select', option: next }, 'air-pad'))
+    this.queueSend(target.entityId)
+  }
+
+  /**
+   * Arrows inside the air-flow popover. On the pad they aim the fixed axes; past an
+   * edge (or along a swinging axis) they spill onto the lock on that side (↑ horizontal
+   * lock, ← vertical lock) or, below, onto the swing range. Locks and the range lead back.
+   */
+  moveAirflow(dir: SpatialDir): void {
+    const entity = this.detailEntity
+    const air = entity ? airflowModel(entity) : null
+    if (!air) return
+    const rangeOptions = !air.horizontal.fixed ? (air.swingRange?.options ?? []) : []
+    const focus = (airFocus: HomeAssistantState['airFocus']): void => {
+      this.store.setState({ airFocus })
+      window.core?.shell?.refreshShellActions()
+    }
+    const edge = (axis: AirflowAxis, d: 1 | -1): boolean => {
+      if (!axis.fixed) return true
+      const i = axis.positions.indexOf(axis.position ?? '')
+      return d < 0 ? i <= 0 : i >= axis.positions.length - 1
+    }
+    switch (this.state.airFocus) {
+      case 'lockH':
+        if (dir === 'down') focus('pad')
+        else if (dir === 'left') focus('lockV')
+        return
+      case 'lockV':
+        if (dir === 'right') focus('pad')
+        else if (dir === 'up') focus('lockH')
+        return
+      case 'range': {
+        if (dir === 'up') return focus('pad')
+        if (dir === 'left' || dir === 'right') {
+          const next = this.state.airRangeIndex + (dir === 'right' ? 1 : -1)
+          this.store.setState({
+            airRangeIndex: Math.max(0, Math.min(rangeOptions.length - 1, next)),
+          })
+        }
+        return
+      }
+      case 'pad':
+        if (dir === 'up') {
+          if (edge(air.vertical, -1)) focus('lockH')
+          else this.nudgeAirflow('vertical', -1)
+        } else if (dir === 'down') {
+          if (!edge(air.vertical, 1)) this.nudgeAirflow('vertical', 1)
+          else if (rangeOptions.length) focus('range')
+        } else if (dir === 'left') {
+          if (edge(air.horizontal, -1)) focus('lockV')
+          else this.nudgeAirflow('horizontal', -1)
+        } else if (air.horizontal.fixed) {
+          this.nudgeAirflow('horizontal', 1)
+        }
+    }
+  }
+
+  /** Enter inside the air-flow popover: toggle the focused lock, pick the range, or done. */
+  private activateAirflow(): void {
+    const entity = this.detailEntity
+    const range = entity ? airflowModel(entity)?.swingRange : null
+    switch (this.state.airFocus) {
+      case 'lockH':
+        void this.toggleAirflowAxis('horizontal')
+        return
+      case 'lockV':
+        void this.toggleAirflowAxis('vertical')
+        return
+      case 'range': {
+        const option = range?.options[this.state.airRangeIndex]
+        if (option) void this.cycleSwingRange(option)
+        return
+      }
+      default:
+        this.endEdit()
+    }
+  }
+
+  /** Pad click: fixes both positions at once. */
+  async setAirflowPosition(vertical: string | null, horizontal: string | null): Promise<void> {
+    const entity = this.detailEntity
+    const air = entity ? airflowModel(entity) : null
+    if (!entity || !air) return
+    const sets: Array<[string | null, string | null, boolean]> = [
+      [air.vertical.positionEntityId, vertical, air.vertical.fixed],
+      [air.horizontal.positionEntityId, horizontal, air.horizontal.fixed],
+    ]
+    for (const [id, option, fixed] of sets) {
+      const target = id ? this.extraEntity(entity, id) : null
+      if (target && option && fixed && target.state !== option) {
+        await this.perform(target, { kind: 'select', option }, 'air-pad')
+      }
+    }
+  }
+
+  startNumberEdit(entityId: string): void {
+    this.store.setState({ climateEdit: 'number', editEntityId: entityId })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** One step of the edited number (its HA min/max/step). Sent after a pause. */
+  nudgeNumber(direction: 1 | -1): void {
+    const entity = this.detailEntity
+    const target =
+      entity && this.state.editEntityId ? this.extraEntity(entity, this.state.editEntityId) : null
+    if (!target) return
+    const step = Number(target.attributes.step) || 1
+    const min = Number.isFinite(Number(target.attributes.min))
+      ? Number(target.attributes.min)
+      : -Infinity
+    const max = Number.isFinite(Number(target.attributes.max))
+      ? Number(target.attributes.max)
+      : Infinity
+    const current = Number(target.state)
+    if (!Number.isFinite(current)) return
+    const decimals = (String(step).split('.')[1] ?? '').length
+    const next = Number(Math.min(max, Math.max(min, current + direction * step)).toFixed(decimals))
+    if (next === current) return
+    this.applyPlan(target, planIntent(target, { kind: 'number', value: next }, 'number'))
+    this.queueSend(target.entityId)
+  }
+
+  private queueSend(entityId: string): void {
+    const existing = this.queued.get(entityId)
+    if (existing) clearTimeout(existing.timer)
+    const send = () => this.sendPending(entityId)
+    const timer = setTimeout(() => {
+      this.queued.delete(entityId)
+      void send()
+    }, TEMP_SEND_DELAY_MS)
+    this.queued.set(entityId, { timer, send })
+  }
+
+  /** Sends every waiting edit now (Enter/Esc while editing, leaving the card). */
+  private flushQueued(): void {
+    for (const [id, q] of [...this.queued]) {
+      clearTimeout(q.timer)
+      this.queued.delete(id)
+      void q.send()
+    }
+  }
+
+  /** Sends the value currently shown for an entity's pending (debounced) change. */
+  private async sendPending(entityId: string): Promise<void> {
+    const change = this.state.pending.find((p) => p.entityId === entityId)
+    if (!change) return
+    const data: Record<string, unknown> = { entity_id: entityId }
+    const domain = entityId.split('.')[0] ?? ''
+    let service: string
+    if (domain === 'climate') {
+      const temperature = (change.patch.attributes as Record<string, unknown> | undefined)
+        ?.temperature
+      if (typeof temperature !== 'number') return
+      service = 'set_temperature'
+      data.temperature = temperature
+    } else if (domain === 'select') {
+      service = 'select_option'
+      data.option = change.patch.state
+    } else if (domain === 'number') {
+      service = 'set_value'
+      data.value = Number(change.patch.state)
+    } else {
+      return
+    }
+    await this.sendCall(entityId, { domain, service, data }, change)
+  }
+
+  /** Leaves editing / closes a list (stays in the card); waiting edits go out now. */
+  endEdit(): void {
+    this.flushQueued()
+    if (this.state.climateEdit === null) return
+    this.store.setState({ climateEdit: null, editEntityId: null, airFocus: 'pad' })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  toggleMore(): void {
+    this.store.setState({ showMore: !this.state.showMore })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Enter on a "More" item: switch toggles, select cycles, button presses, number edits. */
+  async activateExtra(climate: HaEntity, entityId: string, controlId: string): Promise<void> {
+    const target = this.extraEntity(climate, entityId)
+    if (!target) return
+    switch (target.domain) {
+      case 'switch':
+        await this.runAction(target, 'toggle', controlId)
+        return
+      case 'select': {
+        const option = nextSelectOption(target)
+        if (option) await this.perform(target, { kind: 'select', option }, controlId)
+        return
+      }
+      case 'button':
+        await this.perform(target, { kind: 'press' }, controlId)
+        return
+      case 'number':
+        this.startNumberEdit(entityId)
         return
     }
   }
 
-  get filteredEntities(): HaEntity[] {
-    const q = this.state.query.trim().toLowerCase()
-    if (!q) return this.state.entities
-    return this.state.entities.filter(
-      (e) =>
-        e.name.toLowerCase().includes(q) ||
-        e.entityId.toLowerCase().includes(q) ||
-        e.domain.toLowerCase().includes(q)
+  /** True while a change on this entity (optionally: this control) awaits HA. */
+  isPending(entityId: string, controlId?: string): boolean {
+    if (this.state.pendingEntityId === entityId && !controlId) return true
+    return this.state.pending.some(
+      (p) => p.entityId === entityId && (controlId == null || p.controlId === controlId)
     )
+  }
+
+  get filteredEntities(): HaEntity[] {
+    const q = this.state.query.trim()
+    if (!q) return this.state.entities
+    return this.state.entities.filter((e) => entityMatchesQuery(e, q))
+  }
+
+  /** Arrow-key move in the card grid; AC cards span a full row. */
+  private moveSelection(dir: GridDir): void {
+    const items = this.filteredEntities
+    const prev = this.state.selectedIndex
+    const spatial = this.spatialTileMove(prev, dir)
+    const next =
+      spatial ??
+      moveGridSelection(
+        items.length,
+        this.state.gridCols,
+        (i) => items[i]?.domain === 'climate',
+        prev,
+        dir
+      )
+    if (next === prev) return
+    this.tileMemory = prev >= 0 && next >= 0 ? { from: String(prev), to: String(next), dir } : null
+    if (prev === -1 && next >= 0) window.core?.shell?.controlOmniBar('hide')
+    if (prev >= 0 && next === -1) window.core?.shell?.controlOmniBar('show')
+    this.setSelectedIndex(next)
+  }
+
+  /** Grid move by on-screen position; `null` when geometry is unavailable. */
+  private spatialTileMove(prev: number, dir: GridDir): number | null {
+    if (prev < 0) return null
+    const items = this.layout?.tiles() ?? []
+    if (!items.some((i) => i.id === String(prev))) return null
+    const nextId = spatialMoveWithMemory(items, String(prev), dir, this.tileMemory)
+    if (nextId != null) return Number(nextId)
+    // Nothing above the top row: hand focus back to the omnibar.
+    return dir === 'up' ? -1 : prev
   }
 
   connect(): void {
     this.syncSearchPlaceholder()
-    this.store.setState({ loading: true })
+    if (entitySnapshot) {
+      this.store.setState({ entities: entitySnapshot, loading: false })
+    } else {
+      this.store.setState({ loading: true })
+    }
     void this.refresh().then(() => void this.startPolling())
     this.bindActions()
   }
 
   disconnect(): void {
+    this.disposed = true
+    for (const q of this.queued.values()) clearTimeout(q.timer)
+    this.queued.clear()
     this.stopPolling()
+    this.stopConfirming()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     window.core?.shell?.registerShellActions(null)
@@ -286,6 +695,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   setQuery(query: string): void {
     if (query === this.state.query) return
+    this.tileMemory = null
     this.store.setState({ query, selectedIndex: -1, detailEntityId: null, actionError: null })
     window.core?.shell?.refreshShellActions()
   }
@@ -300,19 +710,23 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   async refresh(): Promise<void> {
     try {
-      const entities = await invoke<HaEntity[]>('list')
+      const fresh = await invoke<HaEntity[]>('list')
+      // The list is regrouped by the backend; pending overlays go back on top.
+      const merged = reconcile(fresh, [], this.state.pending, Date.now())
+      entitySnapshot = fresh
       const detailStillThere =
         this.state.detailEntityId != null &&
-        entities.some((e) => e.entityId === this.state.detailEntityId)
+        merged.entities.some((e) => e.entityId === this.state.detailEntityId)
       this.store.setState({
-        entities,
+        entities: merged.entities,
+        pending: merged.pending,
         loading: false,
         error: null,
         connectionState: null,
-        actionError: null,
         pendingEntityId: null,
         detailEntityId: detailStillThere ? this.state.detailEntityId : null,
       })
+      this.reportExpired(merged.expired)
     } catch (err) {
       if (err instanceof Error) {
         const mapped = mapHaError(err)
@@ -342,113 +756,144 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     }
   }
 
-  async runAction(entity: HaEntity, action: HaActionId): Promise<void> {
-    this.store.setState({ actionError: null })
-    const optimistic = optimisticEntityState(entity, action)
-    if (optimistic) {
+  async runAction(entity: HaEntity, action: HaActionId, controlId = 'tile'): Promise<void> {
+    await this.perform(entity, { kind: 'action', action }, controlId)
+  }
+
+  async setClimateHvacMode(entity: HaEntity, hvacMode: string): Promise<void> {
+    await this.perform(entity, { kind: 'hvac', mode: hvacMode }, `hvac:${hvacMode}`)
+  }
+
+  async setClimateFanMode(entity: HaEntity, fanMode: string): Promise<void> {
+    await this.perform(entity, { kind: 'fan', mode: fanMode }, `fan:${fanMode}`)
+  }
+
+  async setClimatePresetMode(entity: HaEntity, presetMode: string): Promise<void> {
+    await this.perform(entity, { kind: 'preset', mode: presetMode }, `preset:${presetMode}`)
+  }
+
+  /**
+   * Shows the change immediately (with a busy indicator on `controlId`), sends it,
+   * then polls the entity until HA reports it — cloud devices can take seconds.
+   */
+  private async perform(entity: HaEntity, intent: HaIntent, controlId: string): Promise<void> {
+    let plan: ReturnType<typeof planIntent>
+    try {
+      plan = planIntent(entity, intent, controlId)
+    } catch (err) {
+      this.store.setState({ actionError: err instanceof Error ? err.message : 'Action failed' })
+      return
+    }
+    this.applyPlan(entity, plan)
+    await this.sendCall(entity.entityId, plan.call, plan.change)
+  }
+
+  /** Optimistic overlay (or the fire-and-forget busy marker) for a planned change. */
+  private applyPlan(entity: HaEntity, plan: ReturnType<typeof planIntent>): void {
+    const { change } = plan
+    if (change) {
       this.store.setState({
-        entities: this.state.entities.map((e) =>
-          e.entityId === entity.entityId
-            ? {
-                ...e,
-                ...optimistic,
-                attributes: optimistic.attributes
-                  ? { ...e.attributes, ...optimistic.attributes }
-                  : e.attributes,
-              }
-            : e
-        ),
+        actionError: null,
+        pending: upsertPending(this.state.pending, change, Date.now()),
+        entities: patchEntity(this.state.entities, change.entityId, change.patch),
       })
     } else {
-      this.store.setState({ pendingEntityId: entity.entityId })
+      this.store.setState({ actionError: null, pendingEntityId: entity.entityId })
     }
     window.core?.shell?.refreshShellActions()
+  }
+
+  private async sendCall(
+    entityId: string,
+    call: ReturnType<typeof planIntent>['call'],
+    change: ReturnType<typeof planIntent>['change']
+  ): Promise<void> {
     try {
-      const call = buildServiceCall(entity, action)
-      await invoke('callService', {
-        entityId: entity.entityId,
+      const changed = await invoke<HaEntity[] | undefined>('callService', {
+        entityId,
         domain: call.domain,
         service: call.service,
         data: call.data,
       })
-      await this.refresh()
+      if (this.disposed) return
+      if (Array.isArray(changed) && changed.length) this.applyStates(changed)
+      if (change) {
+        this.scheduleConfirm(true)
+      } else {
+        this.store.setState({ pendingEntityId: null })
+        await this.refresh()
+      }
     } catch (err) {
+      if (this.disposed) return
       this.store.setState({
         pendingEntityId: null,
+        pending: change
+          ? this.state.pending.filter((p) => p.key !== change.key)
+          : this.state.pending,
         actionError: err instanceof Error ? err.message : 'Action failed',
       })
-      // Re-sync from HA so a failed optimistic flip does not stick.
+      // Show HA's real state again instead of the failed optimistic one.
       await this.refresh()
     }
   }
 
-  async setClimateHvacMode(entity: HaEntity, hvacMode: string): Promise<void> {
-    await this.runClimateService(
-      entity,
-      'set_hvac_mode',
-      { hvac_mode: hvacMode },
-      {
-        state: hvacMode,
-      }
-    )
-  }
-
-  async setClimateFanMode(entity: HaEntity, fanMode: string): Promise<void> {
-    await this.runClimateService(
-      entity,
-      'set_fan_mode',
-      { fan_mode: fanMode },
-      {
-        attributes: { ...entity.attributes, fan_mode: fanMode },
-      }
-    )
-  }
-
-  async setClimatePresetMode(entity: HaEntity, presetMode: string): Promise<void> {
-    await this.runClimateService(
-      entity,
-      'set_preset_mode',
-      { preset_mode: presetMode },
-      {
-        attributes: { ...entity.attributes, preset_mode: presetMode },
-      }
-    )
-  }
-
-  private async runClimateService(
-    entity: HaEntity,
-    service: string,
-    data: Record<string, unknown>,
-    optimistic: Partial<HaEntity>
-  ): Promise<void> {
-    this.store.setState({
-      actionError: null,
-      entities: this.state.entities.map((e) =>
-        e.entityId === entity.entityId
-          ? {
-              ...e,
-              ...optimistic,
-              attributes: optimistic.attributes
-                ? { ...e.attributes, ...optimistic.attributes }
-                : e.attributes,
-            }
-          : e
-      ),
-    })
+  /** Merges fresh states (from a service response or a confirm poll) under pending overlays. */
+  private applyStates(fresh: HaEntity[]): void {
+    const merged = reconcile(this.state.entities, fresh, this.state.pending, Date.now())
+    this.store.setState({ entities: merged.entities, pending: merged.pending })
+    this.reportExpired(merged.expired)
     window.core?.shell?.refreshShellActions()
+  }
+
+  private reportExpired(expired: PendingChange[]): void {
+    if (!expired.length) return
+    const names = [...new Set(expired.map((p) => this.entityName(p.entityId)))]
+    this.store.setState({
+      actionError: this.t.t('errors.noConfirm', { name: names.join(', ') }),
+    })
+  }
+
+  private entityName(entityId: string): string {
+    for (const e of this.state.entities) {
+      if (e.entityId === entityId) return e.name
+      const l = e.linked?.find((x) => x.entityId === entityId)
+      if (l) return `${e.name} ${l.name}`
+    }
+    return entityId
+  }
+
+  private scheduleConfirm(restart = false): void {
+    if (restart) {
+      this.stopConfirming()
+      this.confirmAttempt = 0
+    }
+    if (this.confirmTimer !== null || this.disposed) return
+    if (this.state.pending.length === 0) return
+    this.confirmTimer = setTimeout(() => {
+      this.confirmTimer = null
+      void this.confirmTick()
+    }, confirmDelay(this.confirmAttempt++))
+  }
+
+  private async confirmTick(): Promise<void> {
+    const ids = [...new Set(this.state.pending.map((p) => p.entityId))]
+    if (ids.length === 0 || this.disposed) return
     try {
-      await invoke('callService', {
-        entityId: entity.entityId,
-        domain: 'climate',
-        service,
-        data: { entity_id: entity.entityId, ...data },
-      })
-      await this.refresh()
-    } catch (err) {
-      this.store.setState({
-        actionError: err instanceof Error ? err.message : 'Action failed',
-      })
-      await this.refresh()
+      const fresh = await invoke<HaEntity[]>('states', { entityIds: ids })
+      if (this.disposed) return
+      this.applyStates(fresh)
+    } catch {
+      // Transient network error: try again on the next tick (timeout still applies).
+      if (this.disposed) return
+      this.applyStates([])
+    }
+    this.scheduleConfirm()
+  }
+
+  private stopConfirming(): void {
+    if (this.confirmTimer !== null) {
+      clearTimeout(this.confirmTimer)
+      this.confirmTimer = null
     }
   }
 
@@ -477,7 +922,6 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const climateSelected = selected?.domain === 'climate'
     const climateTarget = inDetail ? detailEntity : null
 
-    const cols = Math.max(1, this.state.gridCols)
     const actions: ShellAction[] = [
       {
         id: 'ha-back',
@@ -485,14 +929,32 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.back'),
         breadcrumb: [detailEntity?.name ?? detailEntityId ?? ''],
         hint: 'Esc',
-        activeOn: () => inDetail,
+        activeOn: () => inDetail && this.state.climateEdit === null,
         handler: () => this.exitDetail(),
+      },
+      {
+        id: 'ha-edit-done',
+        key: 'Escape',
+        label: t('actions.done'),
+        breadcrumb: [
+          detailEntity?.name ?? detailEntityId ?? '',
+          t(
+            {
+              temp: 'climate.target',
+              airflow: 'climate.airflow',
+              number: 'climate.more',
+            }[this.state.climateEdit ?? 'temp']
+          ),
+        ],
+        hint: 'Esc',
+        activeOn: () => inDetail && this.state.climateEdit !== null,
+        handler: () => this.endEdit(),
       },
       {
         id: 'ha-back-backspace',
         key: 'Backspace',
         label: t('actions.back'),
-        activeOn: () => inDetail && this.state.query === '',
+        activeOn: () => inDetail && this.state.query === '' && this.state.climateEdit === null,
         handler: () => this.exitDetail(),
       },
       dualAxisKeyAction({
@@ -500,46 +962,93 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.navigate'),
         allowRepeat: true,
         activeOn: () => !inDetail && items.length > 0,
-        up: () => {
-          this.setSelectedIndex((prev) => {
-            if (prev < 0) return prev
-            const next = prev - cols
-            if (next < 0) {
-              window.core?.shell?.controlOmniBar('show')
-              return -1
-            }
-            return next
-          })
-        },
-        down: () => {
-          this.setSelectedIndex((prev) => {
-            if (prev === -1) {
-              window.core?.shell?.controlOmniBar('hide')
-              return items.length > 0 ? 0 : -1
-            }
-            const next = prev + cols
-            return next < items.length ? next : prev
-          })
-        },
-        left: () => this.setSelectedIndex((prev) => (prev > 0 ? prev - 1 : prev)),
-        right: () =>
-          this.setSelectedIndex((prev) => (prev >= 0 && prev + 1 < items.length ? prev + 1 : prev)),
+        up: () => this.moveSelection('up'),
+        down: () => this.moveSelection('down'),
+        left: () => this.moveSelection('left'),
+        right: () => this.moveSelection('right'),
       }),
       dualAxisKeyAction({
         id: 'ha-climate-nav',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => inDetail && !!climateTarget,
+        activeOn: () => inDetail && !!climateTarget && this.state.climateEdit === null,
         up: () => this.moveClimateFocus('up'),
         down: () => this.moveClimateFocus('down'),
         left: () => this.moveClimateFocus('left'),
         right: () => this.moveClimateFocus('right'),
       }),
+      dualAxisKeyAction({
+        id: 'ha-temp-adjust',
+        label: t('actions.adjustTemp'),
+        allowRepeat: true,
+        activeOn: () => inDetail && this.state.climateEdit === 'temp',
+        up: () => this.nudgeTemperature(1),
+        right: () => this.nudgeTemperature(1),
+        down: () => this.nudgeTemperature(-1),
+        left: () => this.nudgeTemperature(-1),
+      }),
+      dualAxisKeyAction({
+        id: 'ha-airflow-adjust',
+        label: t('actions.aim'),
+        allowRepeat: true,
+        activeOn: () => inDetail && this.state.climateEdit === 'airflow',
+        up: () => this.moveAirflow('up'),
+        down: () => this.moveAirflow('down'),
+        left: () => this.moveAirflow('left'),
+        right: () => this.moveAirflow('right'),
+      }),
+      dualAxisKeyAction({
+        id: 'ha-number-adjust',
+        label: t('actions.adjustTemp'),
+        allowRepeat: true,
+        activeOn: () => inDetail && this.state.climateEdit === 'number',
+        up: () => this.nudgeNumber(1),
+        right: () => this.nudgeNumber(1),
+        down: () => this.nudgeNumber(-1),
+        left: () => this.nudgeNumber(-1),
+      }),
+      {
+        id: 'ha-air-lock-v',
+        key: 'v',
+        label: t('actions.lockVertical'),
+        section: 'actions',
+        showInMenu: false,
+        activeOn: () => inDetail && this.state.climateEdit === 'airflow',
+        handler: () => void this.toggleAirflowAxis('vertical'),
+      },
+      {
+        id: 'ha-air-lock-h',
+        key: 'h',
+        label: t('actions.lockHorizontal'),
+        section: 'actions',
+        showInMenu: false,
+        activeOn: () => inDetail && this.state.climateEdit === 'airflow',
+        handler: () => void this.toggleAirflowAxis('horizontal'),
+      },
+      {
+        id: 'ha-air-range',
+        key: 'a',
+        label: t('actions.swingRange'),
+        section: 'actions',
+        showInMenu: false,
+        activeOn: () => {
+          const air = detailEntity ? airflowModel(detailEntity) : null
+          return inDetail && this.state.climateEdit === 'airflow' && !!air && !air.horizontal.fixed
+        },
+        handler: () => void this.cycleSwingRange(),
+      },
       {
         id: 'ha-primary',
         key: 'Enter',
         label: (() => {
           if (climateSelected && !inDetail) return t('actions.control')
+          const edit = this.state.climateEdit
+          if (inDetail && edit === 'airflow' && this.state.airFocus !== 'pad') {
+            return this.state.airFocus === 'range' ? t('actions.choose') : t('actions.toggle')
+          }
+          if (inDetail && (edit === 'temp' || edit === 'airflow' || edit === 'number')) {
+            return t('actions.done')
+          }
           if (inDetail) return t('actions.apply')
           const action = selected ? primaryAction(selected) : null
           return action ? t(`actions.${action}`) : t('actions.toggle')
@@ -558,6 +1067,9 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
               this.enterDetail(selected.entityId)
               return
             }
+            const edit = this.state.climateEdit
+            if (edit === 'airflow') return this.activateAirflow()
+            if (edit === 'temp' || edit === 'number') return this.endEdit()
             this.activateFocusedClimateControl()
             return
           }
@@ -635,7 +1147,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         section: 'actions',
         showInMenu: false,
         activeOn: () => !!climateTarget && !busy,
-        handler: () => climateTarget && void this.runAction(climateTarget, 'warmer'),
+        handler: () => this.nudgeTemperature(1),
       },
       {
         id: 'ha-cooler',
@@ -644,7 +1156,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         section: 'actions',
         showInMenu: false,
         activeOn: () => !!climateTarget && !busy,
-        handler: () => climateTarget && void this.runAction(climateTarget, 'cooler'),
+        handler: () => this.nudgeTemperature(-1),
       },
       {
         id: 'ha-stop',

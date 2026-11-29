@@ -15,9 +15,11 @@
     "hint": "エンティティを読み込んでいます。"
   },
   "pending": {
-    "updating": "更新中…"
+    "updating": "更新中…",
+    "sending": "適用中…"
   },
   "climate": {
+    "controls": "コントロール",
     "room": "室温",
     "target": "設定温度",
     "power": "電源",
@@ -31,7 +33,45 @@
     "off": "オフ",
     "metrics": "センサー",
     "warning": "警告",
-    "openHint": "Enter で操作"
+    "openHint": "Enter で操作",
+    "modes": {
+      "auto": "自動",
+      "cool": "冷房",
+      "dry": "除湿",
+      "purify": "空清",
+      "heat": "暖房",
+      "fan": "送風"
+    },
+    "tempHint": "← → 調整 · Enter 完了",
+    "motionWind": "AIモーション風",
+    "airflow": "風向",
+    "more": "その他の設定",
+    "outdoor": "屋外",
+    "vertical": "上下",
+    "horizontal": "左右",
+    "swing": "スイング",
+    "fixed": "固定",
+    "bothSwing": "上下左右スイング",
+    "swingRange": "範囲",
+    "range": {
+      "all": "全体",
+      "left": "左",
+      "right": "右"
+    },
+    "padHint": "矢印で風向 · Enter 完了",
+    "filterWash": "フィルターの洗浄が必要です",
+    "filterReplace": "フィルターの交換が必要です",
+    "filterUsage": "{n}% 使用",
+    "filterReset": "リセット",
+    "humidity": "湿度",
+    "airGood": "空気 良好",
+    "airBad": "空気 不良",
+    "whenOn": "オン時",
+    "lockedV": "上下固定 — 解除でスイング",
+    "swingingV": "上下スイング中 — ロックで固定",
+    "lockedH": "左右固定 — 解除でスイング",
+    "swingingH": "左右スイング中 — ロックで固定",
+    "filterResetHint": "洗浄後にフィルターカウンターをリセット"
   },
   "error": {
     "loadFailed": "Home Assistant に接続できませんでした",
@@ -61,7 +101,14 @@
     "refresh": "更新",
     "showSensors": "センサーを表示",
     "hideSensors": "センサーを隠す",
-    "openUi": "Home Assistant の UI を開く"
+    "openUi": "Home Assistant の UI を開く",
+    "done": "完了",
+    "choose": "選択",
+    "adjustTemp": "調整",
+    "aim": "風向調整",
+    "lockVertical": "上下固定",
+    "lockHorizontal": "左右固定",
+    "swingRange": "スイング範囲"
   },
   "settings": {
     "host": {
@@ -93,5 +140,97 @@
   "provider": {
     "toggleSubtitle": "{state} · Enter で切り替え",
     "openSubtitle": "{state} · Enter で操作"
+  },
+  "errors": {
+    "noConfirm": "{name} が変更を確認しませんでした — 実際の状態を表示しています。"
+  },
+  "presets": {
+    "none": "なし",
+    "sleep": "おやすみ",
+    "quiet": "静音",
+    "smart": "スマート",
+    "boost": "パワフル",
+    "motion_indirect": "Motion Indirect",
+    "wind_free": "WindFree",
+    "wind_free_sleep": "WindFree おやすみ",
+    "dry_comfort": "Dry Comfort",
+    "eco": "エコ",
+    "notInMode": "{mode}では使用不可"
+  },
+  "extrasGroups": {
+    "cleaning": "お手入れ",
+    "sensing": "センサー",
+    "saving": "省エネ",
+    "sleep": "睡眠",
+    "air": "空気",
+    "room": "部屋"
+  },
+  "extras": {
+    "auto_dry": "自動乾燥",
+    "auto_clean_mode": "自動お手入れ",
+    "unoccupied_clean": "不在時クリーン",
+    "filter_reset": "フィルターリセット",
+    "motion_detection": "人感センサー",
+    "motion_wind_direction": "人への風",
+    "absence_monitoring": "不在検知",
+    "away_power_saving": "不在時省エネ",
+    "away_saver_mode": "不在時モード",
+    "away_operating_mode": "不在時運転",
+    "away_saver_level": "省エネレベル",
+    "abnormal_load_detection": "異常負荷検知",
+    "abnormal_load_mode": "異常負荷時",
+    "abnormal_load_saving_time": "異常負荷省エネ時間",
+    "display_night_mode": "表示ナイトモード",
+    "good_sleep_start": "AI睡眠開始",
+    "good_sleep_end": "AI睡眠終了",
+    "tropical_night_hours": "熱帯夜時間",
+    "periodic_sensing": "定期空気測定",
+    "periodic_sensing_interval": "測定間隔",
+    "periodic_auto_mode": "測定後の動作",
+    "periodic_auto_setting": "自動実行",
+    "periodic_sensing_now": "今すぐ測定",
+    "welcome_cooling": "おかえり冷房",
+    "welcome_heating": "おかえり暖房",
+    "odor_notification": "におい通知",
+    "room_size": "部屋の広さ"
+  },
+  "extrasValues": {
+    "notNow": "このモードでは不可",
+    "press": "実行",
+    "swing": "スイング",
+    "fixed": "固定",
+    "direct": "直接",
+    "indirect": "間接",
+    "surround": "サラウンド",
+    "longReach": "遠く",
+    "down": "下",
+    "power": "パワフル",
+    "windFree": "WindFree",
+    "aiDirect": "AI直接",
+    "aiIndirect": "AI間接",
+    "keepCoolingHeating": "冷暖房を継続",
+    "keepCooling": "冷房を継続",
+    "standby": "待機",
+    "powerOff": "電源オフ",
+    "normal": "標準",
+    "softOff": "ソフトオフ",
+    "eco": "エコ",
+    "comfort": "快適",
+    "alarm": "通知",
+    "powerSaving": "省エネ",
+    "Airpurify": "空気清浄",
+    "Alarm": "通知",
+    "Sensing": "測定",
+    "On": "オン",
+    "Off": "オフ",
+    "speedClean": "スピード",
+    "quietClean": "静音",
+    "timedClean": "タイマー"
+  },
+  "extrasActions": {
+    "filter_reset": "リセット",
+    "periodic_sensing_now": "測定",
+    "auto_clean_stop": "停止",
+    "auto_dry_stop": "停止"
   }
 }

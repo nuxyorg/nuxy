@@ -10,557 +10,387 @@ import {
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { HomeAssistantController } from './controller.ts'
+import { acCardStyles, isEntityOn, renderAcCard, type AcCardContext } from './ac-card-view.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
-import { climateStringList, formatEntityMeta, primaryAction } from './utils/domains.ts'
-import { splitFanModes, type ClimateControl } from './utils/climate-controls.ts'
-import { climateMetricWarnings, formatClimateWarningsLine } from './utils/related.ts'
-import type { HaEntity, HaRelatedMetric } from './types.ts'
+import { formatEntityMeta, primaryAction } from './utils/domains.ts'
+import type { ClimateControl } from './utils/climate-controls.ts'
+import { tempAdjustable } from './utils/samsung-ac.ts'
+import type { HaEntity } from './types.ts'
+import type { SpatialItem } from './utils/spatial-nav.ts'
+import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 
 const TAG = 'nuxy-tool-home-assistant'
 
-function isEntityOn(entity: HaEntity): boolean {
-  const s = entity.state.toLowerCase()
-  if (entity.domain === 'lock') return s === 'locked'
-  if (entity.domain === 'cover') return s === 'open' || s === 'opening'
-  if (entity.domain === 'climate') return s !== 'off'
-  return s === 'on' || s === 'home' || s === 'heat' || s === 'cool' || s === 'fan_only'
+/** Plain on/off entities: their tiles get the same switch as the AC's Controls. */
+const SWITCH_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean'])
+
+/**
+ * CSS zoom applied to `el` (document zoom from Settings, plus any nested zoom).
+ * Client rects include it; inline lengths are multiplied by it again.
+ */
+function effectiveZoom(el: Element): number {
+  const z = (el as Element & { currentCSSZoom?: number }).currentCSSZoom
+  if (typeof z === 'number' && z > 0) return z
+  const raw = document.documentElement.style.zoom
+  const n = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw)
+  return Number.isFinite(n) && n > 0 ? n : 1
 }
 
-function climateMode(entity: HaEntity): string {
-  return entity.state.toLowerCase()
-}
-
-function climateTemps(entity: HaEntity): {
-  current: number | null
-  target: number | null
-  unit: string
-  min: number
-  max: number
-} {
-  const current = entity.attributes.current_temperature
-  const target = entity.attributes.temperature
-  const unitAttr = entity.attributes.temperature_unit
-  const unit =
-    typeof unitAttr === 'string' && unitAttr ? unitAttr : entity.unit ? entity.unit : '°C'
-  const min = typeof entity.attributes.min_temp === 'number' ? entity.attributes.min_temp : 16
-  const max = typeof entity.attributes.max_temp === 'number' ? entity.attributes.max_temp : 30
-  return {
-    current: typeof current === 'number' ? current : null,
-    target: typeof target === 'number' ? target : null,
-    unit,
-    min,
-    max,
-  }
-}
-
-function climateGaugeColor(mode: string): string {
-  switch (mode) {
-    case 'heat':
-      return 'var(--syntax-orange)'
-    case 'cool':
-    case 'dry':
-      return 'var(--syntax-operator)'
-    case 'fan_only':
-    case 'auto':
-      return 'var(--syntax-green)'
-    default:
-      return 'var(--control-accent)'
-  }
-}
-
-function formatTargetParts(temp: number): { whole: string; frac: string | null } {
-  const rounded = Math.round(temp * 10) / 10
-  const [whole, frac] = String(rounded).split('.')
-  return { whole: whole ?? String(rounded), frac: frac ? `.${frac}` : null }
-}
+const busy = (extra = ''): TemplateResult =>
+  html`<span class="nuxy-ha-busy ${extra}" aria-hidden="true"></span>`
 
 @customElement(TAG)
 export class NuxyToolHomeAssistantElement extends LitElement implements NuxyToolElement {
-  static styles = css`
-    :host {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
+  static styles = [
+    css`
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
 
-    .nuxy-ha-panel {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-      padding: var(--space-2);
-    }
+      .nuxy-ha-panel {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: var(--space-2);
+      }
 
-    .nuxy-ha-panel--centered {
-      justify-content: center;
-      align-items: center;
-    }
+      .nuxy-ha-panel--centered {
+        justify-content: center;
+        align-items: center;
+      }
 
-    .nuxy-ha-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      width: 100%;
-      align-items: stretch;
-    }
+      .nuxy-ha-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        width: 100%;
+        align-items: stretch;
+      }
 
-    .nuxy-ha-tile {
-      appearance: none;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-2);
-      width: 100%;
-      min-height: 92px;
-      padding: var(--space-4);
-      box-sizing: border-box;
-      margin: 0;
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--syntax-comment);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-      transition:
-        background var(--motion-duration-fast) var(--motion-ease-standard),
-        border-color var(--motion-duration-fast) var(--motion-ease-standard);
-    }
+      .nuxy-ha-tile {
+        appearance: none;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-2);
+        width: 100%;
+        min-height: 92px;
+        padding: var(--space-4);
+        box-sizing: border-box;
+        margin: 0;
+        border-radius: var(--radius-xl);
+        border: 1px solid var(--syntax-comment);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          background var(--motion-duration-fast) var(--motion-ease-standard),
+          border-color var(--motion-duration-fast) var(--motion-ease-standard),
+          opacity var(--motion-duration-moderate) var(--motion-ease-standard),
+          filter var(--motion-duration-moderate) var(--motion-ease-standard);
+      }
 
-    .nuxy-ha-tile:hover {
-      background: rgba(255, 255, 255, 0.01);
-      border-color: var(--control-accent);
-    }
+      .nuxy-ha-tile:hover {
+        background: rgba(255, 255, 255, 0.01);
+        border-color: var(--control-accent);
+      }
 
-    .nuxy-ha-tile--on {
-      background: color-mix(in srgb, var(--control-accent) 12%, transparent);
-      border-color: color-mix(in srgb, var(--control-accent) 25%, transparent);
-    }
+      /* "On" is shown by the switch and state line, not by tinting the whole tile. */
+      .nuxy-ha-tile__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        width: 100%;
+      }
 
-    .nuxy-ha-tile--on:hover {
-      background: color-mix(in srgb, var(--control-accent) 16%, transparent);
-    }
+      .nuxy-ha-tile--on .nuxy-ha-tile__state--switch {
+        color: var(--control-accent);
+        opacity: 1;
+      }
 
-    .nuxy-ha-tile--active {
-      border-color: var(--control-accent);
-      box-shadow: 0 0 0 1px var(--control-accent);
-    }
+      .nuxy-ha-tile--active {
+        border-color: var(--control-accent);
+        box-shadow: 0 0 0 1px var(--control-accent);
+      }
 
-    .nuxy-ha-tile__domain {
-      font-size: var(--font-xs);
-      opacity: 0.5;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
+      .nuxy-ha-tile__domain {
+        font-size: var(--font-xs);
+        opacity: 0.5;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
 
-    .nuxy-ha-tile__name {
-      font-size: var(--font-sm);
-      font-weight: 600;
-      line-height: 1.25;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
+      .nuxy-ha-tile__name {
+        font-size: var(--font-sm);
+        font-weight: 600;
+        line-height: 1.25;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
 
-    .nuxy-ha-tile__state {
-      font-size: var(--font-xs);
-      opacity: 0.75;
-      font-variant-numeric: tabular-nums;
-    }
+      .nuxy-ha-tile__state {
+        font-size: var(--font-xs);
+        opacity: 0.75;
+        font-variant-numeric: tabular-nums;
+      }
 
-    /* —— Climate card: spans full grid width —— */
-    .nuxy-ha-climate {
-      grid-column: 1 / -1;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      width: 100%;
-      min-height: 0;
-      padding: var(--space-4) var(--space-5);
-      box-sizing: border-box;
-      margin: 0;
-      border-radius: var(--radius-xl);
-      border: 1px solid var(--syntax-comment);
-      background: color-mix(in srgb, var(--fg-primary, #fff) 3%, transparent);
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-      transition:
-        background var(--motion-duration-normal) var(--motion-ease-standard),
-        border-color var(--motion-duration-normal) var(--motion-ease-standard);
-    }
+      /* —— Climate card: spans full grid width —— */
+      .nuxy-ha-climate {
+        position: relative;
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        width: 100%;
+        min-height: 0;
+        padding: var(--space-4) var(--space-5);
+        box-sizing: border-box;
+        margin: 0;
+        border-radius: var(--radius-xl);
+        border: 1px solid var(--syntax-comment);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          background var(--motion-duration-normal) var(--motion-ease-standard),
+          border-color var(--motion-duration-normal) var(--motion-ease-standard),
+          opacity var(--motion-duration-moderate) var(--motion-ease-standard),
+          filter var(--motion-duration-moderate) var(--motion-ease-standard);
+      }
 
-    .nuxy-ha-climate:hover {
-      background: color-mix(in srgb, var(--fg-primary, #fff) 5%, transparent);
-    }
+      /*
+     * Inside an AC card (Enter), everything else recedes so it is clear arrows and
+     * +/− only act on that card. Dimmed tiles stay clickable (click leaves the card).
+     */
+      .nuxy-ha-grid--detail > :not(.nuxy-ha-climate--focused) {
+        opacity: 0.28;
+        filter: saturate(0.4);
+      }
 
-    .nuxy-ha-climate--selected {
-      border-color: color-mix(in srgb, var(--control-accent) 40%, transparent);
-    }
+      .nuxy-ha-grid--detail > :not(.nuxy-ha-climate--focused):hover {
+        opacity: 0.6;
+      }
 
-    .nuxy-ha-climate--focused {
-      border-color: var(--control-accent);
-      box-shadow: 0 0 0 1px var(--control-accent);
-    }
+      /* Same hover / selected treatment as the entity tiles. */
+      .nuxy-ha-climate:hover {
+        background: rgba(255, 255, 255, 0.01);
+        border-color: var(--control-accent);
+      }
 
-    .nuxy-ha-climate--off {
-      opacity: 0.72;
-    }
+      /* Own stacking layer so the preset list can overlap the tiles below the card. */
+      .nuxy-ha-climate--focused {
+        z-index: 1;
+      }
 
-    .nuxy-ha-climate__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
+      .nuxy-ha-climate--selected,
+      .nuxy-ha-climate--focused {
+        border-color: var(--control-accent);
+        box-shadow: 0 0 0 1px var(--control-accent);
+      }
 
-    .nuxy-ha-climate__name {
-      font-size: var(--font-md);
-      font-weight: 600;
-      color: var(--syntax-variable);
-      line-height: 1.25;
-    }
+      /*
+     * Keyboard focus: one ring per card that slides between controls (offset from the
+     * control, so it never reads as the filled "on" state). Positioned from JS; the
+     * transition uses --motion-transform-duration, so it snaps under reduced/off.
+     */
+      .nuxy-ha-focus-ring {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 2;
+        box-sizing: border-box;
+        border: 2px solid var(--control-accent);
+        pointer-events: none;
+        opacity: 0;
+        will-change: transform, width, height;
+        transition:
+          transform var(--motion-transform-duration) var(--motion-ease-out),
+          width var(--motion-transform-duration) var(--motion-ease-out),
+          height var(--motion-transform-duration) var(--motion-ease-out),
+          border-radius var(--motion-transform-duration) var(--motion-ease-out),
+          opacity var(--motion-duration-fast) var(--motion-ease-standard);
+      }
 
-    .nuxy-ha-climate__header-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      flex-shrink: 0;
-    }
+      .nuxy-ha-focus-ring--visible {
+        opacity: 1;
+      }
 
-    .nuxy-ha-climate__mode {
-      font-size: var(--font-xs);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 2px var(--space-3);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-      color: var(--text-secondary);
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.06));
-    }
+      /* Sent, waiting for Home Assistant: label breathes, spinner badge on the corner. */
+      .nuxy-ha-pending-label {
+        animation: nuxy-ha-pulse 1.2s var(--motion-ease-standard) infinite;
+      }
 
-    .nuxy-ha-climate__power {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      margin: 0;
-      padding: 0;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition:
-        color var(--motion-duration-normal) var(--motion-ease-standard),
-        border-color var(--motion-duration-normal) var(--motion-ease-standard),
-        background var(--motion-duration-normal) var(--motion-ease-standard);
-    }
+      .nuxy-ha-busy {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        border-radius: 50%;
+        border: 1.5px solid currentColor;
+        border-right-color: transparent;
+        animation: nuxy-ha-spin 0.7s linear infinite;
+      }
 
-    .nuxy-ha-climate__power:hover {
-      color: var(--text-primary);
-      border-color: var(--border-default, rgba(255, 255, 255, 0.2));
-    }
+      .nuxy-ha-busy--badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 12px;
+        height: 12px;
+        color: var(--control-accent);
+        background: var(--bg-base, #000);
+        box-shadow: 0 0 0 2px var(--bg-base, #000);
+      }
 
-    .nuxy-ha-climate__power--on {
-      color: var(--control-accent);
-      border-color: color-mix(in srgb, var(--control-accent) 45%, transparent);
-      background: color-mix(in srgb, var(--control-accent) 12%, transparent);
-    }
+      .nuxy-ha-busy--lg {
+        width: 14px;
+        height: 14px;
+        border-width: 2px;
+      }
 
-    .nuxy-ha-climate__power--focus {
-      box-shadow: 0 0 0 1px var(--control-accent);
-    }
+      @keyframes nuxy-ha-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
 
-    .nuxy-ha-climate__body {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: var(--space-4) var(--space-5);
-      align-items: start;
-      width: 100%;
-      min-width: 0;
-    }
+      @keyframes nuxy-ha-pulse {
+        50% {
+          opacity: 0.45;
+        }
+      }
 
-    .nuxy-ha-climate__gauge-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-      position: sticky;
-      top: 0;
-    }
+      :host-context(:root[data-animations='reduced']) .nuxy-ha-busy {
+        animation-duration: 1.6s;
+      }
 
-    .nuxy-ha-climate__controls-col {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      min-width: 0;
-      padding-top: 2px;
-    }
+      :host-context(:root[data-animations='off']) .nuxy-ha-busy,
+      :host-context(:root[data-animations='off']) .nuxy-ha-pending-label {
+        animation: none;
+      }
 
-    .nuxy-ha-climate__current {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      order: 1;
-    }
+      @keyframes nuxy-ha-menu-in {
+        from {
+          opacity: 0;
+          transform: translateY(calc(-4px * var(--motion-distance, 1)));
+        }
+      }
 
-    .nuxy-ha-climate__current-value {
-      font-size: var(--font-lg, 16px);
-      font-weight: 650;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-    }
+      .nuxy-ha-climate__track {
+        position: relative;
+        flex-shrink: 0;
+        width: 30px;
+        height: 18px;
+        box-sizing: border-box;
+        border-radius: 9px;
+        background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+        transition: background var(--motion-duration-moderate) var(--motion-ease-standard);
+      }
 
-    .nuxy-ha-climate__label {
-      font-size: 10px;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
+      .nuxy-ha-climate__toggle--on .nuxy-ha-climate__track,
+      .nuxy-ha-tile--on .nuxy-ha-climate__track {
+        background: var(--control-accent);
+      }
 
-    .nuxy-ha-climate__gauge-center {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      line-height: 1;
-    }
+      .nuxy-ha-climate__thumb {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--text-primary);
+        color: var(--control-accent);
+        transition: transform var(--motion-transform-duration, 150ms) var(--motion-ease-standard);
+      }
 
-    .nuxy-ha-climate__gauge-mode {
-      font-size: var(--font-sm);
-      font-weight: 500;
-      color: var(--text-muted);
-      text-transform: capitalize;
-    }
+      .nuxy-ha-climate__toggle--on .nuxy-ha-climate__thumb,
+      .nuxy-ha-tile--on .nuxy-ha-climate__thumb {
+        transform: translateX(12px);
+      }
 
-    .nuxy-ha-climate__gauge-target {
-      display: flex;
-      align-items: flex-start;
-      font-weight: 500;
-      color: var(--syntax-variable);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.03em;
-      line-height: 1;
-    }
+      .nuxy-ha-climate__thumb .nuxy-ha-busy {
+        width: 10px;
+        height: 10px;
+      }
 
-    .nuxy-ha-climate__gauge-target-whole {
-      font-size: var(--font-3xl);
-    }
+      .nuxy-ha-tile__state {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
 
-    .nuxy-ha-climate__gauge-target-frac {
-      font-size: var(--font-lg);
-      margin-top: 4px;
-      color: var(--text-secondary);
-    }
+      /* Loading skeleton: the real layout as pulsing blocks */
+      .nuxy-ha-skel {
+        display: block;
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+        animation: nuxy-ha-pulse 1.4s var(--motion-ease-standard) infinite;
+      }
 
-    .nuxy-ha-climate__gauge-unit {
-      font-size: var(--font-sm);
-      margin-top: 6px;
-      margin-left: 2px;
-      color: var(--text-muted);
-    }
+      .nuxy-ha-skel--ring {
+        width: 160px;
+        height: 160px;
+        border-radius: 50%;
+        background: transparent;
+        border: 12px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
+        box-sizing: border-box;
+      }
 
-    .nuxy-ha-climate__step,
-    .nuxy-ha-climate__chip,
-    .nuxy-ha-climate__mode-btn,
-    .nuxy-ha-climate__fan-bar,
-    .nuxy-ha-climate__fan-extra {
-      appearance: none;
-      margin: 0;
-      border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-      background: transparent;
-      color: var(--text-secondary);
-      font: inherit;
-      font-size: var(--font-xs);
-      font-family: inherit;
-      line-height: 1.4;
-      cursor: pointer;
-      transition:
-        color var(--motion-duration-normal) var(--motion-ease-standard),
-        border-color var(--motion-duration-normal) var(--motion-ease-standard),
-        background var(--motion-duration-normal) var(--motion-ease-standard);
-    }
+      .nuxy-ha-skel-card,
+      .nuxy-ha-skel-tile {
+        cursor: default;
+      }
 
-    .nuxy-ha-climate__step {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--radius-sm);
-      font-size: var(--font-lg);
-      font-weight: 500;
-      line-height: 1;
-      padding: 0;
-      color: var(--text-primary);
-    }
+      .nuxy-ha-skel-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+      }
 
-    .nuxy-ha-climate__step:hover,
-    .nuxy-ha-climate__chip:hover,
-    .nuxy-ha-climate__mode-btn:hover,
-    .nuxy-ha-climate__fan-extra:hover {
-      color: var(--text-primary);
-      border-color: var(--border-default, rgba(255, 255, 255, 0.2));
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.06));
-    }
+      .nuxy-ha-skel-body {
+        display: grid;
+        grid-template-columns: 232px minmax(0, 1fr);
+        gap: var(--space-6);
+        margin-top: var(--space-4);
+      }
 
-    .nuxy-ha-climate__step--focus,
-    .nuxy-ha-climate__chip--focus,
-    .nuxy-ha-climate__fan-bar--focus,
-    .nuxy-ha-climate__fan-extra--focus {
-      box-shadow: 0 0 0 1px var(--control-accent);
-    }
+      .nuxy-ha-skel-col {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+      }
 
-    .nuxy-ha-climate__chip,
-    .nuxy-ha-climate__mode-btn,
-    .nuxy-ha-climate__fan-extra {
-      padding: 3px var(--space-2);
-      border-radius: var(--radius-sm);
-      text-transform: capitalize;
-    }
+      .nuxy-ha-skel-col--center {
+        align-items: center;
+      }
 
-    .nuxy-ha-climate__chip--on,
-    .nuxy-ha-climate__mode-btn--on,
-    .nuxy-ha-climate__fan-extra--on {
-      color: var(--text-primary);
-      background: var(--surface-overlay, rgba(255, 255, 255, 0.08));
-      border-color: var(--border-default, rgba(255, 255, 255, 0.2));
-    }
-
-    .nuxy-ha-climate__mode-btn--cool.nuxy-ha-climate__mode-btn--on {
-      color: var(--syntax-operator);
-      background: color-mix(in srgb, var(--syntax-operator) 14%, transparent);
-      border-color: color-mix(in srgb, var(--syntax-operator) 35%, transparent);
-    }
-
-    .nuxy-ha-climate__mode-btn--heat.nuxy-ha-climate__mode-btn--on {
-      color: var(--syntax-orange);
-      background: color-mix(in srgb, var(--syntax-orange) 14%, transparent);
-      border-color: color-mix(in srgb, var(--syntax-orange) 35%, transparent);
-    }
-
-    .nuxy-ha-climate__fan {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--space-2);
-      flex-wrap: wrap;
-    }
-
-    .nuxy-ha-climate__fan-levels {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--space-1);
-      height: 28px;
-    }
-
-    .nuxy-ha-climate__fan-bar {
-      width: 10px;
-      padding: 0;
-      border-radius: var(--radius-xs);
-      align-self: flex-end;
-      background: color-mix(in srgb, var(--text-primary) 14%, transparent);
-    }
-
-    .nuxy-ha-climate__fan-bar:hover {
-      background: color-mix(in srgb, var(--text-primary) 24%, transparent);
-      border-color: var(--border-default, rgba(255, 255, 255, 0.2));
-    }
-
-    .nuxy-ha-climate__fan-bar--on {
-      background: color-mix(in srgb, var(--control-accent) 70%, transparent);
-      border-color: color-mix(in srgb, var(--control-accent) 45%, transparent);
-    }
-
-    .nuxy-ha-climate__fan-extra {
-      align-self: center;
-    }
-
-    .nuxy-ha-climate__section {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .nuxy-ha-climate__section-title {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .nuxy-ha-climate__chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-1);
-    }
-
-    .nuxy-ha-climate__metrics {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--space-3);
-      row-gap: 0;
-      width: 100%;
-      min-width: 0;
-    }
-
-    .nuxy-ha-climate__metric {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-      min-width: 0;
-      padding: 4px 0;
-      border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent);
-    }
-
-    .nuxy-ha-climate__metric-name {
-      font-size: 10px;
-      color: var(--text-secondary);
-      line-height: 1.2;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nuxy-ha-climate__metric-value {
-      font-size: var(--font-sm);
-      font-weight: 600;
-      color: var(--syntax-variable);
-      font-variant-numeric: tabular-nums;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .nuxy-ha-climate__warn {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      min-width: 0;
-      padding: 4px 0 2px;
-      color: var(--syntax-orange);
-      font-size: var(--font-xs);
-      line-height: 1.35;
-    }
-
-    .nuxy-ha-climate__warn-text {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: var(--text-secondary);
-    }
-  `
+      :host-context(:root[data-animations='off']) .nuxy-ha-skel {
+        animation: none;
+      }
+    `,
+    acCardStyles,
+  ]
 
   @property({ type: String })
   declare committedQuery: string
@@ -571,6 +401,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   private _query = ''
   private _resizeObserver: ResizeObserver | null = null
   private _gridEl: HTMLElement | null = null
+  private _lastScrolled: HTMLElement | null = null
 
   get query(): string {
     return this._query
@@ -586,17 +417,29 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   connectedCallback(): void {
     super.connectedCallback()
     this.controller = new HomeAssistantController(() => this.requestUpdate())
+    this.controller.setLayoutProvider({
+      controls: () => this.navItems('controls'),
+      tiles: () => this.navItems('tiles'),
+    })
     this.controller.connect()
     if (this._query) this.controller.setQuery(this._query)
+    // Gauge thumb slides on its own rAF; keep the focus ring locked to it.
+    this.addEventListener('nuxy-gauge-frame', this.onGaugeFrame)
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.removeEventListener('nuxy-gauge-frame', this.onGaugeFrame)
     this._resizeObserver?.disconnect()
     this._resizeObserver = null
     this._gridEl = null
     this.controller?.disconnect()
     this.controller = null
+  }
+
+  private onGaugeFrame = (): void => {
+    if (this._ringTarget?.dataset.navId !== 'temp') return
+    this.placeFocusRing(this._ringTarget, { resize: true })
   }
 
   private onGridRef = (el: Element | undefined): void => {
@@ -615,6 +458,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const style = getComputedStyle(grid)
     const cols = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     this.controller.setGridCols(cols)
+    this.placeFocusRing(this._ringTarget, { resize: true })
   }
 
   private onTileClick(index: number): void {
@@ -629,6 +473,108 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     }
     const action = primaryAction(item)
     if (action) void this.controller.runAction(item, action)
+  }
+
+  /** Nav targets registered via `ref(this.trackNav)`; detached ones are pruned on read. */
+  private navEls = new Set<HTMLElement>()
+
+  private trackNav = (el: Element | undefined): void => {
+    if (el instanceof HTMLElement) this.navEls.add(el)
+  }
+
+  private liveNavEls(): HTMLElement[] {
+    const live: HTMLElement[] = []
+    for (const el of this.navEls) {
+      if (el.isConnected) live.push(el)
+      else this.navEls.delete(el)
+    }
+    return live
+  }
+
+  /** Visible boxes of nav targets, for arrow keys that follow real positions. */
+  private navItems(kind: 'controls' | 'tiles'): SpatialItem[] {
+    const items: SpatialItem[] = []
+    for (const el of this.liveNavEls()) {
+      const id = kind === 'controls' ? el.dataset.navId : el.dataset.navTile
+      if (!id) continue
+      if (kind === 'controls' && !el.closest('.nuxy-ha-climate--focused')) continue
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 && r.height === 0) continue
+      items.push({ id, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } })
+    }
+    return items
+  }
+
+  /** Keeps the keyboard target on screen when arrows move it out of the scroll area. */
+  protected updated(): void {
+    const c = this.controller
+    if (!c) return
+    const focusId = c.state.detailEntityId
+      ? c.climateControlRows()[c.state.climateFocusRow]?.[c.state.climateFocusCol]?.id
+      : undefined
+    const tile = c.state.selectedIndex >= 0 ? String(c.state.selectedIndex) : undefined
+    const target =
+      this.liveNavEls().find((el) =>
+        focusId
+          ? el.dataset.navId === focusId && !!el.closest('.nuxy-ha-climate--focused')
+          : tile != null && el.dataset.navTile === tile
+      ) ?? null
+    if (target && target !== this._lastScrolled) target.scrollIntoView({ block: 'nearest' })
+    this._lastScrolled = target
+    this.placeFocusRing(focusId ? target : null)
+  }
+
+  private _ring: HTMLElement | null = null
+  /** Ring element the last pose was applied to; a new one (card re-entered) snaps. */
+  private _ringPlaced: HTMLElement | null = null
+  private _ringPose = ''
+  private _ringTarget: HTMLElement | null = null
+
+  private ringRef = (el: Element | undefined): void => {
+    this._ring = el instanceof HTMLElement ? el : null
+  }
+
+  /**
+   * Slides the card's focus ring onto `target`. First placement and layout-only
+   * changes (resize, a section expanding) snap; moving to another control animates.
+   */
+  private placeFocusRing(target: HTMLElement | null, opts: { resize?: boolean } = {}): void {
+    const ring = this._ring
+    if (!ring || !ring.isConnected) return
+    const card = ring.parentElement
+    if (!target || !card) {
+      ring.classList.remove('nuxy-ha-focus-ring--visible')
+      return
+    }
+    // Temperature: hug the gauge thumb (arc point) with a circular ring.
+    const cs = getComputedStyle(card)
+    const focus = focusTarget(target)
+    const pose = ringPose(
+      card.getBoundingClientRect(),
+      focus.rect,
+      { left: parseFloat(cs.borderLeftWidth) || 0, top: parseFloat(cs.borderTopWidth) || 0 },
+      focus.radius,
+      effectiveZoom(card)
+    )
+    const style = ringStyle(pose)
+    const key = JSON.stringify(style)
+    const moved = target !== this._ringTarget
+    if (key === this._ringPose && ring === this._ringPlaced) return
+    const snap = ring !== this._ringPlaced || opts.resize === true || !moved
+    if (snap) ring.style.transition = 'none'
+    Object.assign(ring.style, style)
+    if (snap) {
+      void ring.offsetWidth // commit the jump before transitions come back
+      ring.style.transition = ''
+    }
+    ring.classList.add('nuxy-ha-focus-ring--visible')
+    this._ringPlaced = ring
+    this._ringPose = key
+    this._ringTarget = target
+  }
+
+  private pendingOn(entityId: string, controlId?: string): boolean {
+    return this.controller?.isPending(entityId, controlId) ?? false
   }
 
   private onClimateCardClick(index: number): void {
@@ -657,16 +603,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const t = this.controller.t.t
     const { error, query, loading, connectionState, actionError, entities } = this.controller.state
 
-    if (loading && entities.length === 0) {
-      return html`
-        <div class="nuxy-ha-panel nuxy-ha-panel--centered">
-          <nuxy-empty-state
-            message=${t('loading.message')}
-            hint=${t('loading.hint')}
-          ></nuxy-empty-state>
-        </div>
-      `
-    }
+    if (loading && entities.length === 0) return this.renderSkeleton(t)
 
     if (error) {
       const view = connectionErrorView(connectionState, error, t)
@@ -697,15 +634,14 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     return html`
       <div class="nuxy-ha-panel">
         ${actionError ? html`<nuxy-alert variant="error">${actionError}</nuxy-alert>` : nothing}
-        <div class="nuxy-ha-grid" ${ref(this.onGridRef)}>
+        <div
+          class="nuxy-ha-grid ${detailEntityId ? 'nuxy-ha-grid--detail' : ''}"
+          ${ref(this.onGridRef)}
+        >
           ${items.map((item, idx) =>
             item.domain === 'climate'
-              ? this.renderClimateCard(
-                  item,
-                  idx,
-                  idx === selectedIndex,
-                  detailEntityId === item.entityId,
-                  t
+              ? renderAcCard(
+                  this.acCtx(item, idx, idx === selectedIndex, detailEntityId === item.entityId)
                 )
               : this.renderTile(
                   item,
@@ -720,297 +656,82 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     `
   }
 
-  private renderClimateCard(
-    item: HaEntity,
-    index: number,
-    selected: boolean,
-    focused: boolean,
-    t: (key: string) => string
-  ): TemplateResult {
-    const mode = climateMode(item)
-    const { current, target, unit, min, max } = climateTemps(item)
-    const hvacModes = climateStringList(item.attributes, 'hvac_modes')
-    const fanModes = climateStringList(item.attributes, 'fan_modes')
-    const { levels: fanLevels, extras: fanExtras } = splitFanModes(fanModes)
-    const presetModes = climateStringList(item.attributes, 'preset_modes')
-    const fan = typeof item.attributes.fan_mode === 'string' ? item.attributes.fan_mode : ''
-    const preset =
-      typeof item.attributes.preset_mode === 'string' ? item.attributes.preset_mode : ''
-    const pending = this.controller?.state.pendingEntityId === item.entityId
-    const isOff = mode === 'off'
-    const gaugeValue = target ?? min
-    const targetParts = target != null ? formatTargetParts(target) : null
-    const activeFanLevel = fanLevels.findIndex((m) => m === fan)
-    const classes = [
-      'nuxy-ha-climate',
-      `nuxy-ha-climate--${mode || 'off'}`,
-      selected && !focused ? 'nuxy-ha-climate--selected' : '',
-      focused ? 'nuxy-ha-climate--focused' : '',
-    ]
-      .filter(Boolean)
-      .join(' ')
+  /** Context for the AC card view (ac-card-view.ts). */
+  private acCtx(item: HaEntity, index: number, selected: boolean, focused: boolean): AcCardContext {
+    const c = this.controller!
+    return {
+      item,
+      index,
+      selected,
+      focused,
+      controller: c,
+      t: (key: string, vars?: Record<string, string | number>) => c.t.t(key, vars),
+      isFocus: (id: string) => this.controlFocused(id, focused),
+      isPending: (entityId: string, controlId?: string) => c.isPending(entityId, controlId),
+      trackNav: this.trackNav,
+      ringRef: this.ringRef,
+      run: (control: ClimateControl) => this.onClimateControlClick(item, control),
+      onCardClick: () => this.onClimateCardClick(index),
+      onTempClick: () => this.onTempClick(index, item),
+      onTempWheel: (e: WheelEvent) => this.onTempWheel(e, index, item),
+    }
+  }
 
-    const cooler: ClimateControl = { id: 'cooler', kind: 'cooler' }
-    const warmer: ClimateControl = { id: 'warmer', kind: 'warmer' }
-    const power: ClimateControl = { id: 'power', kind: 'power' }
+  private onTempClick(index: number, item: HaEntity): void {
+    if (!this.controller || !tempAdjustable(item)) return
+    this.controller.setSelectedIndex(index)
+    this.controller.enterDetail(item.entityId, 'temp')
+    this.controller.startTempEdit()
+  }
 
+  /** Mouse wheel over the gauge steps the temperature (same debounced send). */
+  private onTempWheel(e: WheelEvent, index: number, item: HaEntity): void {
+    if (!this.controller || !tempAdjustable(item) || e.deltaY === 0) return
+    e.preventDefault()
+    if (this.controller.state.detailEntityId !== item.entityId) {
+      this.onTempClick(index, item)
+    } else if (this.controller.state.climateEdit !== 'temp') {
+      this.controller.startTempEdit()
+    }
+    this.controller.nudgeTemperature(e.deltaY < 0 ? 1 : -1)
+  }
+
+  /** First open: the real layout as pulsing blocks (no centred message). */
+  private renderSkeleton(t: (key: string) => string): TemplateResult {
     return html`
-      <div
-        class=${classes}
-        role="group"
-        aria-label=${item.name}
-        @click=${(e: Event) => {
-          if ((e.target as HTMLElement).closest('button')) return
-          this.onClimateCardClick(index)
-        }}
-      >
-        <div class="nuxy-ha-climate__header">
-          <div class="nuxy-ha-climate__name">${item.name}</div>
-          <div class="nuxy-ha-climate__header-actions">
-            <div class="nuxy-ha-climate__mode">${mode}</div>
-            <button
-              type="button"
-              class="nuxy-ha-climate__power ${!isOff
-                ? 'nuxy-ha-climate__power--on'
-                : ''} ${this.controlFocused(power.id, focused)
-                ? 'nuxy-ha-climate__power--focus'
-                : ''}"
-              title=${isOff ? t('climate.on') : t('climate.off')}
-              aria-label=${isOff ? t('climate.on') : t('climate.off')}
-              aria-pressed=${!isOff ? 'true' : 'false'}
-              @click=${() => this.onClimateControlClick(item, power)}
-            >
-              <nuxy-icon name="power" size="14" opacity="1"></nuxy-icon>
-            </button>
-          </div>
-        </div>
-
-        <div class="nuxy-ha-climate__body">
-          <div class="nuxy-ha-climate__gauge-col">
-            <nuxy-gauge
-              .value=${gaugeValue}
-              .min=${min}
-              .max=${max}
-              .secondary=${current}
-              size="168"
-              stroke-width="12"
-              color=${climateGaugeColor(mode)}
-              label=${t('climate.target')}
-            >
-              <div class="nuxy-ha-climate__gauge-center">
-                <div class="nuxy-ha-climate__gauge-mode">${mode.replace(/_/g, ' ')}</div>
-                ${pending
-                  ? html`<nuxy-shimmer-text
-                      size="sm"
-                      text=${t('pending.updating')}
-                    ></nuxy-shimmer-text>`
-                  : targetParts
-                    ? html`<div class="nuxy-ha-climate__gauge-target">
-                        <span class="nuxy-ha-climate__gauge-target-whole"
-                          >${targetParts.whole}</span
-                        >
-                        ${targetParts.frac
-                          ? html`<span class="nuxy-ha-climate__gauge-target-frac"
-                              >${targetParts.frac}</span
-                            >`
-                          : nothing}
-                        <span class="nuxy-ha-climate__gauge-unit">${unit}</span>
-                      </div>`
-                    : html`<div class="nuxy-ha-climate__gauge-target-whole">—</div>`}
+      <div class="nuxy-ha-panel" aria-busy="true" aria-label=${t('loading.message')}>
+        <div class="nuxy-ha-grid">
+          <div class="nuxy-ha-climate nuxy-ha-skel-card">
+            <div class="nuxy-ha-skel-row">
+              <span class="nuxy-ha-skel" style="width:48px;height:16px"></span>
+              <span class="nuxy-ha-skel" style="width:120px;height:12px"></span>
+              <span style="flex:1"></span>
+              <span class="nuxy-ha-skel" style="width:136px;height:32px"></span>
+              <span class="nuxy-ha-skel" style="width:32px;height:32px"></span>
+            </div>
+            <div class="nuxy-ha-skel-body">
+              <div class="nuxy-ha-skel-col nuxy-ha-skel-col--center">
+                <span class="nuxy-ha-skel nuxy-ha-skel--ring"></span>
+                <span class="nuxy-ha-skel" style="width:160px;height:20px"></span>
+                <span class="nuxy-ha-skel" style="width:200px;height:34px"></span>
               </div>
-              <div slot="actions">
-                <button
-                  type="button"
-                  class="nuxy-ha-climate__step ${this.controlFocused(cooler.id, focused)
-                    ? 'nuxy-ha-climate__step--focus'
-                    : ''}"
-                  title=${t('climate.cold')}
-                  aria-label=${t('climate.cold')}
-                  @click=${() => this.onClimateControlClick(item, cooler)}
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  class="nuxy-ha-climate__step ${this.controlFocused(warmer.id, focused)
-                    ? 'nuxy-ha-climate__step--focus'
-                    : ''}"
-                  title=${t('climate.hot')}
-                  aria-label=${t('climate.hot')}
-                  @click=${() => this.onClimateControlClick(item, warmer)}
-                >
-                  +
-                </button>
-              </div>
-            </nuxy-gauge>
-            <div class="nuxy-ha-climate__current">
-              <div class="nuxy-ha-climate__label">${t('climate.room')}</div>
-              <div class="nuxy-ha-climate__current-value">
-                ${current != null ? `${current} ${unit}` : '—'}
+              <div class="nuxy-ha-skel-col">
+                <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>
+                <span class="nuxy-ha-skel" style="width:440px;max-width:100%;height:58px"></span>
+                <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>
+                <span class="nuxy-ha-skel" style="width:352px;max-width:100%;height:58px"></span>
               </div>
             </div>
           </div>
-
-          <div class="nuxy-ha-climate__controls-col">
-            ${fanLevels.length || fanExtras.length
-              ? html`
-                  <div class="nuxy-ha-climate__section">
-                    <div class="nuxy-ha-climate__section-title">${t('climate.fan')}</div>
-                    <div class="nuxy-ha-climate__fan">
-                      ${fanLevels.length
-                        ? html`<div class="nuxy-ha-climate__fan-levels">
-                            ${fanLevels.map((m, i) => {
-                              const control: ClimateControl = {
-                                id: `fan:${m}`,
-                                kind: 'fan',
-                                mode: m,
-                              }
-                              const lit = activeFanLevel >= 0 && i <= activeFanLevel
-                              const height = `${Math.round(36 + (i / Math.max(1, fanLevels.length - 1)) * 64)}%`
-                              return html`
-                                <button
-                                  type="button"
-                                  class="nuxy-ha-climate__fan-bar ${lit
-                                    ? 'nuxy-ha-climate__fan-bar--on'
-                                    : ''} ${this.controlFocused(control.id, focused)
-                                    ? 'nuxy-ha-climate__fan-bar--focus'
-                                    : ''}"
-                                  style="height:${height}"
-                                  title=${m.replace(/_/g, ' ')}
-                                  aria-label=${`${t('climate.fan')} ${m.replace(/_/g, ' ')}`}
-                                  aria-pressed=${m === fan ? 'true' : 'false'}
-                                  @click=${() => this.onClimateControlClick(item, control)}
-                                ></button>
-                              `
-                            })}
-                          </div>`
-                        : nothing}
-                      ${fanExtras.map((m) => {
-                        const control: ClimateControl = { id: `fan:${m}`, kind: 'fan', mode: m }
-                        const label =
-                          m.toLowerCase() === 'auto' ? t('climate.fanAuto') : m.replace(/_/g, ' ')
-                        return html`
-                          <button
-                            type="button"
-                            class="nuxy-ha-climate__fan-extra ${m === fan
-                              ? 'nuxy-ha-climate__fan-extra--on'
-                              : ''} ${this.controlFocused(control.id, focused)
-                              ? 'nuxy-ha-climate__fan-extra--focus'
-                              : ''}"
-                            @click=${() => this.onClimateControlClick(item, control)}
-                          >
-                            ${label}
-                          </button>
-                        `
-                      })}
-                    </div>
-                  </div>
-                `
-              : nothing}
-            ${hvacModes.length
-              ? html`
-                  <div class="nuxy-ha-climate__section">
-                    <div class="nuxy-ha-climate__section-title">${t('climate.mode')}</div>
-                    <div class="nuxy-ha-climate__chips">
-                      ${hvacModes.map((m) => {
-                        const control: ClimateControl = { id: `hvac:${m}`, kind: 'hvac', mode: m }
-                        const tone =
-                          m === 'heat' || m === 'cool' ? `nuxy-ha-climate__mode-btn--${m}` : ''
-                        const on = m === mode
-                        return html`
-                          <button
-                            type="button"
-                            class="nuxy-ha-climate__mode-btn ${tone} ${on
-                              ? 'nuxy-ha-climate__mode-btn--on nuxy-ha-climate__chip--on'
-                              : ''} ${this.controlFocused(control.id, focused)
-                              ? 'nuxy-ha-climate__chip--focus'
-                              : ''}"
-                            @click=${() => this.onClimateControlClick(item, control)}
-                          >
-                            ${m === 'heat'
-                              ? t('climate.hot')
-                              : m === 'cool'
-                                ? t('climate.cold')
-                                : m.replace(/_/g, ' ')}
-                          </button>
-                        `
-                      })}
-                    </div>
-                  </div>
-                `
-              : nothing}
-            ${presetModes.length
-              ? html`
-                  <div class="nuxy-ha-climate__section">
-                    <div class="nuxy-ha-climate__section-title">${t('climate.preset')}</div>
-                    <div class="nuxy-ha-climate__chips">
-                      ${presetModes.map((m) => {
-                        const control: ClimateControl = {
-                          id: `preset:${m}`,
-                          kind: 'preset',
-                          mode: m,
-                        }
-                        return html`
-                          <button
-                            type="button"
-                            class="nuxy-ha-climate__chip ${m === preset
-                              ? 'nuxy-ha-climate__chip--on'
-                              : ''} ${this.controlFocused(control.id, focused)
-                              ? 'nuxy-ha-climate__chip--focus'
-                              : ''}"
-                            @click=${() => this.onClimateControlClick(item, control)}
-                          >
-                            ${m.replace(/_/g, ' ')}
-                          </button>
-                        `
-                      })}
-                    </div>
-                  </div>
-                `
-              : nothing}
-            ${this.renderClimateMetrics(item.related ?? [], t)}
-          </div>
+          ${[0, 1].map(
+            () =>
+              html`<div class="nuxy-ha-tile nuxy-ha-skel-tile">
+                <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>
+                <span class="nuxy-ha-skel" style="width:110px;height:14px"></span>
+                <span class="nuxy-ha-skel" style="width:40px;height:10px"></span>
+              </div>`
+          )}
         </div>
-      </div>
-    `
-  }
-
-  private renderClimateMetrics(
-    metrics: HaRelatedMetric[],
-    t: (key: string) => string
-  ): TemplateResult | typeof nothing {
-    if (metrics.length === 0) return nothing
-    const expanded = this.controller?.state.showClimateSensors ?? false
-    if (expanded) {
-      return html`
-        <div class="nuxy-ha-climate__section">
-          <div class="nuxy-ha-climate__section-title">${t('climate.metrics')}</div>
-          <div class="nuxy-ha-climate__metrics">
-            ${metrics.map(
-              (m) => html`
-                <div class="nuxy-ha-climate__metric" title=${m.name}>
-                  <div class="nuxy-ha-climate__metric-name">${m.name}</div>
-                  <div class="nuxy-ha-climate__metric-value">${m.display}</div>
-                </div>
-              `
-            )}
-          </div>
-        </div>
-      `
-    }
-
-    const warnings = climateMetricWarnings(metrics)
-    if (warnings.length === 0) return nothing
-    const line = formatClimateWarningsLine(warnings)
-    return html`
-      <div class="nuxy-ha-climate__warn" title=${line} role="status">
-        <nuxy-icon
-          name="alert-circle"
-          size="14"
-          opacity="1"
-          color="var(--syntax-orange)"
-        ></nuxy-icon>
-        <span class="nuxy-ha-climate__warn-text">${line}</span>
       </div>
     `
   }
@@ -1023,6 +744,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     t: (key: string) => string
   ): TemplateResult {
     const on = isEntityOn(item)
+    const switchable = SWITCH_DOMAINS.has(item.domain)
+    const confirming = this.pendingOn(item.entityId)
     const classes = [
       'nuxy-ha-tile',
       on ? 'nuxy-ha-tile--on' : '',
@@ -1034,16 +757,40 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     return html`
       <button
         type="button"
+        data-nav-tile=${String(index)}
+        ${ref(this.trackNav)}
         class=${classes}
         title=${item.name}
+        role=${switchable ? 'switch' : nothing}
+        aria-checked=${switchable ? (on ? 'true' : 'false') : nothing}
+        aria-busy=${confirming ? 'true' : 'false'}
         @click=${() => this.onTileClick(index)}
       >
-        <div class="nuxy-ha-tile__domain">${item.domain}</div>
+        <div class="nuxy-ha-tile__head">
+          <div class="nuxy-ha-tile__domain">${item.domain}</div>
+          ${switchable
+            ? html`<span class="nuxy-ha-climate__track" aria-hidden="true">
+                <span class="nuxy-ha-climate__thumb">${confirming ? busy() : nothing}</span>
+              </span>`
+            : nothing}
+        </div>
         <div class="nuxy-ha-tile__name">${item.name}</div>
-        <div class="nuxy-ha-tile__state">
+        <div class="nuxy-ha-tile__state ${switchable ? 'nuxy-ha-tile__state--switch' : ''}">
           ${pending
             ? html`<nuxy-shimmer-text size="xs" text=${t('pending.updating')}></nuxy-shimmer-text>`
-            : formatEntityMeta(item)}
+            : switchable
+              ? html`<span class=${confirming ? 'nuxy-ha-pending-label' : ''}
+                  >${confirming
+                    ? t('pending.sending')
+                    : on
+                      ? t('climate.on')
+                      : t('climate.off')}</span
+                >`
+              : confirming
+                ? html`${busy()}<span class="nuxy-ha-pending-label"
+                      >${formatEntityMeta(item)}</span
+                    >`
+                : formatEntityMeta(item)}
         </div>
       </button>
     `

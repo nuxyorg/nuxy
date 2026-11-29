@@ -3,6 +3,8 @@ import type { ProviderEvalPayload } from '@nuxyorg/core'
 import { createHaClient, normalizeHost, probeHaStatus } from './utils/ha-client.ts'
 import { filterEntities, parseDomainAllowlist, parseRefreshSeconds } from './utils/domains.ts'
 import { attachClimateRelated } from './utils/related.ts'
+import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
+import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
 import type {
   CallServicePayload,
@@ -15,7 +17,10 @@ import type {
   OpenToolPayload,
   OpenToolResult,
   SetClimatePayload,
+  StatesPayload,
 } from './types.ts'
+
+const ENTITY_ID_RE = /^[a-z_]+\.[\w]+$/
 
 export function register(core: CoreContext): void {
   core.registry.registerTool({ name: 'home-assistant' })
@@ -36,6 +41,26 @@ export function register(core: CoreContext): void {
   }
 
   const client = createHaClient(getCredentials)
+
+  /** Entity ids of the SmartThings Extras HA integration (empty when not installed). */
+  const EXTRAS_CACHE_MS = 60_000
+  let extrasCache: { at: number; ids: Set<string> } | null = null
+
+  async function extrasEntityIds(): Promise<Set<string>> {
+    if (extrasCache && Date.now() - extrasCache.at < EXTRAS_CACHE_MS) return extrasCache.ids
+    let ids = new Set<string>()
+    try {
+      const raw = await client.renderTemplate(
+        `{{ integration_entities('${EXTRAS_INTEGRATION}') | tojson }}`
+      )
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) ids = new Set(parsed.filter((v) => typeof v === 'string'))
+    } catch (err) {
+      core.logger.silly('home-assistant: extras lookup failed', err)
+    }
+    extrasCache = { at: Date.now(), ids }
+    return ids
+  }
 
   let statesCache: { at: number; entities: Promise<HaEntity[]> } | null = null
 
@@ -58,7 +83,7 @@ export function register(core: CoreContext): void {
       try {
         const entities = await client.listStates()
         const domains = await getDomains()
-        const count = filterEntities(entities, domains).length
+        const count = groupClimateDevices(filterEntities(entities, domains)).length
         return { ...result, entityCount: count }
       } catch {
         return result
@@ -78,10 +103,26 @@ export function register(core: CoreContext): void {
         : ''
     const all = await client.listStates()
     const domains = await getDomains()
-    return attachClimateRelated(filterEntities(all, domains, query), all)
+    const extrasIds = await extrasEntityIds()
+    // Extras are attached to their AC only: never tiles, Controls toggles or metrics.
+    const core = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
+    return attachClimateExtras(
+      groupClimateDevices(attachClimateRelated(filterEntities(core, domains, query), core)),
+      all,
+      extrasIds
+    )
   })
 
-  core.ipc.handle('callService', async (payload: unknown): Promise<void> => {
+  core.ipc.handle('states', async (payload: unknown): Promise<HaEntity[]> => {
+    const ids = (payload as Partial<StatesPayload> | null)?.entityIds
+    if (!Array.isArray(ids)) throw new Error('Invalid entity id list')
+    for (const id of ids) {
+      if (typeof id !== 'string' || !ENTITY_ID_RE.test(id)) throw new Error('Invalid entity id')
+    }
+    return client.getStates(ids as string[])
+  })
+
+  core.ipc.handle('callService', async (payload: unknown): Promise<HaEntity[]> => {
     const { entityId, domain, service, data } = payload as CallServicePayload
     if (typeof entityId !== 'string' || !entityId.includes('.')) {
       throw new Error('Invalid entity id')
@@ -89,8 +130,12 @@ export function register(core: CoreContext): void {
     if (typeof domain !== 'string' || typeof service !== 'string') {
       throw new Error('Invalid service call')
     }
-    await client.callService(domain, service, { entity_id: entityId, ...(data ?? {}) })
+    const changed = await client.callService(domain, service, {
+      entity_id: entityId,
+      ...(data ?? {}),
+    })
     core.logger.info(`HA ${domain}.${service} → ${entityId}`)
+    return changed
   })
 
   async function entityService(
@@ -204,7 +249,7 @@ export function register(core: CoreContext): void {
     'ha:toggle',
     async (payload: unknown): Promise<void> => {
       const entityId = (payload as Partial<EntityIdPayload> | null)?.entityId
-      if (typeof entityId !== 'string' || !/^[a-z_]+\.[\w]+$/.test(entityId)) {
+      if (typeof entityId !== 'string' || !ENTITY_ID_RE.test(entityId)) {
         throw new Error('Invalid entity id')
       }
       statesCache = null

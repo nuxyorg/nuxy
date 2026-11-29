@@ -153,6 +153,38 @@ describe('createHaClient', () => {
     )
   })
 
+  it('returns the states HA changed during a service call', async () => {
+    const getCredentials = vi.fn().mockResolvedValue(creds())
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          makeResponse([{ entity_id: 'light.kitchen', state: 'on', attributes: {} }])
+        )
+    )
+    const changed = await createHaClient(getCredentials).callService('light', 'turn_on', {
+      entity_id: 'light.kitchen',
+    })
+    expect(changed.map((e) => [e.entityId, e.state])).toEqual([['light.kitchen', 'on']])
+  })
+
+  it('fetches single entity states and skips missing ones', async () => {
+    const getCredentials = vi.fn().mockResolvedValue(creds())
+    const fetchMock = vi
+      .fn()
+      .mockImplementation((url: string) =>
+        Promise.resolve(
+          String(url).endsWith('/api/states/light.kitchen')
+            ? makeResponse({ entity_id: 'light.kitchen', state: 'off', attributes: {} })
+            : makeResponse('Not found', { ok: false, status: 404 })
+        )
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const states = await createHaClient(getCredentials).getStates(['light.kitchen', 'light.gone'])
+    expect(states.map((e) => e.entityId)).toEqual(['light.kitchen'])
+  })
+
   it('throws auth_failed on HTTP 401', async () => {
     const getCredentials = vi.fn().mockResolvedValue(creds())
     vi.stubGlobal(
