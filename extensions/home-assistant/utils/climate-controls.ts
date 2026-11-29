@@ -15,8 +15,10 @@ export type ClimateControl =
   | { id: string; kind: 'hvac'; mode: string }
   /** A preset card (only presets the current mode allows); Enter on the active one → none. */
   | { id: string; kind: 'preset'; mode: string }
-  /** An AI Motion Wind card (only modes available now); Enter on the active one → off. */
-  | { id: string; kind: 'wind'; mode: string }
+  /** AI Motion Wind button next to air-flow: opens the mode popover. */
+  | { id: string; kind: 'windMenu' }
+  /** Filter alert button under the gauge: opens a popover with the message and Reset. */
+  | { id: string; kind: 'filterMenu' }
   /** Shows/hides the "More settings" list. */
   | { id: string; kind: 'moreToggle' }
   /** A SmartThings Extras entity (More list, filter reset). */
@@ -75,9 +77,10 @@ const INTERACTIVE_EXTRA_DOMAINS = new Set(['switch', 'select', 'number', 'button
  * Focus rows in the card's reading order (fallback model when the view has not supplied
  * on-screen boxes; spatial navigation uses the same ids):
  *   header  = same-device switch icons, power
- *   left    = temperature, fan levels/extras + air-flow button
- *   right   = mode cards, preset cards, AI wind cards (only usable options)
- *   bottom  = full-width filter Reset (when the alert shows), More toggle (+ its items while expanded)
+ *   left    = temperature, filter alert (popover), fan levels/extras + air-flow and AI
+ *             wind buttons (popovers)
+ *   right   = mode cards, preset cards (only usable options)
+ *   bottom  = More toggle (+ its items while expanded)
  * While off the card collapses to the header (and the bottom rows).
  */
 export function buildClimateControlRows(
@@ -94,8 +97,14 @@ export function buildClimateControlRows(
   ]
   const rows: ClimateControl[][] = [header]
 
+  const filterRow: ClimateControl[] = filterAlert(entity)
+    ? [{ id: 'filter', kind: 'filterMenu' }]
+    : []
+  if (entity.state === 'off' && filterRow.length) rows.push(filterRow)
+
   if (entity.state !== 'off') {
     rows.push([{ id: 'temp', kind: 'temp' }])
+    if (filterRow.length) rows.push(filterRow)
 
     const fanRow: ClimateControl[] = []
     const fan = climateStringList(entity.attributes, 'fan_modes')
@@ -105,6 +114,7 @@ export function buildClimateControlRows(
         fanRow.push({ id: `fan:${mode}`, kind: 'fan', mode })
     }
     if (airflowModel(entity)) fanRow.push({ id: 'air', kind: 'air' })
+    if (usableWinds(entity).length) fanRow.push({ id: 'wind', kind: 'windMenu' })
     if (fanRow.length) rows.push(fanRow)
 
     const modes = acModes(entity)
@@ -116,18 +126,6 @@ export function buildClimateControlRows(
     if (presets.length) {
       rows.push(presets.map((mode) => ({ id: `preset:${mode}`, kind: 'preset' as const, mode })))
     }
-
-    const winds = usableWinds(entity)
-    if (winds.length) {
-      rows.push(winds.map((mode) => ({ id: `wind:${mode}`, kind: 'wind' as const, mode })))
-    }
-  }
-
-  const filter = filterAlert(entity)
-  if (filter?.resetEntityId) {
-    rows.push([
-      { id: 'filter-reset', kind: 'extra', entityId: filter.resetEntityId, key: 'filter_reset' },
-    ])
   }
 
   const groups = moreGroups(entity)

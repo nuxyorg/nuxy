@@ -1,12 +1,7 @@
 import { html, css, nothing, ref, svg as svgPart, type TemplateResult } from '@nuxyorg/core'
 import type { HaEntity, HaRelatedMetric } from './types.ts'
 import type { HomeAssistantController } from './controller.ts'
-import {
-  splitFanModes,
-  usablePresets,
-  usableWinds,
-  type ClimateControl,
-} from './utils/climate-controls.ts'
+import { splitFanModes, usablePresets, type ClimateControl } from './utils/climate-controls.ts'
 import { climateStringList } from './utils/domains.ts'
 import { acModes, presetLabelKey, tempAdjustable } from './utils/samsung-ac.ts'
 import {
@@ -25,10 +20,11 @@ import { climateMetricWarnings } from './utils/related.ts'
 /**
  * The AC (climate) card. Layout:
  *   header  name · mode | same-device switch icons | power
- *   left    gauge (the temperature control), fan + air-flow button (popover),
- *           room / outdoor / humidity, air quality, filter alert
- *   right   mode cards, preset cards, AI wind cards (only what works in this mode)
- *   bottom  More settings list (SmartThings Extras), sensor grid (M)
+ *   left    gauge (the temperature control), fan + air-flow and AI wind icon buttons
+ *           (each opens a popover)
+ *   right   mode and preset lists (only what works in this mode)
+ *   bottom  readings + air quality line, filter alert, More settings list
+ *           (SmartThings Extras), sensor grid (M)
  * Off: header + a one-line "when on" summary with the readings.
  *
  * Every interactive element carries `data-nav-id` (+ `ref(trackNav)`) so arrow keys
@@ -181,6 +177,13 @@ const ICONS: Record<string, unknown> = {
   windFree: svgPart`<path d="M3 8h9M3 12h12M3 16h7" /><path d="M16 8h.01M19 12h.01M13 16h.01M20 8h.01" />`,
   aiDirect: svgPart`<circle cx="18" cy="6" r="2" /><path d="M18 8v6M15 21l3-7 3 7" /><path d="M3 12h9M9 9l3 3-3 3" />`,
   aiIndirect: svgPart`<circle cx="18" cy="6" r="2" /><path d="M18 8v6M15 21l3-7 3 7" /><path d="M3 17C4 10 8 4 13 3M10 1l3 2-2 3" />`,
+  // air-flow state (fan-row button)
+  swingV: svgPart`<path d="M12 3v18" /><path d="m8 7 4-4 4 4M8 17l4 4 4-4" />`,
+  swingH: svgPart`<path d="M3 12h18" /><path d="m7 8-4 4 4 4M17 8l4 4-4 4" />`,
+  swingBoth: svgPart`<path d="M12 3v18M3 12h18" /><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />`,
+  airFixed: svgPart`<circle cx="12" cy="12" r="3" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />`,
+  windOff: svgPart`<path d="M3 8h9M3 12h13M3 16h7" /><path d="m4 4 16 16" />`,
+  wind: svgPart`<path d="M3 8h11a3 3 0 1 0-3-3" /><path d="M3 12h16a3 3 0 1 1-3 3" /><path d="M3 16h6" />`,
   // header / misc
   bulb: svgPart`<path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" />`,
   soundOn: svgPart`<path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12" />`,
@@ -189,8 +192,6 @@ const ICONS: Record<string, unknown> = {
   sparkle: svgPart`<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />`,
   toggle: svgPart`<rect x="3" y="7" width="18" height="10" rx="5" /><circle cx="16" cy="12" r="2.5" />`,
   powerBtn: svgPart`<path d="M12 3v8" /><path d="M6.4 6.4a8 8 0 1 0 11.2 0" />`,
-  lock: svgPart`<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />`,
-  unlock: svgPart`<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 7.5-2" />`,
   alert: svgPart`<circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" />`,
   chevron: svgPart`<path d="m6 9 6 6 6-6" />`,
   dot: svgPart`<circle cx="12" cy="12" r="3" />`,
@@ -239,7 +240,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
         ? html`<div class="nuxy-ha-focus-ring" aria-hidden="true" ${ref(ctx.ringRef)}></div>`
         : nothing}
       ${renderHeader(ctx, mode)} ${off ? renderOffBody(ctx) : renderOnBody(ctx, mode)}
-      ${renderFilter(ctx)} ${renderMore(ctx)} ${renderSensors(ctx)}
+      ${off ? renderFilter(ctx) : nothing} ${renderMore(ctx)} ${renderSensors(ctx)}
     </div>
   `
 }
@@ -329,8 +330,8 @@ function renderGauge(ctx: AcCardContext, mode: string): TemplateResult {
         .min=${min}
         .max=${max}
         .secondary=${current}
-        size="176"
-        stroke-width="12"
+        size="124"
+        stroke-width="9"
         label=${ctx.t('climate.target')}
       >
         <div class="nuxy-ac__gauge-center">
@@ -345,8 +346,8 @@ function renderGauge(ctx: AcCardContext, mode: string): TemplateResult {
                 ><span class="nuxy-ac__target-unit">${unit}</span></span
               >`
             : html`<span class="nuxy-ac__target-whole">—</span>`}
-          <span class="nuxy-ac__gauge-hint">${editing ? ctx.t('climate.tempHint') : nothing}</span>
         </div>
+        ${filterAlert(item) ? html`<div slot="actions">${renderFilter(ctx)}</div>` : nothing}
       </nuxy-gauge>
     </div>
   `
@@ -358,6 +359,14 @@ function airShort(t: AcCardContext['t'], vertical: AirflowAxis, horizontal: Airf
   if (!vertical.fixed) return t('climate.vertical')
   if (!horizontal.fixed) return t('climate.horizontal')
   return t('climate.fixed')
+}
+
+/** Air-flow button glyph: which axes swing (both / vertical / horizontal) or fixed. */
+function airIcon(vertical: AirflowAxis, horizontal: AirflowAxis): unknown {
+  if (!vertical.fixed && !horizontal.fixed) return ICONS.swingBoth
+  if (!vertical.fixed) return ICONS.swingV
+  if (!horizontal.fixed) return ICONS.swingH
+  return ICONS.airFixed
 }
 
 function renderFanRow(ctx: AcCardContext): TemplateResult | typeof nothing {
@@ -378,75 +387,137 @@ function renderFanRow(ctx: AcCardContext): TemplateResult | typeof nothing {
       air.horizontal.positionEntityId,
     ].some((id) => id && ctx.isPending(id))
   return html`
-    <div class="nuxy-ac__fan-row">
+    <div class="nuxy-ac__fan">
       ${fanModes.length
-        ? html`<span class="nuxy-ac__label">${ctx.t('climate.fan')}</span>
-            <div class="nuxy-ac__fan-bars">
-              ${levels.map((m, i) => {
+        ? html`<span class="nuxy-ac__label">${ctx.t('climate.fan')}</span>`
+        : nothing}
+      <div class="nuxy-ac__fan-row">
+        ${fanModes.length
+          ? html`<div class="nuxy-ac__fan-bars">
+                ${levels.map((m, i) => {
+                  const control: ClimateControl = { id: `fan:${m}`, kind: 'fan', mode: m }
+                  const lit = active >= 0 && i <= active
+                  return html`<button
+                    type="button"
+                    data-nav-id=${control.id}
+                    ${ref(ctx.trackNav)}
+                    class="nuxy-ac__fan-bar ${lit ? 'nuxy-ac__fan-bar--on' : ''} ${ctx.isPending(
+                      item.entityId,
+                      control.id
+                    )
+                      ? 'nuxy-ac__fan-bar--pending'
+                      : ''}"
+                    style="height:${8 + Math.round((i / Math.max(1, levels.length - 1)) * 14)}px"
+                    title=${humanize(m)}
+                    aria-label=${`${ctx.t('climate.fan')} ${humanize(m)}`}
+                    aria-pressed=${m === fan ? 'true' : 'false'}
+                    @click=${() => ctx.run(control)}
+                  ></button>`
+                })}
+              </div>
+              ${extras.map((m) => {
                 const control: ClimateControl = { id: `fan:${m}`, kind: 'fan', mode: m }
-                const lit = active >= 0 && i <= active
+                const on = m === fan
                 return html`<button
                   type="button"
                   data-nav-id=${control.id}
                   ${ref(ctx.trackNav)}
-                  class="nuxy-ac__fan-bar ${lit ? 'nuxy-ac__fan-bar--on' : ''} ${ctx.isPending(
-                    item.entityId,
-                    control.id
-                  )
-                    ? 'nuxy-ac__fan-bar--pending'
-                    : ''}"
-                  style="height:${10 + Math.round((i / Math.max(1, levels.length - 1)) * 14)}px"
-                  title=${humanize(m)}
-                  aria-label=${`${ctx.t('climate.fan')} ${humanize(m)}`}
-                  aria-pressed=${m === fan ? 'true' : 'false'}
+                  class="nuxy-ac__pill ${on ? 'nuxy-ac__pill--on' : ''}"
+                  aria-pressed=${on ? 'true' : 'false'}
                   @click=${() => ctx.run(control)}
-                ></button>`
-              })}
-            </div>
-            ${extras.map((m) => {
-              const control: ClimateControl = { id: `fan:${m}`, kind: 'fan', mode: m }
-              const on = m === fan
-              return html`<button
-                type="button"
-                data-nav-id=${control.id}
-                ${ref(ctx.trackNav)}
-                class="nuxy-ac__pill ${on ? 'nuxy-ac__pill--on' : ''}"
-                aria-pressed=${on ? 'true' : 'false'}
-                @click=${() => ctx.run(control)}
-              >
-                ${m.toLowerCase() === 'auto' ? ctx.t('climate.fanAuto') : humanize(m)}
-                ${ctx.isPending(item.entityId, control.id) ? busy('nuxy-ha-busy--badge') : nothing}
-              </button>`
-            })}`
-        : nothing}
-      ${air
-        ? html`${fanModes.length
-              ? html`<span class="nuxy-ac__divider" aria-hidden="true"></span>`
-              : nothing}
-            <div class="nuxy-ac__air">
-              <button
-                type="button"
-                data-nav-id="air"
-                ${ref(ctx.trackNav)}
-                class="nuxy-ac__pill nuxy-ac__air-btn ${airOpen ? 'nuxy-ac__pill--on' : ''}"
-                aria-haspopup="dialog"
-                aria-expanded=${airOpen ? 'true' : 'false'}
-                aria-label=${ctx.t('climate.airflow')}
-                title=${ctx.t('climate.airflow')}
-                aria-busy=${airPending ? 'true' : 'false'}
-                @click=${() =>
-                  airOpen ? ctx.controller.endEdit() : ctx.run({ id: 'air', kind: 'air' })}
-              >
-                <span class="nuxy-ac__air-short"
-                  >${airShort(ctx.t, air.vertical, air.horizontal)}</span
                 >
-                ${airPending ? busy('nuxy-ha-busy--badge') : nothing}
-              </button>
-              ${airOpen ? renderAirPopover(ctx) : nothing}
-            </div>`
-        : nothing}
+                  ${m.toLowerCase() === 'auto' ? ctx.t('climate.fanAuto') : humanize(m)}
+                  ${ctx.isPending(item.entityId, control.id)
+                    ? busy('nuxy-ha-busy--badge')
+                    : nothing}
+                </button>`
+              })}`
+          : nothing}
+        ${air
+          ? html`${fanModes.length
+                ? html`<span class="nuxy-ac__divider" aria-hidden="true"></span>`
+                : nothing}
+              <div class="nuxy-ac__air">
+                <button
+                  type="button"
+                  data-nav-id="air"
+                  ${ref(ctx.trackNav)}
+                  class="nuxy-ac__pill nuxy-ac__icon-pill ${airOpen ? 'nuxy-ac__pill--on' : ''}"
+                  aria-haspopup="dialog"
+                  aria-expanded=${airOpen ? 'true' : 'false'}
+                  aria-label=${`${ctx.t('climate.airflow')} · ${airShort(ctx.t, air.vertical, air.horizontal)}`}
+                  title=${`${ctx.t('climate.airflow')} · ${airShort(ctx.t, air.vertical, air.horizontal)}`}
+                  aria-busy=${airPending ? 'true' : 'false'}
+                  @click=${() =>
+                    airOpen ? ctx.controller.endEdit() : ctx.run({ id: 'air', kind: 'air' })}
+                >
+                  ${icon(airIcon(air.vertical, air.horizontal), 16)}
+                  ${airPending ? busy('nuxy-ha-busy--badge') : nothing}
+                </button>
+                ${airOpen ? renderAirPopover(ctx) : nothing}
+              </div>`
+          : nothing}
+        ${renderWindButton(ctx)}
+      </div>
     </div>
   `
+}
+
+/** AI Motion Wind: icon button (current mode) right of air-flow; opens a mode list. */
+function renderWindButton(ctx: AcCardContext): TemplateResult | typeof nothing {
+  const { item, focused } = ctx
+  const wind = motionWindModel(item)
+  const options = ctx.controller.windOptions(item)
+  if (!wind || !options.length) return nothing
+  const current = wind.current ?? 'off'
+  const open = focused && ctx.controller.state.climateEdit === 'wind'
+  const pending = ctx.isPending(wind.entityId)
+  const label = `${ctx.t('climate.motionWind')} · ${valueLabel(ctx, current)}`
+  return html`<div class="nuxy-ac__air">
+    <button
+      type="button"
+      data-nav-id="wind"
+      ${ref(ctx.trackNav)}
+      class="nuxy-ac__pill nuxy-ac__icon-pill ${open ? 'nuxy-ac__pill--on' : ''} ${current !== 'off'
+        ? 'nuxy-ac__pill--active'
+        : ''}"
+      aria-haspopup="listbox"
+      aria-expanded=${open ? 'true' : 'false'}
+      aria-label=${label}
+      title=${label}
+      aria-busy=${pending ? 'true' : 'false'}
+      @click=${() => (open ? ctx.controller.endEdit() : ctx.run({ id: 'wind', kind: 'windMenu' }))}
+    >
+      ${icon(current === 'off' ? ICONS.windOff : (ICONS[current] ?? ICONS.wind), 16)}
+      ${pending ? busy('nuxy-ha-busy--badge') : nothing}
+    </button>
+    ${open
+      ? html`<div
+          class="nuxy-ac__air-pop nuxy-ac__wind-pop"
+          role="listbox"
+          aria-label=${ctx.t('climate.motionWind')}
+        >
+          <span class="nuxy-ac__label">${ctx.t('climate.motionWind')}</span>
+          ${options.map(
+            (m, i) =>
+              html`<button
+                type="button"
+                role="option"
+                aria-selected=${m === current ? 'true' : 'false'}
+                class="nuxy-ac__wind-opt ${m === current ? 'nuxy-ac__wind-opt--on' : ''} ${i ===
+                ctx.controller.state.windIndex
+                  ? 'nuxy-ac__wind-opt--kbd'
+                  : ''}"
+                @click=${() => void ctx.controller.chooseWind(i)}
+              >
+                ${icon(m === 'off' ? ICONS.windOff : (ICONS[m] ?? ICONS.wind), 14)}<span
+                  >${valueLabel(ctx, m)}</span
+                >
+              </button>`
+          )}
+        </div>`
+      : nothing}
+  </div>`
 }
 
 /** Air-flow popover: locks on the pad's top (horizontal) and left (vertical) edges. */
@@ -462,38 +533,11 @@ function renderAirPopover(ctx: AcCardContext): TemplateResult | typeof nothing {
   const c = ctx.controller
   // Keyboard target inside the popover (arrows spill from the pad onto locks / range).
   const airFocus = c.state.airFocus
-  // Pad + lock focus: show the hull so unlock (multi-dot) vs lock (single) is obvious.
-  const showHull = airFocus === 'pad' || airFocus === 'lockH' || airFocus === 'lockV'
-  const lock = (axisName: 'vertical' | 'horizontal', axis: AirflowAxis): TemplateResult => {
-    const kbd = airFocus === (axisName === 'vertical' ? 'lockV' : 'lockH')
-    const label = ctx.t(
-      axisName === 'vertical'
-        ? axis.fixed
-          ? 'climate.lockedV'
-          : 'climate.swingingV'
-        : axis.fixed
-          ? 'climate.lockedH'
-          : 'climate.swingingH'
-    )
-    const pending = ctx.isPending(axis.modeEntityId)
-    return html`<button
-      type="button"
-      class="nuxy-ac__lock nuxy-ac__lock--${axisName} ${axis.fixed ? 'nuxy-ac__lock--on' : ''} ${kbd
-        ? 'nuxy-ac__kbd'
-        : ''}"
-      aria-pressed=${axis.fixed ? 'true' : 'false'}
-      aria-label=${label}
-      title=${`${label} (${axisName === 'vertical' ? 'V' : 'H'})`}
-      @click=${() => void c.toggleAirflowAxis(axisName)}
-    >
-      ${pending ? busy() : icon(axis.fixed ? ICONS.lock : ICONS.unlock, 14)}
-    </button>`
-  }
+  // Pad focus: show the hull so one locked cell (circle) vs a swing (box) is obvious.
+  const showHull = airFocus === 'pad'
   return html`
     <div class="nuxy-ac__air-pop" role="dialog" aria-label=${ctx.t('climate.airflow')}>
       <div class="nuxy-ac__air-grid">
-        <span></span>
-        ${lock('horizontal', h)} ${lock('vertical', v)}
         <div
           class="nuxy-ac__pad ${v.fixed ? '' : 'nuxy-ac__pad--v-swing'} ${h.fixed
             ? ''
@@ -597,48 +641,70 @@ function renderAirQuality(ctx: AcCardContext): TemplateResult | typeof nothing {
   const parts = [pm25 ? `PM2.5 ${pm25.state}` : '', pm10 ? `PM10 ${pm10.state}` : ''].filter(
     Boolean
   )
-  return html`<div class="nuxy-ac__status ${bad ? 'nuxy-ac__status--warn' : ''}" role="status">
+  const text = [bad ? ctx.t('climate.airBad') : ctx.t('climate.airGood'), ...parts].join(' · ')
+  return html`<div
+    class="nuxy-ac__status ${bad ? 'nuxy-ac__status--warn' : ''}"
+    role="status"
+    title=${text}
+  >
     <span class="nuxy-ac__status-dot" aria-hidden="true"></span>
-    ${bad ? ctx.t('climate.airBad') : ctx.t('climate.airGood')}${parts.length
-      ? html` · ${parts.join(' · ')}`
-      : nothing}
+    <span class="nuxy-ac__status-text">${text}</span>
   </div>`
 }
 
 /**
- * Filter needs washing: full-width bar under the card body so arrow keys from the
- * right column / More land on Reset (a tiny left-column link was skipped by spatial nav).
+ * Filter needs washing: a round alert icon centred in the gauge's bottom gap (under the
+ * header while off). Enter opens a popover with the message and Reset; Enter there
+ * presses Reset, Esc closes.
  */
 function renderFilter(ctx: AcCardContext): TemplateResult | typeof nothing {
   const alert = filterAlert(ctx.item)
   if (!alert) return nothing
   const text =
     alert.status === 'replace' ? ctx.t('climate.filterReplace') : ctx.t('climate.filterWash')
-  const detail = alert.usage != null ? ` · ${ctx.t('climate.filterUsage', { n: alert.usage })}` : ''
-  const label = `${text}${detail}`
-  const control: ClimateControl | null = alert.resetEntityId
-    ? { id: 'filter-reset', kind: 'extra', entityId: alert.resetEntityId, key: 'filter_reset' }
-    : null
+  const usage = alert.usage != null ? ctx.t('climate.filterUsage', { n: alert.usage }) : ''
+  const label = usage ? `${text} · ${usage}` : text
+  const open = ctx.focused && ctx.controller.state.climateEdit === 'filter'
   const pending = alert.resetEntityId ? ctx.isPending(alert.resetEntityId) : false
-  if (!control) {
-    return html`<div class="nuxy-ac__filter" role="status">
-      ${icon(ICONS.alert, 14)}
-      <span>${label}</span>
-    </div>`
-  }
-  return html`<button
-    type="button"
-    data-nav-id=${control.id}
-    ${ref(ctx.trackNav)}
-    class="nuxy-ac__filter nuxy-ac__filter--action"
-    title=${ctx.t('climate.filterResetHint')}
-    aria-busy=${pending ? 'true' : 'false'}
-    @click=${() => ctx.run(control)}
+  return html`<div
+    class="nuxy-ac__air nuxy-ac__filter-wrap"
+    @click=${(e: Event) => e.stopPropagation()}
+    @wheel=${(e: Event) => e.stopPropagation()}
   >
-    ${icon(ICONS.alert, 14)}
-    <span class="nuxy-ac__filter-msg">${label}</span>
-    <span class="nuxy-ac__link">${pending ? busy() : nothing}${ctx.t('climate.filterReset')}</span>
-  </button>`
+    <button
+      type="button"
+      data-nav-id="filter"
+      ${ref(ctx.trackNav)}
+      class="nuxy-ac__filter ${open ? 'nuxy-ac__filter--open' : ''}"
+      aria-haspopup="dialog"
+      aria-expanded=${open ? 'true' : 'false'}
+      aria-label=${label}
+      title=${label}
+      aria-busy=${pending ? 'true' : 'false'}
+      @click=${() =>
+        open ? ctx.controller.endEdit() : ctx.run({ id: 'filter', kind: 'filterMenu' })}
+    >
+      ${pending ? busy() : icon(ICONS.alert, 14)}
+    </button>
+    ${open
+      ? html`<div class="nuxy-ac__air-pop nuxy-ac__filter-pop" role="dialog" aria-label=${label}>
+          <span class="nuxy-ac__filter-title">${icon(ICONS.alert, 14)} ${text}</span>
+          ${usage ? html`<span class="nuxy-ac__filter-usage">${usage}</span>` : nothing}
+          ${alert.resetEntityId
+            ? html`<span class="nuxy-ac__filter-hint">${ctx.t('climate.filterResetHint')}</span>
+                <button
+                  type="button"
+                  class="nuxy-ac__filter-reset nuxy-ac__kbd"
+                  aria-busy=${pending ? 'true' : 'false'}
+                  @click=${() => void ctx.controller.resetFilter()}
+                >
+                  ${pending ? busy() : nothing}${ctx.t('climate.filterReset')}
+                  <span class="nuxy-ac__filter-key">↵</span>
+                </button>`
+            : nothing}
+        </div>`
+      : nothing}
+  </div>`
 }
 
 // ── Right column: option cards ────────────────────────────────────────────────
@@ -660,7 +726,7 @@ function optionCard(
     title=${opts.label}
     @click=${() => ctx.run(control)}
   >
-    ${icon(opts.glyph ?? ICONS.dot)}
+    ${icon(opts.glyph ?? ICONS.dot, 14)}
     <span class=${opts.pending ? 'nuxy-ha-pending-label' : ''}>${opts.label}</span>
     ${opts.pending ? busy('nuxy-ha-busy--badge') : nothing}
   </button>`
@@ -702,37 +768,20 @@ function renderRight(ctx: AcCardContext, mode: string): TemplateResult {
       }
     )
   )
-  const wind = motionWindModel(item)
-  const windCards = usableWinds(item).map((w) =>
-    optionCard(
-      ctx,
-      { id: `wind:${w}`, kind: 'wind', mode: w },
-      {
-        on: w === wind?.current,
-        label: valueLabel(ctx, w),
-        glyph: ICONS[w],
-        pending: !!wind && ctx.isPending(wind.entityId, `wind:${w}`),
-      }
-    )
-  )
   return html`<div class="nuxy-ac__right">
     ${modeCards.length ? section(ctx.t('climate.mode'), ctx.t('climate.mode'), modeCards) : nothing}
     ${presetCards.length
       ? section(ctx.t('climate.preset'), ctx.t('climate.preset'), presetCards)
-      : nothing}
-    ${windCards.length
-      ? section(ctx.t('climate.motionWind'), ctx.t('climate.motionWind'), windCards)
       : nothing}
   </div>`
 }
 
 function renderOnBody(ctx: AcCardContext, mode: string): TemplateResult {
   return html`<div class="nuxy-ac__body">
-    <div class="nuxy-ac__left">
-      ${renderGauge(ctx, mode)} ${renderFanRow(ctx)} ${renderReadings(ctx)}
+      <div class="nuxy-ac__left">${renderGauge(ctx, mode)} ${renderFanRow(ctx)}</div>
+      ${renderRight(ctx, mode)}
     </div>
-    ${renderRight(ctx, mode)}
-  </div>`
+    <div class="nuxy-ac__footer">${renderReadings(ctx)}</div>`
 }
 
 /** Off: one line of what turning on brings back, plus the readings. */
@@ -918,8 +967,8 @@ export const acCardStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     margin: 0;
     padding: 0;
     border-radius: var(--radius-sm);
@@ -948,23 +997,26 @@ export const acCardStyles = css`
 
   .nuxy-ac__body {
     display: grid;
-    grid-template-columns: 232px minmax(0, 1fr);
-    gap: var(--space-6);
-    margin-top: var(--space-4);
+    grid-template-columns: 156px minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+    margin-top: var(--space-2);
   }
 
   .nuxy-ac__left {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-width: 0;
   }
 
+  /* Mode / preset side by side, each a vertical list of chips. */
   .nuxy-ac__right {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -977,7 +1029,11 @@ export const acCardStyles = css`
   }
 
   /* Temperature: fill uses mode tone up to the thumb; track stays muted past it. */
+  /* Own layer above the right column: the filter popover opens from the gauge's
+     bottom gap (the gauge's actions slot is a transformed box, i.e. its own stack). */
   .nuxy-ac__temp {
+    position: relative;
+    z-index: 2;
     cursor: pointer;
   }
 
@@ -1013,56 +1069,56 @@ export const acCardStyles = css`
     color: var(--text-primary);
   }
 
-  .nuxy-ac__temp--editing .nuxy-ac__target {
+  /* Editing: the whole value, half degree included, takes the mode tone. */
+  .nuxy-ac__temp--editing .nuxy-ac__target,
+  .nuxy-ac__temp--editing .nuxy-ac__target-frac {
     color: var(--ac-tone);
   }
 
   .nuxy-ac__target-whole {
-    font-size: 44px;
+    font-size: 30px;
     font-weight: 500;
     letter-spacing: -0.03em;
   }
 
   .nuxy-ac__target-frac {
-    font-size: 20px;
+    font-size: 14px;
     font-weight: 500;
-    margin-top: 4px;
+    margin-top: 3px;
     color: var(--text-secondary);
   }
 
   .nuxy-ac__target-unit {
     font-size: var(--font-sm);
-    margin: 6px 0 0 2px;
+    margin: 4px 0 0 2px;
     color: var(--text-muted);
   }
 
-  .nuxy-ac__gauge-hint {
-    min-height: 12px;
-    margin-top: 4px;
-    font-size: var(--font-xs);
-    color: var(--text-muted);
-    white-space: nowrap;
+  /* Fan + air-flow button. Fan: label above the row, left-aligned with the bars like the section labels. */
+  .nuxy-ac__fan {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    max-width: 100%;
   }
 
-  /* Fan + air-flow button */
   .nuxy-ac__fan-row {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    width: 100%;
+    gap: var(--space-1);
   }
 
   .nuxy-ac__fan-bars {
     display: flex;
     align-items: flex-end;
-    gap: 4px;
-    height: 26px;
+    gap: 3px;
+    height: 22px;
   }
 
   .nuxy-ac__fan-bar {
     appearance: none;
-    width: 9px;
+    width: 7px;
     margin: 0;
     padding: 0;
     border: 0;
@@ -1085,16 +1141,16 @@ export const acCardStyles = css`
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    height: 28px;
+    gap: var(--space-1);
+    height: 24px;
     margin: 0;
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    background: transparent;
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
     color: var(--text-secondary);
     font: inherit;
-    font-size: var(--font-sm);
+    font-size: var(--font-xs);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
@@ -1113,6 +1169,59 @@ export const acCardStyles = css`
     position: relative;
   }
 
+  /* Icon-only fan-row buttons (air-flow, AI wind). */
+  .nuxy-ac__icon-pill {
+    justify-content: center;
+    width: 26px;
+    padding: 0;
+  }
+
+  .nuxy-ac__pill--active {
+    color: var(--ac-tone);
+  }
+
+  .nuxy-ac__air-pop.nuxy-ac__wind-pop {
+    gap: 2px;
+    min-width: 148px;
+    padding: var(--space-2);
+  }
+
+  .nuxy-ac__wind-pop > .nuxy-ac__label {
+    padding: var(--space-1) var(--space-2) var(--space-1);
+  }
+
+  .nuxy-ac__wind-opt {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 26px;
+    margin: 0;
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--font-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .nuxy-ac__wind-opt:hover {
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  }
+
+  .nuxy-ac__wind-opt--on {
+    color: var(--ac-tone);
+    font-weight: 600;
+  }
+
+  .nuxy-ac__wind-opt--kbd {
+    border-color: var(--control-accent);
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  }
+
   .nuxy-ac__air-pop {
     position: absolute;
     top: calc(100% + 8px);
@@ -1122,7 +1231,7 @@ export const acCardStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4) var(--space-4) var(--space-3);
+    padding: var(--space-3);
     border-radius: var(--radius-md);
     border: 1px solid var(--highlight-border, var(--syntax-comment));
     background: var(--bg-base, #000);
@@ -1138,30 +1247,7 @@ export const acCardStyles = css`
   }
 
   .nuxy-ac__air-grid {
-    display: grid;
-    grid-template-columns: 28px auto;
-    grid-template-rows: 28px auto;
-    gap: var(--space-2);
-  }
-
-  .nuxy-ac__lock {
-    appearance: none;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  .nuxy-ac__lock--on {
-    color: var(--control-accent);
-    border-color: var(--control-accent);
-    background: transparent;
   }
 
   /* Keyboard target inside the popover: the same accent ring as the card's focus ring. */
@@ -1329,7 +1415,6 @@ export const acCardStyles = css`
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
-    margin-left: 34px;
     padding: 2px;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--text-primary) 5%, transparent);
@@ -1354,13 +1439,41 @@ export const acCardStyles = css`
     background: color-mix(in srgb, var(--control-accent) 16%, transparent);
   }
 
+  /* On: readings + air quality on one line under the body. */
+  .nuxy-ac__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--syntax-comment);
+  }
+
+  .nuxy-ac__footer .nuxy-ac__readings {
+    display: flex;
+    gap: var(--space-4);
+    width: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .nuxy-ac__footer .nuxy-ac__reading {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+
+  .nuxy-ac__footer .nuxy-ac__reading-value {
+    font-size: var(--font-sm);
+  }
+
   /* Readings + status lines */
   .nuxy-ac__readings {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     width: 100%;
-    padding-top: var(--space-4);
+    padding-top: var(--space-2);
     border-top: 1px solid var(--syntax-comment);
     text-align: center;
   }
@@ -1378,7 +1491,7 @@ export const acCardStyles = css`
   }
 
   .nuxy-ac__reading-value {
-    font-size: var(--font-lg);
+    font-size: var(--font-md);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--text-primary);
@@ -1392,15 +1505,23 @@ export const acCardStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-2);
-    font-size: var(--font-sm);
+    gap: var(--space-1);
+    max-width: 100%;
+    font-size: var(--font-xs);
     color: var(--text-secondary);
-    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* One line: the full text stays in the title if a long locale overflows. */
+  .nuxy-ac__status-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .nuxy-ac__status-dot {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--syntax-green);
     flex-shrink: 0;
@@ -1410,46 +1531,91 @@ export const acCardStyles = css`
     background: var(--syntax-orange);
   }
 
-  .nuxy-ac__filter {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    width: 100%;
-    margin: var(--space-4) 0 0;
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--syntax-orange) 10%, transparent);
-    color: var(--syntax-orange);
-    font: inherit;
-    font-size: var(--font-sm);
-    text-align: center;
+  /* Filter alert: small orange button under the gauge; details live in its popover. */
+  .nuxy-ac__filter-wrap {
+    line-height: normal;
   }
 
-  .nuxy-ac__filter--action {
+  .nuxy-ac__filter {
     appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--syntax-orange) 14%, transparent);
+    color: var(--syntax-orange);
     cursor: pointer;
   }
 
-  .nuxy-ac__filter--action:hover {
-    background: color-mix(in srgb, var(--syntax-orange) 16%, transparent);
+  .nuxy-ac__filter:hover {
+    background: color-mix(in srgb, var(--syntax-orange) 18%, transparent);
   }
 
-  .nuxy-ac__filter-msg {
-    min-width: 0;
+  .nuxy-ac__filter--open {
+    border-color: var(--syntax-orange);
   }
 
-  .nuxy-ac__link {
+  /* Opens down-right from the icon so the left column edge never clips it. */
+  .nuxy-ac__air-pop.nuxy-ac__filter-pop {
+    left: -12px;
+    gap: var(--space-1);
+    width: 220px;
+    padding: var(--space-3);
+    animation: none;
+  }
+
+  .nuxy-ac__filter-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--syntax-orange);
+    font-size: var(--font-sm);
+    font-weight: 600;
+  }
+
+  .nuxy-ac__filter-usage {
+    font-size: var(--font-sm);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nuxy-ac__filter-hint {
+    font-size: var(--font-xs);
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .nuxy-ac__filter-reset {
+    appearance: none;
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    flex-shrink: 0;
-    color: inherit;
+    justify-content: center;
+    gap: var(--space-2);
+    height: 26px;
+    margin-top: var(--space-2);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--syntax-orange) 16%, transparent);
+    color: var(--syntax-orange);
     font: inherit;
     font-size: var(--font-sm);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .nuxy-ac__filter-reset.nuxy-ac__kbd {
+    outline-color: var(--syntax-orange);
+  }
+
+  .nuxy-ac__filter-key {
+    font-size: var(--font-xs);
+    opacity: 0.7;
   }
 
   /* Option cards (mode / preset / AI wind): separate, fixed-size; the selected one is
@@ -1457,36 +1623,44 @@ export const acCardStyles = css`
   .nuxy-ac__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .nuxy-ac__section > .nuxy-ac__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0.03em;
   }
 
   .nuxy-ac__cards {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    flex-direction: column;
+    gap: 2px;
   }
 
   .nuxy-ac__card {
     appearance: none;
     position: relative;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
-    width: 84px;
-    height: 58px;
+    gap: var(--space-2);
+    /* Chip: icon left, label right. */
+    min-width: 0;
+    height: 24px;
     margin: 0;
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
     border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
+    background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+    color: var(--text-secondary);
     font: inherit;
-    font-size: var(--font-sm);
+    font-size: var(--font-xs);
     cursor: pointer;
     transition:
       color var(--motion-duration-normal) var(--motion-ease-standard),
+      background var(--motion-duration-normal) var(--motion-ease-standard),
       border-color var(--motion-duration-normal) var(--motion-ease-standard);
   }
 
@@ -1499,12 +1673,14 @@ export const acCardStyles = css`
 
   .nuxy-ac__card:hover {
     color: var(--text-primary);
+    background: color-mix(in srgb, var(--text-primary) 8%, transparent);
   }
 
   .nuxy-ac__card--on,
   .nuxy-ac__card--on:hover {
     color: var(--card-tone, var(--ac-tone));
     border-color: var(--card-tone, var(--ac-tone));
+    background: color-mix(in srgb, var(--card-tone, var(--ac-tone)) 10%, transparent);
     font-weight: 600;
   }
 
@@ -1537,8 +1713,8 @@ export const acCardStyles = css`
 
   /* More settings: a settings list (label left, value right) */
   .nuxy-ac__more {
-    margin-top: var(--space-5);
-    padding-top: var(--space-3);
+    margin-top: 0;
+    padding-top: var(--space-1);
     border-top: 1px solid var(--syntax-comment);
   }
 
@@ -1548,7 +1724,7 @@ export const acCardStyles = css`
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    height: 34px;
+    height: 28px;
     margin: 0;
     padding: 0 var(--space-1);
     border: 1px solid transparent;
@@ -1580,7 +1756,7 @@ export const acCardStyles = css`
   .nuxy-ac__more-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-2) var(--space-5);
     padding: var(--space-2) var(--space-1) 0;
   }
 
@@ -1599,7 +1775,7 @@ export const acCardStyles = css`
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    min-height: 34px;
+    min-height: 28px;
     margin: 0;
     padding: 0 var(--space-1);
     border: 1px solid transparent;
@@ -1662,7 +1838,7 @@ export const acCardStyles = css`
     container-type: inline-size;
   }
 
-  @container (max-width: 640px) {
+  @container (max-width: 420px) {
     .nuxy-ac__body {
       grid-template-columns: minmax(0, 1fr);
     }

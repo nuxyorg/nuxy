@@ -42,7 +42,6 @@
       "heat": "暖房",
       "fan": "送風"
     },
-    "tempHint": "← → 調整 · Enter 完了",
     "motionWind": "AIモーション風",
     "airflow": "風向",
     "more": "その他の設定",
@@ -63,14 +62,11 @@
     "filterReplace": "フィルターの交換が必要です",
     "filterUsage": "{n}% 使用",
     "filterReset": "リセット",
+    "filter": "フィルター",
     "humidity": "湿度",
     "airGood": "空気 良好",
     "airBad": "空気 不良",
     "whenOn": "オン時",
-    "lockedV": "上下固定 — 解除でスイング",
-    "swingingV": "上下スイング中 — ロックで固定",
-    "lockedH": "左右固定 — 解除でスイング",
-    "swingingH": "左右スイング中 — ロックで固定",
     "filterResetHint": "洗浄後にフィルターカウンターをリセット"
   },
   "error": {
@@ -107,6 +103,7 @@
     "adjustTemp": "調整",
     "aim": "風向調整",
     "lockVertical": "上下固定",
+    "swingWidth": "スイング幅",
     "lockHorizontal": "左右固定",
     "swingRange": "スイング範囲"
   },

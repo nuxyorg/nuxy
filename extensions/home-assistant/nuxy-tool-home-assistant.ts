@@ -67,7 +67,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
       .nuxy-ha-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-auto-flow: row dense;
         gap: 10px;
         width: 100%;
         align-items: stretch;
@@ -147,16 +148,17 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         font-variant-numeric: tabular-nums;
       }
 
-      /* —— Climate card: spans full grid width —— */
+      /* —— Climate card: 3 of 5 columns (not a 50/50 split); tiles fill the other two —— */
       .nuxy-ha-climate {
         position: relative;
-        grid-column: 1 / -1;
+        grid-column: span 3;
+        grid-row: span 3;
         display: flex;
         flex-direction: column;
-        gap: var(--space-3);
+        gap: var(--space-2);
         width: 100%;
         min-height: 0;
-        padding: var(--space-4) var(--space-5);
+        padding: var(--space-3) var(--space-4);
         box-sizing: border-box;
         margin: 0;
         border-radius: var(--radius-xl);
@@ -190,6 +192,11 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       .nuxy-ha-climate:hover {
         background: rgba(255, 255, 255, 0.01);
         border-color: var(--control-accent);
+      }
+
+      /* Off: header + summary + readings only, so fewer tile rows beside it. */
+      .nuxy-ha-climate--off {
+        grid-row: span 1;
       }
 
       /* Own stacking layer so the preset list can overlap the tiles below the card. */
@@ -349,11 +356,11 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       }
 
       .nuxy-ha-skel--ring {
-        width: 160px;
-        height: 160px;
+        width: 116px;
+        height: 116px;
         border-radius: 50%;
         background: transparent;
-        border: 12px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
+        border: 10px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
         box-sizing: border-box;
       }
 
@@ -370,9 +377,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
       .nuxy-ha-skel-body {
         display: grid;
-        grid-template-columns: 232px minmax(0, 1fr);
-        gap: var(--space-6);
-        margin-top: var(--space-4);
+        grid-template-columns: 156px minmax(0, 1fr);
+        gap: var(--space-4);
+        margin-top: var(--space-2);
       }
 
       .nuxy-ha-skel-col {
@@ -706,24 +713,24 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
               <span class="nuxy-ha-skel" style="width:48px;height:16px"></span>
               <span class="nuxy-ha-skel" style="width:120px;height:12px"></span>
               <span style="flex:1"></span>
-              <span class="nuxy-ha-skel" style="width:136px;height:32px"></span>
-              <span class="nuxy-ha-skel" style="width:32px;height:32px"></span>
+              <span class="nuxy-ha-skel" style="width:120px;height:28px"></span>
+              <span class="nuxy-ha-skel" style="width:28px;height:28px"></span>
             </div>
             <div class="nuxy-ha-skel-body">
               <div class="nuxy-ha-skel-col nuxy-ha-skel-col--center">
                 <span class="nuxy-ha-skel nuxy-ha-skel--ring"></span>
-                <span class="nuxy-ha-skel" style="width:160px;height:20px"></span>
-                <span class="nuxy-ha-skel" style="width:200px;height:34px"></span>
+                <span class="nuxy-ha-skel" style="width:140px;height:18px"></span>
+                <span class="nuxy-ha-skel" style="width:160px;height:30px"></span>
               </div>
               <div class="nuxy-ha-skel-col">
                 <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>
-                <span class="nuxy-ha-skel" style="width:440px;max-width:100%;height:58px"></span>
+                <span class="nuxy-ha-skel" style="width:100%;height:60px"></span>
                 <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>
-                <span class="nuxy-ha-skel" style="width:352px;max-width:100%;height:58px"></span>
+                <span class="nuxy-ha-skel" style="width:100%;height:60px"></span>
               </div>
             </div>
           </div>
-          ${[0, 1].map(
+          ${[0, 1, 2, 3, 4, 5].map(
             () =>
               html`<div class="nuxy-ha-tile nuxy-ha-skel-tile">
                 <span class="nuxy-ha-skel" style="width:56px;height:10px"></span>

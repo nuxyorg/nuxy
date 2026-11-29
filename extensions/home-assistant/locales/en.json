@@ -42,7 +42,6 @@
       "heat": "Heat",
       "fan": "Fan"
     },
-    "tempHint": "← → adjust · Enter done",
     "motionWind": "AI motion wind",
     "airflow": "Air flow",
     "more": "More settings",
@@ -63,14 +62,11 @@
     "filterReplace": "Filter needs replacing",
     "filterUsage": "{n}% used",
     "filterReset": "Reset",
+    "filter": "Filter",
     "humidity": "Humidity",
     "airGood": "Air good",
     "airBad": "Air poor",
     "whenOn": "When turned on",
-    "lockedV": "Vertical fixed — unlock to swing",
-    "swingingV": "Vertical swinging — lock to fix",
-    "lockedH": "Horizontal fixed — unlock to swing",
-    "swingingH": "Horizontal swinging — lock to fix",
     "filterResetHint": "Reset the filter counter after washing"
   },
   "error": {
@@ -107,6 +103,7 @@
     "adjustTemp": "Adjust",
     "aim": "Aim",
     "lockVertical": "Lock vertical",
+    "swingWidth": "Swing width",
     "lockHorizontal": "Lock horizontal",
     "swingRange": "Swing range"
   },

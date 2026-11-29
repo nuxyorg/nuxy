@@ -631,19 +631,34 @@ describe('HomeAssistantController', () => {
       expect(calls).toEqual([])
     })
 
-    it('AI wind cards: only modes available now; Enter picks one', async () => {
+    it('AI wind is one fan-row button (after air-flow), not a row of cards', async () => {
+      setup(acWithExtras())
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      const rows = controller.climateControlRows(controller.state.entities[0])
+      const fanRow = rows.find((r) => r.some((c) => c.id === 'air'))!
+      expect(fanRow.map((c) => c.id).slice(-2)).toEqual(['air', 'wind'])
+      expect(rows.flat().filter((c) => c.id.startsWith('wind:'))).toEqual([])
+    })
+
+    it('AI wind popover: only modes available now; arrows move, Enter picks and closes', async () => {
       const calls = setup(acWithExtras())
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
-      const ids = controller
-        .climateControlRows(controller.state.entities[0])
-        .flat()
-        .filter((c) => c.kind === 'wind')
-        .map((c) => c.id)
-      expect(ids).toEqual(['wind:surround', 'wind:down']) // longReach not offered; off = none
-      controller.enterDetail('climate.ac', 'wind:down')
+      controller.enterDetail('climate.ac', 'wind')
+      act('ha-primary')!.handler!()
+      expect(controller.state.climateEdit).toBe('wind')
+      // off, surround, down (longReach not offered now); starts on the current one (off)
+      expect(controller.windOptions()).toEqual(['off', 'surround', 'down'])
+      expect(controller.state.windIndex).toBe(0)
+      act('ha-wind-adjust-down')!.handler!()
+      act('ha-wind-adjust-down')!.handler!()
+      act('ha-wind-adjust-down')!.handler!() // clamps at the last option
+      expect(controller.state.windIndex).toBe(2)
+      expect(calls).toEqual([])
       act('ha-primary')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
+      expect(controller.state.climateEdit).toBeNull()
       expect(calls).toEqual([
         expect.objectContaining({
           data: { entity_id: 'select.ac_ai_motion_wind', option: 'down' },
@@ -651,37 +666,135 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('arrows reach the locks from the pad edges; Enter on a lock toggles it', async () => {
-      // vertical fixed at 1 (top), horizontal fixed at 5 → ↑ spills to the horizontal lock.
+    it('Esc closes the AI wind popover without sending', async () => {
+      const calls = setup(acWithExtras())
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      controller.enterDetail('climate.ac', 'wind')
+      act('ha-primary')!.handler!()
+      act('ha-wind-adjust-down')!.handler!()
+      act('ha-edit-done')!.handler!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.state.climateEdit).toBeNull()
+      expect(calls).toEqual([])
+    })
+
+    describe('horizontal swing width (Shift+←/→) and moving the 3-wide group (←/→)', () => {
+      const withRange = (overrides: Partial<Record<string, string>>, range: string) => {
+        const e = acWithExtras(overrides)
+        e.extras!.push(
+          x('select.ac_horizontal_swing_range', range, { options: ['all', 'left', 'right'] })
+        )
+        return e
+      }
+      const open = async (entity: HaEntity): Promise<unknown[]> => {
+        const calls = setup(entity)
+        controller.connect()
+        await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+        controller.enterDetail('climate.ac', 'air')
+        act('ha-primary')!.handler!()
+        expect(controller.state.climateEdit).toBe('airflow')
+        return calls
+      }
+      const options = (calls: unknown[]) =>
+        calls.map((c) => {
+          const d = (c as { data: { entity_id: string; option?: string } }).data
+          return `${d.entity_id.replace('select.ac_', '')}=${d.option}`
+        })
+
+      it('Shift+→ widens: one column → the 3-wide side it sits in → all five', async () => {
+        // fixed on column 5 (right side)
+        const calls = await open(withRange({ h: 'fixed', hp: '5' }, 'all'))
+        act('ha-air-width-pos')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_airflow=swing', 'horizontal_swing_range=right'])
+        act('ha-air-width-pos')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls).at(-1)).toBe('horizontal_swing_range=all')
+        const before = calls.length
+        act('ha-air-width-pos')!.handler!() // already the widest
+        await vi.advanceTimersByTimeAsync(0)
+        expect(calls).toHaveLength(before)
+      })
+
+      it('Shift+← narrows: all five → the 3-wide side of the last column → its middle column', async () => {
+        const calls = await open(withRange({ h: 'swing', hp: '1' }, 'all'))
+        act('ha-air-width-neg')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_swing_range=left'])
+        act('ha-air-width-neg')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        // locks onto the middle of the left side (column 2)
+        expect(options(calls).slice(1)).toEqual([
+          'horizontal_airflow=fixed',
+          'horizontal_position=2',
+        ])
+      })
+
+      it('←/→ move the 3-wide group between the left and right side', async () => {
+        const calls = await open(withRange({ h: 'swing' }, 'left'))
+        act('ha-airflow-adjust-right')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_swing_range=right'])
+        act('ha-airflow-adjust-left')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls).at(-1)).toBe('horizontal_swing_range=left')
+        // Already on the left: ← stays put (there are no lock buttons to spill onto).
+        const before = calls.length
+        act('ha-airflow-adjust-left')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(controller.state.airFocus).toBe('pad')
+        expect(calls).toHaveLength(before)
+      })
+
+      it('Shift+← from a 3-wide side locks onto its middle column (the white cursor)', async () => {
+        const calls = await open(withRange({ h: 'swing', hp: '5' }, 'left'))
+        act('ha-air-width-neg')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_airflow=fixed', 'horizontal_position=2'])
+      })
+
+      it('the right side narrows onto its middle column too', async () => {
+        const calls = await open(withRange({ h: 'swing', hp: '1' }, 'right'))
+        act('ha-air-width-neg')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_airflow=fixed', 'horizontal_position=4'])
+      })
+
+      it('Shift+↑ / Shift+↓ lock and unlock the vertical axis', async () => {
+        const calls = await open(acWithExtras({ v: 'fixed' }))
+        act('ha-air-vlock-pos')!.handler!() // Shift+↓
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['vertical_airflow=swing'])
+        act('ha-air-vlock-neg')!.handler!() // Shift+↑
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls).at(-1)).toBe('vertical_airflow=fixed')
+      })
+
+      it('without a swing-range entity, Shift+→/← toggle between fixed and full swing', async () => {
+        const calls = await open(acWithExtras({ h: 'fixed' }))
+        act('ha-air-width-pos')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls)).toEqual(['horizontal_airflow=swing'])
+        act('ha-air-width-neg')!.handler!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(options(calls).at(-1)).toBe('horizontal_airflow=fixed')
+      })
+    })
+
+    it('arrows stop at the pad edges (no lock buttons); Enter closes the popover', async () => {
       const calls = setup(acWithExtras({ vp: '1', hp: '1' }))
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
       controller.enterDetail('climate.ac', 'air')
       act('ha-primary')!.handler!()
-      expect(controller.state.airFocus).toBe('pad')
-
       act('ha-airflow-adjust-up')!.handler!()
-      expect(controller.state.airFocus).toBe('lockH')
-      act('ha-primary')!.handler!() // toggle horizontal: fixed → swing
-      act('ha-airflow-adjust-down')!.handler!()
+      act('ha-airflow-adjust-left')!.handler!()
       expect(controller.state.airFocus).toBe('pad')
-
-      act('ha-airflow-adjust-left')!.handler!() // horizontal at 1 → spills to the vertical lock
-      expect(controller.state.airFocus).toBe('lockV')
-      act('ha-primary')!.handler!() // toggle vertical: fixed → swing
-      act('ha-airflow-adjust-right')!.handler!()
-      expect(controller.state.airFocus).toBe('pad')
-      expect(controller.state.climateEdit).toBe('airflow') // Enter on a lock keeps it open
-
-      await vi.advanceTimersByTimeAsync(0)
-      expect(calls).toEqual([
-        expect.objectContaining({
-          data: { entity_id: 'select.ac_horizontal_airflow', option: 'swing' },
-        }),
-        expect.objectContaining({
-          data: { entity_id: 'select.ac_vertical_airflow', option: 'swing' },
-        }),
-      ])
+      act('ha-primary')!.handler!()
+      expect(controller.state.climateEdit).toBeNull()
+      await vi.advanceTimersByTimeAsync(700)
+      expect(calls).toEqual([])
     })
 
     it('↓ from the pad reaches the swing range; ←/→ move, Enter picks, ↑ returns', async () => {
@@ -755,23 +868,27 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('Enter on the filter Reset link presses the reset button', async () => {
+    it('filter alert is a button right under the gauge; its popover Enter presses Reset', async () => {
       const entity = acWithExtras()
       entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
       const calls = setup(entity)
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
-      const ids = () =>
-        controller
-          .climateControlRows(controller.state.entities[0])
-          .flat()
-          .map((c) => c.id)
-      expect(ids()).toContain('filter-reset')
-      expect(ids()).not.toContain('more:filter_reset')
+      const rows = controller.climateControlRows(controller.state.entities[0])
+      const ids = rows.flat().map((c) => c.id)
+      // Its own row straight after the temperature row.
+      const tempRow = rows.findIndex((r) => r.some((c) => c.id === 'temp'))
+      expect(rows[tempRow + 1]!.map((c) => c.id)).toEqual(['filter'])
+      expect(ids).not.toContain('filter-reset')
+      expect(ids).not.toContain('more:filter_reset')
 
-      controller.enterDetail('climate.ac', 'filter-reset')
+      controller.enterDetail('climate.ac', 'filter')
+      act('ha-primary')!.handler!()
+      expect(controller.state.climateEdit).toBe('filter')
+      expect(calls).toEqual([])
       act('ha-primary')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
+      expect(controller.state.climateEdit).toBeNull()
       expect(calls).toEqual([
         expect.objectContaining({
           domain: 'button',
@@ -779,6 +896,20 @@ describe('HomeAssistantController', () => {
           data: { entity_id: 'button.ac_filter_reset' },
         }),
       ])
+    })
+
+    it('Esc closes the filter popover without resetting', async () => {
+      const entity = acWithExtras()
+      entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
+      const calls = setup(entity)
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      controller.enterDetail('climate.ac', 'filter')
+      act('ha-primary')!.handler!()
+      act('ha-edit-done')!.handler!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.state.climateEdit).toBeNull()
+      expect(calls).toEqual([])
     })
 
     it('numbers edit with arrows by their step and send once', async () => {

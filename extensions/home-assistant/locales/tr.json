@@ -42,7 +42,6 @@
       "heat": "Isıtma",
       "fan": "Fan"
     },
-    "tempHint": "← → ayarla · Enter bitti",
     "motionWind": "AI hareket rüzgârı",
     "airflow": "Hava yönü",
     "more": "Diğer ayarlar",
@@ -63,14 +62,11 @@
     "filterReplace": "Filtrenin değişmesi gerekiyor",
     "filterUsage": "%{n} kullanıldı",
     "filterReset": "Sıfırla",
+    "filter": "Filtre",
     "humidity": "Nem",
     "airGood": "Hava iyi",
     "airBad": "Hava kötü",
     "whenOn": "Açınca",
-    "lockedV": "Dikey sabit — salınım için kilidi aç",
-    "swingingV": "Dikey salınımda — sabitlemek için kilitle",
-    "lockedH": "Yatay sabit — salınım için kilidi aç",
-    "swingingH": "Yatay salınımda — sabitlemek için kilitle",
     "filterResetHint": "Yıkadıktan sonra filtre sayacını sıfırla"
   },
   "error": {
@@ -107,6 +103,7 @@
     "adjustTemp": "Ayarla",
     "aim": "Yönlendir",
     "lockVertical": "Dikey kilit",
+    "swingWidth": "Salınım genişliği",
     "lockHorizontal": "Yatay kilit",
     "swingRange": "Salınım aralığı"
   },

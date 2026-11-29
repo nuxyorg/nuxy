@@ -85,7 +85,7 @@ describe('buildClimateControlRows', () => {
     expect(ids(buildClimateControlRows(climate({ state: 'off' })))).toEqual([['power']])
   })
 
-  it('keeps the filter Reset control when the filter needs washing', () => {
+  it('puts the filter alert button right after the temperature when the filter needs washing', () => {
     const wash = climate({
       extras: [
         {
@@ -104,12 +104,10 @@ describe('buildClimateControlRows', () => {
         },
       ],
     })
-    expect(ids(buildClimateControlRows(wash)).flat()).toContain('filter-reset')
-    // Off keeps the alert Reset (and does not put filter_reset under More).
-    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([
-      ['power'],
-      ['filter-reset'],
-    ])
+    const on = ids(buildClimateControlRows(wash))
+    expect(on[on.findIndex((r) => r.includes('temp')) + 1]).toEqual(['filter'])
+    // Off keeps the alert button (and does not put filter_reset under More).
+    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([['power'], ['filter']])
   })
 
   it('keeps power + temp when mode lists are empty', () => {

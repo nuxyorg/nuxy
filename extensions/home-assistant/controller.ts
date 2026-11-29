@@ -1,6 +1,6 @@
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import type { ShellAction } from '@nuxyorg/core'
-import { dualAxisKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import { dualAxisKeyAction, pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { invoke } from './utils/ipc.ts'
 import { mapHaError } from './utils/ha-client.ts'
 import { actionsForDomain, primaryAction } from './utils/domains.ts'
@@ -16,12 +16,15 @@ import {
   buildClimateControlRows,
   climateControlAt,
   moveClimateFocus,
+  usableWinds,
   type ClimateControl,
 } from './utils/climate-controls.ts'
 import { entityMatchesQuery, patchEntity } from './utils/grouping.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import {
   airflowModel,
+  columnInHorizontalSwingRange,
+  filterAlert,
   motionWindModel,
   nextSelectOption,
   type AirflowAxis,
@@ -73,13 +76,15 @@ export interface HomeAssistantState {
   climateFocusRow: number
   climateFocusCol: number
   /** Inside the card: arrows adjust the temperature, or move in the open preset list. */
-  climateEdit: 'temp' | 'airflow' | 'number' | null
+  climateEdit: 'temp' | 'airflow' | 'wind' | 'filter' | 'number' | null
   /** Number entity being edited with the arrows (climateEdit === 'number'). */
   editEntityId: string | null
   /** Inside the air-flow popover: what the arrows / Enter act on. */
-  airFocus: 'pad' | 'lockH' | 'lockV' | 'range'
+  airFocus: 'pad' | 'range'
   /** Highlighted swing-range option while airFocus === 'range'. */
   airRangeIndex: number
+  /** Highlighted option in the AI wind popover (index into windOptions()). */
+  windIndex: number
   /** "More" settings (SmartThings Extras) expanded in the AC card. */
   showMore: boolean
   /** Full related-sensor grid on climate cards (Ctrl+K toggle). */
@@ -115,7 +120,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         entities: [],
         query: '',
         selectedIndex: -1,
-        gridCols: 3,
+        gridCols: 5,
         detailEntityId: null,
         climateFocusRow: 0,
         climateFocusCol: 0,
@@ -123,6 +128,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         editEntityId: null,
         airFocus: 'pad',
         airRangeIndex: 0,
+        windIndex: 0,
         showMore: false,
         showClimateSensors: false,
         loading: false,
@@ -276,6 +282,12 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       case 'air':
         this.startAirflowEdit()
         return
+      case 'windMenu':
+        this.startWindEdit()
+        return
+      case 'filterMenu':
+        this.startFilterEdit()
+        return
       case 'moreToggle':
         this.toggleMore()
         return
@@ -297,14 +309,6 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         // Cards: Enter on the active preset turns it off.
         const on = entity.attributes.preset_mode === control.mode
         await this.setClimatePresetMode(entity, on ? 'none' : control.mode)
-        return
-      }
-      case 'wind': {
-        const model = motionWindModel(entity)
-        const target = model && this.extraEntity(entity, model.entityId)
-        if (!target) return
-        const option = model.current === control.mode ? 'off' : control.mode
-        await this.perform(target, { kind: 'select', option }, control.id)
         return
       }
       case 'linked': {
@@ -339,6 +343,58 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     if (!plan.change) return
     this.applyPlan(entity, plan)
     this.queueSend(entity.entityId)
+  }
+
+  /** Opens the filter popover (message + Reset). */
+  startFilterEdit(): void {
+    const entity = this.detailEntity
+    if (!entity || !filterAlert(entity)) return
+    this.store.setState({ climateEdit: 'filter' })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Presses the filter Reset button (when the device has one) and closes the popover. */
+  async resetFilter(): Promise<void> {
+    const entity = this.detailEntity
+    const resetId = entity ? filterAlert(entity)?.resetEntityId : null
+    this.endEdit()
+    if (entity && resetId) await this.activateExtra(entity, resetId, 'filter')
+  }
+
+  /** AI wind popover options: "off" first, then the modes available right now. */
+  windOptions(entity?: HaEntity | null): string[] {
+    const target = entity ?? this.detailEntity
+    if (!target || !motionWindModel(target)) return []
+    const modes = usableWinds(target)
+    return modes.length ? ['off', ...modes] : []
+  }
+
+  /** Opens the AI wind popover on the current mode. */
+  startWindEdit(): void {
+    const entity = this.detailEntity
+    const options = this.windOptions(entity)
+    if (!entity || !options.length) return
+    const current = motionWindModel(entity)?.current ?? 'off'
+    this.store.setState({ climateEdit: 'wind', windIndex: Math.max(0, options.indexOf(current)) })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  moveWind(delta: 1 | -1): void {
+    const count = this.windOptions().length
+    if (!count) return
+    const next = Math.max(0, Math.min(count - 1, this.state.windIndex + delta))
+    if (next !== this.state.windIndex) this.store.setState({ windIndex: next })
+  }
+
+  /** Picks the highlighted AI wind mode and closes the popover. */
+  async chooseWind(index = this.state.windIndex): Promise<void> {
+    const entity = this.detailEntity
+    const option = this.windOptions(entity)[index]
+    const model = entity ? motionWindModel(entity) : null
+    const target = entity && model ? this.extraEntity(entity, model.entityId) : null
+    this.endEdit()
+    if (!target || !option || option === model?.current) return
+    await this.perform(target, { kind: 'select', option }, 'wind')
   }
 
   /** Same-device extra (air-flow select, motion wind, …) of the AC, by entity id. */
@@ -387,6 +443,53 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   /**
+   * Horizontal swing width, one step wider (+1) or narrower (−1):
+   *   one column (fixed) ⇄ 3-wide side (swing, range left/right) ⇄ all five (range all).
+   * Widening a fixed column picks the side it sits in. Without a swing-range entity it
+   * is just fixed ⇄ swing.
+   */
+  async resizeHorizontalSwing(step: 1 | -1): Promise<void> {
+    const entity = this.detailEntity
+    const air = entity ? airflowModel(entity) : null
+    if (!entity || !air) return
+    const h = air.horizontal
+    const range = air.swingRange
+    const modeTarget = this.extraEntity(entity, h.modeEntityId)
+    const rangeTarget = range ? this.extraEntity(entity, range.entityId) : null
+    const hasSides =
+      !!rangeTarget && ['all', 'left', 'right'].every((o) => range!.options.includes(o))
+    const level = h.fixed ? 0 : hasSides && range!.value !== 'all' ? 1 : 2
+    let next = Math.max(0, Math.min(2, level + step))
+    if (next === 1 && !hasSides) next = step > 0 ? 2 : 0
+    if (next === level || !modeTarget) return
+    const index = h.positions.indexOf(h.position ?? '')
+    const side = index >= 0 && index >= h.positions.length / 2 ? 'right' : 'left'
+    if (next === 0) {
+      await this.perform(modeTarget, { kind: 'select', option: 'fixed' }, 'air-lock-h')
+      // From a 3-wide side, lock onto its middle column.
+      const sideNow = range?.value
+      const posTarget = h.positionEntityId ? this.extraEntity(entity, h.positionEntityId) : null
+      if (level === 1 && posTarget && (sideNow === 'left' || sideNow === 'right')) {
+        const cols = h.positions
+          .map((_, i) => i)
+          .filter((i) => columnInHorizontalSwingRange(i, h.positions.length, sideNow))
+        const middle = h.positions[cols[Math.floor(cols.length / 2)] ?? -1]
+        if (middle != null && posTarget.state !== middle) {
+          await this.perform(posTarget, { kind: 'select', option: middle }, 'air-pad')
+        }
+      }
+      return
+    }
+    if (level === 0) {
+      await this.perform(modeTarget, { kind: 'select', option: 'swing' }, 'air-lock-h')
+    }
+    const option = next === 2 ? 'all' : side
+    if (hasSides && rangeTarget && rangeTarget.state !== option) {
+      await this.perform(rangeTarget, { kind: 'select', option }, 'air-range')
+    }
+  }
+
+  /**
    * Moves a fixed axis one position (vertical 1 = top, horizontal 1 = left). Shown at
    * once; each axis is sent once the arrows have been still for TEMP_SEND_DELAY_MS.
    */
@@ -403,9 +506,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   /**
-   * Arrows inside the air-flow popover. On the pad they aim the fixed axes; past an
-   * edge (or along a swinging axis) they spill onto the lock on that side (↑ horizontal
-   * lock, ← vertical lock) or, below, onto the swing range. Locks and the range lead back.
+   * Arrows inside the air-flow popover. On the pad they aim the fixed axes (←/→ move a
+   * 3-wide horizontal swing between its left and right side) and stop at the edges;
+   * past the bottom edge (or along a swinging vertical axis) ↓ reaches the swing range,
+   * ↑ leads back. Locks are keys only: Shift+↑/↓ / V (vertical), Shift+←/→ / H.
    */
   moveAirflow(dir: SpatialDir): void {
     const entity = this.detailEntity
@@ -422,14 +526,6 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       return d < 0 ? i <= 0 : i >= axis.positions.length - 1
     }
     switch (this.state.airFocus) {
-      case 'lockH':
-        if (dir === 'down') focus('pad')
-        else if (dir === 'left') focus('lockV')
-        return
-      case 'lockV':
-        if (dir === 'right') focus('pad')
-        else if (dir === 'up') focus('lockH')
-        return
       case 'range': {
         if (dir === 'up') return focus('pad')
         if (dir === 'left' || dir === 'right') {
@@ -442,16 +538,19 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       }
       case 'pad':
         if (dir === 'up') {
-          if (edge(air.vertical, -1)) focus('lockH')
-          else this.nudgeAirflow('vertical', -1)
+          if (!edge(air.vertical, -1)) this.nudgeAirflow('vertical', -1)
         } else if (dir === 'down') {
           if (!edge(air.vertical, 1)) this.nudgeAirflow('vertical', 1)
           else if (rangeOptions.length) focus('range')
         } else if (dir === 'left') {
-          if (edge(air.horizontal, -1)) focus('lockV')
-          else this.nudgeAirflow('horizontal', -1)
+          // A 3-wide swing on the right moves to the left side.
+          if (!air.horizontal.fixed && air.swingRange?.value === 'right') {
+            void this.cycleSwingRange('left')
+          } else if (!edge(air.horizontal, -1)) this.nudgeAirflow('horizontal', -1)
         } else if (air.horizontal.fixed) {
           this.nudgeAirflow('horizontal', 1)
+        } else if (air.swingRange?.value === 'left') {
+          void this.cycleSwingRange('right')
         }
     }
   }
@@ -461,12 +560,6 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const entity = this.detailEntity
     const range = entity ? airflowModel(entity)?.swingRange : null
     switch (this.state.airFocus) {
-      case 'lockH':
-        void this.toggleAirflowAxis('horizontal')
-        return
-      case 'lockV':
-        void this.toggleAirflowAxis('vertical')
-        return
       case 'range': {
         const option = range?.options[this.state.airRangeIndex]
         if (option) void this.cycleSwingRange(option)
@@ -942,6 +1035,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             {
               temp: 'climate.target',
               airflow: 'climate.airflow',
+              wind: 'climate.motionWind',
+              filter: 'climate.filter',
               number: 'climate.more',
             }[this.state.climateEdit ?? 'temp']
           ),
@@ -998,6 +1093,16 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         right: () => this.moveAirflow('right'),
       }),
       dualAxisKeyAction({
+        id: 'ha-wind-adjust',
+        label: t('actions.navigate'),
+        allowRepeat: true,
+        activeOn: () => inDetail && this.state.climateEdit === 'wind',
+        up: () => this.moveWind(-1),
+        left: () => this.moveWind(-1),
+        down: () => this.moveWind(1),
+        right: () => this.moveWind(1),
+      }),
+      dualAxisKeyAction({
         id: 'ha-number-adjust',
         label: t('actions.adjustTemp'),
         allowRepeat: true,
@@ -1006,6 +1111,27 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         right: () => this.nudgeNumber(1),
         down: () => this.nudgeNumber(-1),
         left: () => this.nudgeNumber(-1),
+      }),
+      pairedKeyAction({
+        id: 'ha-air-width',
+        label: t('actions.swingWidth'),
+        axis: 'horizontal',
+        modifiers: ['shift'],
+        allowRepeat: false,
+        activeOn: () => inDetail && this.state.climateEdit === 'airflow',
+        negative: () => void this.resizeHorizontalSwing(-1),
+        positive: () => void this.resizeHorizontalSwing(1),
+      }),
+      // Shift+↑/↓: each press toggles the vertical lock (fixed ⇄ swing).
+      pairedKeyAction({
+        id: 'ha-air-vlock',
+        label: t('actions.lockVertical'),
+        axis: 'vertical',
+        modifiers: ['shift'],
+        allowRepeat: false,
+        activeOn: () => inDetail && this.state.climateEdit === 'airflow',
+        negative: () => void this.toggleAirflowAxis('vertical'),
+        positive: () => void this.toggleAirflowAxis('vertical'),
       }),
       {
         id: 'ha-air-lock-v',
@@ -1043,8 +1169,14 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: (() => {
           if (climateSelected && !inDetail) return t('actions.control')
           const edit = this.state.climateEdit
-          if (inDetail && edit === 'airflow' && this.state.airFocus !== 'pad') {
-            return this.state.airFocus === 'range' ? t('actions.choose') : t('actions.toggle')
+          if (inDetail && edit === 'airflow' && this.state.airFocus === 'range') {
+            return t('actions.choose')
+          }
+          if (inDetail && edit === 'wind') return t('actions.choose')
+          if (inDetail && edit === 'filter') {
+            return detailEntity && filterAlert(detailEntity)?.resetEntityId
+              ? t('climate.filterReset')
+              : t('actions.done')
           }
           if (inDetail && (edit === 'temp' || edit === 'airflow' || edit === 'number')) {
             return t('actions.done')
@@ -1069,6 +1201,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             }
             const edit = this.state.climateEdit
             if (edit === 'airflow') return this.activateAirflow()
+            if (edit === 'wind') return void this.chooseWind()
+            if (edit === 'filter') return void this.resetFilter()
             if (edit === 'temp' || edit === 'number') return this.endEdit()
             this.activateFocusedClimateControl()
             return

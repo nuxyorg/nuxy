@@ -22,6 +22,38 @@ function rangeGap(a0: number, a1: number, b0: number, b1: number): number {
   return 0
 }
 
+/** `outer` fully encloses `inner` (and is not the same box). */
+function contains(outer: SpatialRect, inner: SpatialRect): boolean {
+  return (
+    outer.left <= inner.left &&
+    outer.right >= inner.right &&
+    outer.top <= inner.top &&
+    outer.bottom >= inner.bottom &&
+    (outer.left !== inner.left ||
+      outer.right !== inner.right ||
+      outer.top !== inner.top ||
+      outer.bottom !== inner.bottom)
+  )
+}
+
+/** `b`'s centre lies in `dir` from `a`'s centre. */
+function centreAhead(a: SpatialRect, b: SpatialRect, dir: SpatialDir): boolean {
+  const ax = (a.left + a.right) / 2
+  const ay = (a.top + a.bottom) / 2
+  const bx = (b.left + b.right) / 2
+  const by = (b.top + b.bottom) / 2
+  switch (dir) {
+    case 'right':
+      return bx > ax + EDGE_TOLERANCE
+    case 'left':
+      return bx < ax - EDGE_TOLERANCE
+    case 'down':
+      return by > ay + EDGE_TOLERANCE
+    case 'up':
+      return by < ay - EDGE_TOLERANCE
+  }
+}
+
 /**
  * Next control in `dir` by on-screen geometry (TV-style spatial navigation).
  *
@@ -34,6 +66,10 @@ function rangeGap(a0: number, a1: number, b0: number, b1: number): number {
  *   buttons left of the fan bars).
  * - Score: gap along the axis + 2 × sideways gap (pass 2: sideways/along slope); ties
  *   go to the closest centre.
+ * - Nested controls (e.g. an icon in the gauge's bottom gap): moving between a box and
+ *   one inside it compares centres and costs nothing, so ↓ from the gauge enters the
+ *   icon and ↑ leaves it; a container is skipped when a control inside it is just as
+ *   reachable (↑ from the fan row lands on the icon, not on the gauge around it).
  */
 export function spatialMove(
   items: SpatialItem[],
@@ -50,6 +86,11 @@ export function spatialMove(
   for (const item of items) {
     if (item.id === currentId) continue
     const r = item.rect
+    if (contains(cur, r) || contains(r, cur)) {
+      if (!centreAhead(cur, r, dir)) continue
+      candidates.push({ id: item.id, rect: r, primary: 0, tier: 0, score: 0, tie: 0 })
+      continue
+    }
     let primary: number
     switch (dir) {
       case 'right':
@@ -89,22 +130,26 @@ export function spatialMove(
     })
   }
 
+  // A container loses to a control inside it in the same pass.
+  const ranked = candidates.filter(
+    (c) => !candidates.some((o) => o !== c && o.tier === c.tier && contains(c.rect, o.rect))
+  )
   // Wider passes only when the narrower ones find nothing, so no control is a dead end.
-  const level = pickBest(candidates.filter((c) => c.tier === 0))
+  const level = pickBest(ranked.filter((c) => c.tier === 0))
   if (level) return level.id
-  const flattest = pickBest(candidates.filter((c) => c.tier === 1))
+  const flattest = pickBest(ranked.filter((c) => c.tier === 1))
   if (flattest) {
     // The flattest path names the target row; within that row take the nearest control
     // (from the mode chips, ← lands on +, not on the farther − beside it).
     const band = flattest.rect
-    const row = candidates.filter((c) =>
+    const row = ranked.filter((c) =>
       horizontal
         ? rangeGap(band.top, band.bottom, c.rect.top, c.rect.bottom) === 0
         : rangeGap(band.left, band.right, c.rect.left, c.rect.right) === 0
     )
     return row.reduce((a, b) => (b.primary < a.primary ? b : a), flattest).id
   }
-  return pickBest(candidates.filter((c) => c.tier === 2))?.id ?? null
+  return pickBest(ranked.filter((c) => c.tier === 2))?.id ?? null
 }
 
 interface Candidate {
