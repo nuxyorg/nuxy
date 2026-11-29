@@ -20,4 +20,5 @@ export {
   gaugeArcLength,
   gaugeTrackDash,
   gaugeFillDash,
+  gaugeFillPath,
 } from './gauge-geometry'

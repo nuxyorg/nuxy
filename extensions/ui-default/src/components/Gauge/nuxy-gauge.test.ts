@@ -19,23 +19,59 @@ async function mount(template: ReturnType<typeof html>): Promise<NuxyGaugeElemen
 }
 
 describe('nuxy-gauge', () => {
-  it('renders track, fill, and thumb on the same circle', async () => {
+  it('renders track, fill path up to the thumb, and thumb on the arc', async () => {
     const el = await mount(
       html`<nuxy-gauge value="23.5" min="16" max="30" size="180"></nuxy-gauge>`
     )
     const root = el.shadowRoot!
     const track = root.querySelector('.nuxy-gauge__track') as SVGCircleElement
-    const fill = root.querySelector('.nuxy-gauge__fill') as SVGCircleElement
+    const fill = root.querySelector('.nuxy-gauge__fill') as SVGPathElement
     const thumb = root.querySelector('.nuxy-gauge__thumb') as SVGCircleElement
     expect(track).toBeTruthy()
     expect(fill).toBeTruthy()
     expect(thumb).toBeTruthy()
-    expect(track.getAttribute('cx')).toBe(fill.getAttribute('cx'))
-    expect(track.getAttribute('cy')).toBe(fill.getAttribute('cy'))
-    expect(track.getAttribute('r')).toBe(fill.getAttribute('r'))
-    expect(track.getAttribute('transform')).toBe(fill.getAttribute('transform'))
+    const d = fill.getAttribute('d') ?? ''
+    expect(d.startsWith('M ')).toBe(true)
+    expect(d).toContain(' A ')
+    // Path ends on the thumb.
+    expect(d).toContain(`${thumb.getAttribute('cx')}`)
+    expect(d).toContain(`${thumb.getAttribute('cy')}`)
     expect(el.getAttribute('role')).toBe('meter')
     expect(el.getAttribute('aria-valuenow')).toBe('23.5')
+    expect(el.getThumbClientRect()).toBeInstanceOf(DOMRect)
+  })
+
+  it('keeps the thumb on the arc while a value change animates, then lands on it', async () => {
+    const el = await mount(html`<nuxy-gauge value="16" min="16" max="30" size="180"></nuxy-gauge>`)
+    const thumb = () => el.shadowRoot!.querySelector('.nuxy-gauge__thumb') as SVGCircleElement
+    const track = el.shadowRoot!.querySelector('.nuxy-gauge__track') as SVGCircleElement
+    const cx = Number(track.getAttribute('cx'))
+    const cy = Number(track.getAttribute('cy'))
+    const r = Number(track.getAttribute('r'))
+    const onArc = () =>
+      Math.hypot(Number(thumb().getAttribute('cx')) - cx, Number(thumb().getAttribute('cy')) - cy)
+
+    let frames = 0
+    el.addEventListener('nuxy-gauge-frame', () => {
+      frames++
+    })
+
+    const start = thumb().getAttribute('cx')
+    el.value = 30
+    await el.updateComplete
+    for (let i = 0; i < 4; i++) {
+      await new Promise((res) => setTimeout(res, 40))
+      await el.updateComplete
+      expect(onArc()).toBeCloseTo(r, 4)
+    }
+    await new Promise((res) => setTimeout(res, 300))
+    await el.updateComplete
+    expect(frames).toBeGreaterThan(0)
+    expect(thumb().getAttribute('cx')).not.toBe(start)
+    expect(onArc()).toBeCloseTo(r, 4)
+    // At max the thumb sits at the end of the arc (bottom-right).
+    expect(Number(thumb().getAttribute('cx'))).toBeGreaterThan(cx)
+    expect(Number(thumb().getAttribute('cy'))).toBeGreaterThan(cy)
   })
 
   it('omits fill at minimum and still shows the thumb', async () => {

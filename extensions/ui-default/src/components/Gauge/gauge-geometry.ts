@@ -61,3 +61,72 @@ export function gaugeFillDash(radius: number, progress: number): { dash: number;
   const dash = gaugeArcLength(radius) * clamp01(progress)
   return { dash, gap: Math.max(0, circ - dash) }
 }
+
+/**
+ * SVG path for the filled arc (bottom-left → progress). Prefer this over a dashed
+ * circle so the stroke cannot vanish when dasharray/transform compositing fails.
+ */
+export function gaugeFillPath(cx: number, cy: number, radius: number, progress: number): string {
+  const p = clamp01(progress)
+  if (p <= 0 || radius <= 0) return ''
+  const start = gaugePoint(cx, cy, radius, 0)
+  if (p >= 1) {
+    // Full speedometer sweep as two arcs (SVG large-arc maxes at 180° per flag quirks).
+    const mid = gaugePoint(cx, cy, radius, 0.5)
+    const end = gaugePoint(cx, cy, radius, 1)
+    return `M ${start.x} ${start.y} A ${radius} ${radius} 0 0 1 ${mid.x} ${mid.y} A ${radius} ${radius} 0 0 1 ${end.x} ${end.y}`
+  }
+  const end = gaugePoint(cx, cy, radius, p)
+  const sweep = GAUGE_SWEEP_DEG * p
+  const large = sweep > 180 ? 1 : 0
+  // sweep-flag 1 = clockwise (matches the speedometer direction in SVG).
+  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${large} 1 ${end.x} ${end.y}`
+}
+
+/** easeOutCubic — matches the feel of `--motion-ease-out`. */
+function easeOut(t: number): number {
+  const u = 1 - clamp01(t)
+  return 1 - u * u * u
+}
+
+/**
+ * Animates a progress value along the arc. The thumb and the fill are both drawn from
+ * the same animated progress each frame, so the thumb stays on the arc (CSS transitions
+ * on `cx`/`cy` move it along the chord) and the fill never drifts from it. Retargeting
+ * mid-flight starts from the value currently shown, so held arrow keys glide.
+ */
+export class ProgressTween {
+  private from = 0
+  private to = 0
+  private start = 0
+  private duration = 0
+  private started = false
+
+  retarget(target: number, now: number, durationMs: number): void {
+    const t = clamp01(target)
+    if (!this.started || durationMs <= 0) {
+      this.started = true
+      this.from = t
+      this.to = t
+      this.start = now
+      this.duration = 0
+      return
+    }
+    if (t === this.to) return
+    this.from = this.valueAt(now)
+    this.to = t
+    this.start = now
+    this.duration = durationMs
+  }
+
+  valueAt(now: number): number {
+    if (this.duration <= 0) return this.to
+    const k = (now - this.start) / this.duration
+    if (k >= 1) return this.to
+    return this.from + (this.to - this.from) * easeOut(Math.max(0, k))
+  }
+
+  done(now: number): boolean {
+    return this.duration <= 0 || now - this.start >= this.duration
+  }
+}
