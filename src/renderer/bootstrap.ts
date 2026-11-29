@@ -2,6 +2,9 @@ import type { ThemeDefinition, IpcResult } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { applyUiFontSettings } from '@nuxyorg/extension-sdk'
 import { applyAnimationsMode, prefersOsReducedMotion } from '../../extensions/shared/motion'
+import { installSelectAllGuard } from '../../extensions/shared/select-all-guard'
+
+installSelectAllGuard()
 
 const BOOTSTRAP_ID = 'com.nuxy.shell'
 const EXTENSIONS_PATH = '~/.nxy/extensions'
