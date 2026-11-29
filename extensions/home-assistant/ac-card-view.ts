@@ -240,7 +240,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
         ? html`<div class="nuxy-ha-focus-ring" aria-hidden="true" ${ref(ctx.ringRef)}></div>`
         : nothing}
       ${renderHeader(ctx, mode)} ${off ? renderOffBody(ctx) : renderOnBody(ctx, mode)}
-      ${off ? renderFilter(ctx) : nothing} ${renderMore(ctx)} ${renderSensors(ctx)}
+      ${renderMore(ctx)} ${renderSensors(ctx)}
     </div>
   `
 }
@@ -256,6 +256,7 @@ function renderHeader(ctx: AcCardContext, mode: string): TemplateResult {
         <span class="nuxy-ac__name">${item.name}</span>
         <span class="nuxy-ac__sub">${modeLabel(ctx, item, mode)}</span>
       </div>
+      ${off ? renderFilter(ctx, 'header') : nothing}
       ${item.linked?.length
         ? html`<div class="nuxy-ac__tools">
               ${item.linked.map((l) => {
@@ -347,7 +348,9 @@ function renderGauge(ctx: AcCardContext, mode: string): TemplateResult {
               >`
             : html`<span class="nuxy-ac__target-whole">—</span>`}
         </div>
-        ${filterAlert(item) ? html`<div slot="actions">${renderFilter(ctx)}</div>` : nothing}
+        ${filterAlert(item)
+          ? html`<div slot="actions">${renderFilter(ctx, 'gauge')}</div>`
+          : nothing}
       </nuxy-gauge>
     </div>
   `
@@ -653,11 +656,14 @@ function renderAirQuality(ctx: AcCardContext): TemplateResult | typeof nothing {
 }
 
 /**
- * Filter needs washing: a round alert icon centred in the gauge's bottom gap (under the
- * header while off). Enter opens a popover with the message and Reset; Enter there
+ * Filter needs washing: a round alert icon centred in the gauge's bottom gap while on;
+ * in the header (before the switch icons) while off, when the card is small. Enter opens a popover with the message and Reset; Enter there
  * presses Reset, Esc closes.
  */
-function renderFilter(ctx: AcCardContext): TemplateResult | typeof nothing {
+function renderFilter(
+  ctx: AcCardContext,
+  place: 'header' | 'gauge'
+): TemplateResult | typeof nothing {
   const alert = filterAlert(ctx.item)
   if (!alert) return nothing
   const text =
@@ -667,7 +673,7 @@ function renderFilter(ctx: AcCardContext): TemplateResult | typeof nothing {
   const open = ctx.focused && ctx.controller.state.climateEdit === 'filter'
   const pending = alert.resetEntityId ? ctx.isPending(alert.resetEntityId) : false
   return html`<div
-    class="nuxy-ac__air nuxy-ac__filter-wrap"
+    class="nuxy-ac__air nuxy-ac__filter-wrap nuxy-ac__filter-wrap--${place}"
     @click=${(e: Event) => e.stopPropagation()}
     @wheel=${(e: Event) => e.stopPropagation()}
   >
@@ -960,7 +966,7 @@ export const acCardStyles = css`
     flex-shrink: 0;
   }
 
-  /* Off = plain muted icon; on = accent frame + icon. No fills. */
+  /* Round icon buttons. Off = plain muted icon; on = accent icon on a light accent disc. */
   .nuxy-ac__icon-btn {
     appearance: none;
     position: relative;
@@ -971,13 +977,14 @@ export const acCardStyles = css`
     height: 28px;
     margin: 0;
     padding: 0;
-    border-radius: var(--radius-sm);
+    border-radius: 50%;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
     transition:
       color var(--motion-duration-normal) var(--motion-ease-standard),
+      background var(--motion-duration-normal) var(--motion-ease-standard),
       border-color var(--motion-duration-normal) var(--motion-ease-standard);
   }
 
@@ -985,10 +992,11 @@ export const acCardStyles = css`
     color: var(--text-primary);
   }
 
+  /* On: accent icon on a light accent disc (like the filter alert), no frame. */
   .nuxy-ac__icon-btn--on,
   .nuxy-ac__icon-btn--on:hover {
     color: var(--control-accent);
-    border-color: var(--control-accent);
+    background: color-mix(in srgb, var(--control-accent) 14%, transparent);
   }
 
   .nuxy-ac__power:not(.nuxy-ac__icon-btn--on) {
@@ -1541,8 +1549,8 @@ export const acCardStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     margin: 0;
     padding: 0;
     border: 1px solid transparent;
@@ -1560,13 +1568,19 @@ export const acCardStyles = css`
     border-color: var(--syntax-orange);
   }
 
-  /* Opens down-right from the icon so the left column edge never clips it. */
+  /* Opens down-right from the gauge (left column edge never clips it), down-left from
+     the header icon (the card's right edge never clips it). */
   .nuxy-ac__air-pop.nuxy-ac__filter-pop {
     left: -12px;
     gap: var(--space-1);
     width: 220px;
     padding: var(--space-3);
     animation: none;
+  }
+
+  .nuxy-ac__filter-wrap--header .nuxy-ac__filter-pop {
+    left: auto;
+    right: -12px;
   }
 
   .nuxy-ac__filter-title {

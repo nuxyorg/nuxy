@@ -196,7 +196,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
       /* Off: header + summary + readings only, so fewer tile rows beside it. */
       .nuxy-ha-climate--off {
-        grid-row: span 1;
+        grid-row: span 2;
       }
 
       /* Own stacking layer so the preset list can overlap the tiles below the card. */
