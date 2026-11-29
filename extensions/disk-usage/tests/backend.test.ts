@@ -43,6 +43,34 @@ function setup(env: Partial<DiskUsageEnv> = {}): void {
     }),
   }
   ;({ core, handlers, publicChannels } = createMockCore({
+    elevate: {
+      run: vi.fn(
+        async ({
+          cmd,
+          args,
+          timeoutSecs,
+        }: {
+          cmd: string
+          args: string[]
+          timeoutSecs: number
+        }) => {
+          calls.push({ prog: '/usr/bin/pkexec', args: [cmd, ...args], secs: timeoutSecs })
+          const h = programs['/usr/bin/pkexec']
+          const r: { stdout?: string; stderr?: string; code?: number } = h
+            ? await h([cmd, ...args])
+            : { code: 127 }
+          return {
+            stdout: r.stdout ?? '',
+            stderr: r.stderr ?? '',
+            code: r.code ?? 0,
+            viaSession: false,
+          }
+        }
+      ),
+      status: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
     fs: {
       readMany: vi.fn(async (paths: string[]) =>
         paths.map((p) => ({
@@ -115,7 +143,7 @@ describe('disk-usage backend', () => {
     expect([...manifest.ipc.public].sort()).toEqual(['diagSummary', 'eval', 'open'])
     expect(manifest.capabilities.callable).toBe(true)
     expect((manifest as { listedUnder?: string }).listedUnder).toBe('com.nuxy.pc-health')
-    expect([...manifest.permissions].sort()).toEqual(['fs', 'shell', 'storage'])
+    expect([...manifest.permissions].sort()).toEqual(['elevate', 'fs', 'shell', 'storage'])
   })
 
   it('does nothing until asked: no timers, no processes', () => {
@@ -439,6 +467,20 @@ describe('disk-usage backend', () => {
       })
       const c = calls.find((x) => x.prog === '/usr/bin/pkexec')!
       expect(c.args).toEqual(['journalctl', '--vacuum-time=2weeks'])
+    })
+
+    it('elevated clean-ups run through core.elevate, not pkexec via the shell', async () => {
+      await probed()
+      programs['/usr/bin/pkexec'] = () => ({ code: 0 })
+      await handlers.cleanup({ id: 'journal' })
+      expect(core.elevate.run).toHaveBeenCalledWith(
+        expect.objectContaining({ cmd: 'journalctl', args: ['--vacuum-time=2weeks'] })
+      )
+      const viaShell = vi
+        .mocked(core.shell.exec)
+        .mock.calls.some((c: unknown[]) => (c[1] as string[]).includes('/usr/bin/pkexec'))
+      expect(viaShell).toBe(false)
+      expect(manifest.permissions).toContain('elevate')
     })
 
     it('an unknown candidate is "gone"; a payload cannot smuggle a command', async () => {

@@ -5,7 +5,7 @@
   "type": "tool",
   "category": "developer",
   "icon": "link",
-  "permissions": ["shell", "fs"],
+  "permissions": ["shell", "fs", "elevate"],
   "capabilities": {
     "callable": true,
     "caller": false

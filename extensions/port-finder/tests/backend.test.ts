@@ -44,6 +44,34 @@ function setup(): void {
         : { stdout: '', code: 1 },
   }
   ;({ core, handlers, publicChannels } = createMockCore({
+    elevate: {
+      run: vi.fn(
+        async ({
+          cmd,
+          args,
+          timeoutSecs,
+        }: {
+          cmd: string
+          args: string[]
+          timeoutSecs: number
+        }) => {
+          calls.push({ prog: '/usr/bin/pkexec', args: [cmd, ...args], secs: timeoutSecs })
+          const h = programs['/usr/bin/pkexec']
+          const r: { stdout?: string; stderr?: string; code?: number } = h
+            ? await h([cmd, ...args])
+            : { code: 127 }
+          return {
+            stdout: r.stdout ?? '',
+            stderr: r.stderr ?? '',
+            code: r.code ?? 0,
+            viaSession: false,
+          }
+        }
+      ),
+      status: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
     shell: {
       open: vi.fn(async () => {}),
       exec: vi.fn(async (cmd: string, args: string[]) => {
@@ -278,6 +306,21 @@ describe('port-finder backend', () => {
       expect(calls.find((c) => c.prog === 'docker' && c.args[0] === 'stop')?.secs).toBeGreaterThan(
         10
       )
+    })
+
+    it('elevated stops go through core.elevate (an admin session skips the password)', async () => {
+      programs['/usr/bin/pkexec'] = () => ({ stdout: '', code: 0 })
+      const p = stop('pid:5600')
+      await vi.advanceTimersByTimeAsync(500)
+      await p
+      expect(core.elevate.run).toHaveBeenCalledWith(
+        expect.objectContaining({ cmd: expect.any(String), timeoutSecs: expect.any(Number) })
+      )
+      const viaShell = vi
+        .mocked(core.shell.exec)
+        .mock.calls.some((c: unknown[]) => (c[1] as string[]).includes('/usr/bin/pkexec'))
+      expect(viaShell).toBe(false)
+      expect(manifest.permissions).toContain('elevate')
     })
 
     it('system service through pkexec; a dismissed password prompt is cancelled', async () => {

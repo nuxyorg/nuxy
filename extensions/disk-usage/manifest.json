@@ -7,7 +7,7 @@
   "icon": "archive",
   "listedUnder": "com.nuxy.pc-health",
   "providerGlance": true,
-  "permissions": ["fs", "shell", "storage"],
+  "permissions": ["fs", "shell", "storage", "elevate"],
   "capabilities": {
     "callable": true,
     "caller": false

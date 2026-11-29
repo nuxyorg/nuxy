@@ -39,6 +39,7 @@ import { displayCommand } from './utils/candidates/common.ts'
 import { formatBytes, usedPct, usedShare } from './utils/format.ts'
 import { diskSummary, isWatched } from './utils/summary.ts'
 import { DIAG_SUMMARY_CHANNEL, type DiagSummary } from '../shared/diag-summary.ts'
+import { runElevated } from '../shared/elevated.ts'
 
 export const EXT_ID = 'com.nuxy.disk-usage'
 
@@ -678,6 +679,12 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
     return reply()
   })
 
+  /** Root clean-up through `core.elevate`: no password while an admin session is open. */
+  async function elevated(cmd: string, args: string[], secs: number): Promise<Run> {
+    const res = await runElevated(core, cmd, args, secs)
+    return res.ok ? res : { ok: false, missing: missing(res.missing) }
+  }
+
   async function runPlan(
     plan: Extract<Plan, { kind: 'command' }>,
     ctx: PlanContext
@@ -687,7 +694,7 @@ export function createDiskUsage(core: CoreContext, env: DiskUsageEnv): void {
       return { outcome: 'missing', display, missing: missing('pkexec') }
     core.logger.info(`disk-usage: ${display}`)
     const res = plan.elevated
-      ? await run(ctx.pkexec!, [plan.cmd, ...plan.args], plan.limitSecs)
+      ? await elevated(plan.cmd, plan.args, plan.limitSecs)
       : await run(plan.cmd, plan.args, plan.limitSecs)
     if (!res.ok) return { outcome: 'missing', display, missing: res.missing }
     if (res.code === 0) return { outcome: 'done', display }

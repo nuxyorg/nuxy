@@ -30,6 +30,34 @@ function setup(n = 3, env: Partial<MonitorEnv> = {}): void {
     'nvidia-smi': () => ({ stdout: NVIDIA_SMI, code: 0 }),
   }
   ;({ core, handlers, publicChannels } = createMockCore({
+    elevate: {
+      run: vi.fn(
+        async ({
+          cmd,
+          args,
+          timeoutSecs,
+        }: {
+          cmd: string
+          args: string[]
+          timeoutSecs: number
+        }) => {
+          calls.push({ prog: '/usr/bin/pkexec', args: [cmd, ...args], secs: timeoutSecs })
+          const h = programs['/usr/bin/pkexec']
+          const r: { stdout?: string; stderr?: string; code?: number } = h
+            ? await h([cmd, ...args])
+            : { code: 127 }
+          return {
+            stdout: r.stdout ?? '',
+            stderr: r.stderr ?? '',
+            code: r.code ?? 0,
+            viaSession: false,
+          }
+        }
+      ),
+      status: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    },
     fs: {
       readMany: world.fs.readMany,
       readDir: world.fs.readDir,
@@ -87,7 +115,7 @@ describe('system-monitor backend', () => {
     expect(core.registry.registerProvider).toHaveBeenCalledWith({ name: 'system-monitor' })
     expect([...publicChannels].sort()).toEqual(['eval', 'open'])
     expect(manifest.ipc.public.sort()).toEqual(['eval', 'open'])
-    expect(manifest.permissions.sort()).toEqual(['fs', 'shell'])
+    expect(manifest.permissions.sort()).toEqual(['elevate', 'fs', 'shell'])
   })
 
   describe('lifecycle', () => {
@@ -187,6 +215,22 @@ describe('system-monitor backend', () => {
       const r = await stopProcess({ target: { kind: 'process', pid: 101 } })
       expect(r).toEqual({ outcome: 'stopped', display: 'kill -TERM -- -101' })
       expect(calls).toEqual([{ prog: 'kill', args: ['-TERM', '--', '-101'], secs: 5 }])
+    })
+
+    it("another user's process is stopped through core.elevate", async () => {
+      setup(3, { selfUid: 2000 })
+      await snapshot()
+      calls = []
+      programs['/usr/bin/pkexec'] = () => ({ stdout: '', code: 0 })
+      const r = await stopProcess({ target: { kind: 'process', pid: 101 } })
+      expect(r.outcome).toBe('stopped')
+      expect(core.elevate.run).toHaveBeenCalledWith(expect.objectContaining({ cmd: 'kill' }))
+      expect(
+        vi
+          .mocked(core.shell.exec)
+          .mock.calls.some((c: unknown[]) => (c[1] as string[]).includes('/usr/bin/pkexec'))
+      ).toBe(false)
+      expect(manifest.permissions).toContain('elevate')
     })
 
     it('force sends SIGKILL', async () => {

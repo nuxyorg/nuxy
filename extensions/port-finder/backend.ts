@@ -1,5 +1,6 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
-import { PKEXEC_CANDIDATES, planStop, type StopPlan } from '../shared/process.ts'
+import { PKEXEC_CANDIDATES, planStop, type StopCommand, type StopPlan } from '../shared/process.ts'
+import { runElevated, unwrapPkexec } from '../shared/elevated.ts'
 import type {
   Details,
   DetailsPayload,
@@ -83,6 +84,13 @@ function missing(program: string): Missing {
 export function createPortFinder(core: CoreContext, env: PortFinderEnv): void {
   core.registry.registerTool({ name: 'port-finder' })
   core.registry.registerProvider({ name: 'port-finder' })
+
+  /** `pkexec <program> …` through `core.elevate`: no password while an admin session is open. */
+  async function elevated(command: StopCommand, secs: number): Promise<Run> {
+    const { cmd, args } = unwrapPkexec(command)
+    const res = await runElevated(core, cmd, args, secs)
+    return res.ok ? res : { ok: false, missing: missing(res.missing) }
+  }
 
   async function run(cmd: string, args: string[], secs: number): Promise<Run> {
     try {
@@ -330,7 +338,9 @@ export function createPortFinder(core: CoreContext, env: PortFinderEnv): void {
     const display = plan.display
     core.logger.info(`port-finder: ${display}`)
 
-    const res = await run(plan.command.cmd, plan.command.args, limitOf(plan))
+    const res = plan.elevated
+      ? await elevated(plan.command, limitOf(plan))
+      : await run(plan.command.cmd, plan.command.args, limitOf(plan))
     if (!res.ok) return { outcome: 'missing', display, missing: res.missing }
     if (res.code !== 0) {
       const text = `${res.stderr}\n${res.stdout}`
