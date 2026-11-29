@@ -89,6 +89,27 @@ export class DetailPanel {
     if (this.opts.isFocused()) this.opts.setFocused(false)
   }
 
+  /**
+   * Calls `reset()` whenever `key(state)` changes — another row, query or
+   * section — so no controller has to remember it at every `selectedIndex`
+   * write. Returns the unsubscribe function (push it into `cleanups`).
+   */
+  follow<S>(
+    store: { getState: () => S; subscribe: (listener: () => void) => () => unknown },
+    key: (state: S) => unknown
+  ): () => void {
+    let prev = key(store.getState())
+    const off = store.subscribe(() => {
+      const next = key(store.getState())
+      if (Object.is(next, prev)) return
+      prev = next
+      const wasFocused = this.opts.isFocused()
+      this.reset()
+      if (wasFocused) this.opts.refresh()
+    })
+    return () => void off()
+  }
+
   destroy(): void {
     stopDetailScroll()
     this.el = null
