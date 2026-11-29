@@ -28,7 +28,10 @@
     "openFolder": "Klasörü aç",
     "updateDatabase": "Veritabanını Güncelle",
     "toggleRegex": "Regex Modunu Aç/Kapat",
-    "previewAnyway": "Yine de önizle"
+    "previewAnyway": "Yine de önizle",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "preview": {
     "title": "Ayrıntılar",

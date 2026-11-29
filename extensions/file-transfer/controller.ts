@@ -445,9 +445,11 @@ export class FileTransferController extends BaseExtensionController<FileTransfer
           handler: () => void this.startSend(),
         })
         actions.push({
+          // A modifier: the omnibar has focus here and keeps plain letters.
           key: 'o',
+          modifiers: ['ctrl'],
           label: t('keys.pickFile'),
-          hint: 'O',
+          hint: ['⌃', 'O'],
           handler: () => this.pickFile(),
         })
       }
@@ -455,8 +457,9 @@ export class FileTransferController extends BaseExtensionController<FileTransfer
       if (s.transferCode && (s.phase === 'waiting' || s.phase === 'transferring')) {
         actions.push({
           key: 'c',
+          modifiers: ['ctrl'],
           label: t('keys.copyCode'),
-          hint: 'C',
+          hint: ['⌃', 'C'],
           handler: () => void this.copyCode(),
         })
       }

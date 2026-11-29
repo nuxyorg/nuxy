@@ -158,7 +158,24 @@ describe('DiskUsageController', () => {
     expect(c.rows.filter((r) => r.kind === 'partition').length).toBe(PARTS.partitions.length)
   })
 
+  it('list focus rule: no row is selected until ↓; ↑ on the first row or typing gives focus back', () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    expect(c.selected).toBeNull()
+    expect(active(c, 'du-open')).toBe(false)
+    c.move(1)
+    expect(c.selectedIndex).toBe(0)
+    expect(omni).toHaveBeenLastCalledWith('hide')
+    c.move(-1)
+    expect(c.selected).toBeNull()
+    expect(omni).toHaveBeenLastCalledWith('show')
+    c.move(1)
+    c.setQuery('h')
+    expect(c.selected).toBeNull()
+    expect(omni).toHaveBeenLastCalledWith('show')
+  })
+
   it('Enter on the home row scans it and opens folders; Backspace walks back up and out', async () => {
+    c.move(1)
     c.move(1)
     scanReplies.push(status(HOME, [entry('proj', 5e8), entry('a.txt', 10, false)]))
     action(c, 'du-open').handler!()
@@ -205,6 +222,7 @@ describe('DiskUsageController', () => {
 
   it('polls a running scan until it is done; Esc cancels it', async () => {
     c.move(1)
+    c.move(1)
     scanReplies.push(status(HOME, [], 'running'))
     action(c, 'du-open').handler!()
     await settle()
@@ -221,6 +239,7 @@ describe('DiskUsageController', () => {
   it('a running scan shows the omnibar spinner, not a breadcrumb; done clears it', async () => {
     const setLoading = window.core!.shell!.setOmniBarLoading as ReturnType<typeof vi.fn>
     setLoading.mockClear()
+    c.move(1)
     c.move(1)
     scanReplies.push(status(HOME, [], 'running'))
     action(c, 'du-open').handler!()
@@ -243,6 +262,7 @@ describe('DiskUsageController', () => {
 
   it('Del (hold) trashes the selected entry; blocked entries cannot be trashed', async () => {
     c.move(1)
+    c.move(1)
     scanReplies.push(
       status(HOME, [entry('proj', 5e8), entry('mnt', 4e8, true, { blocked: 'contains-mount' })])
     )
@@ -264,6 +284,7 @@ describe('DiskUsageController', () => {
     // Partitions: the top row already opens Reclaimable, nothing in the menu.
     expect(action(c, 'du-show-largest').showInMenu).toBe(false)
     expect(action(c, 'du-show-reclaimable').showInMenu).toBe(false)
+    c.move(1)
     c.move(1)
     scanReplies.push(status(HOME, [entry('proj', 5e8)]))
     action(c, 'du-open').handler!()
@@ -289,6 +310,7 @@ describe('DiskUsageController', () => {
     const escBack = () => action(c, 'du-escape-back')
     expect(escBack().key).toBe('Escape')
     expect(escBack().activeOn?.()).toBe(false)
+    c.move(1)
     action(c, 'du-open').handler!()
     await settle()
     expect(c.state.view).toBe('reclaimable')
@@ -319,6 +341,7 @@ describe('DiskUsageController', () => {
   })
 
   it('reclaimable: Del runs the clean-up, Shift+Del the stronger one, Enter shows items', async () => {
+    c.move(1)
     action(c, 'du-open').handler!()
     await settle()
     expect(c.state.view).toBe('reclaimable')
@@ -348,6 +371,7 @@ describe('DiskUsageController', () => {
   })
 
   it('the query filters the list by name', async () => {
+    c.move(1)
     c.move(1)
     scanReplies.push(status(HOME, [entry('proj', 5e8), entry('Videos', 4e8)]))
     action(c, 'du-open').handler!()
@@ -417,6 +441,7 @@ describe('DiskUsageController', () => {
     const now = Date.now()
     vi.setSystemTime(now)
     c.move(1)
+    c.move(1)
     const scanned = status(HOME, [entry('proj', 5e8)])
     scanned.cachedAt = now - 2 * 60 * 1000
     scanned.partial = true
@@ -434,6 +459,7 @@ describe('DiskUsageController', () => {
   })
 
   it('path/size and live reading sit together in the left-panel footer', async () => {
+    c.move(1)
     c.move(1)
     const running = status(HOME, [], 'running')
     running.current = `${HOME}/.swiftpm/toolset`

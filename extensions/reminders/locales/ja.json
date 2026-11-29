@@ -73,7 +73,10 @@
     "delete": "削除",
     "deleteMany": { "other": "{count}件を削除" },
     "clearSelection": "選択を解除",
-    "refresh": "更新"
+    "refresh": "更新",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "menu": {
     "show": "表示",

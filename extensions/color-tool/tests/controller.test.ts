@@ -61,7 +61,7 @@ const press = async (id: string) => {
 const select = (key: string) => {
   const i = c.rows.findIndex((r) => r.key === key)
   if (i < 0) throw new Error(`no row ${key}`)
-  c.move(i - c.state.selectedIndex)
+  c.select(i)
 }
 const typeQuery = async (q: string) => {
   c.setQuery(q)
@@ -152,8 +152,18 @@ describe('ColorToolController', () => {
     expect(isActive('color-tool-use')).toBe(false)
   })
 
+  it('list focus rule: typing selects nothing; Enter copies the first row', async () => {
+    await typeQuery('#7c3aed')
+    expect(c.selected).toBeNull()
+    expect(c.target).toBe(c.rows[0])
+    expect(isActive('color-tool-copy')).toBe(true)
+  })
+
   it('Tab jumps to the first row of the next section, ⇧Tab back', async () => {
     await typeQuery('#7c3aed')
+    expect(isActive('color-tool-next-section')).toBe(false) // Tab stays with the omnibar
+    c.select(0) // ↓ into the list
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     await press('color-tool-next-section')
     expect(c.selected!.section).toBe('names')
     await press('color-tool-next-section')

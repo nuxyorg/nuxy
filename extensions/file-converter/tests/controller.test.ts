@@ -176,6 +176,7 @@ describe('convert', () => {
       return ok(null)
     })
     await press('fc-paste')
+    action('fc-navigate-pos').handler?.() // ↓ selects the first format
     await press('fc-convert')
     expect(c.state.phase).toBe('error')
     expect(c.state.missing?.program).toBe('magick')
@@ -184,9 +185,52 @@ describe('convert', () => {
 
   it('navigates targets with arrow keys', async () => {
     await pasteReady()
+    expect(c.state.selectedIndex).toBe(-1) // list focus rule: nothing selected yet
+    expect(action('fc-convert').activeOn?.()).toBe(false)
+    action('fc-navigate-pos').handler?.()
+    expect(c.state.selectedIndex).toBe(0)
     action('fc-navigate-pos').handler?.()
     expect(c.state.selectedIndex).toBe(1)
     action('fc-navigate-neg').handler?.()
-    expect(c.state.selectedIndex).toBe(0)
+    action('fc-navigate-neg').handler?.()
+    expect(c.state.selectedIndex).toBe(-1) // back to the omnibar
+  })
+
+  it('←/→ moves between pages of a multi-image batch', async () => {
+    const paths = ['/a/1.png', '/a/2.png', '/a/3.png']
+    ipc.mockImplementation(async (target: string, channel: string) => {
+      if (target === 'kernel' && channel === 'getExtensionTranslations') {
+        return ok({ locale: 'en', dir: 'ltr', translations: enTranslations })
+      }
+      if (channel === 'resolveClipboard') {
+        return ok({
+          status: 'ok',
+          input: sampleInput({ path: paths[0], paths, thumbs: ['t1', 't2', 't3'] }),
+        } satisfies ResolveResult)
+      }
+      return ok(null)
+    })
+    await press('fc-paste')
+    expect(c.state.previewIndex).toBe(0)
+    await press('fc-page-pos')
+    expect(c.state.previewIndex).toBe(1)
+    expect(c.state.preview?.kind === 'image' && c.state.preview.url).toBe('t2')
+    await press('fc-page-pos')
+    await press('fc-page-pos')
+    expect(c.state.previewIndex).toBe(2) // clamps at the last page
+    await press('fc-page-neg')
+    expect(c.state.previewIndex).toBe(1)
+    // Still works while a format row is selected.
+    action('fc-navigate-pos').handler?.()
+    expect(action('fc-page-pos').activeOn?.()).toBe(true)
+    // While typing in the omnibar ←/→ belong to the text cursor.
+    action('fc-navigate-neg').handler?.()
+    c.setQuery('abc')
+    expect(action('fc-page-pos').activeOn?.()).toBe(false)
+  })
+
+  it('←/→ is inactive for a single file', async () => {
+    await pasteReady()
+    expect(action('fc-page-pos').activeOn?.()).toBe(false)
   })
 })

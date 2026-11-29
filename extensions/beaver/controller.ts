@@ -38,6 +38,11 @@ export interface BeaverViewState {
   paired: boolean
   keyId: string
   focus: Focus
+  /**
+   * ArrowDown moved focus from the omnibar into the panels (the omnibar is
+   * disabled). False: no tab / row is highlighted (list focus rule).
+   */
+  listFocused: boolean
   tabIndex: number
   rowIndex: number
   /**
@@ -78,6 +83,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         paired: false,
         keyId: '',
         focus: 'media',
+        listFocused: false,
         tabIndex: 0,
         rowIndex: 0,
         formats: null,
@@ -259,6 +265,8 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
 
   setQuery(query: string): void {
     if (query === this.state.query) return
+    // Typing returns focus to the omnibar: nothing stays highlighted.
+    this.setListFocused(false)
     this.store.setState({ query, tabIndex: 0, rowIndex: 0 })
     this.clampSelection()
     this.loadPreview()
@@ -267,8 +275,27 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
 
   // ── Navigation ──────────────────────────────────────────────────────────────
 
+  /** Move focus between the omnibar and the panels (tabs, media rows, formats). */
+  private setListFocused(focused: boolean): void {
+    if (focused === this.state.listFocused) return
+    window.core?.shell?.controlOmniBar?.(focused ? 'hide' : 'show')
+    this.store.setState({ listFocused: focused })
+  }
+
+  /** ↑↓: ↓ from the omnibar highlights the first entry, ↑ on it gives focus back. */
   move(delta: number): void {
     const s = this.state
+    if (!s.formats && !s.listFocused) {
+      if (delta > 0) this.setListFocused(true)
+      window.core?.shell?.refreshShellActions()
+      return
+    }
+    const top = s.formats ? false : s.focus === 'tabs' ? s.tabIndex <= 0 : s.rowIndex <= 0
+    if (delta < 0 && top) {
+      this.setListFocused(false)
+      window.core?.shell?.refreshShellActions()
+      return
+    }
     if (s.formats) {
       const max = s.formats.list.length + s.formats.subtitles.length - 1
       this.store.setState({ formatIndex: Math.max(0, Math.min(max, s.formatIndex + delta)) })
@@ -326,6 +353,8 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         note: this.t.t('formats.bestNote'),
         best: true,
       }
+      // The format list is a view of its own: focus leaves the omnibar.
+      this.setListFocused(true)
       this.store.setState({
         formatsLoading: null,
         formats: {
@@ -477,17 +506,25 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
   }
 
   askRepair(): void {
+    // Delete cancels: the omnibar would keep it, so focus moves to the question.
+    window.core?.shell?.controlOmniBar?.('hide')
     this.store.setState({ confirmRepair: true })
     window.core?.shell?.refreshShellActions()
   }
 
-  cancelRepair(): void {
+  /** The re-pair question is gone: give the omnibar its focus back unless a list had it. */
+  private endRepair(): void {
     this.store.setState({ confirmRepair: false })
+    if (!this.state.listFocused) window.core?.shell?.controlOmniBar?.('show')
+  }
+
+  cancelRepair(): void {
+    this.endRepair()
     window.core?.shell?.refreshShellActions()
   }
 
   async confirmRepair(): Promise<void> {
-    this.store.setState({ confirmRepair: false })
+    this.endRepair()
     try {
       const res = await invoke<PairingResult>('repair')
       this.store.setState({ keyId: res.keyId, paired: res.paired })
@@ -506,7 +543,12 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
     const confirming = () => this.state.confirmRepair
     const picking = () => !this.state.confirmRepair && this.state.formats !== null
     const listing = () => !this.state.confirmRepair && this.state.formats === null
-    const onRow = () => listing() && this.state.focus === 'media' && this.selectedRow !== null
+    const focused = () => this.state.listFocused
+    const onRow = () =>
+      listing() && focused() && this.state.focus === 'media' && this.selectedRow !== null
+    // Enter from the omnibar with text typed takes the first row of the first tab.
+    const enterRow = () =>
+      onRow() || (listing() && !focused() && !!this.state.query.trim() && this.selectedRow !== null)
     const row = this.selectedRow
     const ref = this.selectedRef
     const trackLabel = ref && row ? this.audioTrackLabel(ref, row) : null
@@ -546,20 +588,20 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         activeOn: () => !confirming(),
         handler: () => this.move(1),
       },
-      // ←→ only while the omnibar is empty, so they keep moving the caret otherwise.
+      // ←→ only once ↓ left the omnibar, so they keep moving the caret otherwise.
       {
         id: 'beaver-focus-tabs',
         key: 'ArrowLeft',
         label: t('actions.switchPanel'),
         hint: '←→',
-        activeOn: () => listing() && !this.state.query && this.state.focus === 'media',
+        activeOn: () => listing() && focused() && this.state.focus === 'media',
         handler: () => this.setFocus('tabs'),
       },
       {
         id: 'beaver-focus-media',
         key: 'ArrowRight',
         label: '',
-        activeOn: () => listing() && !this.state.query && this.state.focus === 'tabs',
+        activeOn: () => listing() && focused() && this.state.focus === 'tabs',
         handler: () => this.setFocus('media'),
       },
       {
@@ -576,7 +618,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         key: 'Enter',
         label: row?.direct ? t('actions.download') : t('actions.formats'),
         hint: '↵',
-        activeOn: () => onRow() && this.state.formatsLoading === null,
+        activeOn: () => enterRow() && this.state.formatsLoading === null,
         handler: () => void this.openSelected(),
       },
       {
@@ -584,7 +626,8 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         key: 'Enter',
         label: t('actions.openTab'),
         hint: '↵',
-        activeOn: () => listing() && this.state.focus === 'tabs' && this.selectedTab !== null,
+        activeOn: () =>
+          listing() && focused() && this.state.focus === 'tabs' && this.selectedTab !== null,
         handler: () => this.setFocus('media'),
       },
       {
@@ -592,10 +635,8 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         key: ' ',
         label: t('actions.mark'),
         hint: 'Space',
-        // Space keeps typing into the omnibar while something is typed.
         activeOn: () =>
           picking() &&
-          !this.state.query &&
           (this.selectedSubtitle !== null ||
             (this.selectedFormat !== null && !this.selectedFormat.best)),
         handler: () => this.toggleSelectedMark(),
@@ -605,7 +646,7 @@ export class BeaverController extends BaseExtensionController<BeaverViewState> {
         key: 'Backspace',
         label: t('actions.back'),
         hint: '⌫',
-        activeOn: () => picking() && !this.state.query,
+        activeOn: () => picking(),
         handler: () => this.closeFormats(),
       },
       {

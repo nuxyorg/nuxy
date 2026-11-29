@@ -9,7 +9,10 @@
   "plan": "プラン",
   "actions": {
     "navigate": "移動",
-    "refresh": "更新"
+    "refresh": "更新",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "window": {
     "session": "5 時間セッション",
@@ -56,7 +59,8 @@
   },
   "empty": {
     "title": "エージェントが見つかりません",
-    "message": "ホームフォルダーに Claude Code、Cursor、Codex、OpenCode が見つかりませんでした。"
+    "message": "ホームフォルダーに Claude Code、Cursor、Codex、OpenCode が見つかりませんでした。",
+    "noResults": "\"{query}\" に一致するエージェントはありません"
   },
   "advice": {
     "verdict": {

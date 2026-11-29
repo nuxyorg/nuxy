@@ -257,12 +257,12 @@ describe('SpeedTestController', () => {
     )
   })
 
-  it('clearing the history is a hold action, offered only with a history', async () => {
+  it('clearing the history is a Ctrl+K action, offered only with a history', async () => {
     expect(action(c, 'speed-test-clear').activeOn?.()).toBe(false)
     server = { run: null, history: [{ ...FULL, at: AT }] }
     await c.load()
     const clear = action(c, 'speed-test-clear')
-    expect(clear.trigger).toBe('hold')
+    expect(clear.key).toBeUndefined() // Ctrl+K only
     expect(clear.showInMenu).toBe(true)
     clear.handler!()
     await settle()

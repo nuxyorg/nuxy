@@ -4,6 +4,7 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
@@ -11,9 +12,13 @@ import { RemindersController } from './controller.ts'
 import type { Reminder } from './types.ts'
 import { formatFull } from './utils/format.ts'
 import { isDone } from './utils/query.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 @customElement('nuxy-tool-reminders')
 export class NuxyToolRemindersElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -51,12 +56,14 @@ export class NuxyToolRemindersElement extends LitElement implements NuxyToolElem
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
 
   /** Notification click → `nuxy://com.nuxy.reminders/reminder/<id>` arrives as committedQuery. */
   protected updated(): void {
+    this.detailBinding.schedule()
     if (this.committedQuery) this.controller?.applyDeeplink(this.committedQuery)
   }
 
@@ -85,7 +92,7 @@ export class NuxyToolRemindersElement extends LitElement implements NuxyToolElem
       ${alert}
       <nuxy-two-panel min-scale="1/4" default-position="2/5">
         <div slot="left">${this.renderList(rows)}</div>
-        <div slot="right">${this.renderRight()}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderRight()}</div>
       </nuxy-two-panel>
     `
   }
@@ -137,7 +144,7 @@ export class NuxyToolRemindersElement extends LitElement implements NuxyToolElem
     const c = this.controller!
     if (c.state.edit) return this.renderForm()
     const candidate = c.candidate
-    if (candidate && !c.state.listFocused) {
+    if (candidate && c.state.selectedIndex < 0) {
       const t = c.t.t
       return html`
         <nuxy-card-body>

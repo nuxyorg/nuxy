@@ -3,6 +3,14 @@ import type { ShellAction } from '@nuxyorg/core'
 import { applyToken, hasToken, logCaughtError, removeToken, waitForKeyRelease } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { City, ListResult, SavedCity, SearchResult, SortKey, WorkClass } from './types.ts'
 import { CityIndex, builtinCities, fold } from './utils/cities.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
@@ -10,6 +18,7 @@ import { formatDiff, placeLabel, plannerCopyText, workClass } from './utils/plan
 import { SORTS, parseToolQuery, type ToolQuery } from './utils/query.ts'
 import { GWEATHER_PACKAGES } from './utils/gweather.ts'
 import { calendarDayDiff, formatTime, isDaytime, offsetMinutes, zoneCityName } from './utils/tz.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 export const TICK_MS = 1000
 export const SEARCH_DEBOUNCE_MS = 250
@@ -26,14 +35,15 @@ export interface Row {
 }
 
 export interface WorldClockState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   query: string
   data: ListResult | null
   loading: boolean
   error: string | null
   now: number
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  /** Arrow keys moved into the list: Space / Ctrl+A / Delete act on rows. */
-  listFocused: boolean
   checked: string[]
   /** "Add city" search results for `searchText`. */
   searchText: string
@@ -51,6 +61,11 @@ export interface RowView {
 }
 
 export class WorldClockController extends BaseExtensionController<WorldClockState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private tickTimer: ReturnType<typeof setInterval> | null = null
   private searchTimer: ReturnType<typeof setTimeout> | null = null
   private generation = 0
@@ -67,9 +82,9 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         loading: true,
         error: null,
         now: Date.now(),
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
         checked: [],
+        detailFocused: false,
         searchText: '',
         searchResults: [],
         searching: false,
@@ -82,6 +97,8 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    // Another row or query: the detail starts at the top, focus back on the list.
+    this.cleanups.push(this.detailPanel.follow(this.store, (s) => `${s.selectedIndex}|${s.query}`))
     // Live clock only while the tool is open.
     this.tickTimer = setInterval(() => this.store.setState({ now: Date.now() }), TICK_MS)
     void this.load('list')
@@ -95,6 +112,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
     this.generation++
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -212,6 +230,15 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
     return this.rows[this.state.selectedIndex] ?? null
   }
 
+  /**
+   * The row Enter acts on: the selected row, or, from the omnibar with free text
+   * typed, the first result (no row is highlighted then; the footer names it).
+   */
+  get target(): Row | null {
+    if (this.selected) return this.selected
+    return this.parsed.text.trim() ? (this.rows[0] ?? null) : null
+  }
+
   /** The instant the rows show: the planner slot, else now. */
   get instant(): number {
     return this.parsed.planner?.at.getTime() ?? this.state.now
@@ -261,7 +288,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     this.scheduleSearch()
     window.core?.shell?.refreshShellActions()
   }
@@ -294,15 +321,22 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
   }
 
   private afterRowsChanged(): void {
-    const max = Math.max(0, this.rows.length - 1)
-    if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const { selectedIndex } = this.state
+    const next = clampListFocus(selectedIndex, this.rows.length)
+    if (next !== selectedIndex) this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const next = Math.min(Math.max(raw, 0), Math.max(0, this.rows.length - 1))
-    this.store.setState({ selectedIndex: next, listFocused: true })
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.focusRow(next)
+  }
+
+  private focusRow(index: number): void {
+    this.store.setState({ selectedIndex: index })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -369,7 +403,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
   private copyRows(): Row[] {
     const { checked } = this.state
     if (checked.length) return this.rows.filter((r) => r.kind === 'saved' && checked.includes(r.id))
-    const row = this.selected
+    const row = this.target
     return row ? [row] : []
   }
 
@@ -393,7 +427,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
   }
 
   async primaryAction(): Promise<void> {
-    const row = this.selected
+    const row = this.target
     if (row?.kind === 'add' && this.state.checked.length === 0) {
       await this.addCity(row)
       return
@@ -493,34 +527,38 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
 
   private primaryLabel(): string {
     const t = this.t.t
-    if (this.selected?.kind === 'add' && !this.state.checked.length) return t('actions.add')
+    if (this.target?.kind === 'add' && !this.state.checked.length) return t('actions.add')
     return this.parsed.planner ? t('actions.copyPlanner') : t('actions.copy')
-  }
-
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
-  private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
   }
 
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
     const { checked } = this.state
-    const listFocused = this.listKeysActive
+    const listFocused = listHasFocus(this.state.selectedIndex)
     const removeCount = this.removeTargets.length
     const savedCount = this.rows.filter((r) => r.kind === 'saved').length
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'world-clock-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        activeOn: () => count > 0,
-        negative: () => this.setSelectedIndex((p) => p - 1),
-        positive: () => this.setSelectedIndex((p) => p + 1),
+        activeOn: () => count > 0 && !this.state.detailFocused,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(i),
+        getCount: () => this.rows.length,
       }),
+      // Before world-clock-escape: while the detail has focus, Esc returns to the list.
+      ...this.detailPanel.actions(
+        'world-clock-detail',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selected?.name ?? ''],
+        },
+        // Enter already copies / adds the city: only → enters the panel.
+        { focusable: true, enabled: () => this.selected !== null, enterFocuses: false }
+      ),
       pairedKeyAction({
         id: 'world-clock-reorder',
         label: t('actions.reorder'),
@@ -534,8 +572,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         key: 'Enter',
         label: this.primaryLabel(),
         hint: '↵',
-        activeOn: () =>
-          this.selected !== null || checked.length > 0 || this.parsed.planner !== null,
+        activeOn: () => this.target !== null || checked.length > 0 || this.parsed.planner !== null,
         handler: () => this.primaryAction(),
       },
       {
@@ -553,8 +590,8 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         label: t('actions.selectAll'),
         section: 'actions',
         showInMenu: savedCount > 0,
-        activeOn: () => (listFocused || checked.length > 0) && savedCount > 0,
-        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        // In the omnibar Ctrl+A selects its text; the palette works from anywhere.
+        activeOn: () => listFocused && savedCount > 0,
         menuActiveOn: () => savedCount > 0,
         handler: () => this.toggleAll(),
       },
@@ -568,7 +605,7 @@ export class WorldClockController extends BaseExtensionController<WorldClockStat
         trigger: 'hold',
         section: 'actions',
         showInMenu: removeCount > 0,
-        activeOn: () => (listFocused || checked.length > 0) && this.removeTargets.length > 0,
+        activeOn: () => listFocused && this.removeTargets.length > 0,
         menuActiveOn: () => this.removeTargets.length > 0,
         // Remove only once Delete is released, so the auto-repeat can't hit the next row.
         handler: () => {

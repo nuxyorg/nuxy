@@ -127,12 +127,12 @@ describe('VideoDownloaderController two-panel navigation', () => {
     expect(controller.state.selectedIndex).toBe(0)
   })
 
-  it('returns focus to the left panel from the first format row with ArrowUp', () => {
+  it('returns focus to the omnibar from the first format row with ArrowUp (list focus rule)', () => {
     const controller = setupWithMetadata()
 
     actionByKey(controller, 'ArrowUp')?.handler?.()
 
-    expect(controller.state.focusedPanel).toBe('left')
+    expect(controller.state.focusedPanel).toBe('right')
     expect(controller.state.selectedIndex).toBe(-1)
   })
 

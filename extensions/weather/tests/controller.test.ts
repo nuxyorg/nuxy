@@ -191,6 +191,9 @@ describe('WeatherController', () => {
   it('loads the forecast of a selected search result', async () => {
     await query('an')
     await settle()
+    expect(c.selected).toBeNull() // list focus rule: typing selects nothing
+    await press(c, 'ArrowDown')
+    await settle()
     expect(c.forecastFor(ANKARA)?.result).toBeTruthy()
   })
 
@@ -216,6 +219,7 @@ describe('WeatherController', () => {
   })
 
   it('Open map invokes openMap for the selected location', async () => {
+    await press(c, 'ArrowDown')
     const action = flattenShellActions(c.getKeyActions()).find((a) => a.id === 'weather-map')
     expect(action).toBeDefined()
     await action!.handler?.()
@@ -236,6 +240,8 @@ describe('WeatherController', () => {
     })
     const scroller = { scrollHeight: 800, clientHeight: 400, scrollTop: 0 }
     c.setDetailEl(scroller as unknown as HTMLElement)
+    expect(action(c, 'ArrowRight')).toBeUndefined() // nothing selected yet
+    action(c, 'ArrowDown')!.handler!()
     expect(action(c, 'PageDown')).toBeDefined()
     expect(action(c, 'ArrowRight')).toBeDefined()
 
@@ -286,15 +292,12 @@ describe('WeatherController', () => {
     expect(names()).toEqual(['saved:Istanbul', 'saved:Tokyo'])
   })
 
-  it('Ctrl+K acts on the visibly selected row before the list is focused', () => {
-    expect(c.state.listFocused).toBe(false)
-    expect(c.selected?.kind).toBe('saved') // first row shows as selected
+  it('list focus rule: nothing is selected while the omnibar has focus', () => {
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(c.selected).toBeNull()
     const ids = computeMenuActions(c.getKeyActions()).map((a) => a.id)
-    expect(ids).toContain('weather-remove')
     expect(ids).toContain('weather-select-all')
-    // With text in the omnibar, the Delete key still needs list focus (typing is safe).
-    c.store.setState({ query: 'ist' })
-    expect(action(c, 'Delete')).toBeUndefined()
+    expect(ids).not.toContain('weather-remove')
   })
 
   it('refreshes the shell actions once the saved locations load', async () => {
@@ -304,15 +307,18 @@ describe('WeatherController', () => {
     expect(refresh).toHaveBeenCalled()
   })
 
-  it('Space / Delete act on the visibly selected row while the omnibar is empty', () => {
-    expect(c.state.listFocused).toBe(false)
-    expect(c.state.query).toBe('')
+  it('Space / Delete / Ctrl+A act on rows only after ArrowDown moves into the list', async () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    expect(action(c, ' ')).toBeUndefined()
+    expect(action(c, 'Delete')).toBeUndefined()
+    expect(action(c, 'a', ['ctrl'])).toBeUndefined()
+    await press(c, 'ArrowDown')
+    expect(omni).toHaveBeenLastCalledWith('hide')
     expect(action(c, ' ')).toBeDefined()
     expect(action(c, 'Delete')).toBeDefined()
     expect(action(c, 'a', ['ctrl'])).toBeDefined()
-    // Typing hands the keys back to the omnibar.
-    c.store.setState({ query: 'x' })
-    expect(action(c, ' ')).toBeUndefined()
+    await press(c, 'ArrowUp')
+    expect(omni).toHaveBeenLastCalledWith('show')
     expect(action(c, 'Delete')).toBeUndefined()
   })
 

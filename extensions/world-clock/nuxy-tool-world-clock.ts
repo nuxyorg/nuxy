@@ -5,6 +5,7 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
@@ -18,9 +19,13 @@ import {
   nextDstChange,
   offsetMinutes,
 } from './utils/tz.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 @customElement('nuxy-tool-world-clock')
 export class NuxyToolWorldClockElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -59,8 +64,13 @@ export class NuxyToolWorldClockElement extends LitElement implements NuxyToolEle
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
+  }
+
+  protected updated(): void {
+    this.detailBinding.schedule()
   }
 
   render(): TemplateResult | typeof nothing {
@@ -78,7 +88,7 @@ export class NuxyToolWorldClockElement extends LitElement implements NuxyToolEle
     return html`
       <nuxy-two-panel min-scale="1/4" default-position="2/5">
         <div slot="left">${this.renderLeft()}</div>
-        <div slot="right">${this.renderRight()}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderRight()}</div>
       </nuxy-two-panel>
     `
   }

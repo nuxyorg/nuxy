@@ -366,6 +366,34 @@ describe('AngrysearchController', () => {
     })
   })
 
+  it('→ enters an overflowing preview panel; ↑↓ scroll it, ← returns, another row resets', async () => {
+    const controller = new AngrysearchController(() => {})
+    controller.connect()
+    await vi.runAllTimersAsync()
+    controller.store.setState({
+      items: [makeItem({ id: 'a', value: '/a' }), makeItem({ id: 'b', value: '/b' })],
+    })
+    controller.setSelectedIndex(0)
+    controller.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    const find = (id: string) =>
+      flattenShellActions(controller.getKeyActions()).find((a) => a.id === id)!
+    expect(find('angrysearch-focus-detail-arrow').activeOn!()).toBe(true)
+    find('angrysearch-focus-detail-arrow').handler!()
+    expect(controller.state.detailFocused).toBe(true)
+    expect(find('angrysearch-navigate-pos').activeOn!()).toBe(false)
+    expect(find('angrysearch-scroll-pos').activeOn!()).toBe(true)
+    find('angrysearch-blur-detail').handler!()
+    expect(controller.state.detailFocused).toBe(false)
+    find('angrysearch-focus-detail-arrow').handler!()
+    controller.setSelectedIndex(1)
+    expect(controller.state.detailFocused).toBe(false)
+    controller.disconnect()
+  })
+
   it('clears keyboard registration on disconnect', async () => {
     const controller = new AngrysearchController(() => {})
     controller.connect()

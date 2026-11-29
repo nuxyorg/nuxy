@@ -1,39 +1,58 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { AgentUsage, UsagePayload, UsageResult } from './types.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { agentName } from './utils/view.ts'
 
 const RELOAD_MS = 60_000
 
 export interface AgentUsageState {
+  /** Omnibar text: filters the agents by name. */
+  query: string
   result: UsageResult | null
   loading: boolean
   /** The last load failed; `result` still holds the previous data. */
   failed: boolean
+  /** `-1`: the omnibar has focus and no agent row is selected (list focus rule). */
   selectedIndex: number
   /**
    * Way the detail panel should slide on the last selection change:
    * `1` = down the list (new page from below), `-1` = up, `null` = no slide.
    */
   slideDir: 1 | -1 | null
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   /** Clock for countdowns, moved on every load. */
   now: number
 }
 
 export class AgentUsageController extends BaseExtensionController<AgentUsageState> {
   private timer: ReturnType<typeof setInterval> | null = null
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
 
   constructor(onUpdate: () => void) {
     super(
       EXT_ID,
       {
+        query: '',
         result: null,
         loading: false,
         failed: false,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         slideDir: null,
+        detailFocused: false,
         now: Date.now(),
       },
       onUpdate
@@ -55,6 +74,7 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
   disconnect(): void {
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -62,12 +82,36 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
     setToolSearchPlaceholder(this.t.t, 'search.placeholder')
   }
 
+  /** The agents whose name (or plan) matches the omnibar text. */
   get agents(): AgentUsage[] {
-    return this.state.result?.agents ?? []
+    const all = this.state.result?.agents ?? []
+    const q = this.state.query.trim().toLocaleLowerCase()
+    if (!q) return all
+    return all.filter((a) =>
+      [agentName(a.id), a.id, a.plan ?? ''].some((s) => s.toLocaleLowerCase().includes(q))
+    )
   }
 
+  /** Agents exist, but none matches the typed text. */
+  get filteredOut(): boolean {
+    return this.agents.length === 0 && (this.state.result?.agents.length ?? 0) > 0
+  }
+
+  setQuery(query: string): void {
+    if (query === this.state.query) return
+    // Typing returns focus to the omnibar: nothing stays selected.
+    this.detailPanel.reset()
+    this.store.setState({
+      query,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
+      slideDir: null,
+    })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** The agent the detail panel shows: the selected one, else the first (nothing highlighted). */
   get selectedAgent(): AgentUsage | null {
-    return this.agents[this.state.selectedIndex] ?? null
+    return this.agents[Math.max(this.state.selectedIndex, 0)] ?? null
   }
 
   async load(force: boolean): Promise<void> {
@@ -80,7 +124,8 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
         loading: false,
         failed: false,
         now: Date.now(),
-        selectedIndex: Math.min(this.state.selectedIndex, max),
+        selectedIndex:
+          this.state.selectedIndex < 0 ? OMNIBAR_INDEX : Math.min(this.state.selectedIndex, max),
       })
     } catch (err) {
       logCaughtError(EXT_ID, err, 'usage')
@@ -92,10 +137,18 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const raw = typeof index === 'function' ? index(prev) : index
-    const max = Math.max(0, this.agents.length - 1)
-    const next = Math.min(Math.max(raw, 0), max)
-    const slideDir: 1 | -1 | null = next > prev ? 1 : next < prev ? -1 : null
-    this.store.setState({ selectedIndex: next, slideDir })
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.agents.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.focusRow(prev, next)
+  }
+
+  private focusRow(prev: number, next: number): void {
+    // The detail shows the first agent at -1 too: compare the agents shown.
+    const from = Math.max(prev, 0)
+    const to = Math.max(next, 0)
+    const slideDir: 1 | -1 | null = to > from ? 1 : to < from ? -1 : null
+    if (to !== from) this.detailPanel.reset()
+    this.store.setState({ selectedIndex: next, slideDir, detailFocused: false })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -107,14 +160,24 @@ export class AgentUsageController extends BaseExtensionController<AgentUsageStat
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'agent-usage-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        activeOn: () => this.agents.length > 1,
-        negative: () => this.setSelectedIndex((prev) => prev - 1),
-        positive: () => this.setSelectedIndex((prev) => prev + 1),
+        activeOn: () => this.agents.length > 0 && !this.state.detailFocused,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(this.state.selectedIndex, i),
+        getCount: () => this.agents.length,
       }),
+      ...this.detailPanel.actions(
+        'agent-usage',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selectedAgent ? agentName(this.selectedAgent.id) : ''],
+        },
+        { focusable: true, enabled: () => this.agents.length > 0 }
+      ),
       {
         id: 'agent-usage-refresh',
         key: 'r',

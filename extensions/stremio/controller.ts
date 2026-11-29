@@ -35,6 +35,7 @@ import { filterEpisodes } from './utils/filter-episodes.ts'
 import { applyStreamFilters } from './utils/stream-sort-filter.ts'
 import { buildBreadcrumbSegments, type BreadcrumbSegment } from './utils/breadcrumb.ts'
 import { parseDirectMetaId } from './utils/imdb-id.ts'
+import { bindListFocus } from '../ui-default/src/hooks/list-focus.ts'
 
 const EXT_ID = 'com.nuxy.stremio'
 const POLL_INTERVAL_MS = 2000
@@ -132,6 +133,8 @@ export class StremioController extends BaseExtensionController<StremioState> {
   }
 
   connect(): void {
+    // List focus rule: a selected row (index >= 0) disables the omnibar, -1 gives it back.
+    this.cleanups.push(bindListFocus(this.store, (s) => s.selectedIndex))
     if (!window.core?.ipc) return
     this.syncSearchPlaceholder()
     this.reloadActionSettings()

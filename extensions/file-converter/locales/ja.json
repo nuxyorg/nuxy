@@ -29,6 +29,7 @@
     "unknown": "不明"
   },
   "preview": {
+    "position": "{current} / {total}",
     "none": "プレビューはまだありません",
     "missing": "ファイルがありません",
     "truncated": "ファイルの先頭を表示しています…",
@@ -45,6 +46,7 @@
     }
   },
   "actions": {
+    "page": "画像",
     "paste": "クリップボードから貼り付け",
     "convert": "変換",
     "clear": "ファイルをクリア",

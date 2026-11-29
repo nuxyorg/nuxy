@@ -49,6 +49,7 @@
     "resume": "再開",
     "skip": "セッションをスキップ",
     "skipBreak": "休憩をスキップ",
-    "reset": "リセット"
+    "reset": "リセット",
+    "scrollDetail": "パネルをスクロール"
   }
 }

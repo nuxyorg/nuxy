@@ -2,6 +2,14 @@ import type { ShellAction } from '@nuxyorg/core'
 import { applyToken, hasToken, logCaughtError, removeToken, waitForKeyRelease } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type {
   ForecastResult,
   SearchResult,
@@ -56,8 +64,8 @@ export interface WeatherState {
   search: { text: string; results: WeatherLocation[]; loading: boolean; error: string | null }
   /** Forecasts by `cacheKey`. */
   forecasts: Record<string, ForecastSlot>
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  listFocused: boolean
   /**
    * Right panel has keyboard focus: ↑↓ scroll the forecast instead of changing
    * the city. ← or Esc returns to the list.
@@ -93,8 +101,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         error: null,
         search: { text: '', results: [], loading: false, error: null },
         forecasts: {},
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
         detailFocused: false,
         checked: [],
       },
@@ -163,6 +170,15 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
 
   get selected(): WeatherRow | null {
     return this.rows[this.state.selectedIndex] ?? null
+  }
+
+  /**
+   * The row Enter acts on: the selected row, or, from the omnibar with text typed,
+   * the first result (no row is highlighted then; the footer names the action).
+   */
+  get target(): WeatherRow | null {
+    if (this.selected) return this.selected
+    return this.parsed.text.trim() ? (this.rows[0] ?? null) : null
   }
 
   get savedCount(): number {
@@ -264,7 +280,11 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   setQuery(query: string): void {
     if (query === this.state.query) return
     const prevText = this.parsed.text
-    this.store.setState({ query, selectedIndex: 0, listFocused: false, detailFocused: false })
+    this.store.setState({
+      query,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
+      detailFocused: false,
+    })
     const { text } = this.parsed
     if (text !== prevText) this.scheduleSearch(text)
     this.afterRowsChanged()
@@ -295,8 +315,9 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   }
 
   private afterRowsChanged(): void {
-    const max = Math.max(0, this.rows.length - 1)
-    if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const { selectedIndex } = this.state
+    const next = clampListFocus(selectedIndex, this.rows.length)
+    if (next !== selectedIndex) this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
     this.scheduleDetail()
   }
@@ -313,15 +334,17 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
   // ── Selection ───────────────────────────────────────────────────────────────
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const max = Math.max(0, this.rows.length - 1)
-    const next = Math.min(Math.max(raw, 0), max)
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.focusRow(next)
+  }
+
+  /** Select `next` (the omnibar handoff already happened). */
+  private focusRow(next: number): void {
     const changed = next !== this.state.selectedIndex
-    this.store.setState({
-      selectedIndex: next,
-      listFocused: true,
-      detailFocused: false,
-    })
+    this.store.setState({ selectedIndex: next, detailFocused: false })
     if (changed) {
       stopDetailScroll()
       if (this.detailEl) this.detailEl.scrollTop = 0
@@ -332,13 +355,13 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
 
   focusDetail(): void {
     if (!this.selected) return
-    this.store.setState({ detailFocused: true, listFocused: false })
+    this.store.setState({ detailFocused: true })
     window.core?.shell?.refreshShellActions()
   }
 
   blurDetail(): void {
     if (!this.state.detailFocused) return
-    this.store.setState({ detailFocused: false, listFocused: true })
+    this.store.setState({ detailFocused: false })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -356,7 +379,9 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
 
   private selectLocation(id: string): void {
     const idx = this.rows.findIndex((r) => r.kind === 'saved' && r.loc.id === id)
-    if (idx >= 0) this.store.setState({ selectedIndex: idx })
+    if (idx < 0) return
+    syncOmniBarFocus(this.state.selectedIndex, idx)
+    this.store.setState({ selectedIndex: idx })
   }
 
   private setChecked(ids: string[]): void {
@@ -408,7 +433,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
 
   /** Enter: add a search result, or make a saved location the default. */
   async primaryAction(): Promise<void> {
-    const row = this.selected
+    const row = this.target
     if (!row) return
     const t = this.t.t
     if (row.kind === 'result') {
@@ -539,35 +564,27 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
 
   private primaryLabel(): string {
     const t = this.t.t
-    const row = this.selected
+    const row = this.target
     if (row?.kind === 'result') return t('actions.add')
     return row && this.isDefault(row.loc) ? t('actions.isDefault') : t('actions.setDefault')
-  }
-
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
-  private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
   }
 
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
     const { checked, detailFocused } = this.state
-    const listFocused = this.listKeysActive
+    const listFocused = listHasFocus(this.state.selectedIndex)
     const removeCount = this.removeTargets.length
     const onSaved = () => this.selected?.kind === 'saved'
     const hasSelection = () => this.selected !== null
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'weather-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
         activeOn: () => count > 0 && !detailFocused,
-        negative: () => this.setSelectedIndex((p) => p - 1),
-        positive: () => this.setSelectedIndex((p) => p + 1),
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(i),
+        getCount: () => this.rows.length,
       }),
       pairedKeyAction({
         id: 'weather-scroll-line',
@@ -623,7 +640,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         key: 'Enter',
         label: this.primaryLabel(),
         hint: '↵',
-        activeOn: () => this.selected !== null && !detailFocused,
+        activeOn: () => this.target !== null && !detailFocused,
         handler: () => this.primaryAction(),
       },
       {
@@ -641,7 +658,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         label: t('actions.selectAll'),
         section: 'actions',
         showInMenu: this.savedCount > 0,
-        activeOn: () => (listFocused || checked.length > 0) && this.savedCount > 0,
+        activeOn: () => listFocused && this.savedCount > 0,
         // Ctrl+K acts on the visibly selected row; only the key needs list focus.
         menuActiveOn: () => this.savedCount > 0,
         handler: () => this.toggleAll(),
@@ -656,7 +673,7 @@ export class WeatherController extends BaseExtensionController<WeatherState> {
         trigger: 'hold',
         section: 'actions',
         showInMenu: removeCount > 0,
-        activeOn: () => (listFocused || checked.length > 0) && this.removeTargets.length > 0,
+        activeOn: () => listFocused && this.removeTargets.length > 0,
         menuActiveOn: () => this.removeTargets.length > 0,
         // Act on keyup, so a still-held Delete does not repeat into the next view.
         handler: () => {

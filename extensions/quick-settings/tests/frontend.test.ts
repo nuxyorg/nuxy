@@ -82,7 +82,11 @@ describe('quick-settings frontend', () => {
     expect(tiles.map((x) => x.getAttribute('label'))).toEqual(['Power mode', 'Night light'])
     expect(tiles[0].hasAttribute('menu')).toBe(true)
     expect(tiles[0].getAttribute('sublabel')).toBe('Balanced')
-    expect(tiles[0].hasAttribute('active')).toBe(true)
+    // List focus rule: no tile is highlighted until ↓ moves focus out of the omnibar.
+    expect(tiles[0].hasAttribute('active')).toBe(false)
+    ;(el as any).controller.setFocus({ zone: 'tiles', index: 0, col: 0 })
+    await (el as any).updateComplete
+    expect(el.querySelector('.qs-tiles nuxy-tile')!.hasAttribute('active')).toBe(true)
     const slider = el.querySelector('.qs-sliders nuxy-tile nuxy-slider')
     expect(slider?.getAttribute('value')).toBe('42')
     // One compact line: slider + percent, short device name under it, no big title.

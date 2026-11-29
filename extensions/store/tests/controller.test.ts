@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(async () => {
       registerShellActions: vi.fn(),
       refreshShellActions: vi.fn(),
       setSearchPlaceholder: vi.fn(),
+      controlOmniBar: vi.fn(),
     },
     events: { on: vi.fn(() => () => {}) },
   })
@@ -348,7 +349,7 @@ describe('StoreController', () => {
       controller.disconnect()
     })
 
-    it('returns focus to the left panel from the first list row with ArrowUp', () => {
+    it('returns focus to the omnibar from the first list row with ArrowUp (list focus rule)', () => {
       const controller = new StoreController(() => {})
       controller.connect()
       controller.store.setState({
@@ -359,8 +360,12 @@ describe('StoreController', () => {
 
       actionByKey(controller, 'ArrowUp')?.handler?.()
 
-      expect(controller.state.focusArea).toBe('left')
+      expect(controller.state.focusArea).toBe('right')
       expect(controller.state.selectedIndex).toBe(-1)
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
+      actionByKey(controller, 'ArrowDown')?.handler?.()
+      expect(controller.state.selectedIndex).toBe(0)
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
       controller.disconnect()
     })
   })

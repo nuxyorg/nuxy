@@ -44,6 +44,19 @@ const snapshots = () => calls.filter((c) => c.channel === 'snapshot')
 const lastPayload = (): SnapshotPayload => snapshots().at(-1)!.payload
 
 describe('SystemMonitorController', () => {
+  it('list focus rule: nothing is selected until ↓; ↑ on the first row gives focus back', async () => {
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(action(c, 'sm-pause').activeOn!()).toBe(false)
+    expect(action(c, 'sm-stop').activeOn!()).toBe(false)
+    action(c, 'sm-nav-pos').handler!()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
+    expect(c.selected?.key).toBe('app:firefox')
+    expect(action(c, 'sm-pause').activeOn!()).toBe(true)
+    action(c, 'sm-nav-neg').handler!()
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
+  })
+
   let c: SystemMonitorController
 
   beforeEach(async () => {
@@ -149,7 +162,8 @@ describe('SystemMonitorController', () => {
   })
 
   it('→ expands the selected app and lists its processes, ← collapses it', async () => {
-    c.move(0)
+    expect(action(c, 'sm-expand-right').activeOn!()).toBe(false) // nothing selected yet
+    c.move(1) // ↓ from the omnibar: the first row
     const expand = action(c, 'sm-expand-right')
     expand.handler!()
     await settle()
@@ -169,6 +183,7 @@ describe('SystemMonitorController', () => {
   })
 
   it('hold Del stops the selected app as a whole; on a process row, that process', async () => {
+    c.move(1)
     const stop = action(c, 'sm-stop')
     expect(stop.trigger).toBe('hold')
     expect(stop.key).toBe('Delete')
@@ -194,12 +209,14 @@ describe('SystemMonitorController', () => {
 
   it('stop actions are off for a protected app, and say why', async () => {
     c.move(1)
+    c.move(1)
     expect(c.selected?.key).toBe('app:nuxy-desktop')
     expect(action(c, 'sm-stop').activeOn!()).toBe(false)
     expect(c.blockedText(c.selected!)).toBe(enLocale.blocked.self)
   })
 
   it('Ctrl+C copies the PIDs of an app', async () => {
+    c.move(1)
     action(c, 'sm-copy').handler!()
     await settle()
     expect(clipboard).toHaveBeenCalledWith('1000 1001')
@@ -290,6 +307,7 @@ describe('SystemMonitorController', () => {
       memory: '100 MB',
       io: '—',
     })
+    c.move(1)
     action(c, 'sm-expand-right').handler!()
     await settle()
     expect(c.cells(c.items[1])).toEqual({

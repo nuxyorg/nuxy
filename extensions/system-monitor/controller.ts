@@ -1,7 +1,14 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  listNavKeyAction,
+  moveListFocus,
+  releaseListFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type {
   AppRow,
   Category,
@@ -38,6 +45,7 @@ export interface MonitorViewState {
   view: View | null
   error: string | null
   query: string
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
   sort: SortKey
   /** Null: the `groupByApp` setting decides. */
@@ -46,8 +54,6 @@ export interface MonitorViewState {
   detailed: boolean | null
   expanded: string[]
   paused: boolean
-  /** The user arrowed into the list (Space and ←→ then belong to the list). */
-  listFocused: boolean
   /** Last stop outcome per row key. */
   status: Record<string, StopResult>
   busyKey: string | null
@@ -72,13 +78,12 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
         view: null,
         error: null,
         query: '',
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         sort: 'memory',
         groupByApp: null,
         detailed: null,
         expanded: [],
         paused: false,
-        listFocused: false,
         status: {},
         busyKey: null,
       },
@@ -153,8 +158,7 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
       this.store.setState({ loaded: true, error: null, view })
       const items = this.items
       const at = prevKey ? items.findIndex((i) => i.key === prevKey) : -1
-      const selectedIndex =
-        at >= 0 ? at : Math.min(this.state.selectedIndex, Math.max(0, items.length - 1))
+      const selectedIndex = at >= 0 ? at : clampListFocus(this.state.selectedIndex, items.length)
       if (selectedIndex !== this.state.selectedIndex) this.store.setState({ selectedIndex })
       window.core?.shell?.refreshShellActions()
       if (generation === this.generation) this.schedule(view.intervalMs)
@@ -167,7 +171,7 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
 
   setQuery(query: string): void {
     if (query === this.state.query && this.state.loaded) return
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     void this.load()
   }
 
@@ -186,7 +190,8 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
   }
 
   toggleGrouping(): void {
-    this.store.setState({ groupByApp: !this.groupByApp, selectedIndex: 0 })
+    const top = listHasFocus(this.state.selectedIndex) ? 0 : OMNIBAR_INDEX
+    this.store.setState({ groupByApp: !this.groupByApp, selectedIndex: top })
     void this.load()
   }
 
@@ -283,20 +288,24 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
   }
 
   move(delta: number): void {
-    const n = this.items.length
-    if (n === 0) return
-    const next = Math.max(0, Math.min(n - 1, this.state.selectedIndex + delta))
-    this.store.setState({ selectedIndex: next, listFocused: true })
+    const next = moveListFocus(this.state.selectedIndex, delta, this.items.length)
+    this.focusRow(next)
+  }
+
+  private focusRow(index: number): void {
+    if (index === this.state.selectedIndex) return
+    this.store.setState({ selectedIndex: index })
     window.core?.shell?.refreshShellActions()
   }
 
+  /** Space and ←→ belong to the list only once ArrowDown moved focus into it. */
   private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
+    return listHasFocus(this.state.selectedIndex)
   }
 
   private setExpanded(key: string, open: boolean): void {
     const rest = this.state.expanded.filter((k) => k !== key)
-    this.store.setState({ expanded: open ? [...rest, key] : rest, listFocused: true })
+    this.store.setState({ expanded: open ? [...rest, key] : rest })
     void this.load()
   }
 
@@ -459,13 +468,13 @@ export class SystemMonitorController extends BaseExtensionController<MonitorView
     const { stop, force } = this.stopOf(item)
     const sortLabel = t(`sort.${this.state.sort}`)
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'sm-nav',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        activeOn: () => this.items.length > 1,
-        negative: () => this.move(-1),
-        positive: () => this.move(1),
+        activeOn: () => this.items.length > 0,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(i),
+        getCount: () => this.items.length,
       }),
       {
         id: 'sm-expand-right',

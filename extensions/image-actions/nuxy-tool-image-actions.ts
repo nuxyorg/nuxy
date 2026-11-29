@@ -124,7 +124,7 @@ export class NuxyToolImageActionsElement extends LitElement implements NuxyToolE
     const selecting = c.state.checked.length > 0
     return html`
       <nuxy-section-header label=${c.summary}></nuxy-section-header>
-      <nuxy-list active-index=${c.state.listFocused ? c.state.selectedIndex : -1}>
+      <nuxy-list active-index=${c.state.selectedIndex}>
         ${rows.map((row, idx) => this.renderRow(row, idx, selecting))}
       </nuxy-list>
     `
@@ -132,7 +132,7 @@ export class NuxyToolImageActionsElement extends LitElement implements NuxyToolE
 
   private renderRow(row: VisibleParagraph, idx: number, selecting: boolean): TemplateResult {
     const c = this.controller!
-    const active = c.state.listFocused && idx === c.state.selectedIndex
+    const active = idx === c.state.selectedIndex
     return html`
       <nuxy-list-item ?active=${active} @click=${() => c.setSelectedIndex(idx)}>
         ${selecting

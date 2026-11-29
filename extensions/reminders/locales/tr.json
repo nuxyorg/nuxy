@@ -81,7 +81,10 @@
     "delete": "Sil",
     "deleteMany": { "one": "{count} hatırlatıcıyı sil", "other": "{count} hatırlatıcıyı sil" },
     "clearSelection": "Seçimi temizle",
-    "refresh": "Yenile"
+    "refresh": "Yenile",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "menu": {
     "show": "Göster",

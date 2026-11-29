@@ -2,6 +2,7 @@ import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import { OMNIBAR_INDEX, bindListFocus, nextListIndex } from '../ui-default/src/hooks/list-focus.ts'
 import {
   CODE_LANGUAGES,
   FLAVOURS,
@@ -53,8 +54,10 @@ export interface RegexState {
   editing: boolean
   /** Ctrl+L: the omnibar filters the pattern library. */
   library: boolean
+  /** Library row; `-1`: the omnibar has focus (list focus rule). */
   librarySelected: number
   panel: Panel
+  /** Match row; `-1`: the omnibar has focus and no match is selected (list focus rule). */
   selected: number
   codeLanguage: CodeLanguage
   settings: RegexSettings
@@ -108,9 +111,9 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
         text: '',
         editing: false,
         library: false,
-        librarySelected: 0,
+        librarySelected: OMNIBAR_INDEX,
         panel: 'matches',
-        selected: 0,
+        selected: OMNIBAR_INDEX,
         codeLanguage: DEFAULT_SETTINGS.codeLanguage,
         settings: DEFAULT_SETTINGS,
         recents: [],
@@ -135,6 +138,10 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
 
   connect(): void {
     this.connected = true
+    // List focus rule: a selected match / library row disables the omnibar, -1 gives it back.
+    this.cleanups.push(
+      bindListFocus(this.store, (s) => (s.library ? s.librarySelected : s.selected))
+    )
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
@@ -181,15 +188,15 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
   setQuery(query: string): void {
     if (query === this.state.query) return
     if (this.state.editing) {
-      this.store.setState({ query, text: fromOmnibar(query), selected: 0 })
+      this.store.setState({ query, text: fromOmnibar(query), selected: OMNIBAR_INDEX })
       this.schedule()
       return
     }
     if (this.state.library) {
-      this.store.setState({ query, librarySelected: 0 })
+      this.store.setState({ query, librarySelected: OMNIBAR_INDEX })
       return
     }
-    this.store.setState({ query, selected: 0 })
+    this.store.setState({ query, selected: OMNIBAR_INDEX })
     this.schedule()
   }
 
@@ -368,7 +375,14 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
 
   get selectedLibraryRow(): LibraryRow | null {
     const rows = this.libraryRows
+    if (this.state.librarySelected < 0) return null
     return rows[Math.min(this.state.librarySelected, rows.length - 1)] ?? null
+  }
+
+  /** The library row Enter picks: the selected one, or the first result of a typed filter. */
+  get libraryTarget(): LibraryRow | null {
+    if (this.selectedLibraryRow) return this.selectedLibraryRow
+    return this.state.query.trim() ? (this.libraryRows[0] ?? null) : null
   }
 
   // ── Running ───────────────────────────────────────────────────────────────
@@ -422,7 +436,7 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
     this.store.setState({
       outcome,
       running: false,
-      selected: Math.min(this.state.selected, Math.max(count - 1, 0)),
+      selected: this.state.selected < 0 ? OMNIBAR_INDEX : Math.min(this.state.selected, count - 1),
     })
   }
 
@@ -442,14 +456,13 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
   }
 
   move(delta: number): void {
+    // ↓ from the omnibar selects the first row, ↑ on it gives focus back (bindListFocus).
     if (this.state.library) {
-      const max = Math.max(this.libraryRows.length - 1, 0)
-      const next = Math.min(Math.max(this.state.librarySelected + delta, 0), max)
+      const next = nextListIndex(this.state.librarySelected, delta, this.libraryRows.length)
       this.store.setState({ librarySelected: next })
       return
     }
-    const max = Math.max(this.matchCount - 1, 0)
-    const next = Math.min(Math.max(this.state.selected + delta, 0), max)
+    const next = nextListIndex(this.state.selected, delta, this.matchCount)
     if (next !== this.state.selected) this.store.setState({ selected: next })
   }
 
@@ -477,7 +490,8 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
       if (r) return this.copy(r.text)
       return
     }
-    const m = this.okResult?.matches[this.state.selected]
+    // From the omnibar (no match selected): the first match.
+    const m = this.okResult?.matches[Math.max(this.state.selected, 0)]
     if (m) await this.copy(m.text)
   }
 
@@ -501,7 +515,10 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
   async pasteText(): Promise<void> {
     try {
       const text = await invoke<string>('clipboardText')
-      this.store.setState({ text: typeof text === 'string' ? text : '', selected: 0 })
+      this.store.setState({
+        text: typeof text === 'string' ? text : '',
+        selected: OMNIBAR_INDEX,
+      })
       this.schedule()
     } catch (err) {
       logCaughtError(EXT_ID, err, 'clipboard')
@@ -541,17 +558,22 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
       library: true,
       savedQuery: this.state.query,
       query: '',
-      librarySelected: 0,
+      librarySelected: OMNIBAR_INDEX,
     })
     this.syncSearchPlaceholder()
     this.setOmnibar('')
   }
 
   private pickLibrary(): void {
-    const row = this.selectedLibraryRow
+    const row = this.libraryTarget
     if (!row) return
     const query = row.entry ? entryQuery(row.entry) : row.recent!
-    const patch: Partial<RegexState> = { library: false, query, selected: 0, panel: 'matches' }
+    const patch: Partial<RegexState> = {
+      library: false,
+      query,
+      selected: OMNIBAR_INDEX,
+      panel: 'matches',
+    }
     if (row.entry) patch.text = entryText(row.entry)
     this.store.setState(patch)
     this.syncSearchPlaceholder()
@@ -593,7 +615,7 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
           : t('actions.copyMatch')
     const canPrimary = () => {
       const st = this.state
-      if (st.library) return this.selectedLibraryRow !== null
+      if (st.library) return this.libraryTarget !== null
       if (st.editing) return false
       if (st.panel === 'code') return !!this.parsed.source
       if (st.panel === 'replace') return this.replaced !== null
@@ -620,7 +642,7 @@ export class RegexTesterController extends BaseExtensionController<RegexState> {
       pairedKeyAction({
         id: 'regex-navigate',
         label: t('actions.navigate'),
-        activeOn: () => (this.state.library ? this.libraryRows.length > 1 : this.matchCount > 1),
+        activeOn: () => (this.state.library ? this.libraryRows.length > 0 : this.matchCount > 0),
         negative: () => this.move(-1),
         positive: () => this.move(1),
       }),

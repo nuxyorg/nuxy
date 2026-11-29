@@ -364,10 +364,8 @@ export class SpeedTestController extends BaseExtensionController<SpeedTestViewSt
       },
       {
         id: 'speed-test-clear',
-        key: 'Delete',
+        // Ctrl+K only: rare and not undoable; plain Delete keeps editing the omnibar.
         label: t('actions.clear'),
-        hint: 'Del',
-        trigger: 'hold',
         section: 'actions',
         showInMenu: hasHistory,
         activeOn: () => this.state.history.length > 0 && !this.running,

@@ -45,7 +45,10 @@
       "one": "Update {count} selected…",
       "other": "Update {count} selected…"
     },
-    "updateAll": "Update all"
+    "updateAll": "Update all",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "install": {
     "opening": "Installing {name} in a terminal…",

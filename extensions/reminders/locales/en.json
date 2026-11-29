@@ -73,7 +73,10 @@
     "delete": "Delete",
     "deleteMany": { "one": "Delete {count} reminder", "other": "Delete {count} reminders" },
     "clearSelection": "Clear selection",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "menu": {
     "show": "Show",

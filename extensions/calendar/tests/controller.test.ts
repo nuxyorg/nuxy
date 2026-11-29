@@ -116,7 +116,17 @@ function menu(c: CalendarController, id: string): ShellAction | undefined {
 }
 
 const omnibar = () => window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
-const lastOmnibar = () => omnibar().mock.calls.at(-1)?.[0]?.value
+/** The last omnibar text set (ignores 'show' / 'hide' focus handoffs). */
+const lastOmnibar = () =>
+  omnibar()
+    .mock.calls.map((call: unknown[]) => call[0])
+    .filter((a: unknown): a is { value: string } => typeof a === 'object' && a !== null)
+    .at(-1)?.value
+const lastFocusCall = () =>
+  omnibar()
+    .mock.calls.map((call: unknown[]) => call[0])
+    .filter((a: unknown) => a === 'show' || a === 'hide')
+    .at(-1)
 const count = (channel: string) => calls.filter((c) => c.channel === channel).length
 
 describe('CalendarController', () => {
@@ -209,6 +219,7 @@ describe('CalendarController', () => {
     })
 
     it('Enter edits writable events only', async () => {
+      await press(c, 'ArrowDown')
       await press(c, 'ArrowDown') // → Gym
       await press(c, 'ArrowDown') // → Ayşe (read-only)
       expect(c.current?.summary).toBe('Ayşe')
@@ -256,16 +267,14 @@ describe('CalendarController', () => {
 
   describe('delete', () => {
     it('Ctrl+K Delete deletes at once: no key is held, so no release to wait for', async () => {
-      await press(c, 'ArrowDown')
-      await press(c, 'ArrowUp') // Meeting
+      await press(c, 'ArrowDown') // Meeting
       menu(c, 'calendar-delete')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
       expect(count('delete')).toBe(1)
     })
 
     it('hold Delete deletes a single event on keyup', async () => {
-      await press(c, 'ArrowDown')
-      await press(c, 'ArrowUp') // Meeting, listFocused
+      await press(c, 'ArrowDown') // Meeting, listFocused
       const del = action(c, 'Delete')!
       expect(del.trigger).toBe('hold')
       windowKey('keydown', 'Delete')
@@ -282,6 +291,7 @@ describe('CalendarController', () => {
     })
 
     it('asks "this / all" for a recurring event and deletes the choice', async () => {
+      await press(c, 'ArrowDown')
       await press(c, 'ArrowDown') // Gym (recurring)
       action(c, 'Delete')!.handler!()
       await release('Delete')
@@ -300,6 +310,7 @@ describe('CalendarController', () => {
     })
 
     it('Esc cancels the recurring choice', async () => {
+      await press(c, 'ArrowDown')
       await press(c, 'ArrowDown')
       action(c, 'Delete')!.handler!()
       await release('Delete')
@@ -386,11 +397,13 @@ describe('CalendarController', () => {
       c.setQuery('Trip')
       for (let i = 0; i < 3; i++) await press(c, 'Tab') // allDay
       expect(action(c, ' ')).toBeDefined()
+      expect(lastFocusCall()).toBe('hide') // a toggle takes no text: focus leaves the omnibar
       await press(c, ' ')
       expect(c.state.form?.values.allDay).toBe(true)
       expect(c.state.form?.values.start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       await press(c, 'Tab') // calendar
       expect(lastOmnibar()).toBe('')
+      expect(lastFocusCall()).toBe('show') // type-ahead goes through the omnibar
       await press(c, 'ArrowRight')
       expect(c.state.form?.values.calendar).toBe('work')
       c.setQuery('pers') // type-ahead
@@ -414,6 +427,7 @@ describe('CalendarController', () => {
     })
 
     it('saving an edited recurring occurrence asks this/all and sends origStart', async () => {
+      await press(c, 'ArrowDown')
       await press(c, 'ArrowDown') // Gym
       await press(c, 'Enter')
       c.setQuery('Gym later')
@@ -467,7 +481,22 @@ describe('CalendarController', () => {
       expect(c.upcoming.map((e) => e.summary)).toEqual(['Gym', 'Ayşe', 'Dentist'])
     })
 
+    it('↑ in the first week of the month hands focus back to the omnibar', async () => {
+      c.setQuery('@view:month 3 kasım')
+      const day = c.selectedDay
+      expect(day.getDate()).toBe(3)
+      await press(c, 'ArrowDown')
+      expect(c.state.gridFocused).toBe(true)
+      await press(c, 'ArrowUp')
+      expect(c.state.gridFocused).toBe(false)
+      expect(c.selectedDay).toEqual(day) // the day did not move
+      expect(lastFocusCall()).toBe('show')
+    })
+
     it('arrows move days, PgDn months, a date jumps', async () => {
+      expect(action(c, 'ArrowRight')).toBeUndefined() // the omnibar has focus
+      await press(c, 'ArrowDown') // ↓ focuses the grid (on the selected day)
+      expect(lastFocusCall()).toBe('hide')
       await press(c, 'ArrowRight')
       expect(c.dayEvents.map((e) => e.summary)).toEqual(['Gym'])
       await press(c, 'ArrowDown')
@@ -485,6 +514,9 @@ describe('CalendarController', () => {
     })
 
     it('Enter enters the day list, Enter edits, Esc goes back', async () => {
+      expect(action(c, 'Enter')).toBeUndefined() // no day is highlighted yet
+      await press(c, 'ArrowDown') // focus the grid on the selected day
+      expect(c.state.gridFocused).toBe(true)
       await press(c, 'Enter')
       expect(c.state.dayFocus).toBe(true)
       expect(c.current?.summary).toBe('Meeting')
@@ -517,7 +549,6 @@ describe('CalendarController', () => {
       menu(c, 'calendar-calendar-work')!.handler!()
       expect(lastOmnibar()).toBe('@calendar:Work')
       await press(c, 'ArrowDown')
-      await press(c, 'ArrowUp')
       menu(c, 'calendar-move-work')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
       expect(calls.find((x) => x.channel === 'move')?.payload).toEqual({
@@ -528,12 +559,15 @@ describe('CalendarController', () => {
     })
 
     it('opens a location in the map from Ctrl+K', async () => {
+      await press(c, 'ArrowDown') // Meeting
       menu(c, 'calendar-map')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
       expect(calls.find((x) => x.channel === 'openMap')?.payload).toEqual({ location: 'Office' })
     })
 
     it('Ctrl+M opens the location in the map and shows in the status bar', async () => {
+      expect(action(c, 'm', ['ctrl'])).toBeUndefined() // nothing selected
+      await press(c, 'ArrowDown') // Meeting
       const map = action(c, 'm', ['ctrl'])
       expect(map).toBeDefined()
       expect(map!.hint).toEqual(['⌃', 'M'])

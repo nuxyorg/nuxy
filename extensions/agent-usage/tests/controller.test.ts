@@ -104,13 +104,37 @@ describe('AgentUsageController', () => {
     expect(calls).toEqual([{ channel: 'usage', payload: { force: true } }])
   })
 
-  it('moves the selection within the agent list', () => {
+  it('moves the selection within the agent list; -1 is the omnibar', () => {
+    expect(controller.state.selectedIndex).toBe(-1) // list focus rule: nothing selected
+    expect(controller.selectedAgent?.id).not.toBe('codex') // the detail shows the first agent
+    controller.setSelectedIndex((i) => i + 1)
+    expect(controller.state.selectedIndex).toBe(0)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     controller.setSelectedIndex((i) => i + 1)
     expect(controller.selectedAgent?.id).toBe('codex')
     controller.setSelectedIndex((i) => i + 5)
     expect(controller.state.selectedIndex).toBe(1)
     controller.setSelectedIndex(-3)
-    expect(controller.state.selectedIndex).toBe(0)
+    expect(controller.state.selectedIndex).toBe(-1)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
+  })
+
+  it('typing filters the agents by name and gives focus back to the omnibar', () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    controller.setSelectedIndex(1)
+    controller.setQuery('codex')
+    expect(controller.agents.map((a) => a.id)).toEqual(['codex'])
+    expect(controller.state.selectedIndex).toBe(-1)
+    expect(omni).toHaveBeenLastCalledWith('show')
+    expect(controller.selectedAgent?.id).toBe('codex')
+    controller.setQuery('CLAUDE')
+    expect(controller.agents.map((a) => a.id)).toEqual(['claude'])
+    controller.setQuery('zzz')
+    expect(controller.agents).toEqual([])
+    expect(controller.filteredOut).toBe(true)
+    controller.setQuery('  ')
+    expect(controller.agents.map((a) => a.id)).toEqual(['claude', 'codex'])
+    expect(controller.filteredOut).toBe(false)
   })
 
   it('records which way the detail panel should slide', () => {
@@ -123,6 +147,32 @@ describe('AgentUsageController', () => {
     expect(controller.state.slideDir).toBe(-1)
     controller.setSelectedIndex(0)
     expect(controller.state.slideDir).toBeNull()
+  })
+
+  it('→ moves focus into an overflowing detail panel; ↑↓ then scroll it, ← returns', () => {
+    const el = { scrollHeight: 1000, clientHeight: 200, scrollTop: 0 } as unknown as HTMLElement
+    controller.detailPanel.setEl(el)
+    controller.setSelectedIndex(0)
+    const focus = action(controller, 'agent-usage-focus-detail-arrow')!
+    expect(focus.key).toBe('ArrowRight')
+    expect(focus.activeOn!()).toBe(true)
+    focus.handler!()
+    expect(controller.state.detailFocused).toBe(true)
+    expect(action(controller, 'agent-usage-navigate-pos')!.activeOn!()).toBe(false)
+    expect(action(controller, 'agent-usage-scroll-pos')!.activeOn!()).toBe(true)
+    action(controller, 'agent-usage-blur-detail')!.handler!()
+    expect(controller.state.detailFocused).toBe(false)
+    expect(action(controller, 'agent-usage-navigate-pos')!.activeOn!()).toBe(true)
+    // Another agent: focus goes back to the list.
+    focus.handler!()
+    controller.setSelectedIndex(1)
+    expect(controller.state.detailFocused).toBe(false)
+  })
+
+  it('does not offer the detail focus while the panel fits', () => {
+    const el = { scrollHeight: 200, clientHeight: 200, scrollTop: 0 } as unknown as HTMLElement
+    controller.detailPanel.setEl(el)
+    expect(action(controller, 'agent-usage-focus-detail-arrow')!.activeOn!()).toBe(false)
   })
 
   it('keeps the last result and flags the error when a refresh fails', async () => {

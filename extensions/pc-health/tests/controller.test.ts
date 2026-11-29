@@ -237,6 +237,7 @@ describe('PcHealthController', () => {
       await open(doneRun())
       expect(ctrl.summarySelected).toBe(true)
       expect(ctrl.selectedRow).toBeNull()
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(1)
       expect(ctrl.selectedRow?.id).toBe(CHECK_IDS[0])
       ctrl.move(50)
@@ -249,6 +250,7 @@ describe('PcHealthController', () => {
     it('the history row comes last and has its own panel', async () => {
       await open(doneRun(), [entry as never, entry as never])
       expect(ctrl.hasHistoryRow).toBe(true)
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(50)
       expect(ctrl.historySelected).toBe(true)
       expect(ctrl.selectedRow).toBeNull()
@@ -265,6 +267,7 @@ describe('PcHealthController', () => {
         ],
       })
       await open(doneRun({ results }))
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(1)
       expect(ctrl.selectedRow?.id).toBe('thermals')
       const rows = ctrl.readingRows
@@ -284,6 +287,7 @@ describe('PcHealthController', () => {
         ],
       })
       await open(doneRun({ results }))
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(1)
       const bars = ctrl.temperatureBars
       expect(bars.map((b) => b.label)).toEqual([
@@ -309,6 +313,7 @@ describe('PcHealthController', () => {
         readings: [{ label: 'Tctl (k10temp)', value: 99, unit: 'celsius', crit: 95, max: null }],
       })
       await open(doneRun({ results }))
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(1)
       expect(ctrl.temperatureBars[0]).toMatchObject({ fill: 75, range: 75, tone: 'hot' })
     })
@@ -331,6 +336,7 @@ describe('PcHealthController', () => {
         ],
       })
       await open(doneRun({ results }))
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(1 + CHECK_IDS.indexOf('drives'))
       expect(ctrl.selectedRow?.id).toBe('drives')
       const cards = ctrl.driveCards
@@ -428,6 +434,7 @@ describe('PcHealthController', () => {
           running: false,
         },
       ])
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(CHECK_IDS.length + 1)
       expect(ctrl.selectedRelated?.toolId).toBe('com.nuxy.network-doctor')
       expect(ctrl.selectedRow).toBeNull()
@@ -438,6 +445,7 @@ describe('PcHealthController', () => {
     it('Enter opens the selected tool; it is not offered on other rows', async () => {
       await connectWith([tool('com.nuxy.network-doctor')])
       expect(enter()?.id).not.toBe('pc-health-open-related')
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(CHECK_IDS.length + 1)
       const action = enter()
       expect(action?.id).toBe('pc-health-open-related')
@@ -447,6 +455,7 @@ describe('PcHealthController', () => {
 
     it("shows the selected tool's result in the right panel", async () => {
       await connectWith([tool('com.nuxy.network-doctor')])
+      ctrl.move(1) // ↓ from the omnibar: the summary row
       ctrl.move(CHECK_IDS.length + 1)
       const labels = ctrl.relatedDetailRows.map((r) => r.label)
       expect(labels).toEqual(['Result', 'Score', 'Last run', 'Open'])

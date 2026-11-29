@@ -225,9 +225,10 @@ export class NuxyToolCalendarElement extends LitElement implements NuxyToolEleme
     const cells = buildGrid(year, month, weekStart, true)
     const byDay = c.monthEvents
     const today = c.state.now
-    const activeIndex = cells.findIndex(
-      (cell) => cell.monthOffset === 0 && cell.day === day.getDate()
-    )
+    // List focus rule: the day is highlighted only once ↓ moved focus into the grid.
+    const activeIndex = !c.hasFocus
+      ? -1
+      : cells.findIndex((cell) => cell.monthOffset === 0 && cell.day === day.getDate())
     return html`
       <div style=${MONTH_HEADER_STYLE}>
         <nuxy-heading size="sm">${formatMonthTitle(day, c.locale)}</nuxy-heading>

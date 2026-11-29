@@ -45,7 +45,10 @@
       "one": "選択した{count}件を更新…",
       "other": "選択した{count}件を更新…"
     },
-    "updateAll": "すべて更新"
+    "updateAll": "すべて更新",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "install": {
     "opening": "{name} をターミナルでインストールしています…",

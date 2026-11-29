@@ -29,6 +29,7 @@
     "unknown": "Unknown"
   },
   "preview": {
+    "position": "{current} / {total}",
     "none": "No preview yet",
     "missing": "File is missing",
     "truncated": "Showing the start of the file…",
@@ -45,6 +46,7 @@
     }
   },
   "actions": {
+    "page": "Image",
     "paste": "Paste from clipboard",
     "convert": "Convert",
     "clear": "Clear files",

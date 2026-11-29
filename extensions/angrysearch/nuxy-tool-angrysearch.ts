@@ -4,6 +4,7 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
@@ -11,9 +12,13 @@ import { AngrysearchController } from './controller.ts'
 import { selectEmptyState } from './utils.ts'
 import { previewRows, unavailableMessage } from './preview-panel.ts'
 import type { AngrysearchItem, FilePreview } from './types.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 @customElement('nuxy-tool-angrysearch')
 export class NuxyToolAngrysearchElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   @property({ type: String })
   declare committedQuery: string
   @property({ type: String })
@@ -39,6 +44,7 @@ export class NuxyToolAngrysearchElement extends LitElement implements NuxyToolEl
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -52,6 +58,10 @@ export class NuxyToolAngrysearchElement extends LitElement implements NuxyToolEl
     if (this._query === next) return
     this._query = next
     this.controller?.setQuery(next)
+  }
+
+  protected updated(): void {
+    this.detailBinding.schedule()
   }
 
   render() {
@@ -89,7 +99,7 @@ export class NuxyToolAngrysearchElement extends LitElement implements NuxyToolEl
       <div
         style="box-sizing:border-box;display:flex;flex-direction:column;gap:var(--space-4);height:100%;padding:var(--space-4);overflow:hidden"
       >
-        <div style="flex:1 1 auto;min-height:0;overflow:auto">
+        <div style="flex:1 1 auto;min-height:0;overflow:auto" ${ref(this.detailBinding.bind)}>
           ${preview ? this.renderPreview(preview) : nothing}
         </div>
         <nuxy-properties-panel

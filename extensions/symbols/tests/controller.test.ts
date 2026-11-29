@@ -150,7 +150,26 @@ describe('SymbolsController', () => {
   it('loads settings and paste support, then browses', () => {
     expect(calls.map((x) => x.channel)).toEqual(['settings', 'pasteSupport', 'query'])
     expect(c.items.map((i) => i.char)).toEqual(['👍', '✓'])
+    // List focus rule: nothing is selected until ↓ moves focus out of the omnibar.
+    expect(c.selected).toBeNull()
+    expect(isActive('symbols-copy')).toBe(false)
+    c.enterList()
     expect(c.selected?.char).toBe('👍')
+  })
+
+  it('↓ / ↑ hand focus between the omnibar and the grid; typing gives it back', async () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    group('symbols-enter-list').children!.find((x) => x.key === 'ArrowDown')!.handler!()
+    expect(c.state.listFocused).toBe(true)
+    expect(omni).toHaveBeenLastCalledWith('hide')
+    group('symbols-navigate').children!.find((x) => x.key === 'ArrowUp')!.handler!()
+    expect(c.state.listFocused).toBe(false)
+    expect(omni).toHaveBeenLastCalledWith('show')
+    c.enterList()
+    await typeQuery('arrow')
+    expect(c.state.listFocused).toBe(false)
+    expect(c.selected).toBeNull()
+    expect(c.target?.char).toBe('←') // Enter takes the first result
   })
 
   it('typing queries the backend; a stale answer is dropped', async () => {
@@ -203,6 +222,7 @@ describe('SymbolsController', () => {
   })
 
   it('Enter copies through the backend and keeps Nuxy open when auto-paste is off', async () => {
+    c.enterList()
     await press('symbols-copy')
     expect(calls.find((x) => x.channel === 'choose')?.payload).toEqual({ char: '👍' })
     expect(toast).toHaveBeenCalledWith(t('toast.copied', { char: '👍' }))
@@ -216,6 +236,7 @@ describe('SymbolsController', () => {
     c = new SymbolsController(() => {})
     c.connect()
     await settle()
+    c.enterList()
     await press('symbols-copy')
     expect(hide).toHaveBeenCalled()
     expect(calls.find((x) => x.channel === 'paste')?.payload).toEqual({ char: '👍' })
@@ -230,12 +251,14 @@ describe('SymbolsController', () => {
     c.connect()
     await settle()
     expect(c.state.notice).toBe(t('paste.gnome-wayland'))
+    c.enterList()
     await press('symbols-copy')
     expect(c.state.notice).toBe(t('paste.gnome-wayland'))
   })
 
   it('⇧Enter copies the selected escape form; Ctrl+↑↓ picks the form', async () => {
     await typeQuery('arrow')
+    c.enterList()
     expect(c.forms.map((f) => f.id)).toContain('js')
     await press('symbols-copy-form')
     expect(clipboard).toHaveBeenLastCalledWith('←')
@@ -247,11 +270,13 @@ describe('SymbolsController', () => {
   })
 
   it('Ctrl+C copies the code point', async () => {
+    c.enterList()
     await press('symbols-copy-codepoint')
     expect(clipboard).toHaveBeenLastCalledWith('U+1F44D')
   })
 
   it('Tab cycles the skin tone for emoji that have one, and searches again', async () => {
+    c.enterList()
     expect(isActive('symbols-tone')).toBe(true)
     await press('symbols-tone')
     expect(calls.find((x) => x.channel === 'setTone')?.payload).toEqual({ tone: 'light' })
@@ -262,6 +287,7 @@ describe('SymbolsController', () => {
   })
 
   it('Ctrl+F toggles a favourite', async () => {
+    c.enterList()
     await press('symbols-favourite')
     expect(calls.find((x) => x.channel === 'toggleFavourite')?.payload).toEqual({ char: '👍' })
   })

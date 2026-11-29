@@ -204,6 +204,13 @@ describe('BeaverController', () => {
     expect(c.state.loaded).toBe(true)
     expect(c.selectedTab?.id).toBe(1)
     expect(c.selectedRow?.id).toBe('a')
+    // List focus rule: nothing is highlighted until ↓ moves focus out of the omnibar.
+    expect(c.state.listFocused).toBe(false)
+    expect(
+      all(c)
+        .find((a) => a.id === 'beaver-remove')
+        ?.activeOn?.()
+    ).toBe(false)
   })
 
   it('refreshes the list while open', async () => {
@@ -213,6 +220,7 @@ describe('BeaverController', () => {
   })
 
   it('↑↓ move in the media list, ←→ switch to the tab list', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'ArrowDown')
     expect(c.selectedRow?.id).toBe('b')
     press(c, 'ArrowLeft')
@@ -224,12 +232,27 @@ describe('BeaverController', () => {
     expect(c.state.focus).toBe('media')
   })
 
+  it('↑ on the first row hands focus back to the omnibar; typing does too', () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    press(c, 'ArrowDown')
+    expect(c.state.listFocused).toBe(true)
+    expect(omni).toHaveBeenLastCalledWith('hide')
+    press(c, 'ArrowUp')
+    expect(c.state.listFocused).toBe(false)
+    expect(omni).toHaveBeenLastCalledWith('show')
+    press(c, 'ArrowDown')
+    c.setQuery('v')
+    expect(c.state.listFocused).toBe(false)
+    expect(omni).toHaveBeenLastCalledWith('show')
+  })
+
   it('←→ stay with the omnibar caret while text is typed', () => {
     c.setQuery('video')
     expect(() => press(c, 'ArrowLeft')).toThrow()
   })
 
   it('Enter on a stream loads formats; the first entry is best video+audio', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     expect(calls.at(-1)).toEqual({ channel: 'formats', payload: { tabId: 1, mediaId: 'a' } })
@@ -251,6 +274,7 @@ describe('BeaverController', () => {
   })
 
   it('Enter on a listed format downloads that format', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     press(c, 'ArrowDown')
@@ -260,6 +284,7 @@ describe('BeaverController', () => {
   })
 
   it('Space marks a video, several audios and subtitles; Enter downloads them in one file', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     expect(
@@ -307,6 +332,7 @@ describe('BeaverController', () => {
   })
 
   it('the subtitle under the cursor in the format list gets a text preview, once', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     for (let i = 0; i < 5; i++) press(c, 'ArrowDown')
@@ -322,6 +348,7 @@ describe('BeaverController', () => {
   })
 
   it('subtitles alone go with the best format', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     for (let i = 0; i < 5; i++) press(c, 'ArrowDown')
@@ -334,19 +361,21 @@ describe('BeaverController', () => {
     expect(payload.formatId).toBeUndefined()
   })
 
-  it('Space only marks while the omnibar is empty', async () => {
+  it('the format list takes focus from the omnibar, so Space marks there', async () => {
+    press(c, 'ArrowDown')
     press(c, 'Enter')
     await settle()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     press(c, 'ArrowDown')
-    c.setQuery('x y')
     expect(
       all(c)
         .find((a) => a.key === ' ')
         ?.activeOn?.()
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('opens Download Manager once a download has started', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'ArrowDown')
     press(c, 'Enter')
     await settle()
@@ -366,6 +395,7 @@ describe('BeaverController', () => {
   })
 
   it('Backspace leaves the format list', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     press(c, 'Backspace')
@@ -373,6 +403,7 @@ describe('BeaverController', () => {
   })
 
   it('Enter on a direct file downloads at once', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'ArrowDown')
     press(c, 'Enter')
     await settle()
@@ -386,12 +417,14 @@ describe('BeaverController', () => {
   })
 
   it('Shift+Enter downloads audio only', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter', ['shift'])
     await settle()
     expect(calls.find((x) => x.channel === 'download')?.payload).toMatchObject({ audioOnly: true })
   })
 
   it('Ctrl+T cycles the audio track, through "none"', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     const ref = { tabId: 1, mediaId: 'a' }
     const r = c.selectedRow!
     expect(c.audioTrackLabel(ref, r)).toBe('English')
@@ -404,6 +437,7 @@ describe('BeaverController', () => {
   })
 
   it('Delete removes the selected row', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Delete')
     await settle()
     expect(calls.at(-1)).toEqual({ channel: 'remove', payload: { tabId: 1, mediaId: 'a' } })
@@ -446,6 +480,7 @@ describe('BeaverController', () => {
   })
 
   it('closes the format list when its row disappears', async () => {
+    press(c, 'ArrowDown') // ↓ from the omnibar: the first row
     press(c, 'Enter')
     await settle()
     server = { ...server, tabs: [] }

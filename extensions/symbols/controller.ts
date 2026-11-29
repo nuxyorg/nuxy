@@ -38,6 +38,11 @@ export interface SymbolsState {
   browseSection: BrowseSectionId
   /** Categories list vs the emoji grid (browse mode only). */
   focus: SymbolsFocus
+  /**
+   * ArrowDown moved focus from the omnibar into the grid / categories (the
+   * omnibar is disabled). False: no symbol is selected (list focus rule).
+   */
+  listFocused: boolean
 }
 
 export class SymbolsController extends BaseExtensionController<SymbolsState> {
@@ -56,8 +61,9 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
         notice: null,
         plan: null,
         browseSection: DEFAULT_BROWSE_SECTION,
-        // Grid is focused after load so Enter copies immediately; ← on column 0 goes to categories.
+        // ↓ moves into the grid; ← on its column 0 goes to the categories.
         focus: 'grid',
+        listFocused: false,
       },
       onUpdate
     )
@@ -127,6 +133,8 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
   setQuery(query: string): void {
     if (query === this.state.query) return
     const searching = query.trim().length > 0
+    // Typing returns focus to the omnibar: nothing stays selected.
+    this.setListFocused(false)
     this.store.setState({
       query,
       selectedIndex: 0,
@@ -174,15 +182,23 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
     return mode === 'browse' || mode === 'search' || mode === 'badFilter'
   }
 
+  /** The selected symbol: none while the omnibar has focus (list focus rule). */
   get selected(): SymbolItem | null {
+    if (!this.state.listFocused) return null
     const items = this.items
     return items[Math.min(this.state.selectedIndex, items.length - 1)] ?? null
+  }
+
+  /** What Enter copies: the selected symbol, or the first result of a typed search. */
+  get target(): SymbolItem | null {
+    if (this.selected) return this.selected
+    return this.state.query.trim() ? (this.items[0] ?? null) : null
   }
 
   /** Identify mode: the selected grapheme's code points. */
   get grapheme(): IdentifyGrapheme | null {
     const r = this.state.response
-    if (r?.mode !== 'identify') return null
+    if (r?.mode !== 'identify' || !this.state.listFocused) return null
     return r.identify[Math.min(this.state.selectedIndex, r.identify.length - 1)] ?? null
   }
 
@@ -210,16 +226,35 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
+  /** Move focus between the omnibar and the grid / categories. */
+  setListFocused(focused: boolean): void {
+    if (focused === this.state.listFocused) return
+    window.core?.shell?.controlOmniBar?.(focused ? 'hide' : 'show')
+    this.store.setState({ listFocused: focused })
+  }
+
   select(index: number): void {
     const max = Math.max(this.items.length - 1, 0)
     const next = Math.min(Math.max(index, 0), max)
+    this.setListFocused(true)
     if (next !== this.state.selectedIndex || this.state.focus !== 'grid') {
       this.store.setState({ selectedIndex: next, focus: 'grid', formIndex: 0 })
     }
   }
 
+  /** Grid arrows; ↑ on the first row hands focus back to the omnibar. */
   move(delta: number): void {
+    if (this.state.selectedIndex + delta < 0 && delta <= -COLS) {
+      this.setListFocused(false)
+      return
+    }
     this.select(this.state.selectedIndex + delta)
+  }
+
+  /** ↓ from the omnibar: the grid's first symbol (or the categories while browsing them). */
+  enterList(): void {
+    if (this.state.focus === 'grid') this.store.setState({ selectedIndex: 0, formIndex: 0 })
+    this.setListFocused(true)
   }
 
   moveForm(delta: number): void {
@@ -233,6 +268,7 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
     if (cats.length === 0) return
     const next = Math.min(Math.max(index, 0), cats.length - 1)
     const section = cats[next]!.id
+    this.setListFocused(true)
     if (section === this.state.browseSection && this.state.focus === 'categories') return
     this.store.setState({
       browseSection: section,
@@ -244,6 +280,10 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
   }
 
   moveCategory(delta: number): void {
+    if (delta < 0 && this.categoryIndex === 0) {
+      this.setListFocused(false)
+      return
+    }
     this.selectCategory(this.categoryIndex + delta)
   }
 
@@ -282,11 +322,11 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
 
   /** Enter: copy (and remember) the character; with auto-paste, type it into the previous window. */
   async choose(): Promise<void> {
-    if (this.state.focus === 'categories' && !this.state.query.trim()) {
+    if (this.state.listFocused && this.state.focus === 'categories' && !this.state.query.trim()) {
       this.enterGrid()
       return
     }
-    const item = this.selected
+    const item = this.target
     if (!item) return
     let res: { copied: boolean; paste: boolean } | null = null
     try {
@@ -358,11 +398,21 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
     const t = this.t.t
     const has = () => this.selected !== null
     const favourite = this.selected?.favourite ?? false
+    const focused = () => this.state.listFocused
     const browsing = () => !this.state.query.trim() && this.showCategories
-    const onCats = () => browsing() && this.state.focus === 'categories'
-    const onGrid = () => this.state.focus === 'grid' || !!this.state.query.trim()
+    const onCats = () => focused() && browsing() && this.state.focus === 'categories'
+    const onGrid = () => focused() && (this.state.focus === 'grid' || !!this.state.query.trim())
+    const canEnter = () =>
+      (this.state.focus === 'categories' && browsing()) || this.items.length > 0
 
     return [
+      pairedKeyAction({
+        id: 'symbols-enter-list',
+        label: t('actions.navigate'),
+        activeOn: () => !focused() && canEnter(),
+        negative: () => {},
+        positive: () => this.enterList(),
+      }),
       {
         id: 'symbols-copy',
         key: 'Enter',
@@ -372,7 +422,7 @@ export class SymbolsController extends BaseExtensionController<SymbolsState> {
             ? t('actions.paste')
             : t('actions.copy'),
         hint: '↵',
-        activeOn: () => onCats() || has(),
+        activeOn: () => onCats() || this.target !== null,
         handler: () => void this.choose(),
       },
       {

@@ -2,6 +2,7 @@ import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import { OMNIBAR_INDEX, moveListFocus } from '../ui-default/src/hooks/list-focus.ts'
 import {
   CHECK_IDS,
   type CheckId,
@@ -95,7 +96,7 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
         run: null,
         history: [],
         maskAddresses: true,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         detailFocused: false,
         error: null,
       },
@@ -334,9 +335,12 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     })
   }
 
-  /** Row 0 of the list: the overall verdict, shown when the tool opens. */
+  /**
+   * Row 0 of the list: the overall verdict. The detail panel also shows it while
+   * no row is selected (`-1`: the omnibar has focus, list focus rule).
+   */
   get summarySelected(): boolean {
-    return this.state.selectedIndex === 0
+    return this.state.selectedIndex <= 0
   }
 
   /** Earlier results get their own row after the checks, when there are any. */
@@ -439,7 +443,12 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
       const res = await invoke<RunSnapshot | null>(channel)
       this.poller.invalidate()
       if (res)
-        this.apply({ run: res, selectedIndex: channel === 'run' ? 0 : this.state.selectedIndex })
+        this.apply({
+          run: res,
+          // A new run shows the summary; the list keeps focus only if it had it.
+          selectedIndex:
+            channel === 'run' && this.state.selectedIndex >= 0 ? 0 : this.state.selectedIndex,
+        })
       else await this.load()
     } catch (err) {
       logCaughtError(EXT_ID, err, channel)
@@ -447,10 +456,10 @@ export class NetworkDoctorController extends BaseExtensionController<NetworkDoct
     }
   }
 
+  /** ↑↓: ↓ from the omnibar selects the summary row, ↑ on it gives focus back. */
   move(delta: number): void {
     // Row 0 is the summary; the checks follow it, then the history row.
-    const max = this.lastIndex
-    const next = Math.min(Math.max(this.state.selectedIndex + delta, 0), max)
+    const next = moveListFocus(this.state.selectedIndex, delta, this.lastIndex + 1)
     if (next !== this.state.selectedIndex) this.detailPanel.reset()
     this.store.setState({ selectedIndex: next, detailFocused: false })
     window.core?.shell?.refreshShellActions()

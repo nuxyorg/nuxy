@@ -9,7 +9,10 @@
   "plan": "Plan",
   "actions": {
     "navigate": "Navigate",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "window": {
     "session": "5-hour session",
@@ -56,7 +59,8 @@
   },
   "empty": {
     "title": "No agents found",
-    "message": "Claude Code, Cursor, Codex and OpenCode were not found in your home folder."
+    "message": "Claude Code, Cursor, Codex and OpenCode were not found in your home folder.",
+    "noResults": "No agents match \"{query}\""
   },
   "advice": {
     "verdict": {

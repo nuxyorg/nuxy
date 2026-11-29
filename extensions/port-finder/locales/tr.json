@@ -103,7 +103,10 @@
     "copyCommand": "Komut satırını kopyala",
     "openDir": "Çalışma dizinini aç",
     "refresh": "Yenile",
-    "copied": "Kopyalandı"
+    "copied": "Kopyalandı",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "provider": {
     "title": "{port} → {name}",

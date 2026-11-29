@@ -2,6 +2,13 @@ import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listHasFocus,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 import { isImageBatch, targetsForPaths } from './utils/formats.ts'
 import { mergePaths } from './utils/resolve-clipboard.ts'
@@ -16,6 +23,7 @@ export interface FileConverterState {
   preview: FilePreview | null
   /** Which page in a multi-image batch is shown in the stage. */
   previewIndex: number
+  /** `-1`: the omnibar has focus and no target format is selected (list focus rule). */
   selectedIndex: number
   error: string | null
   missing: { program: string; packages: string[] } | null
@@ -39,7 +47,7 @@ export class FileConverterController extends BaseExtensionController<FileConvert
         input: null,
         preview: null,
         previewIndex: 0,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         error: null,
         missing: null,
         outputPath: null,
@@ -87,10 +95,10 @@ export class FileConverterController extends BaseExtensionController<FileConvert
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const len = this.targets.length
-    if (len === 0) return
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const next = ((raw % len) + len) % len
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.targets.length - 1)
+    syncOmniBarFocus(prev, next)
     this.store.setState({ selectedIndex: next })
   }
 
@@ -119,7 +127,7 @@ export class FileConverterController extends BaseExtensionController<FileConvert
       input: null,
       preview: null,
       previewIndex: 0,
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
       error: null,
       missing: null,
       outputPath: null,
@@ -192,7 +200,7 @@ export class FileConverterController extends BaseExtensionController<FileConvert
             phase: 'ready',
             input,
             preview: res.preview ?? this.state.preview,
-            selectedIndex: 0,
+            selectedIndex: releaseListFocus(this.state.selectedIndex),
             error: null,
             missing: null,
             outputPath: null,
@@ -207,7 +215,7 @@ export class FileConverterController extends BaseExtensionController<FileConvert
         input: incoming,
         preview: res.preview ?? null,
         previewIndex: 0,
-        selectedIndex: 0,
+        selectedIndex: releaseListFocus(this.state.selectedIndex),
         error: null,
         missing: null,
         outputPath: null,
@@ -222,7 +230,7 @@ export class FileConverterController extends BaseExtensionController<FileConvert
       error: res.error ?? this.t.t('error.emptyClipboard'),
       missing: null,
       outputPath: null,
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
     })
     if (res.status === 'empty') {
       toast(this.t.t('error.emptyClipboard'), 'info')
@@ -336,7 +344,8 @@ export class FileConverterController extends BaseExtensionController<FileConvert
     const converting = this.state.phase === 'converting'
     const hasOutput = !!this.state.outputPath
     const hasMissing = !!this.state.missing
-    const hasBatch = (this.state.input?.paths.length ?? 0) > 0
+    const pageCount = this.state.input?.paths.length ?? 0
+    const hasBatch = pageCount > 0
 
     return [
       {
@@ -350,13 +359,27 @@ export class FileConverterController extends BaseExtensionController<FileConvert
         activeOn: () => !converting,
         handler: () => void this.pasteFromClipboard(),
       },
-      pairedKeyAction({
+      // ↓ from the omnibar selects the first format, ↑ on it gives focus back.
+      listNavKeyAction({
         id: 'fc-navigate',
         label: t('actions.convert'),
-        allowRepeat: true,
         activeOn: () => hasTargets && !converting,
-        negative: () => this.setSelectedIndex((p) => p - 1),
-        positive: () => this.setSelectedIndex((p) => p + 1),
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.store.setState({ selectedIndex: i }),
+        getCount: () => this.targets.length,
+      }),
+      // ←/→ steps through the thumbnails of a multi-image batch. While the user types
+      // in the omnibar the arrows belong to the text cursor.
+      pairedKeyAction({
+        id: 'fc-page',
+        axis: 'horizontal',
+        label: t('actions.page'),
+        activeOn: () =>
+          pageCount > 1 &&
+          !converting &&
+          (listHasFocus(this.state.selectedIndex) || this.state.query === ''),
+        negative: () => void this.selectPage(this.state.previewIndex - 1),
+        positive: () => void this.selectPage(this.state.previewIndex + 1),
       }),
       {
         id: 'fc-convert',
@@ -364,8 +387,8 @@ export class FileConverterController extends BaseExtensionController<FileConvert
         label: t('actions.convert'),
         hint: '↵',
         section: 'actions',
-        showInMenu: hasTargets,
-        activeOn: () => hasTargets && !converting,
+        showInMenu: hasTargets && this.selectedTarget !== null,
+        activeOn: () => this.selectedTarget !== null && !converting,
         handler: () => void this.convertSelected(),
       },
       {

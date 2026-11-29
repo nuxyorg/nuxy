@@ -41,9 +41,10 @@ describe('agenda keys', () => {
     expect(canNavigateRows(s({ rowCount: 0 }))).toBe(false)
   })
 
-  it('edits only writable events', () => {
-    expect(canEditCurrent(s())).toBe(true)
-    expect(canEditCurrent(s({ currentWritable: false }))).toBe(false)
+  it('edits only writable events, once a row is selected', () => {
+    expect(canEditCurrent(s())).toBe(false) // the omnibar has focus: no row is selected
+    expect(canEditCurrent(s({ listFocused: true }))).toBe(true)
+    expect(canEditCurrent(s({ listFocused: true, currentWritable: false }))).toBe(false)
   })
 
   it('Space and Delete need the list to be focused (typing goes to the omnibar)', () => {
@@ -51,7 +52,8 @@ describe('agenda keys', () => {
     expect(canToggleRow(s({ listFocused: true }))).toBe(true)
     expect(canDelete(s())).toBe(false)
     expect(canDelete(s({ listFocused: true }))).toBe(true)
-    expect(canDelete(s({ checkedCount: 2 }))).toBe(true)
+    expect(canDelete(s({ checkedCount: 2 }))).toBe(false) // checked rows: still needs focus
+    expect(canDelete(s({ checkedCount: 2, listFocused: true }))).toBe(true)
     expect(canDelete(s({ listFocused: true, deletableCount: 0 }))).toBe(false)
   })
 
@@ -66,10 +68,10 @@ describe('agenda keys', () => {
     expect(canSelectAllFromMenu(s({ view: 'month' }))).toBe(false)
   })
 
-  it('Ctrl+A works when focused or already selecting; Esc clears a selection', () => {
+  it('Ctrl+A works when the list is focused (in the omnibar it selects text); Esc clears', () => {
     expect(canSelectAll(s())).toBe(false)
     expect(canSelectAll(s({ listFocused: true }))).toBe(true)
-    expect(canSelectAll(s({ checkedCount: 1 }))).toBe(true)
+    expect(canSelectAll(s({ checkedCount: 1 }))).toBe(false)
     expect(canClearSelection(s())).toBe(false)
     expect(canClearSelection(s({ checkedCount: 1 }))).toBe(true)
   })
@@ -84,16 +86,16 @@ describe('agenda keys', () => {
 describe('month keys', () => {
   const month = (o: Partial<KeyState> = {}) => s({ view: 'month', ...o })
 
-  it('↑↓ always move in the grid, ←→ only without omnibar text or after focusing the grid', () => {
+  it('↑↓ move focus into / out of the grid; ←→ need grid focus', () => {
     expect(canNavigateGrid(month(), false)).toBe(true)
-    expect(canNavigateGrid(month(), true)).toBe(true)
-    expect(canNavigateGrid(month({ text: 'gym' }), true)).toBe(false)
-    expect(canNavigateGrid(month({ text: 'gym', listFocused: true }), true)).toBe(true)
+    expect(canNavigateGrid(month(), true)).toBe(false)
+    expect(canNavigateGrid(month({ listFocused: true }), true)).toBe(true)
   })
 
   it('Enter moves into a day with events, Esc leaves it', () => {
-    expect(canEnterDay(month())).toBe(true)
-    expect(canEnterDay(month({ rowCount: 0 }))).toBe(false)
+    expect(canEnterDay(month())).toBe(false) // no day is highlighted from the omnibar
+    expect(canEnterDay(month({ listFocused: true }))).toBe(true)
+    expect(canEnterDay(month({ listFocused: true, rowCount: 0 }))).toBe(false)
     expect(canLeaveDay(month())).toBe(false)
     expect(canLeaveDay(month({ dayFocus: true }))).toBe(true)
   })

@@ -7,6 +7,7 @@ import { mapVideoDownloaderError } from './utils/map-error.ts'
 import { filterFormats } from './utils/format.ts'
 import { isHttpUrl } from './utils/video-url.ts'
 import type { TabId, VideoFormat, VideoMetadata } from './types.ts'
+import { bindListFocus } from '../ui-default/src/hooks/list-focus.ts'
 
 const EXT_ID = 'com.nuxy.video-downloader'
 const DOWNLOAD_MANAGER_DEEPLINK = 'nuxy://download-manager'
@@ -58,6 +59,8 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
   }
 
   connect(): void {
+    // List focus rule: a selected row (index >= 0) disables the omnibar, -1 gives it back.
+    this.cleanups.push(bindListFocus(this.store, (s) => s.selectedIndex))
     this.syncSearchPlaceholder()
     invoke<{ installed: boolean }>('status')
       .then(({ installed }) => this.store.setState({ ytdlpInstalled: installed }))
@@ -264,14 +267,8 @@ export class VideoDownloaderController extends BaseExtensionController<VideoDown
         label: t('actions.navigate'),
         allowRepeat: true,
         activeOn: () => formats.length > 0,
-        negative: () =>
-          this.setSelectedIndex((i) => {
-            if (i <= 0) {
-              this.focusLeftPanel()
-              return -1
-            }
-            return i - 1
-          }),
+        // ↑ on the first format hands focus back to the omnibar (list focus rule); ← goes left.
+        negative: () => this.setSelectedIndex((i) => (i <= 0 ? -1 : i - 1)),
         positive: () =>
           this.setSelectedIndex((i) => (i >= formats.length - 1 ? formats.length - 1 : i + 1)),
       }),

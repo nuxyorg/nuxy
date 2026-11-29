@@ -37,7 +37,10 @@
     "swap": "Swap direction",
     "navigate": "Navigate",
     "copied": "Copied",
-    "nothingToCopy": "Nothing to copy"
+    "nothingToCopy": "Nothing to copy",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "large": {
     "label": "Convert ({size})",

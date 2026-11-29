@@ -28,7 +28,10 @@
     "openFolder": "Open folder",
     "updateDatabase": "Update Database",
     "toggleRegex": "Toggle Regex Mode",
-    "previewAnyway": "Preview anyway"
+    "previewAnyway": "Preview anyway",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "preview": {
     "title": "Details",

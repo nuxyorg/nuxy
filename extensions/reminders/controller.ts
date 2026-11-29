@@ -2,6 +2,13 @@ import type { ShellAction } from '@nuxyorg/core'
 import { formatRemaining, logCaughtError, tokenizeQuery, waitForKeyRelease } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { CreateResult, ListResult, ParsedReminder, ParsedWhen, Reminder } from './types.ts'
 import { formatRepeatInput, formatWhenInput, parseReminderInput, parseWhen } from './utils/parse.ts'
 import { describeRepeat, formatDue } from './utils/format.ts'
@@ -17,6 +24,7 @@ import {
   type ParsedQuery,
 } from './utils/query.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 export const TICK_MS = 1000
 /** Background reload while the tool is open (fired reminders move to done). */
@@ -37,18 +45,25 @@ export interface EditState {
 }
 
 export interface RemindersState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   query: string
   reminders: Reminder[] | null
   loading: boolean
   error: string | null
   now: number
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  listFocused: boolean
   checked: string[]
   edit: EditState | null
 }
 
 export class RemindersController extends BaseExtensionController<RemindersState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private generation = 0
   private tickTimer: ReturnType<typeof setInterval> | null = null
   private lastReload = 0
@@ -64,10 +79,10 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         loading: false,
         error: null,
         now: Date.now(),
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
         checked: [],
         edit: null,
+        detailFocused: false,
       },
       onUpdate
     )
@@ -77,6 +92,10 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    // Another row, query or the edit form: the detail starts at the top, focus on the list.
+    this.cleanups.push(
+      this.detailPanel.follow(this.store, (s) => `${s.selectedIndex}|${s.query}|${s.edit !== null}`)
+    )
     this.tickTimer = setInterval(() => this.tick(), TICK_MS)
     void this.load()
   }
@@ -87,6 +106,7 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     this.generation++
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -202,8 +222,9 @@ export class RemindersController extends BaseExtensionController<RemindersState>
 
   private afterRowsChanged(): void {
     this.applyPendingFocus()
-    const max = Math.max(0, this.rows.length - 1)
-    if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const { selectedIndex } = this.state
+    const next = clampListFocus(selectedIndex, this.rows.length)
+    if (next !== selectedIndex) this.store.setState({ selectedIndex: next })
     const ids = new Set((this.state.reminders ?? []).map((r) => r.id))
     if (this.state.checked.some((id) => !ids.has(id))) {
       this.store.setState({ checked: this.state.checked.filter((id) => ids.has(id)) })
@@ -222,7 +243,7 @@ export class RemindersController extends BaseExtensionController<RemindersState>
       return
     }
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -251,14 +272,15 @@ export class RemindersController extends BaseExtensionController<RemindersState>
       this.setOmniBar(query)
       index = this.rows.findIndex((r) => r.id === id)
     }
-    this.store.setState({ selectedIndex: Math.max(0, index), listFocused: true })
-    window.core?.shell?.refreshShellActions()
+    this.setSelectedIndex(Math.max(0, index))
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const max = Math.max(0, this.rows.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max), listFocused: true })
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -316,6 +338,8 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         savedQuery: this.state.query,
       },
     })
+    // The form's fields live in the omnibar: give it focus back while editing.
+    window.core?.shell?.controlOmniBar?.('show')
     this.setOmniBar(row.text)
     window.core?.shell?.refreshShellActions()
   }
@@ -335,6 +359,8 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     if (!edit) return
     this.store.setState({ edit: null, query: edit.savedQuery })
     this.setOmniBar(edit.savedQuery)
+    // Back to the row that was edited: the list has focus again.
+    if (listHasFocus(this.state.selectedIndex)) window.core?.shell?.controlOmniBar?.('hide')
     window.core?.shell?.refreshShellActions()
   }
 
@@ -435,14 +461,14 @@ export class RemindersController extends BaseExtensionController<RemindersState>
   /** Enter: save the form, edit the focused row, or create the typed reminder. */
   async primaryAction(): Promise<void> {
     if (this.state.edit) return this.saveEdit()
-    if (this.candidate && !this.state.listFocused) return this.createFromQuery()
+    if (this.candidate && !listHasFocus(this.state.selectedIndex)) return this.createFromQuery()
     if (this.selected) this.startEdit()
   }
 
   private primaryLabel(): string {
     const t = this.t.t
     if (this.state.edit) return t('actions.save')
-    if (this.candidate && !this.state.listFocused) return t('actions.create')
+    if (this.candidate && !listHasFocus(this.state.selectedIndex)) return t('actions.create')
     return t('actions.edit')
   }
 
@@ -518,12 +544,9 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     ]
   }
 
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
+  /** List keys (Space, Delete, Ctrl+A…) act on rows only while the list has focus. */
   private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
+    return listHasFocus(this.state.selectedIndex)
   }
 
   getKeyActions(): ShellAction[] {
@@ -533,18 +556,35 @@ export class RemindersController extends BaseExtensionController<RemindersState>
     const count = this.rows.length
     const deleteCount = this.targets.length
     const listMode = () => !this.state.edit
-    const onRows = () => listMode() && (this.listKeysActive || this.state.checked.length > 0)
+    const onRows = () => listMode() && this.listKeysActive
 
     return [
       pairedKeyAction({
         id: 'reminders-navigate',
         label: editing ? t('actions.field') : t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => (this.state.edit ? true : this.rows.length > 0),
+        activeOn: () =>
+          this.state.edit ? true : this.rows.length > 0 && !this.state.detailFocused,
         negative: () =>
           this.state.edit ? this.moveField(-1) : this.setSelectedIndex((i) => i - 1),
         positive: () => (this.state.edit ? this.moveField(1) : this.setSelectedIndex((i) => i + 1)),
       }),
+      // Before reminders-escape: while the detail has focus, Esc returns to the list.
+      ...this.detailPanel.actions(
+        'reminders-detail',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selected?.text ?? ''],
+        },
+        // Enter already acts on the reminder: only → enters the panel.
+        {
+          focusable: true,
+          enabled: () => listMode() && this.selected !== null,
+          enterFocuses: false,
+        }
+      ),
       {
         id: 'reminders-primary',
         key: 'Enter',
@@ -583,7 +623,6 @@ export class RemindersController extends BaseExtensionController<RemindersState>
         section: 'actions',
         showInMenu: !editing && deleteCount > 0,
         activeOn: () => onRows() && this.targets.length > 0,
-        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
         menuActiveOn: () => listMode() && this.targets.length > 0,
         // Act on keyup, so a still-held Delete does not repeat into the next view.
         handler: () => {

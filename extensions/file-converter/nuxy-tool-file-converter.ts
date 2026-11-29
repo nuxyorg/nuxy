@@ -4,11 +4,13 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import { smoothScrollInlineIntoView } from '../ui-default/src/hooks/scroll-inline.ts'
 import { FileConverterController } from './controller.ts'
-import { previewPropertyRows } from './utils/preview.ts'
+import { pageCounter, previewPropertyRows } from './utils/preview.ts'
 import type { FilePreview } from './types.ts'
 
 const STYLES = html`<style>
@@ -34,6 +36,7 @@ const STYLES = html`<style>
     overflow: hidden;
   }
   nuxy-tool-file-converter .fc-stage {
+    position: relative;
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
@@ -43,6 +46,25 @@ const STYLES = html`<style>
     background: var(--surface-overlay);
     padding: var(--space-3);
     overflow: hidden;
+  }
+  /* Solid pill: it sits on top of the image, so a translucent chip would vanish. */
+  nuxy-tool-file-converter .fc-counter {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 1;
+    padding: 2px var(--space-3);
+    border-radius: var(--radius-xl);
+    background: var(--bg-base);
+    /* The border tokens (~12%) disappear over busy images; derive from the text color. */
+    border: 1px solid color-mix(in srgb, var(--text-primary) 35%, transparent);
+    box-shadow: 0 2px 8px var(--shadow-dark);
+    color: var(--text-primary);
+    font-size: var(--font-sm);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
   }
   nuxy-tool-file-converter .fc-stage img {
     max-width: 100%;
@@ -81,10 +103,17 @@ const STYLES = html`<style>
   }
   nuxy-tool-file-converter .fc-thumbs {
     display: flex;
+    justify-content: safe center;
     gap: var(--space-2);
     overflow-x: auto;
-    padding: var(--space-1) 0;
+    /* Keyboard (←/→) and the wheel drive it; the native bar only adds clutter. */
+    scrollbar-width: none;
+    padding: var(--space-1) var(--space-1);
+    scroll-padding-inline: var(--space-1);
     flex-shrink: 0;
+  }
+  nuxy-tool-file-converter .fc-thumbs::-webkit-scrollbar {
+    display: none;
   }
   nuxy-tool-file-converter .fc-thumb {
     flex: 0 0 auto;
@@ -129,6 +158,11 @@ export class NuxyToolFileConverterElement extends LitElement implements NuxyTool
   declare extensionId: string
 
   private controller: FileConverterController | null = null
+  private lastPreviewIndex = -1
+  private activeThumb: HTMLElement | null = null
+  private activeThumbRef = (el: Element | undefined): void => {
+    this.activeThumb = el instanceof HTMLElement ? el : null
+  }
   private _query = ''
 
   get query(): string {
@@ -157,6 +191,33 @@ export class NuxyToolFileConverterElement extends LitElement implements NuxyTool
     super.disconnectedCallback()
     this.controller?.disconnect()
     this.controller = null
+  }
+
+  /**
+   * Keeps the active thumbnail visible with one thumbnail of look-ahead in the
+   * direction of travel, gliding like the vertical lists do.
+   */
+  protected updated(): void {
+    const i = this.controller?.state.previewIndex ?? -1
+    const prev = this.lastPreviewIndex
+    if (i === prev) return
+    this.lastPreviewIndex = i
+    const thumb = this.activeThumb
+    const strip = thumb?.parentElement
+    if (!thumb || !strip) return
+    smoothScrollInlineIntoView(thumb, strip, {
+      bias: prev < 0 ? undefined : i > prev ? 'right' : 'left',
+      instant: prev < 0,
+    })
+  }
+
+  /** A vertical wheel scrolls the horizontal strip. */
+  private onThumbsWheel = (e: WheelEvent): void => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+    const el = e.currentTarget as HTMLElement
+    if (el.scrollWidth <= el.clientWidth) return
+    e.preventDefault()
+    el.scrollLeft += e.deltaY
   }
 
   render(): TemplateResult | typeof nothing {
@@ -197,15 +258,14 @@ export class NuxyToolFileConverterElement extends LitElement implements NuxyTool
     return html`
       <nuxy-section-header
         label=${phase === 'converting' ? t('status.converting') : t('section.targets')}
+        description=${input
+          ? `${
+              input.paths.length > 1
+                ? t('batch.images', { count: input.paths.length }, input.paths.length)
+                : input.name
+            } · ${t(`family.${input.family}`)}`
+          : ''}
       ></nuxy-section-header>
-      ${input
-        ? html`<nuxy-text size="xs" variant="muted" style="padding:0 var(--space-3)"
-            >${input.paths.length > 1
-              ? t('batch.images', { count: input.paths.length }, input.paths.length)
-              : input.name}
-            · ${t(`family.${input.family}`)}</nuxy-text
-          >`
-        : nothing}
       ${targets.length === 0
         ? html`<nuxy-empty-state message=${t('status.noTargets')}></nuxy-empty-state>`
         : html`
@@ -248,18 +308,20 @@ export class NuxyToolFileConverterElement extends LitElement implements NuxyTool
     const title = phase === 'done' && outputPath ? t('section.result') : t('section.preview')
     const thumbs = input?.thumbs ?? []
     const paths = input?.paths ?? []
+    const counter = pageCounter(previewIndex, paths.length)
     return html`
       ${outputPath
         ? html`<div class="fc-result-banner">${t('status.done', { path: outputPath })}</div>`
         : nothing}
       ${paths.length > 1
-        ? html`<div class="fc-thumbs">
+        ? html`<div class="fc-thumbs" @wheel=${this.onThumbsWheel}>
             ${paths.map(
               (path, idx) => html`
                 <button
                   type="button"
                   class="fc-thumb"
                   data-active=${idx === previewIndex ? 'true' : 'false'}
+                  ${idx === previewIndex ? ref(this.activeThumbRef) : nothing}
                   title=${path.split('/').pop() ?? path}
                   @click=${() => void c.selectPage(idx)}
                 >
@@ -272,6 +334,9 @@ export class NuxyToolFileConverterElement extends LitElement implements NuxyTool
           </div>`
         : nothing}
       <div class="fc-stage">
+        ${counter
+          ? html`<span class="fc-counter">${t('preview.position', counter)}</span>`
+          : nothing}
         ${preview ? this.renderPreview(preview, t) : this.renderPreviewEmpty(t)}
       </div>
       ${preview

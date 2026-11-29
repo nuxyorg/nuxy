@@ -2,7 +2,12 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type {
   ChainStep,
   Conversion,
@@ -23,6 +28,7 @@ import {
 } from './utils/chain.ts'
 import { DEFAULT_SETTINGS } from './utils/settings.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 /** Inputs over this are not converted while typing; a row offers "Convert". */
 export const LARGE_INPUT = 1024 * 1024
@@ -30,10 +36,13 @@ export const LARGE_INPUT = 1024 * 1024
 const PREVIEW_MAX = 120
 
 export interface DevToolkitState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   query: string
   settings: DevSettings
   chain: ChainStep[]
   pending: PendingInput | null
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
   /** Bumped by Ctrl+G: generated values are made again. */
   generation: number
@@ -86,6 +95,11 @@ function sizeText(chars: number): string {
 }
 
 export class DevToolkitController extends BaseExtensionController<DevToolkitState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private model: Model | null = null
   /** Expensive values in flight or done, for the current model. */
   private running = new Set<string>()
@@ -99,10 +113,11 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
         settings: DEFAULT_SETTINGS,
         chain: [],
         pending: null,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         generation: 0,
         convertLarge: false,
         computed: 0,
+        detailFocused: false,
       },
       onUpdate
     )
@@ -117,6 +132,10 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    // Another row, query or chain step: the detail starts at the top, focus back on the list.
+    this.cleanups.push(
+      this.detailPanel.follow(this.store, (s) => `${s.selectedIndex}|${s.query}|${s.chain.length}`)
+    )
     void this.loadSettings()
   }
 
@@ -125,6 +144,7 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
     this.connected = false
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
     this.model = null
   }
@@ -147,7 +167,11 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, convertLarge: false })
+    this.store.setState({
+      query,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
+      convertLarge: false,
+    })
   }
 
   // ── Model ───────────────────────────────────────────────────────────────────
@@ -260,7 +284,14 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
 
   get selected(): Row | null {
     const rows = this.rows
+    if (this.state.selectedIndex < 0) return null
     return rows[Math.min(this.state.selectedIndex, rows.length - 1)] ?? null
+  }
+
+  /** The row Enter acts on: the selected one, or the first result of the typed input. */
+  get target(): Row | null {
+    if (this.selected) return this.selected
+    return this.state.query.trim() ? (this.rows[0] ?? null) : null
   }
 
   get crumbs(): string[] {
@@ -308,10 +339,12 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
-  move(delta: number): void {
-    const max = Math.max(this.rows.length - 1, 0)
-    const next = Math.min(Math.max(this.state.selectedIndex + delta, 0), max)
-    if (next !== this.state.selectedIndex) this.store.setState({ selectedIndex: next })
+  /** Select a row (a click); leaving the omnibar disables it (list focus rule). */
+  select(index: number): void {
+    const prev = this.state.selectedIndex
+    const next = Math.min(Math.max(index, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    if (next !== prev) this.store.setState({ selectedIndex: next })
   }
 
   private async valueOf(row: Row): Promise<string | null> {
@@ -335,10 +368,13 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
 
   /** Enter: copy the result, open the hand-over tool, or convert a large input. */
   async primary(): Promise<void> {
-    const row = this.selected
+    const row = this.target
     if (!row) return
     if (row.key === 'large') {
-      this.store.setState({ convertLarge: true, selectedIndex: 0 })
+      this.store.setState({
+        convertLarge: true,
+        selectedIndex: releaseListFocus(this.state.selectedIndex),
+      })
       return
     }
     if (row.conv?.open) {
@@ -363,13 +399,13 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
   }
 
   private canChain(): boolean {
-    const row = this.selected
+    const row = this.target
     return !!row?.conv && !row.tone && !row.conv.open
   }
 
   /** ⇧Enter: the selected result becomes the next input. */
   async chain(): Promise<void> {
-    const row = this.selected
+    const row = this.target
     if (!row || !this.canChain()) return
     const input = this.input
     const text = await this.valueOf(row)
@@ -378,7 +414,7 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
     this.store.setState({
       chain: pushStep(this.state.chain, input, inputLabels(input, this.t.t)),
       pending: shown === text ? null : { shown, full: text },
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
     })
     this.setOmnibar(shown)
   }
@@ -391,7 +427,7 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
     this.store.setState({
       chain: prev.chain,
       pending: shown === prev.input ? null : { shown, full: prev.input },
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
     })
     this.setOmnibar(shown)
   }
@@ -414,15 +450,14 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
 
   getKeyActions(): ShellAction[] {
     const t = this.t.t
-    const row = this.selected
+    const row = this.target
     const primaryLabel =
       row?.key === 'large'
         ? t('actions.convert')
         : row?.conv?.open
           ? t('actions.open')
           : t('actions.copy')
-    const hasRow = () => this.selected !== null
-    const isGenerated = () => this.selected?.kind === 'generate'
+    const isGenerated = () => this.target?.kind === 'generate'
 
     return [
       {
@@ -430,7 +465,7 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
         key: 'Enter',
         label: primaryLabel,
         hint: '↵',
-        activeOn: hasRow,
+        activeOn: () => this.target !== null,
         handler: () => void this.primary(),
       },
       {
@@ -442,13 +477,25 @@ export class DevToolkitController extends BaseExtensionController<DevToolkitStat
         activeOn: () => this.canChain(),
         handler: () => void this.chain(),
       },
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'dev-toolkit-navigate',
         label: t('actions.navigate'),
-        activeOn: hasRow,
-        negative: () => this.move(-1),
-        positive: () => this.move(1),
+        activeOn: () => this.rows.length > 0 && !this.state.detailFocused,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.store.setState({ selectedIndex: i }),
+        getCount: () => this.rows.length,
       }),
+      ...this.detailPanel.actions(
+        'dev-toolkit',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selected?.label ?? ''],
+        },
+        // Enter already copies / opens the value: only → enters the panel.
+        { focusable: true, enabled: () => this.selected !== null, enterFocuses: false }
+      ),
       {
         id: 'dev-toolkit-back',
         key: 'Backspace',

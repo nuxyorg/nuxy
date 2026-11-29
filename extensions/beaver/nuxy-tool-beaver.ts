@@ -138,7 +138,7 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
     const c = this.controller!
     const t = c.t.t
     const now = Date.now()
-    const focused = c.state.focus === 'tabs' && !c.state.formats
+    const focused = c.state.listFocused && c.state.focus === 'tabs' && !c.state.formats
     const selected = Math.min(c.state.tabIndex, tabs.length - 1)
     return html`
       <nuxy-list active-index=${focused ? selected : -1}>
@@ -174,7 +174,7 @@ export class NuxyToolBeaverElement extends LitElement implements NuxyToolElement
     if (s.formats) return this.renderFormats(s.formats.title, s.formats.list, s.formats.subtitles)
     const tab = c.selectedTab
     if (!tab) return html`<nuxy-empty-state message=${t('empty.selectTab')}></nuxy-empty-state>`
-    const focused = s.focus === 'media'
+    const focused = s.listFocused && s.focus === 'media'
     const selected = Math.min(s.rowIndex, tab.rows.length - 1)
     return html`
       <nuxy-section-header

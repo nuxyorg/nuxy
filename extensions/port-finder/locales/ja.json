@@ -103,7 +103,10 @@
     "copyCommand": "コマンドラインをコピー",
     "openDir": "作業ディレクトリを開く",
     "refresh": "更新",
-    "copied": "コピーしました"
+    "copied": "コピーしました",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "provider": {
     "title": "{port} → {name}",

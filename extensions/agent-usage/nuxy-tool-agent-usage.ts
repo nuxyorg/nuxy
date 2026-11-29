@@ -8,6 +8,7 @@ import {
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 import { prefersReducedMotion, SLIDE_MS, slidePages } from '../shared/slide.ts'
 import { AgentUsageController } from './controller.ts'
 import type { AgentUsage, UsageWindow } from './types.ts'
@@ -45,13 +46,12 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
   }
 
   @property({ type: String })
-  declare query: string
-  @property({ type: String })
   declare committedQuery: string
   @property({ type: String })
   declare extensionId: string
 
   private controller: AgentUsageController | null = null
+  private _query = ''
   /** Agent whose page is sliding out; kept until the animation ends. */
   private leaving: AgentUsage | null = null
   /** Consumed in `updated` so a mid-slide reload does not restart the WAAPI. */
@@ -60,6 +60,25 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
   private lastIndex = 0
   private currentPageEl: HTMLElement | null = null
   private leavingPageEl: HTMLElement | null = null
+  /** The current page scrolls: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+  /** Stable ref callback: a new arrow per render would unbind the panel (and drop its focus). */
+  private bindCurrentPage = (el: Element | undefined): void => {
+    this.currentPageEl = (el as HTMLElement | undefined) ?? null
+    this.detailBinding.bind(el)
+  }
+
+  /** Omnibar text: filters the agent list. */
+  get query(): string {
+    return this._query
+  }
+
+  set query(value: string) {
+    const next = value ?? ''
+    if (this._query === next) return
+    this._query = next
+    this.controller?.setQuery(next)
+  }
 
   connectedCallback(): void {
     super.connectedCallback()
@@ -68,6 +87,7 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
     this.style.minHeight = '0'
     this.controller = new AgentUsageController(() => this.onControllerUpdate())
     this.controller.connect()
+    if (this._query) this.controller.setQuery(this._query)
   }
 
   disconnectedCallback(): void {
@@ -76,6 +96,7 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
     this.leaveTimer = null
     this.leaving = null
     this.pendingSlide = null
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -101,6 +122,7 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
   }
 
   protected updated(): void {
+    this.detailBinding.schedule()
     const c = this.controller
     const dir = this.pendingSlide
     if (!c || !this.leaving || dir === null) return
@@ -126,6 +148,11 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
         ? html`<nuxy-empty-state error=${t('error.load')}></nuxy-empty-state>`
         : html`<nuxy-loading-state message=${t('loading')}></nuxy-loading-state>`
     }
+    if (c.filteredOut) {
+      return html`<nuxy-empty-state
+        message=${t('empty.noResults', { query: c.state.query.trim() })}
+      ></nuxy-empty-state>`
+    }
     if (c.agents.length === 0) {
       return html`<nuxy-empty-state
         title=${t('empty.title')}
@@ -143,13 +170,7 @@ export class NuxyToolAgentUsageElement extends LitElement implements NuxyToolEle
         </div>
         <div slot="right" style=${VIEWPORT}>
           ${current
-            ? html`<div
-                class="au-page au-page--current"
-                style=${PAGE}
-                ${ref((el) => {
-                  this.currentPageEl = el as HTMLElement | null
-                })}
-              >
+            ? html`<div class="au-page au-page--current" style=${PAGE} ${ref(this.bindCurrentPage)}>
                 ${this.renderDetails(current)}
               </div>`
             : nothing}

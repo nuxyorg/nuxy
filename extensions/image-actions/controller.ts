@@ -2,7 +2,13 @@
 import type { QueryAttachment, ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listHasFocus,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import { joinParagraphs } from './utils/ocr.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 import type { HideResult, OcrResult } from './types.ts'
@@ -22,11 +28,10 @@ export interface ImageActionsState {
   error: string | null
   query: string
   /** Index into `visible`. */
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
   /** Checked paragraph indices (into `paragraphs`), in the order they were checked. */
   checked: number[]
-  /** True once ↑↓ moved focus into the list (enables Space). */
-  listFocused: boolean
 }
 
 export interface VisibleParagraph {
@@ -48,9 +53,8 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
         packages: [],
         error: null,
         query: '',
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         checked: [],
-        listFocused: false,
       },
       onUpdate
     )
@@ -123,9 +127,8 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
       langs: [],
       packages: [],
       error: null,
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
       checked: [],
-      listFocused: false,
     })
     if (image) void this.runOcr()
     window.core?.shell?.refreshShellActions()
@@ -133,14 +136,20 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     window.core?.shell?.refreshShellActions()
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const max = Math.max(0, this.visible.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max), listFocused: true })
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.visible.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.focusRow(next)
+  }
+
+  private focusRow(index: number): void {
+    this.store.setState({ selectedIndex: index })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -161,7 +170,7 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
           paragraphs: res.paragraphs,
           langs: res.langs,
           checked: [],
-          selectedIndex: 0,
+          selectedIndex: releaseListFocus(this.state.selectedIndex),
         })
       } else if (res.status === 'missing') {
         this.store.setState({ status: 'missing', packages: res.packages, paragraphs: [] })
@@ -242,31 +251,23 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
     }
   }
 
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
-  private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
-  }
-
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.visible.length
     const { checked, status } = this.state
-    const listFocused = this.listKeysActive
+    const listFocused = listHasFocus(this.state.selectedIndex)
     const hasText = status === 'ok' && count > 0
     const hasImage = this.state.attachment !== null
     const selectedCount = checked.length
 
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'image-actions-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
         activeOn: () => hasText,
-        negative: () => this.setSelectedIndex((p) => p - 1),
-        positive: () => this.setSelectedIndex((p) => p + 1),
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(i),
+        getCount: () => this.visible.length,
       }),
       {
         id: 'image-actions-copy',
@@ -305,7 +306,9 @@ export class ImageActionsController extends BaseExtensionController<ImageActions
         label: t('actions.selectAll'),
         section: 'actions',
         showInMenu: hasText,
-        activeOn: () => hasText,
+        // In the omnibar Ctrl+A selects its text; the palette works from anywhere.
+        activeOn: () => listFocused && hasText,
+        menuActiveOn: () => hasText,
         handler: () => this.toggleAll(),
       },
       {

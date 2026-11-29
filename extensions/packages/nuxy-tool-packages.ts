@@ -4,15 +4,20 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import { PackagesController, UPDATE_WARNING_CHOICES } from './controller.ts'
 import type { PackageRow, PackageSource } from './types.ts'
 import { deeplinkQuery } from './utils/deeplink.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 @customElement('nuxy-tool-packages')
 export class NuxyToolPackagesElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -63,6 +68,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
    * text. A committedQuery that just mirrors the typed query is ignored.
    */
   protected updated(): void {
+    this.detailBinding.schedule()
     this.applyDeeplink()
   }
 
@@ -94,6 +100,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -133,7 +140,7 @@ export class NuxyToolPackagesElement extends LitElement implements NuxyToolEleme
       ${warning}
       <nuxy-two-panel min-scale="1/4" default-position="2/5">
         <div slot="left">${this.renderList(rows)}</div>
-        <div slot="right">${this.renderRight()}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderRight()}</div>
       </nuxy-two-panel>
     `
   }

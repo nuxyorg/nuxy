@@ -362,6 +362,8 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
       for (const target of parsed.targets) {
         if (!pendingTargets.includes(target)) pendingTargets.push(target)
       }
+      // The prompt takes the keys (Delete discards): focus leaves the omnibar.
+      if (this.state.pendingTargets.length === 0) window.core?.shell?.controlOmniBar?.('hide')
       this.store.setState({ pendingTargets, confirmChoice: 0 })
       window.core?.shell?.refreshShellActions()
       return true
@@ -381,8 +383,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   async confirmPending(): Promise<void> {
     const targets = this.state.pendingTargets
     if (targets.length === 0) return
-    this.store.setState({ pendingTargets: [], skippedTargets: [] })
-    window.core?.shell?.refreshShellActions()
+    this.endPending()
     for (const target of targets) {
       await this.addTorrent(target)
     }
@@ -391,7 +392,13 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   /** Drops every held link without adding it (Delete while links are pending). */
   discardPending(): void {
     if (this.state.pendingTargets.length === 0) return
+    this.endPending()
+  }
+
+  /** The held-links prompt is answered: the omnibar gets focus back unless a list had it. */
+  private endPending(): void {
     this.store.setState({ pendingTargets: [], skippedTargets: [], confirmChoice: 0 })
+    if (this.state.selectedIndex < 0) window.core?.shell?.controlOmniBar?.('show')
     window.core?.shell?.refreshShellActions()
   }
 
@@ -542,7 +549,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         negative: () => {
           this.setSelectedIndex((prev) => {
             if (prev <= 0) {
-              window.core?.shell?.controlOmniBar('show')
+              window.core?.shell?.controlOmniBar?.('show')
               return -1
             }
             return prev - 1
@@ -551,7 +558,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         positive: () => {
           this.setSelectedIndex((prev) => {
             if (prev + 1 < items.length) {
-              if (prev === -1) window.core?.shell?.controlOmniBar('hide')
+              if (prev === -1) window.core?.shell?.controlOmniBar?.('hide')
               return prev + 1
             }
             return prev

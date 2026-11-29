@@ -4,15 +4,20 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { DevToolkitController, type Row } from './controller.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 const TONE_VARIANT = { warning: 'orange', error: 'red' } as const
 
 @customElement('nuxy-tool-dev-toolkit')
 export class NuxyToolDevToolkitElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -47,6 +52,7 @@ export class NuxyToolDevToolkitElement extends LitElement implements NuxyToolEle
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -77,6 +83,7 @@ export class NuxyToolDevToolkitElement extends LitElement implements NuxyToolEle
     return html`
       <div
         style="box-sizing:border-box;display:flex;flex-direction:column;gap:var(--space-2);height:100%;padding:var(--space-3);overflow:auto"
+        ${ref(this.detailBinding.bind)}
       >
         <nuxy-heading level="3">${detail.label}</nuxy-heading>
         ${row.tone
@@ -92,6 +99,10 @@ export class NuxyToolDevToolkitElement extends LitElement implements NuxyToolEle
               ></nuxy-code-block>`}
       </div>
     `
+  }
+
+  protected updated(): void {
+    this.detailBinding.schedule()
   }
 
   render(): TemplateResult | typeof nothing {

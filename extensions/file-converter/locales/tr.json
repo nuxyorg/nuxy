@@ -29,6 +29,7 @@
     "unknown": "Bilinmeyen"
   },
   "preview": {
+    "position": "{current} / {total}",
     "none": "Henüz önizleme yok",
     "missing": "Dosya bulunamadı",
     "truncated": "Dosyanın başlangıcı gösteriliyor…",
@@ -45,6 +46,7 @@
     }
   },
   "actions": {
+    "page": "Görsel",
     "paste": "Panodan yapıştır",
     "convert": "Dönüştür",
     "clear": "Dosyaları temizle",

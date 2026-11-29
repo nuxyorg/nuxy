@@ -1,6 +1,12 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { TypedInvoker } from '@nuxyorg/extension-sdk'
 import { TABS, buildNavSections, filterExtensions } from './utils/store-filter.ts'
 import type { NavSection } from './utils/store-filter.ts'
@@ -62,13 +68,14 @@ export class StoreController extends BaseExtensionController<StoreState> {
 
   setQuery(query: string): void {
     if (this.state.query === query) return
-    this.store.setState({ query, selectedIndex: -1 })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     window.core?.shell?.refreshShellActions()
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const next = typeof index === 'function' ? index(prev) : index
+    syncOmniBarFocus(prev, next)
     this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
   }
@@ -76,7 +83,8 @@ export class StoreController extends BaseExtensionController<StoreState> {
   /** Mouse click on a category — switches tab and focuses the extension list. */
   setActiveTab(tabId: string): void {
     if (this.state.activeTab === tabId && this.state.focusArea === 'right') return
-    this.store.setState({ activeTab: tabId, selectedIndex: -1, focusArea: 'right' })
+    const selectedIndex = releaseListFocus(this.state.selectedIndex)
+    this.store.setState({ activeTab: tabId, selectedIndex, focusArea: 'right' })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -88,20 +96,21 @@ export class StoreController extends BaseExtensionController<StoreState> {
   }
 
   focusLeftPanel(): void {
-    this.store.setState({ focusArea: 'left', selectedIndex: -1 })
+    const selectedIndex = releaseListFocus(this.state.selectedIndex)
+    this.store.setState({ focusArea: 'left', selectedIndex })
     window.core?.shell?.refreshShellActions()
   }
 
   focusRightPanel(): void {
     const filtered = this.filteredExtensions
-    this.store.setState({
-      focusArea: 'right',
-      selectedIndex: filtered.length > 0 ? 0 : -1,
-    })
+    const selectedIndex = filtered.length > 0 ? 0 : OMNIBAR_INDEX
+    syncOmniBarFocus(this.state.selectedIndex, selectedIndex)
+    this.store.setState({ focusArea: 'right', selectedIndex })
     window.core?.shell?.refreshShellActions()
   }
 
   selectExtension(index: number): void {
+    syncOmniBarFocus(this.state.selectedIndex, index)
     this.store.setState({ selectedIndex: index, focusArea: 'right' })
     window.core?.shell?.refreshShellActions()
   }
@@ -239,24 +248,16 @@ export class StoreController extends BaseExtensionController<StoreState> {
         label: t('actions.focusSidebar'),
         handler: () => this.focusLeftPanel(),
       },
-      pairedKeyAction({
+      // ↓ from the omnibar selects the first extension, ↑ on it gives focus back.
+      listNavKeyAction({
         id: 'store-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        negative: () =>
-          this.setSelectedIndex((idx) => {
-            if (idx <= 0) {
-              this.focusLeftPanel()
-              return -1
-            }
-            return idx - 1
-          }),
-        positive: () => {
-          this.setSelectedIndex((idx) => {
-            const maxIdx = filtered.length - 1
-            return idx >= maxIdx ? maxIdx : idx + 1
-          })
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => {
+          this.store.setState({ selectedIndex: i })
+          window.core?.shell?.refreshShellActions()
         },
+        getCount: () => this.filteredExtensions.length,
       }),
       {
         id: 'store-install',

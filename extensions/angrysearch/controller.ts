@@ -4,6 +4,8 @@ import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import { setToolSearchPlaceholder, BaseExtensionController } from '@nuxyorg/extension-sdk'
 import type { TypedInvoker } from '@nuxyorg/extension-sdk'
 import type { AngrysearchItem, DbStatus, FilePreview, IpcChannels } from './types.ts'
+import { bindListFocus } from '../ui-default/src/hooks/list-focus.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 const EXT_ID = 'com.nuxy.angrysearch'
 const MIN_QUERY_LENGTH = 3
@@ -14,6 +16,8 @@ const PREVIEW_DEBOUNCE_MS = 120
 const PREVIEW_CACHE_SIZE = 30
 
 export interface AngrysearchState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   query: string
   items: AngrysearchItem[]
   status: DbStatus | null
@@ -24,6 +28,11 @@ export interface AngrysearchState {
 }
 
 export class AngrysearchController extends BaseExtensionController<AngrysearchState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private searchTimer: ReturnType<typeof setTimeout> | null = null
   private statusPollTimer: ReturnType<typeof setInterval> | null = null
   private searchGen = 0
@@ -54,12 +63,15 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
         regexMode: false,
         selectedIndex: -1,
         preview: null,
+        detailFocused: false,
       },
       onUpdate
     )
   }
 
   connect(): void {
+    // List focus rule: a selected row (index >= 0) disables the omnibar, -1 gives it back.
+    this.cleanups.push(bindListFocus(this.store, (s) => s.selectedIndex))
     if (!window.core?.ipc) return
     this.syncSearchPlaceholder()
 
@@ -82,6 +94,7 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
     this.clearOmniBarPortal()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
     window.core?.shell?.registerShellActions(null)
   }
@@ -92,6 +105,7 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
 
   setQuery(query: string): void {
     if (this.state.query === query) return
+    this.detailPanel.reset()
     this.store.setState({ query, selectedIndex: -1 })
     this.syncSearch()
     window.core?.shell?.refreshShellActions()
@@ -100,7 +114,8 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const next = typeof index === 'function' ? index(prev) : index
-    this.store.setState({ selectedIndex: next })
+    if (next !== prev) this.detailPanel.reset()
+    this.store.setState({ selectedIndex: next, detailFocused: false })
     this.syncPreview()
     window.core?.shell?.refreshShellActions()
   }
@@ -305,15 +320,28 @@ export class AngrysearchController extends BaseExtensionController<AngrysearchSt
         id: 'angrysearch-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
+        activeOn: () => !this.state.detailFocused,
         negative: () => {
           if (items.length === 0) return
-          this.setSelectedIndex((prev) => Math.max(0, prev - 1))
+          // ↑ on the first row hands focus back to the omnibar (list focus rule).
+          this.setSelectedIndex((prev) => (prev <= 0 ? -1 : prev - 1))
         },
         positive: () => {
           if (items.length === 0) return
           this.setSelectedIndex((prev) => Math.min(prev + 1, items.length - 1))
         },
       }),
+      ...this.detailPanel.actions(
+        'angrysearch',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selectedItem?.title ?? ''],
+        },
+        // Enter already opens the file: only → enters the preview.
+        { focusable: true, enabled: () => this.selectedItem !== null, enterFocuses: false }
+      ),
       {
         id: 'angrysearch-open',
         key: 'Enter',

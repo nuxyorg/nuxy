@@ -37,7 +37,10 @@
     "swap": "方向を切り替え",
     "navigate": "移動",
     "copied": "コピーしました",
-    "nothingToCopy": "コピーするものがありません"
+    "nothingToCopy": "コピーするものがありません",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "large": {
     "label": "変換 ({size})",

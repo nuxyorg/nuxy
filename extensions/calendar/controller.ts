@@ -11,6 +11,12 @@ import {
 } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  moveListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { CalendarPrefs } from './backend.ts'
 import type {
   CalendarEvent,
@@ -125,8 +131,10 @@ export interface CalendarState {
   dataVersion: number
   loading: boolean
   error: { code: EdsErrorCode; message: string } | null
+  /** Agenda: `-1` = the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  listFocused: boolean
+  /** Month view: ArrowDown moved focus from the omnibar into the day grid. */
+  gridFocused: boolean
   checked: string[]
   /** Month view: selected day (local midnight, ms). */
   selectedDay: number
@@ -157,8 +165,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         dataVersion: 0,
         loading: false,
         error: null,
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
+        gridFocused: false,
         checked: [],
         selectedDay: startOfDay(now).getTime(),
         dayFocus: false,
@@ -324,6 +332,19 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     return parts.join(' · ')
   }
 
+  /** Keyboard focus is in the list / grid, not the omnibar (the omnibar is disabled). */
+  get hasFocus(): boolean {
+    const s = this.state
+    return this.view === 'agenda' ? s.selectedIndex >= 0 : s.gridFocused || s.dayFocus
+  }
+
+  /** Month view: move focus between the omnibar and the day grid. */
+  private setGridFocused(focused: boolean): void {
+    if (focused === this.state.gridFocused) return
+    window.core?.shell?.controlOmniBar?.(focused ? 'hide' : 'show')
+    this.store.setState({ gridFocused: focused })
+  }
+
   keyState(): KeyState {
     const s = this.state
     const rowCount = this.view === 'agenda' ? this.rows.length : this.dayEvents.length
@@ -332,7 +353,7 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
       mode: this.mode,
       view: this.view,
       text: this.parsed.text,
-      listFocused: s.listFocused,
+      listFocused: this.hasFocus,
       dayFocus: s.dayFocus,
       rowCount,
       currentWritable: Boolean(current && !current.readonly),
@@ -441,8 +462,11 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
   private afterRowsChanged(): void {
     const rows = this.view === 'agenda' ? this.rows.length : this.dayEvents.length
     const max = Math.max(0, rows - 1)
-    if (this.view === 'agenda' && this.state.selectedIndex > max)
-      this.store.setState({ selectedIndex: max })
+    if (this.view === 'agenda') {
+      const { selectedIndex } = this.state
+      const next = clampListFocus(selectedIndex, rows)
+      if (next !== selectedIndex) this.store.setState({ selectedIndex: next })
+    }
     if (this.view === 'month' && this.state.dayIndex > max) this.store.setState({ dayIndex: max })
     window.core?.shell?.refreshShellActions()
   }
@@ -456,7 +480,14 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     }
     if (query === this.state.query) return
     const prevView = this.view
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    // Typing returns focus to the omnibar: nothing stays selected.
+    if (this.hasFocus) window.core?.shell?.controlOmniBar?.('show')
+    this.store.setState({
+      query,
+      selectedIndex: OMNIBAR_INDEX,
+      gridFocused: false,
+      dayFocus: false,
+    })
     const q = this.parsed
     if (q.view === 'month' && (q.jump || prevView !== 'month')) {
       this.store.setState({
@@ -476,10 +507,35 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
   // ── Agenda selection ────────────────────────────────────────────────────────
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
-    const raw = typeof index === 'function' ? index(this.state.selectedIndex) : index
-    const max = Math.max(0, this.rows.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max), listFocused: true })
+    const prev = this.state.selectedIndex
+    const raw = typeof index === 'function' ? index(prev) : index
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
+  }
+
+  /** Agenda ↑↓: ↓ from the omnibar selects the first row, ↑ on it gives focus back. */
+  moveRow(delta: number): void {
+    const prev = this.state.selectedIndex
+    this.store.setState({ selectedIndex: moveListFocus(prev, delta, this.rows.length) })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Month grid ↑↓: ↓ from the omnibar focuses the grid; ↑ on its first week leaves it. */
+  moveWeek(delta: 1 | -1): void {
+    if (!this.state.gridFocused) {
+      if (delta > 0) this.setGridFocused(true)
+      window.core?.shell?.refreshShellActions()
+      return
+    }
+    const target = shiftDays(this.selectedDay, delta * 7)
+    if (delta < 0 && target.getMonth() !== this.selectedDay.getMonth()) {
+      this.setGridFocused(false)
+      window.core?.shell?.refreshShellActions()
+      return
+    }
+    this.moveDay(delta * 7)
   }
 
   private setChecked(keys: string[]): void {
@@ -530,7 +586,6 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
   selectDay(day: Date): void {
     this.store.setState({
       selectedDay: startOfDay(day).getTime(),
-      listFocused: true,
       dayFocus: false,
       dayIndex: 0,
     })
@@ -602,6 +657,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
   private openForm(form: FormState): void {
     if (!this.state.form) this.queryBeforeForm = this.state.query
     this.store.setState({ form, confirm: null })
+    // The form's fields live in the omnibar (syncOmniBarToField hides it on toggles).
+    window.core?.shell?.controlOmniBar?.('show')
     this.syncSearchPlaceholder()
     this.syncOmniBarToField()
     window.core?.shell?.refreshShellActions()
@@ -612,6 +669,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     this.store.setState({ form: null })
     this.syncSearchPlaceholder()
     this.setOmniBar(this.queryBeforeForm)
+    // Back where the form came from: the list keeps focus if it had it.
+    window.core?.shell?.controlOmniBar?.(this.hasFocus ? 'hide' : 'show')
     window.core?.shell?.refreshShellActions()
   }
 
@@ -632,8 +691,11 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
     const form = this.state.form
     const field = this.formField
     if (!form || !field) return
-    const value = fieldKind(field) === 'text' ? String(form.values[field] ?? '') : ''
+    const kind = fieldKind(field)
+    const value = kind === 'text' ? String(form.values[field] ?? '') : ''
     this.setOmniBar(value)
+    // A toggle takes no text: focus leaves the omnibar so Space reaches it.
+    window.core?.shell?.controlOmniBar?.(kind === 'toggle' ? 'hide' : 'show')
   }
 
   focusField(index: number): void {
@@ -1076,10 +1138,8 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         label: t('actions.navigate'),
         allowRepeat: true,
         activeOn: () => canNavigateRows(ks()),
-        negative: () =>
-          this.view === 'agenda' ? this.setSelectedIndex((i) => i - 1) : this.setDayIndex(-1),
-        positive: () =>
-          this.view === 'agenda' ? this.setSelectedIndex((i) => i + 1) : this.setDayIndex(1),
+        negative: () => (this.view === 'agenda' ? this.moveRow(-1) : this.setDayIndex(-1)),
+        positive: () => (this.view === 'agenda' ? this.moveRow(1) : this.setDayIndex(1)),
       }),
       pairedKeyAction({
         id: 'calendar-grid-week',
@@ -1087,10 +1147,10 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         hint: '↑↓←→',
         allowRepeat: true,
         activeOn: () => canNavigateGrid(ks(), false),
-        negative: () => this.moveDay(-7),
-        positive: () => this.moveDay(7),
+        negative: () => this.moveWeek(-1),
+        positive: () => this.moveWeek(1),
       }),
-      // Separate so ←→ stay with the omnibar caret while text is typed (no own footer chip).
+      // Separate so ←→ stay with the omnibar caret until ↓ focuses the grid (no own footer chip).
       {
         id: 'calendar-grid-left',
         key: 'ArrowLeft',
@@ -1156,7 +1216,6 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         section: 'actions',
         showInMenu: this.view === 'agenda' && this.rows.length > 0 && this.mode === 'list',
         activeOn: () => canSelectAll(ks()),
-        // Ctrl+K acts on the visible selection; only the key needs list focus.
         menuActiveOn: () => canSelectAllFromMenu(ks()),
         handler: () => this.toggleAll(),
       },
@@ -1171,7 +1230,6 @@ export class CalendarController extends BaseExtensionController<CalendarState> {
         section: 'actions',
         showInMenu: deleteCount > 0 && this.mode === 'list',
         activeOn: () => canDelete(ks()),
-        // Ctrl+K acts on the visible selection; only the key needs list focus.
         menuActiveOn: () => canDeleteFromMenu(ks()),
         // Act on keyup: a still-held Delete would auto-repeat into what comes next.
         handler: () => {

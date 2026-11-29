@@ -1,7 +1,12 @@
 import type { QueryAttachment, ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type {
   Color,
   ColorQuery,
@@ -25,6 +30,7 @@ export type { Row }
 export interface ColorToolState {
   query: string
   settings: ColorSettings
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
   recents: string[]
   favourites: string[]
@@ -49,7 +55,7 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
       {
         query: '',
         settings: DEFAULT_SETTINGS,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         recents: [],
         favourites: [],
         image: null,
@@ -115,7 +121,11 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, notice: null })
+    this.store.setState({
+      query,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
+      notice: null,
+    })
   }
 
   /** `nuxy://com.nuxy.color-tool/ff8800` only fills the omnibar with `#ff8800`. */
@@ -144,7 +154,11 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
       }
       if (!this.connected || this.imagePath !== path) return
       if (result?.status === 'ok') {
-        this.store.setState({ image: result.colors, imageStatus: 'ok', selectedIndex: 0 })
+        this.store.setState({
+          image: result.colors,
+          imageStatus: 'ok',
+          selectedIndex: releaseListFocus(this.state.selectedIndex),
+        })
       } else {
         this.store.setState({
           image: null,
@@ -196,7 +210,14 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
 
   get selected(): Row | null {
     const rows = this.rows
+    if (this.state.selectedIndex < 0) return null
     return rows[Math.min(this.state.selectedIndex, rows.length - 1)] ?? null
+  }
+
+  /** The row Enter copies: the selected one, or the first row of a typed color. */
+  get target(): Row | null {
+    if (this.selected) return this.selected
+    return this.state.query.trim() ? (this.rows[0] ?? null) : null
   }
 
   /** The color being inspected: the query's color, or the selected history row. */
@@ -219,10 +240,12 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
-  move(delta: number): void {
-    const max = Math.max(this.rows.length - 1, 0)
-    const next = Math.min(Math.max(this.state.selectedIndex + delta, 0), max)
-    if (next !== this.state.selectedIndex) this.store.setState({ selectedIndex: next })
+  /** Select a row (a click); leaving the omnibar disables it (list focus rule). */
+  select(index: number): void {
+    const prev = this.state.selectedIndex
+    const next = Math.min(Math.max(index, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    if (next !== prev) this.store.setState({ selectedIndex: next })
   }
 
   /** Tab / ⇧Tab: first row of the next / previous section. */
@@ -251,7 +274,7 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
 
   /** Enter: copy the selected value; the inspected color becomes a recent. */
   async primary(): Promise<void> {
-    const row = this.selected
+    const row = this.target
     if (!row) return
     await this.copy(row.value)
     const c = this.current
@@ -342,6 +365,7 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const hasRow = () => this.selected !== null
+    const hasRows = () => this.rows.length > 0
     const hasColor = () => this.current !== null
     return [
       {
@@ -349,7 +373,7 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
         key: 'Enter',
         label: t('actions.copy'),
         hint: '↵',
-        activeOn: hasRow,
+        activeOn: () => this.target !== null,
         handler: () => void this.primary(),
       },
       {
@@ -361,12 +385,13 @@ export class ColorToolController extends BaseExtensionController<ColorToolState>
         activeOn: () => this.canUse(),
         handler: () => this.use(),
       },
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'color-tool-navigate',
         label: t('actions.navigate'),
-        activeOn: hasRow,
-        negative: () => this.move(-1),
-        positive: () => this.move(1),
+        activeOn: hasRows,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.store.setState({ selectedIndex: i }),
+        getCount: () => this.rows.length,
       }),
       {
         id: 'color-tool-next-section',

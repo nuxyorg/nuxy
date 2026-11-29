@@ -13,7 +13,7 @@ export interface KeyState {
   view: CalendarView
   /** Free text in the omnibar (tokens removed). */
   text: string
-  /** Arrow keys moved into the list/grid. */
+  /** Focus is in the list / grid (ArrowDown left the omnibar); see the list focus rule. */
   listFocused: boolean
   /** Month view: focus is in the selected day's event list. */
   dayFocus: boolean
@@ -46,10 +46,10 @@ export function canNavigateRows(s: KeyState): boolean {
   return s.dayFocus && s.rowCount > 0
 }
 
-/** Arrows over the month grid. ←→ would steal the omnibar caret while text is typed. */
+/** Arrows over the month grid. ↑↓ also hand focus to / from the omnibar; ←→ need grid focus. */
 export function canNavigateGrid(s: KeyState, horizontal: boolean): boolean {
   if (!inList(s) || s.view !== 'month' || s.dayFocus) return false
-  return horizontal ? s.listFocused || s.text.trim() === '' : true
+  return horizontal ? s.listFocused : true
 }
 
 export function canChangeMonth(s: KeyState): boolean {
@@ -58,7 +58,7 @@ export function canChangeMonth(s: KeyState): boolean {
 
 /** Month view: Enter on a day with events moves focus into its list. */
 export function canEnterDay(s: KeyState): boolean {
-  return canChangeMonth(s) && !s.dayFocus && s.rowCount > 0
+  return canChangeMonth(s) && s.listFocused && !s.dayFocus && s.rowCount > 0
 }
 
 export function canLeaveDay(s: KeyState): boolean {
@@ -68,7 +68,7 @@ export function canLeaveDay(s: KeyState): boolean {
 /** Enter on an event opens the edit form (read-only calendars cannot be edited). */
 export function canEditCurrent(s: KeyState): boolean {
   if (!inList(s) || !s.currentWritable) return false
-  return s.view === 'agenda' ? s.rowCount > 0 : s.dayFocus
+  return s.view === 'agenda' ? s.listFocused && s.rowCount > 0 : s.dayFocus
 }
 
 /** Space / Ctrl+A multi-select only exists in the agenda. */
@@ -77,7 +77,7 @@ export function canToggleRow(s: KeyState): boolean {
 }
 
 export function canSelectAll(s: KeyState): boolean {
-  return inList(s) && s.view === 'agenda' && s.rowCount > 0 && (s.listFocused || s.checkedCount > 0)
+  return inList(s) && s.view === 'agenda' && s.rowCount > 0 && s.listFocused
 }
 
 /** Ctrl+K "Select all": like Ctrl+A, but the palette does not need list focus. */
@@ -91,7 +91,7 @@ export function canClearSelection(s: KeyState): boolean {
 
 export function canDelete(s: KeyState): boolean {
   if (!inList(s) || s.deletableCount === 0) return false
-  if (s.view === 'agenda') return s.listFocused || s.checkedCount > 0
+  if (s.view === 'agenda') return s.listFocused
   return s.dayFocus
 }
 

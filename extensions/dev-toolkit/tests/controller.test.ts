@@ -54,14 +54,23 @@ const press = async (id: string) => {
 const select = (key: string) => {
   const i = c.rows.findIndex((r) => r.key === key)
   if (i < 0) throw new Error(`no row ${key}`)
-  c.move(i - c.state.selectedIndex)
+  c.select(i)
 }
 /** The omnibar echoes what the tool set into it, as the shell does. */
 const typeQuery = async (q: string) => {
   c.setQuery(q)
   await settle()
 }
-const lastOmnibarValue = () => (omnibar.mock.calls.at(-1)?.[0] as { value: string }).value
+/** The last text set into the omnibar (ignores the 'show' / 'hide' focus handoffs). */
+const lastOmnibarValue = () =>
+  (
+    omnibar.mock.calls
+      .map((call) => call[0])
+      .filter((a) => typeof a === 'object')
+      .at(-1) as {
+      value: string
+    }
+  ).value
 
 describe('DevToolkitController', () => {
   beforeEach(async () => {
@@ -126,6 +135,24 @@ describe('DevToolkitController', () => {
     expect(c.selected!.preview).not.toBe(shown)
   })
 
+  it('→ enters an overflowing detail panel; ↑↓ scroll it, ← returns, another row resets', async () => {
+    c.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    select('generate:uuid7')
+    await press('dev-toolkit-focus-detail-arrow')
+    expect(c.state.detailFocused).toBe(true)
+    expect(action('dev-toolkit-navigate-pos').activeOn!()).toBe(false)
+    expect(action('dev-toolkit-scroll-pos').activeOn!()).toBe(true)
+    await press('dev-toolkit-blur-detail')
+    expect(c.state.detailFocused).toBe(false)
+    await press('dev-toolkit-focus-detail-arrow')
+    select('generate:uuid4')
+    expect(c.state.detailFocused).toBe(false)
+  })
+
   it('Ctrl+G is only offered for generated values', async () => {
     await typeQuery(API)
     expect(action('dev-toolkit-regenerate').activeOn?.()).toBe(false)
@@ -143,7 +170,7 @@ describe('DevToolkitController', () => {
 
   it('Enter copies the selected result', async () => {
     await typeQuery('0x1F4')
-    expect(c.selected?.key).toBe('number:decimal')
+    expect(c.target?.key).toBe('number:decimal')
     await press('dev-toolkit-copy')
     expect(clipboard).toHaveBeenCalledWith('500')
   })
@@ -163,12 +190,12 @@ describe('DevToolkitController', () => {
 
   it('chain example: Base64 → JSON → path, with keys only', async () => {
     await typeQuery(b64url(API))
-    expect(c.selected?.key).toBe('base64:decode')
+    expect(c.target?.key).toBe('base64:decode')
     await press('dev-toolkit-chain')
     expect(lastOmnibarValue()).toBe(API)
     await typeQuery(API)
     expect(c.crumbs).toEqual(['Base64', 'JSON'])
-    expect(c.selected?.key).toBe('json:pretty2')
+    expect(c.target?.key).toBe('json:pretty2')
     await press('dev-toolkit-chain')
     const shown = lastOmnibarValue()
     expect(shown).not.toContain('\n')
@@ -176,7 +203,7 @@ describe('DevToolkitController', () => {
     expect(c.crumbs).toEqual(['Base64', 'JSON', 'JSON'])
     await typeQuery(`${shown} | .data.items[].id`)
     expect(c.crumbs).toEqual(['Base64', 'JSON', 'JSON', '.data.items[].id'])
-    expect(c.selected?.key).toBe('json:path')
+    expect(c.target?.key).toBe('json:path')
     await press('dev-toolkit-copy')
     expect(clipboard).toHaveBeenLastCalledWith('1\n2')
   })
@@ -207,7 +234,8 @@ describe('DevToolkitController', () => {
 
   it('Ctrl+S swaps to the conversion going the other way', async () => {
     await typeQuery('aGVsbG8gd29ybGQ=')
-    expect(c.selected?.key).toBe('base64:decode')
+    expect(c.target?.key).toBe('base64:decode')
+    c.select(0) // ↓ into the list: swapping moves the selection
     await press('dev-toolkit-swap')
     expect(c.selected?.key).toBe('text:base64')
     await press('dev-toolkit-swap')
@@ -216,7 +244,7 @@ describe('DevToolkitController', () => {
 
   it('a hex colour hands over to Color Tool', async () => {
     await typeQuery('#ff8800')
-    expect(c.selected?.key).toBe('color:open')
+    expect(c.target?.key).toBe('color:open')
     expect(action('dev-toolkit-copy').label).toBe('Open')
     await press('dev-toolkit-copy')
     expect(openTool).toHaveBeenCalledWith('com.nuxy.color-tool', '#ff8800')
@@ -234,18 +262,28 @@ describe('DevToolkitController', () => {
 
   it('error rows show their message in the detail panel', async () => {
     await typeQuery('{"a":1')
-    expect(c.selected?.tone).toBe('error')
+    expect(c.target?.tone).toBe('error')
+    c.select(0)
     await settle()
     expect(c.detail?.text).toMatch(/^Line 1, column 7:/)
   })
 
-  it('arrow keys move through rows and stay in range', async () => {
+  it('arrow keys hand focus between the omnibar and the rows, and stay in range', async () => {
     await typeQuery('0x1F4')
-    const nav = all().filter((a) => a.key === 'ArrowDown' || a.key === 'ArrowUp')
+    const nav = all().filter(
+      (a) =>
+        a.id?.startsWith('dev-toolkit-navigate') && (a.key === 'ArrowDown' || a.key === 'ArrowUp')
+    )
     expect(nav).toHaveLength(2)
-    c.move(-5)
+    expect(c.state.selectedIndex).toBe(-1) // list focus rule: typing selects nothing
+    nav.find((a) => a.key === 'ArrowDown')!.handler!()
     expect(c.state.selectedIndex).toBe(0)
-    c.move(999)
+    expect(omnibar).toHaveBeenLastCalledWith('hide')
+    c.select(999)
     expect(c.state.selectedIndex).toBe(c.rows.length - 1)
+    c.select(0)
+    all().find((a) => a.key === 'ArrowUp')!.handler!()
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(omnibar).toHaveBeenLastCalledWith('show')
   })
 })

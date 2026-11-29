@@ -84,6 +84,22 @@ describe('PomodoroController', () => {
     vi.useRealTimers()
   })
 
+  it('↑↓ scroll the details panel while it overflows (no list on the left)', () => {
+    c.detailPanel.setEl({
+      scrollHeight: 200,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    expect(action(c, 'pomodoro-detail-scroll-pos').activeOn!()).toBe(false)
+    c.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    expect(action(c, 'pomodoro-detail-scroll-pos').activeOn!()).toBe(true)
+    expect(action(c, 'pomodoro-detail-scroll-pos').key).toBe('ArrowDown')
+  })
+
   it('loads the timer state', () => {
     expect(c.state.timer?.status).toBe('idle')
     expect(c.clock).toBe('25:00')
@@ -119,7 +135,7 @@ describe('PomodoroController', () => {
     await settle()
     expect(calls.at(-1)?.channel).toBe('skip')
     const resetAction = action(c, 'pomodoro-reset')
-    expect(resetAction.trigger).toBe('hold')
+    expect(resetAction.key).toBeUndefined() // Ctrl+K only
     expect(resetAction.activeOn?.()).toBe(true)
     resetAction.handler!()
     await settle()

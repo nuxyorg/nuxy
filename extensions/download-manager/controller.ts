@@ -402,8 +402,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
     const last = formRows(draft).length - 1
     const current = Math.min(this.state.formRow, last)
     const next = Math.max(-1, Math.min(last, current + step))
-    if (current < 0 && next >= 0) window.core?.shell?.controlOmniBar('hide')
-    if (current >= 0 && next < 0) window.core?.shell?.controlOmniBar('show')
+    if (current < 0 && next >= 0) window.core?.shell?.controlOmniBar?.('hide')
+    if (current >= 0 && next < 0) window.core?.shell?.controlOmniBar?.('show')
     this.store.setState({ formRow: next, editingRow: null })
     window.core?.shell?.refreshShellActions()
   }
@@ -411,7 +411,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   /** Moves the keyboard to form row `index` (a click on the row). */
   selectFormRow(index: number): void {
     if (!this.draft || index < 0) return
-    if (this.state.formRow < 0) window.core?.shell?.controlOmniBar('hide')
+    if (this.state.formRow < 0) window.core?.shell?.controlOmniBar?.('hide')
     this.store.setState({ formRow: index, editingRow: null })
     window.core?.shell?.refreshShellActions()
   }
@@ -474,7 +474,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       ...(draft.engine === 'aria2' ? { connections: draft.connections } : {}),
     })
       .then(() => {
-        if (this.state.formRow >= 0) window.core?.shell?.controlOmniBar('show')
+        if (this.state.formRow >= 0) window.core?.shell?.controlOmniBar?.('show')
         this.store.setState({ formRow: -1, editingRow: null })
         this.setOmniBar('')
       })
@@ -558,6 +558,8 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
       const entries: PendingDownload[] = items.map((it) =>
         it.fileName ? { url: it.url, fileName: it.fileName } : { url: it.url }
       )
+      // Enter / Delete answer the prompt: focus leaves the omnibar (which keeps Delete).
+      if (this.state.pending.length === 0) window.core?.shell?.controlOmniBar?.('hide')
       this.store.setState({ pending: [...this.state.pending, ...entries] })
       window.core?.shell?.refreshShellActions()
       return true
@@ -575,8 +577,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   async confirmPending(): Promise<void> {
     const pending = this.state.pending
     if (pending.length === 0) return
-    this.store.setState({ pending: [] })
-    window.core?.shell?.refreshShellActions()
+    this.endPending()
     for (const entry of pending) {
       await this.addUrl(entry.url, entry.fileName).catch((err) =>
         logCaughtError(EXT_ID, err, 'add')
@@ -587,7 +588,15 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
   /** Drops every held download without starting it (Delete while something is pending). */
   discardPending(): void {
     if (this.state.pending.length === 0) return
+    this.endPending()
+  }
+
+  /** The held-downloads prompt is answered: the omnibar gets focus back unless a list had it. */
+  private endPending(): void {
     this.store.setState({ pending: [] })
+    if (this.state.selectedIndex < 0 && this.state.formRow < 0) {
+      window.core?.shell?.controlOmniBar?.('show')
+    }
     window.core?.shell?.refreshShellActions()
   }
 
@@ -610,7 +619,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
 
     if (remainingCount === 0) {
       this.store.setState({ selectedIndex: -1, multiSelectMode: false, checkedIds: new Set() })
-      window.core?.shell?.controlOmniBar('show')
+      window.core?.shell?.controlOmniBar?.('show')
       window.core?.shell?.refreshShellActions()
       return
     }
@@ -639,7 +648,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
 
     if (remainingCount === 0) {
       this.store.setState({ selectedIndex: -1 })
-      window.core?.shell?.controlOmniBar('show')
+      window.core?.shell?.controlOmniBar?.('show')
       window.core?.shell?.refreshShellActions()
       return
     }
@@ -803,7 +812,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         negative: () => {
           this.setSelectedIndex((prev) => {
             if (prev <= 0) {
-              window.core?.shell?.controlOmniBar('show')
+              window.core?.shell?.controlOmniBar?.('show')
               return -1
             }
             return prev - 1
@@ -812,7 +821,7 @@ export class DownloadManagerController extends BaseExtensionController<DownloadM
         positive: () => {
           this.setSelectedIndex((prev) => {
             if (prev + 1 < items.length) {
-              if (prev === -1) window.core?.shell?.controlOmniBar('hide')
+              if (prev === -1) window.core?.shell?.controlOmniBar?.('hide')
               return prev + 1
             }
             return prev

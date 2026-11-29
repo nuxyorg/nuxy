@@ -37,7 +37,10 @@
     "swap": "Yönü değiştir",
     "navigate": "Gezin",
     "copied": "Kopyalandı",
-    "nothingToCopy": "Kopyalanacak bir şey yok"
+    "nothingToCopy": "Kopyalanacak bir şey yok",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "large": {
     "label": "Dönüştür ({size})",

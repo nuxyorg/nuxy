@@ -226,12 +226,19 @@ describe('QuickSettingsController', () => {
   it('a lone section token opens its menu; the Ctrl+K section menu sets tokens', () => {
     c.setQuery('@wifi')
     expect(c.mode).toBe('dashboard')
-    expect(c.state.menu).toEqual({ id: 'wifi', index: 0 }) // Nexus is connected
+    // List focus rule: the omnibar keeps focus, no menu row is selected until ↓.
+    expect(c.state.menu).toEqual({ id: 'wifi', index: -1 })
     expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 0 })
     expect(c.menuItems.map((r) => r.key)).toEqual(['wifi:Nexus', 'wifi:EvAğı'])
     c.setQuery('@audio')
-    expect(c.state.menu).toEqual({ id: 'output', index: 1 }) // default device
+    expect(c.state.menu).toEqual({ id: 'output', index: -1 })
     expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
+    active(c, 'ArrowDown')[0].handler!()
+    expect(c.state.menu?.index).toBe(0)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
+    active(c, 'ArrowUp')[0].handler!()
+    expect(c.state.menu?.index).toBe(-1)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
     c.setQuery('@wifi nex')
     expect(c.mode).toBe('list')
     expect(c.state.menu).toBeNull()
@@ -417,6 +424,11 @@ describe('QuickSettingsController', () => {
   })
 
   it('arrow keys move focus across tiles and down to the sliders', () => {
+    expect(c.state.dashFocused).toBe(false) // the omnibar has focus, no tile is highlighted
+    expect(active(c, 'ArrowRight')).toEqual([])
+    active(c, 'ArrowDown')[0].handler!() // ↓ from the omnibar: the first tile
+    expect(c.state.dashFocused).toBe(true)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     active(c, 'ArrowRight')[0].handler!()
     expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 1 })
     active(c, 'ArrowDown')[0].handler!() // shorter second row: night light
@@ -425,6 +437,10 @@ describe('QuickSettingsController', () => {
     expect(c.state.focus).toMatchObject({ zone: 'sliders', index: 0 })
     active(c, 'ArrowUp')[0].handler!()
     expect(c.state.focus).toMatchObject({ zone: 'tiles', index: 2 })
+    active(c, 'ArrowUp')[0].handler!()
+    active(c, 'ArrowUp')[0].handler!() // top row: back to the omnibar
+    expect(c.state.dashFocused).toBe(false)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
   })
 
   it('Enter toggles a plain tile and reloads', async () => {
@@ -435,6 +451,8 @@ describe('QuickSettingsController', () => {
   })
 
   it('Enter on a menu tile expands it; Space toggles it instead', async () => {
+    expect(active(c, 'Enter')).toEqual([]) // nothing focused yet
+    active(c, 'ArrowDown')[0].handler!()
     await active(c, 'Enter')[0].handler!() // wifi tile
     expect(c.state.menu?.id).toBe('wifi')
     expect(calls.some((x) => x.channel === 'toggle')).toBe(false)
@@ -537,6 +555,8 @@ describe('QuickSettingsController', () => {
   it('the status bar shows one ↑↓←→ Navigate on tiles, ↑↓ elsewhere', () => {
     const navigateActions = (): ShellAction[] =>
       c.getKeyActions().filter((a) => a.label === 'Navigate' && (a.activeOn ? a.activeOn() : true))
+    expect(navigateActions().map((a) => a.hint)).toEqual(['↑↓']) // omnibar: ↓ enters the tiles
+    c.setFocus({ zone: 'tiles', index: 0, col: 0 })
     expect(navigateActions().map((a) => a.hint)).toEqual(['↑↓←→'])
     c.setFocus({ zone: 'sliders', index: 0, col: 0 })
     expect(navigateActions().map((a) => a.hint)).toEqual(['↑↓'])
@@ -631,11 +651,14 @@ describe('QuickSettingsController', () => {
     expect(calls).toContainEqual({ channel: 'bt:remove', payload: { mac: '00:11:22:33:44:01' } })
   })
 
-  it('Ctrl+K offers Forget for the visibly selected row before the list is focused', () => {
+  it('list focus rule: typing selects nothing; Forget needs a selected row', () => {
     c.setQuery('nex')
-    expect(c.state.listFocused).toBe(false)
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(computeMenuActions(c.getKeyActions()).map((a) => a.id)).not.toContain('qs-delete')
+    expect(active(c, 'Delete')).toEqual([])
+    active(c, 'ArrowDown')[0].handler!()
     expect(computeMenuActions(c.getKeyActions()).map((a) => a.id)).toContain('qs-delete')
-    expect(active(c, 'Delete')).toEqual([]) // typed text: the key needs list focus
+    expect(active(c, 'Delete')).toHaveLength(1)
   })
 
   it('Delete acts on the open menu row while the omnibar is empty', () => {
@@ -674,6 +697,7 @@ describe('QuickSettingsController', () => {
     responses.toggle = () => {
       throw new Error('Not authorized')
     }
+    active(c, 'ArrowDown')[0].handler!()
     await active(c, ' ')[0].handler!() // toggle the Wi-Fi tile
     expect((window as any).UI.toast).toHaveBeenCalledWith(
       expect.stringContaining('Not authorized'),

@@ -20,6 +20,7 @@ import {
   downloadTorrentViaDownloadManager,
   downloadTorrentsViaDownloadManager,
 } from './utils/torrent-handoff.ts'
+import { bindListFocus } from '../ui-default/src/hooks/list-focus.ts'
 
 const EXT_ID = 'com.nuxy.nyaa'
 const POLL_INTERVAL_MS = 2000
@@ -73,6 +74,8 @@ export class NyaaController extends BaseExtensionController<NyaaState> {
   }
 
   connect(): void {
+    // List focus rule: a selected row (index >= 0) disables the omnibar, -1 gives it back.
+    this.cleanups.push(bindListFocus(this.store, (s) => s.selectedIndex))
     if (!window.core?.ipc) return
 
     this.syncSearchPlaceholder()

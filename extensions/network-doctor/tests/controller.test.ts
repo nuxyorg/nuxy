@@ -210,10 +210,14 @@ describe('NetworkDoctorController', () => {
     await open({ run: done(healthyResults()) })
     const nav = all(c).filter((a) => a.id?.startsWith('network-doctor-navigate'))
     expect(nav.length).toBeGreaterThan(0)
-    expect(c.state.selectedIndex).toBe(0)
+    // List focus rule: no row is selected, the detail panel shows the summary.
+    expect(c.state.selectedIndex).toBe(-1)
     expect(c.summarySelected).toBe(true)
     expect(c.selectedRow).toBeNull()
     expect(c.detailRows).toEqual([])
+    c.move(1) // ↓ from the omnibar: the summary row
+    expect(c.state.selectedIndex).toBe(0)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     c.move(1)
     expect(c.summarySelected).toBe(false)
     expect(c.selectedRow?.id).toBe('interface')
@@ -229,6 +233,9 @@ describe('NetworkDoctorController', () => {
     expect(rows.at(-1)!.label).toBe('What it checks')
     c.move(-5)
     expect(c.summarySelected).toBe(true)
+    expect(c.state.selectedIndex).toBe(-1) // back to the omnibar
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
+    c.move(1)
     c.move(50)
     expect(c.selectedRow?.id).toBe('mtu')
   })
@@ -415,6 +422,7 @@ describe('NetworkDoctorController', () => {
       ],
     })
     expect(c.hasHistoryRow).toBe(true)
+    c.move(1)
     c.move(50)
     expect(c.historySelected).toBe(true)
     expect(c.summarySelected).toBe(false)
@@ -427,6 +435,7 @@ describe('NetworkDoctorController', () => {
   it('has no history row when there are no earlier results', async () => {
     await open({ run: done(healthyResults()) })
     expect(c.hasHistoryRow).toBe(false)
+    c.move(1)
     c.move(50)
     expect(c.historySelected).toBe(false)
     expect(c.selectedRow?.id).toBe('mtu')

@@ -107,11 +107,19 @@ describe('PortFinderController', () => {
     vi.useRealTimers()
   })
 
-  it('loads the list and the details of the first row', async () => {
+  it('loads the list; ↓ selects the first row and loads its details', async () => {
     expect(channels()[0]).toBe('list')
     expect(c.rows.length).toBeGreaterThan(0)
+    expect(c.selected).toBeNull() // list focus rule: the omnibar has focus
+    expect(channels()).not.toContain('details')
+    c.move(1)
+    await settle()
     expect(c.selected?.key).toBe(c.rows[0].key)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     expect(channels()).toContain('details')
+    c.move(-1)
+    expect(c.selected).toBeNull()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
   })
 
   it('refreshes on the refresh interval while open, and stops when closed', async () => {
@@ -126,7 +134,7 @@ describe('PortFinderController', () => {
   it('a query reloads the list', async () => {
     c.setQuery(':5173')
     await settle()
-    expect(calls.at(-2)).toEqual({ channel: 'list', payload: { query: ':5173' } })
+    expect(calls.at(-1)).toEqual({ channel: 'list', payload: { query: ':5173' } })
     expect(c.rows.map((r) => r.key)).toEqual(['pid:9120'])
     expect(c.rowTitle(c.rows[0])).toBe('5173 · node')
     expect(c.rowMeta(c.rows[0])).toContain('PID 9120')
@@ -135,6 +143,7 @@ describe('PortFinderController', () => {
   it('hold Del stops the selected row; Shift+Del forces', async () => {
     c.setQuery(':5173')
     await settle()
+    c.move(1)
     const stopAction = action(c, 'pf-stop')
     expect(stopAction.trigger).toBe('hold')
     expect(stopAction.key).toBe('Delete')
@@ -156,10 +165,13 @@ describe('PortFinderController', () => {
   it('stop actions are disabled for protected rows', async () => {
     c.setQuery('coolercontrol')
     await settle()
+    expect(action(c, 'pf-stop').activeOn!()).toBe(false) // nothing selected yet
+    c.move(1)
     expect(action(c, 'pf-stop').activeOn!()).toBe(true)
     // UDP wireguard socket with no owner: blocked.
     c.setQuery('udp 51820')
     await settle()
+    c.move(1)
     expect(c.selected?.blocked).toBe('unknown-owner')
     expect(action(c, 'pf-stop').activeOn!()).toBe(false)
     expect(action(c, 'pf-force-stop').activeOn!()).toBe(false)
@@ -169,6 +181,7 @@ describe('PortFinderController', () => {
   it('after EPERM the next stop retries through pkexec', async () => {
     c.setQuery(':8000')
     await settle()
+    c.move(1)
     stopReply = { outcome: 'permission', display: 'kill -TERM -- -9200' }
     action(c, 'pf-stop').handler!()
     await settle()
@@ -182,6 +195,7 @@ describe('PortFinderController', () => {
   it('names the supervisor when the port comes back', async () => {
     c.setQuery(':48010')
     await settle()
+    c.move(1)
     stopReply = { outcome: 'still-listening', display: 'x', by: 'sunshine.service' }
     action(c, 'pf-stop').handler!()
     await settle()
@@ -205,6 +219,7 @@ describe('PortFinderController', () => {
   it('copies the PID and the masked command line; opens the working directory', async () => {
     c.setQuery('pid 52207')
     await settle()
+    c.move(1)
     action(c, 'pf-copy-pid').handler!()
     action(c, 'pf-copy-cmd').handler!()
     await settle()
@@ -229,8 +244,30 @@ describe('PortFinderController', () => {
     expect(nav.activeOn!()).toBe(true)
   })
 
+  it('→ enters an overflowing detail panel; ↑↓ scroll it, ← returns, another row resets', async () => {
+    c.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    c.move(1)
+    await settle()
+    const focus = action(c, 'pf-focus-detail-arrow')
+    expect(focus.activeOn!()).toBe(true)
+    focus.handler!()
+    expect(c.state.detailFocused).toBe(true)
+    expect(action(c, 'pf-nav-pos').activeOn!()).toBe(false)
+    expect(action(c, 'pf-scroll-pos').activeOn!()).toBe(true)
+    action(c, 'pf-blur-detail').handler!()
+    expect(c.state.detailFocused).toBe(false)
+    focus.handler!()
+    c.move(1)
+    expect(c.state.detailFocused).toBe(false)
+  })
+
   it('a deeplink only fills the query', async () => {
     const control = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    control.mockClear()
     c.applyDeeplink('3000')
     expect(control).toHaveBeenCalledWith({ type: 'set', value: ':3000' })
     c.applyDeeplink('kill/1')

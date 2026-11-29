@@ -269,3 +269,12 @@ export function previewPropertyRows(
       return { label: t(row.labelKey), value: row.value }
     })
 }
+
+/** 1-based position of the previewed page in a batch; `null` for a single file. */
+export function pageCounter(
+  index: number,
+  total: number
+): { current: number; total: number } | null {
+  if (total < 2) return null
+  return { current: Math.min(Math.max(index, 0), total - 1) + 1, total }
+}

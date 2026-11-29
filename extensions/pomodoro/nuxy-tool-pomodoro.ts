@@ -4,16 +4,21 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { PomodoroController } from './controller.ts'
 import type { PomodoroState } from './types.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 const RING_SIZE = 168
 
 @customElement('nuxy-tool-pomodoro')
 export class NuxyToolPomodoroElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -50,8 +55,13 @@ export class NuxyToolPomodoroElement extends LitElement implements NuxyToolEleme
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
+  }
+
+  protected updated(): void {
+    this.detailBinding.schedule()
   }
 
   render(): TemplateResult | typeof nothing {
@@ -68,7 +78,7 @@ export class NuxyToolPomodoroElement extends LitElement implements NuxyToolEleme
       ${alert}
       <nuxy-two-panel min-scale="1/4" default-position="1/2">
         <div slot="left">${this.renderTimer(timer)}</div>
-        <div slot="right">${this.renderDetails(timer)}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>${this.renderDetails(timer)}</div>
       </nuxy-two-panel>
     `
   }

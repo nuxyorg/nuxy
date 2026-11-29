@@ -1,20 +1,29 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  listNavKeyAction,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import { POWER_ACTIONS, requiresConfirm, type PowerAction } from './utils/commands.ts'
 import { matchPowerActions } from './utils/match.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 
 export interface PowerState {
   query: string
+  /**
+   * `-1`: the omnibar has focus and no action is selected (list focus rule). Enter
+   * never runs a command from the omnibar: ↓ selects it first.
+   */
   selectedIndex: number
   running: PowerAction | null
 }
 
 export class PowerController extends BaseExtensionController<PowerState> {
   constructor(onUpdate: () => void) {
-    super(EXT_ID, { query: '', selectedIndex: 0, running: null }, onUpdate)
+    super(EXT_ID, { query: '', selectedIndex: OMNIBAR_INDEX, running: null }, onUpdate)
   }
 
   connect(): void {
@@ -53,15 +62,16 @@ export class PowerController extends BaseExtensionController<PowerState> {
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0 })
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     window.core?.shell?.refreshShellActions()
   }
 
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const raw = typeof index === 'function' ? index(prev) : index
-    const max = Math.max(0, this.visibleActions.length - 1)
-    this.store.setState({ selectedIndex: Math.min(Math.max(raw, 0), max) })
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.visibleActions.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -87,13 +97,16 @@ export class PowerController extends BaseExtensionController<PowerState> {
     const idle = () => this.state.running === null
 
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'power-navigate',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        activeOn: () => count > 1,
-        negative: () => this.setSelectedIndex((prev) => prev - 1),
-        positive: () => this.setSelectedIndex((prev) => prev + 1),
+        activeOn: () => count > 0,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => {
+          this.store.setState({ selectedIndex: i })
+          window.core?.shell?.refreshShellActions()
+        },
+        getCount: () => this.visibleActions.length,
       }),
       {
         id: 'power-run',

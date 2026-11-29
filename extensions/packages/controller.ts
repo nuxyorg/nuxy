@@ -6,6 +6,13 @@ import {
   setToolSearchPlaceholder,
 } from '@nuxyorg/extension-sdk'
 import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  releaseListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import manifestJson from './manifest.json'
 import type {
   Facets,
@@ -38,6 +45,7 @@ import {
 } from './utils/query.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
 import { waitForKeyRelease } from './utils/key-release.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 const manifest = manifestJson as ExtensionManifest
 
@@ -58,6 +66,8 @@ export interface PackageDetail {
 }
 
 export interface PackagesState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   query: string
   /** Repository search results for `remoteText`. */
   results: PackageGroup[]
@@ -71,9 +81,8 @@ export interface PackagesState {
   /** Available updates by name; null until `@updates` asks for them. */
   updates: Record<string, UpdateInfo> | null
   updatesLoading: boolean
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  /** Arrow keys moved into the list: Space / Ctrl+A / Delete act on rows, not on text. */
-  listFocused: boolean
   /** Checked package names (multi-select). */
   checked: string[]
   /** Source picker for packages offered by several repos; `index` into `sources`. */
@@ -103,6 +112,11 @@ function targetFor(row: PackageRow, source?: PackageSource | null): PackageTarge
 }
 
 export class PackagesController extends BaseExtensionController<PackagesState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private searchTimer: ReturnType<typeof setTimeout> | null = null
   private detailTimer: ReturnType<typeof setTimeout> | null = null
   private generation = 0
@@ -128,12 +142,12 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         installedLoading: false,
         updates: null,
         updatesLoading: false,
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
         checked: [],
         picker: null,
         details: {},
         updateWarning: null,
+        detailFocused: false,
       },
       onUpdate
     )
@@ -143,6 +157,13 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     this.syncSearchPlaceholder()
     window.core?.shell?.registerShellActions(() => this.getKeyActions())
     this.cleanups.push(() => window.core?.shell?.registerShellActions(null))
+    // Another row, query, picker or warning: the detail starts at the top, focus on the list.
+    this.cleanups.push(
+      this.detailPanel.follow(
+        this.store,
+        (s) => `${s.selectedIndex}|${s.query}|${s.picker !== null}|${s.updateWarning !== null}`
+      )
+    )
     this.sync()
     void this.checkInstalledStamp()
     this.bindAutoSync()
@@ -211,6 +232,7 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     this.generation++
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -254,6 +276,15 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
 
   get selected(): PackageRow | null {
     return this.rows[this.state.selectedIndex] ?? null
+  }
+
+  /**
+   * The row Enter acts on: the selected row, or, from the omnibar with a package
+   * name typed, the first result (nothing is highlighted until Enter selects it).
+   */
+  get target(): PackageRow | null {
+    if (this.selected) return this.selected
+    return this.parsed.text.trim() ? (this.rows[0] ?? null) : null
   }
 
   get isLoading(): boolean {
@@ -307,9 +338,8 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     if (query === this.state.query) return
     this.store.setState({
       query,
-      selectedIndex: 0,
+      selectedIndex: releaseListFocus(this.state.selectedIndex),
       picker: null,
-      listFocused: false,
       updateWarning: null,
     })
     this.sync()
@@ -373,7 +403,6 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         helper: res.helper,
         loading: false,
         error: null,
-        selectedIndex: 0,
         picker: null,
       })
     } catch (err) {
@@ -389,8 +418,9 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
   }
 
   private afterRowsChanged(): void {
-    const max = Math.max(0, this.rows.length - 1)
-    if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const { selectedIndex } = this.state
+    const next = clampListFocus(selectedIndex, this.rows.length)
+    if (next !== selectedIndex) this.store.setState({ selectedIndex: next })
     window.core?.shell?.refreshShellActions()
     this.scheduleDetail()
   }
@@ -416,11 +446,10 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const raw = typeof index === 'function' ? index(prev) : index
-    const max = Math.max(0, this.rows.length - 1)
-    const next = Math.min(Math.max(raw, 0), max)
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
     this.store.setState({
       selectedIndex: next,
-      listFocused: true,
       picker: next === prev ? this.state.picker : null,
       updateWarning: next === prev ? this.state.updateWarning : null,
     })
@@ -636,6 +665,8 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
       await this.runInstall([...this.checkedRows.values()].map((r) => targetFor(r)))
       return
     }
+    // Enter from the omnibar takes the first result: select it (list focus), then act.
+    if (!this.selected && this.target) this.setSelectedIndex(0)
     const row = this.selected
     if (!row) return
     const { picker } = this.state
@@ -679,7 +710,7 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
 
   private primaryLabel(): string {
     const t = this.t.t
-    const row = this.selected
+    const row = this.target
     const { picker, checked, updateWarning } = this.state
     if (updateWarning) {
       const count = this.partialTargets.length
@@ -785,19 +816,11 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
     return menus.filter((m): m is ShellAction => m !== null)
   }
 
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
-  private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
-  }
-
   getKeyActions(): ShellAction[] {
     const t = this.t.t
     const count = this.rows.length
     const { picker, checked, updateWarning } = this.state
-    const listFocused = this.listKeysActive
+    const listFocused = listHasFocus(this.state.selectedIndex)
     const warning = updateWarning !== null
     // The source picker and the update warning both take over ↑↓ / Enter / Esc.
     const picking = picker !== null || warning
@@ -816,17 +839,33 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         id: 'packages-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
-        // A single row still needs ↓ to move focus into the list (Space / Delete).
-        activeOn: () => (picking ? pickerCount > 1 : count > 0),
+        // ↓ from the omnibar moves focus into the list (Space / Delete), ↑ on top leaves it.
+        activeOn: () => (picking ? pickerCount > 1 : count > 0 && !this.state.detailFocused),
         negative: () => move(-1),
         positive: () => move(1),
       }),
+      // Before packages-escape: while the detail has focus, Esc returns to the list.
+      ...this.detailPanel.actions(
+        'packages-detail',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [this.selected?.name ?? ''],
+        },
+        // Enter already installs / removes: only → enters the panel.
+        {
+          focusable: true,
+          enabled: () => !picking && this.selected !== null,
+          enterFocuses: false,
+        }
+      ),
       {
         id: 'packages-primary',
         key: 'Enter',
         label: this.primaryLabel(),
         hint: '↵',
-        activeOn: () => warning || this.selected !== null || checked.length > 0,
+        activeOn: () => warning || this.target !== null || checked.length > 0,
         handler: () => this.primaryAction(),
       },
       {
@@ -844,8 +883,8 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         label: t('actions.selectAll'),
         section: 'actions',
         showInMenu: count > 0,
-        activeOn: () => (listFocused || checked.length > 0) && !picking && count > 0,
-        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
+        // In the omnibar Ctrl+A selects its text; the palette works from anywhere.
+        activeOn: () => listFocused && !picking && count > 0,
         menuActiveOn: () => !picking && count > 0,
         handler: () => this.toggleAll(),
       },
@@ -859,8 +898,7 @@ export class PackagesController extends BaseExtensionController<PackagesState> {
         trigger: 'hold',
         section: 'actions',
         showInMenu: removeCount > 0,
-        activeOn: () =>
-          (listFocused || checked.length > 0) && !picking && this.removeTargets.length > 0,
+        activeOn: () => listFocused && !picking && this.removeTargets.length > 0,
         menuActiveOn: () => !picking && this.removeTargets.length > 0,
         // Open the terminal only after Delete is released: a still-held key keeps
         // auto-repeating into the new window, i.e. into sudo's password prompt.

@@ -60,7 +60,10 @@
     "clearSelection": "Seçimi temizle",
     "reorder": "Taşı",
     "refresh": "Yenile",
-    "installGweather": "GWeather kur (Paket Yöneticisi)"
+    "installGweather": "GWeather kur (Paket Yöneticisi)",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "menu": {
     "sort": "Sırala",

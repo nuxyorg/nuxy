@@ -4,6 +4,7 @@ import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/exte
 import type { Durations, HistoryEntry, PomodoroState, StateResult } from './types.ts'
 import { progress, remaining } from './utils/timer.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 export const TICK_MS = 250
 /** Background reload while the tool is open (sessions also change from the island). */
@@ -35,6 +36,12 @@ function clockTime(at: number): string {
 }
 
 export class PomodoroController extends BaseExtensionController<PomodoroViewState> {
+  /** No list on the left: ↑↓ scroll the details directly, so the panel never takes focus. */
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => false,
+    setFocused: () => {},
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private generation = 0
   private tickTimer: ReturnType<typeof setInterval> | null = null
   private lastReload = 0
@@ -65,6 +72,7 @@ export class PomodoroController extends BaseExtensionController<PomodoroViewStat
     this.generation++
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -227,6 +235,11 @@ export class PomodoroController extends BaseExtensionController<PomodoroViewStat
         activeOn: loaded,
         handler: () => void this.primary(),
       },
+      ...this.detailPanel.actions(
+        'pomodoro-detail',
+        { scroll: t('actions.scrollDetail'), focus: '', back: '', breadcrumb: [] },
+        { focusable: false, enabled: loaded }
+      ),
       {
         id: 'pomodoro-skip',
         key: 'n',
@@ -239,10 +252,8 @@ export class PomodoroController extends BaseExtensionController<PomodoroViewStat
       },
       {
         id: 'pomodoro-reset',
-        key: 'Delete',
+        // Ctrl+K only: rare and not undoable; plain Delete keeps editing the omnibar.
         label: t('actions.reset'),
-        hint: 'Del',
-        trigger: 'hold',
         section: 'actions',
         showInMenu: this.resettable,
         activeOn: () => this.resettable,

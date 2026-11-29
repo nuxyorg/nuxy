@@ -3,6 +3,12 @@ import { applyToken, hasToken, logCaughtError, removeToken, waitForKeyRelease } 
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
 import { dualAxisKeyAction, pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
 import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  moveListFocus,
+  syncOmniBarFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
+import {
   SECTION_TOKENS,
   type AudioDevice,
   type Dependency,
@@ -103,9 +109,13 @@ export interface QuickSettingsState {
   snapshot: QuickSettingsSnapshot | null
   loading: boolean
   error: string | null
+  /** List mode: `-1` = the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
-  /** Arrow keys moved into the list: Space / ←→ / Delete act on rows. */
-  listFocused: boolean
+  /**
+   * Dashboard: ArrowDown moved keyboard focus from the omnibar to the tiles (and
+   * their menu). False: the omnibar has focus and no tile / menu row is highlighted.
+   */
+  dashFocused: boolean
   /** Row key while its command runs. */
   busy: string | null
   /** Details of the connected Wi-Fi network (keyed by SSID). */
@@ -145,8 +155,8 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         snapshot: null,
         loading: false,
         error: null,
-        selectedIndex: 0,
-        listFocused: false,
+        selectedIndex: OMNIBAR_INDEX,
+        dashFocused: false,
         busy: null,
         wifiDetails: null,
         form: null,
@@ -242,6 +252,18 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     return this.mode === 'dashboard' && this.state.menu === null
   }
 
+  /** Keyboard focus is in the view (not the omnibar): row keys may act. */
+  get hasFocus(): boolean {
+    return this.mode === 'list' ? this.state.selectedIndex >= 0 : this.state.dashFocused
+  }
+
+  /** Move focus between the omnibar and the dashboard (tiles and their menu). */
+  private setDashFocused(focused: boolean): void {
+    if (focused === this.state.dashFocused) return
+    window.core?.shell?.controlOmniBar?.(focused ? 'hide' : 'show')
+    this.store.setState({ dashFocused: focused })
+  }
+
   /** The device ←/→ and mute act on: a focused slider or a selected audio row. */
   private get volumeTarget(): { key: string; device: AudioDevice } | null {
     if (this.onDashboard) {
@@ -313,8 +335,9 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         this.openMenu(pending, { fromQuery: true })
       }
     }
-    const max = Math.max(0, this.rows.length - 1)
-    if (this.state.selectedIndex > max) this.store.setState({ selectedIndex: max })
+    const { selectedIndex } = this.state
+    const nextIndex = clampListFocus(selectedIndex, this.rows.length)
+    if (nextIndex !== selectedIndex) this.store.setState({ selectedIndex: nextIndex })
     const focus = clampFocus(this.dashboard, this.state.focus)
     if (JSON.stringify(focus) !== JSON.stringify(this.state.focus)) this.store.setState({ focus })
     const menu = this.state.menu
@@ -332,7 +355,9 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
 
   setQuery(query: string): void {
     if (query === this.state.query) return
-    this.store.setState({ query, selectedIndex: 0, listFocused: false })
+    // Typing returns focus to the omnibar: nothing stays selected.
+    if (this.hasFocus) window.core?.shell?.controlOmniBar?.('show')
+    this.store.setState({ query, selectedIndex: OMNIBAR_INDEX, dashFocused: false })
     if (this.mode === 'list') {
       if (this.state.menu) this.store.setState({ menu: null, form: null })
     } else {
@@ -377,7 +402,13 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     if (!snapshot) return
     this.menuFromQuery = opts.fromQuery ?? false
     const origin = this.menuOrigin(id)
-    const index = initialMenuIndex(menuRows(snapshot, id, (k) => this.t.t(k)))
+    // A `@token` menu keeps the omnibar focus: no row is selected until ↓. Enter on a
+    // tile or Ctrl+O moves focus into the menu, onto the current row.
+    const focusMenu = !this.menuFromQuery
+    if (focusMenu) this.setDashFocused(true)
+    const index = focusMenu
+      ? initialMenuIndex(menuRows(snapshot, id, (k) => this.t.t(k)))
+      : OMNIBAR_INDEX
     this.store.setState({
       menu: { id, index },
       form: null,
@@ -399,10 +430,10 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     const menu = this.state.menu
     if (!menu) return
     const raw = typeof index === 'function' ? index(menu.index) : index
-    const next = Math.min(Math.max(raw, 0), Math.max(0, this.menuItems.length - 1))
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.menuItems.length - 1)
+    this.setDashFocused(next >= 0)
     this.store.setState({
       menu: { ...menu, index: next },
-      listFocused: true,
       form: next === menu.index ? this.state.form : null,
     })
     window.core?.shell?.refreshShellActions()
@@ -410,19 +441,37 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   }
 
   setFocus(focus: Focus): void {
-    this.store.setState({ focus: clampFocus(this.dashboard, focus), listFocused: true })
+    this.setDashFocused(true)
+    this.store.setState({ focus: clampFocus(this.dashboard, focus) })
     window.core?.shell?.refreshShellActions()
   }
 
   private move(dir: 'up' | 'down' | 'left' | 'right'): void {
-    this.setFocus(moveFocus(this.dashboard, this.state.focus, dir))
+    const { focus } = this.state
+    const next = moveFocus(this.dashboard, focus, dir)
+    // ↑ with nowhere to go (the top row) hands focus back to the omnibar.
+    if (dir === 'up' && JSON.stringify(next) === JSON.stringify(focus)) {
+      this.setDashFocused(false)
+      window.core?.shell?.refreshShellActions()
+      return
+    }
+    this.setFocus(next)
   }
 
   /** ↑/↓ in whatever is showing: list, open menu or dashboard. */
   private navigate(delta: 1 | -1): void {
-    if (this.mode === 'list') this.setSelectedIndex((p) => p + delta)
-    else if (this.state.menu) this.setMenuIndex((p) => p + delta)
-    else this.move(delta > 0 ? 'down' : 'up')
+    if (this.mode === 'list') {
+      const prev = this.state.selectedIndex
+      this.applySelectedIndex(prev, moveListFocus(prev, delta, this.rows.length))
+    } else if (this.state.menu) {
+      const { index } = this.state.menu
+      this.setMenuIndex(moveListFocus(index, delta, this.menuItems.length))
+    } else if (this.state.dashFocused) {
+      this.move(delta > 0 ? 'down' : 'up')
+    } else if (delta > 0) {
+      // ↓ from the omnibar: the first tile (or slider).
+      this.setFocus({ zone: 'tiles', index: 0, col: 0 })
+    }
   }
 
   /** Enter on the dashboard: expand a tile / slider menu, or toggle a plain tile. */
@@ -528,11 +577,15 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   setSelectedIndex(index: number | ((prev: number) => number)): void {
     const prev = this.state.selectedIndex
     const raw = typeof index === 'function' ? index(prev) : index
-    const max = Math.max(0, this.rows.length - 1)
-    const next = Math.min(Math.max(raw, 0), max)
+    const next = Math.min(Math.max(raw, OMNIBAR_INDEX), this.rows.length - 1)
+    syncOmniBarFocus(prev, next)
+    this.applySelectedIndex(prev, next)
+  }
+
+  /** Select `next` in list mode (the omnibar handoff already happened). */
+  private applySelectedIndex(prev: number, next: number): void {
     this.store.setState({
       selectedIndex: next,
-      listFocused: true,
       form: next === prev ? this.state.form : null,
     })
     window.core?.shell?.refreshShellActions()
@@ -592,6 +645,8 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
 
   /** Enter / Space on the selected row. */
   async primaryAction(): Promise<void> {
+    // Enter from the omnibar with text typed takes the first result (list focus moves to it).
+    if (this.mode === 'list' && !this.selectedRow && this.rows.length) this.setSelectedIndex(0)
     const row = this.selectedRow
     if (!row) return
     switch (row.kind) {
@@ -816,12 +871,14 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
   get settingsPage(): SettingsPage | null {
     if (this.mode === 'dashboard') {
       if (this.state.menu) return MENU_PAGE[this.state.menu.id]
+      if (!this.state.dashFocused) return null // no tile is highlighted
       const tile = this.focusedTile
       if (tile?.kind === 'toggle') return TOGGLE_PAGE[tile.toggle.id]
       if (tile) return MENU_PAGE[tile.menu]
       return this.focusedSlider ? 'sound' : null
     }
-    const row = this.selectedRow
+    // From the omnibar (nothing selected): the first result, like Enter.
+    const row = this.selectedRow ?? this.rows[0] ?? null
     if (!row) return null
     return row.kind === 'toggle' ? TOGGLE_PAGE[row.toggle.id] : SETTINGS_PAGE[row.section]
   }
@@ -908,12 +965,9 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     ]
   }
 
-  /**
-   * List keys (Space, Delete, Ctrl+A…) act on the selected row while the list has
-   * focus, or while the omnibar is empty: there is no typed text to edit then.
-   */
+  /** Row keys (Space, ←→, Delete) act only while focus is in the view, not the omnibar. */
   private get listKeysActive(): boolean {
-    return this.state.listFocused || this.state.query.trim() === ''
+    return this.hasFocus
   }
 
   /** Enter's label for the focused tile / slider. */
@@ -947,7 +1001,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
     const deleteTarget = this.deleteTarget
     const idle = (): boolean => this.state.busy === null && this.state.form === null
     const dash = (): boolean => this.onDashboard
-    const onTiles = (): boolean => dash() && this.focusedTile !== null
+    const onTiles = (): boolean => dash() && this.state.dashFocused && this.focusedTile !== null
     const volumeTarget = this.volumeTarget
     const hasVolume = (): boolean => this.volumeTarget !== null && !this.state.form
     const showsDashboard = this.onDashboard
@@ -990,8 +1044,10 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         activeOn: () =>
           idle() &&
           (this.onDashboard
-            ? this.focusedTile !== null || this.focusedSlider !== null
-            : (this.selectedRow !== null && !this.rowReadOnly) || this.radioOffMenu !== null),
+            ? this.state.dashFocused && (this.focusedTile !== null || this.focusedSlider !== null)
+            : this.mode === 'list' && !this.selectedRow
+              ? this.rows.length > 0 // from the omnibar: the first result
+              : (this.selectedRow !== null && !this.rowReadOnly) || this.radioOffMenu !== null),
         handler: () => {
           if (this.onDashboard) return this.activateFocused()
           if (!this.selectedRow && this.radioOffMenu) return this.turnOnMenuRadio()
@@ -1034,7 +1090,7 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         modifiers: ['ctrl'],
         label: volumeTarget?.device.muted ? t('actions.unmute') : t('actions.mute'),
         hint: ['⌃', 'M'],
-        activeOn: () => this.volumeTarget !== null && idle(),
+        activeOn: () => this.listKeysActive && this.volumeTarget !== null && idle(),
         handler: () => this.toggleMute(),
       },
       {
@@ -1063,7 +1119,6 @@ export class QuickSettingsController extends BaseExtensionController<QuickSettin
         section: 'actions',
         showInMenu: deleteTarget !== null,
         activeOn: () => this.listKeysActive && this.deleteTarget !== null && idle(),
-        // Ctrl+K acts on the visibly selected row; only the key needs list focus.
         menuActiveOn: () => this.deleteTarget !== null && idle(),
         // Act on keyup so the still-held key cannot repeat into whatever comes next.
         handler: () => {

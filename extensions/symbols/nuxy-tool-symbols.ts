@@ -233,14 +233,14 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     >
       <nuxy-list
         compact
-        active-index=${focused ? active : -1}
+        active-index=${focused && c.state.listFocused ? active : -1}
         current-index=${active}
         aria-label=${c.t.t('actions.categories')}
       >
         ${cats.map((cat, i) => {
           const label = this.categoryLabel(c, cat)
           return html`<nuxy-list-item
-            ?active=${focused && i === active}
+            ?active=${focused && c.state.listFocused && i === active}
             title=${label}
             @click=${() => {
               c.selectCategory(i)
@@ -261,7 +261,7 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
     const res = c.state.response!
     const items = c.items
     const index = Math.min(c.state.selectedIndex, Math.max(items.length - 1, 0))
-    const gridActive = c.state.focus === 'grid' || !!c.state.query.trim()
+    const gridActive = c.state.listFocused && (c.state.focus === 'grid' || !!c.state.query.trim())
     return html`<div style="${FILL};padding:var(--space-2)">
       ${res.filter
         ? html`<nuxy-section-header label=${t(`category.${res.filter}`)}></nuxy-section-header>`
@@ -332,8 +332,14 @@ export class NuxyToolSymbolsElement extends LitElement implements NuxyToolElemen
         ${notice}
         <nuxy-two-panel min-scale="1/3" default-position="3/5">
           <div slot="left" style="${FILL};padding:var(--space-2);overflow:auto">
-            <nuxy-grid cols=${String(COLS)} gap="4" active-index=${index}>
-              ${items.map((item, i) => this.renderCell(item, i, i === index, c))}
+            <nuxy-grid
+              cols=${String(COLS)}
+              gap="4"
+              active-index=${c.state.listFocused ? index : -1}
+            >
+              ${items.map((item, i) =>
+                this.renderCell(item, i, c.state.listFocused && i === index, c)
+              )}
             </nuxy-grid>
           </div>
           <div slot="right" style=${FILL}>${this.renderDetail(c)}</div>

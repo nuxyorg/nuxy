@@ -79,6 +79,9 @@ describe('world-clock frontend', () => {
     const row = flat(view.renderRow(view.controller.rows[1], 1, true, false))
     expect(row).toContain('nuxy-list-item')
     expect(row).toContain('nuxy-icon')
+    // List focus rule: nothing is selected until ArrowDown moves into the list.
+    expect(flat(view.renderRight())).toContain('nuxy-empty-state')
+    view.controller.setSelectedIndex(0)
     expect(flat(view.renderRight())).toContain('nuxy-heading')
     el.disconnectedCallback()
   })

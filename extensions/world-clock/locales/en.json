@@ -60,7 +60,10 @@
     "clearSelection": "Clear selection",
     "reorder": "Move",
     "refresh": "Refresh",
-    "installGweather": "Install GWeather (Package Manager)"
+    "installGweather": "Install GWeather (Package Manager)",
+    "scrollDetail": "Scroll panel",
+    "focusDetail": "Scroll mode",
+    "focusList": "Back to list"
   },
   "menu": {
     "sort": "Sort",

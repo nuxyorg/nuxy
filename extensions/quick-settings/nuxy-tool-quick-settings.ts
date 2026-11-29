@@ -259,7 +259,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       ?on=${on}
       ?menu=${tile.menu !== null}
       ?expanded=${menuOpen && focused}
-      ?active=${focused && !menuOpen}
+      ?active=${focused && !menuOpen && c.state.dashFocused}
       ?dimmed=${menuOpen && !focused}
       ?busy=${c.state.busy === tile.key || (tile.kind === 'vpn' && c.tunnelPending !== null)}
       @click=${() => this.onCellClick('tiles', index)}
@@ -293,7 +293,7 @@ export class NuxyToolQuickSettingsElement extends LitElement implements NuxyTool
       ?on=${!slider.device.muted}
       menu
       ?expanded=${menuOpen && focused}
-      ?active=${focused && !menuOpen}
+      ?active=${focused && !menuOpen && c.state.dashFocused}
       ?dimmed=${menuOpen && !focused}
       ?busy=${c.state.busy === slider.key}
       @click=${(e: Event) => {

@@ -52,8 +52,13 @@ export interface DiskUsageViewState {
   candidates: CandidatesReply | null
   /** The candidate whose items are shown. */
   itemsOf: CandidateId | null
-  /** Selected index per list (`view:path`). */
+  /** Selected index per list (`view:path`); shown only while `listFocused`. */
   selected: Record<string, number>
+  /**
+   * ArrowDown moved focus from the omnibar into the list (the omnibar is disabled).
+   * False: no row is selected (list focus rule).
+   */
+  listFocused: boolean
   /** Key of the row an action runs on. */
   busyKey: string | null
   /** Right panel has keyboard focus: ↑↓ scroll it instead of moving the row. */
@@ -93,6 +98,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         candidates: null,
         itemsOf: null,
         selected: {},
+        listFocused: false,
         busyKey: null,
         detailFocused: false,
         error: null,
@@ -278,6 +284,8 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
 
   setQuery(query: string): void {
     if (query === this.state.query) return
+    // Typing returns focus to the omnibar: nothing stays selected.
+    this.setListFocused(false)
     this.store.setState({ query, selected: { ...this.state.selected, [this.listKey]: 0 } })
     this.refreshActions()
   }
@@ -367,9 +375,23 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     return q ? rows.filter((r) => r.name.toLocaleLowerCase().includes(q)) : rows
   }
 
+  /** `-1` while the omnibar has focus (list focus rule). */
   get selectedIndex(): number {
     const n = this.rows.length
+    if (!this.state.listFocused || n === 0) return -1
     return Math.max(0, Math.min(n - 1, this.state.selected[this.listKey] ?? 0))
+  }
+
+  /** The row Enter acts on: the selected one, or the first result of a typed filter. */
+  get target(): Row | null {
+    if (this.selected) return this.selected
+    return this.state.query.trim() ? (this.rows[0] ?? null) : null
+  }
+
+  private setListFocused(focused: boolean): void {
+    if (focused === this.state.listFocused) return
+    window.core?.shell?.controlOmniBar(focused ? 'hide' : 'show')
+    this.store.setState({ listFocused: focused })
   }
 
   get selected(): Row | null {
@@ -380,10 +402,24 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
     this.store.setState({ selected: { ...this.state.selected, [this.listKey]: index } })
   }
 
+  /** ↑↓: ↓ from the omnibar selects the first row, ↑ on it gives focus back. */
   move(delta: number): void {
     const n = this.rows.length
-    if (n === 0) return
-    const next = Math.max(0, Math.min(n - 1, this.selectedIndex + delta))
+    if (!this.state.listFocused) {
+      if (delta <= 0 || n === 0) return
+      this.detailPanel.reset()
+      this.select(0)
+      this.setListFocused(true)
+      this.refreshActions()
+      return
+    }
+    if (n === 0 || this.selectedIndex + delta < 0) {
+      this.detailPanel.reset()
+      this.setListFocused(false)
+      this.refreshActions()
+      return
+    }
+    const next = Math.min(n - 1, this.selectedIndex + delta)
     if (next === this.selectedIndex) return
     this.detailPanel.reset()
     this.select(next)
@@ -394,7 +430,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
 
   /** → / Enter. */
   open(): void {
-    const row = this.selected
+    const row = this.target
     if (!row) return
     switch (row.kind) {
       case 'reclaimable':
@@ -419,7 +455,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
   }
 
   canOpen(): boolean {
-    const row = this.selected
+    const row = this.target
     if (!row) return false
     if (row.kind === 'entry') return row.entry.isDir && this.state.view === 'folder'
     if (row.kind === 'candidate') return row.view.perItem && row.view.items.length > 0
@@ -952,7 +988,7 @@ export class DiskUsageController extends BaseExtensionController<DiskUsageViewSt
         id: 'du-nav',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => this.rows.length > 1 && !this.state.detailFocused,
+        activeOn: () => this.rows.length > 0 && !this.state.detailFocused,
         negative: () => this.move(-1),
         positive: () => this.move(1),
       }),

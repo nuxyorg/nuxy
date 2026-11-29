@@ -9,7 +9,10 @@
   "plan": "Plan",
   "actions": {
     "navigate": "Gezin",
-    "refresh": "Yenile"
+    "refresh": "Yenile",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "window": {
     "session": "5 saatlik oturum",
@@ -56,7 +59,8 @@
   },
   "empty": {
     "title": "Ajan bulunamadı",
-    "message": "Ana klasörünüzde Claude Code, Cursor, Codex veya OpenCode bulunamadı."
+    "message": "Ana klasörünüzde Claude Code, Cursor, Codex veya OpenCode bulunamadı.",
+    "noResults": "\"{query}\" ile eşleşen ajan yok"
   },
   "advice": {
     "verdict": {

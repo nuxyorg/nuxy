@@ -45,7 +45,10 @@
       "one": "Seçili {count} paketi güncelle…",
       "other": "Seçili {count} paketi güncelle…"
     },
-    "updateAll": "Tümünü güncelle"
+    "updateAll": "Tümünü güncelle",
+    "scrollDetail": "Paneli kaydır",
+    "focusDetail": "Kaydırma modu",
+    "focusList": "Listeye dön"
   },
   "install": {
     "opening": "{name} terminalde kuruluyor…",

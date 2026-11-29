@@ -150,12 +150,17 @@ describe('ImageActionsController', () => {
     expect((window as any).UI.toast).toHaveBeenCalled()
   })
 
-  it('Space toggles the visibly selected paragraph while the omnibar is empty', async () => {
+  it('list focus rule: Space needs ArrowDown into the list; typing gives focus back', async () => {
     controller.setAttachments([IMAGE])
     await flush()
-    expect(controller.state.listFocused).toBe(false)
+    expect(controller.state.selectedIndex).toBe(-1)
+    expect(active(find(controller, 'image-actions-toggle'))).toBe(false)
+    flattenShellActions(controller.getKeyActions()).find((a) => a.key === 'ArrowDown')!.handler!()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     expect(active(find(controller, 'image-actions-toggle'))).toBe(true)
-    controller.store.setState({ query: 'x' })
+    controller.setQuery('x')
+    expect(controller.state.selectedIndex).toBe(-1)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
     expect(active(find(controller, 'image-actions-toggle'))).toBe(false)
   })
 
@@ -185,7 +190,7 @@ describe('ImageActionsController', () => {
     controller.store.setState({ query: '' })
     const down = flattenShellActions(controller.getKeyActions()).find((a) => a.key === 'ArrowDown')!
     down.handler!()
-    expect(controller.state.listFocused).toBe(true)
+    down.handler!()
     expect(controller.state.selectedIndex).toBe(1)
     toggle().handler!()
     const up = flattenShellActions(controller.getKeyActions()).find((a) => a.key === 'ArrowUp')!

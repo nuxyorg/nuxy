@@ -4,11 +4,13 @@ import {
   nothing,
   customElement,
   property,
+  ref,
   type TemplateResult,
 } from '@nuxyorg/core'
 import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import { PortFinderController, type PropRow } from './controller.ts'
 import type { Row } from './types.ts'
+import { DetailPanelBinding } from '../shared/detail-panel.ts'
 
 const KIND_VARIANT: Record<Row['kind'], string> = {
   process: '',
@@ -19,6 +21,9 @@ const KIND_VARIANT: Record<Row['kind'], string> = {
 
 @customElement('nuxy-tool-port-finder')
 export class NuxyToolPortFinderElement extends LitElement implements NuxyToolElement {
+  /** Right panel: measured so → / ↑↓ only show while it overflows. */
+  private detailBinding = new DetailPanelBinding(() => this.controller?.detailPanel)
+
   protected createRenderRoot(): this {
     return this
   }
@@ -59,12 +64,14 @@ export class NuxyToolPortFinderElement extends LitElement implements NuxyToolEle
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    this.detailBinding.destroy()
     this.controller?.disconnect()
     this.controller = null
   }
 
   /** `nuxy://com.nuxy.port-finder/3000` only fills the omnibar with `:3000`. */
   protected updated(): void {
+    this.detailBinding.schedule()
     const committed = this.committedQuery ?? ''
     if (!committed || committed === this._query || committed === this._appliedDeeplink) return
     this._appliedDeeplink = committed
@@ -103,7 +110,9 @@ export class NuxyToolPortFinderElement extends LitElement implements NuxyToolEle
             ${rows.map((row, i) => this.renderRow(c, row, i === c.state.selectedIndex))}
           </nuxy-list>
         </div>
-        <div slot="right">${selected ? this.renderDetails(c, selected) : nothing}</div>
+        <div slot="right" ${ref(this.detailBinding.bind)}>
+          ${selected ? this.renderDetails(c, selected) : nothing}
+        </div>
       </nuxy-two-panel>
     `
   }

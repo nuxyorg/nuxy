@@ -94,6 +94,25 @@ describe('RemindersController', () => {
     vi.useRealTimers()
   })
 
+  it('→ enters an overflowing detail panel; ↑↓ scroll it, Esc returns, another row resets', () => {
+    c.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    c.setSelectedIndex(0)
+    key(c, 'ArrowRight')!.handler!()
+    expect(c.state.detailFocused).toBe(true)
+    expect(key(c, 'ArrowDown')!.id).toBe('reminders-detail-scroll-pos')
+    expect(key(c, 'Escape')!.id).toBe('reminders-detail-escape')
+    key(c, 'Escape')!.handler!()
+    expect(c.state.detailFocused).toBe(false)
+    expect(key(c, 'ArrowDown')!.id).toBe('reminders-navigate-pos')
+    key(c, 'ArrowRight')!.handler!()
+    c.setSelectedIndex(1)
+    expect(c.state.detailFocused).toBe(false)
+  })
+
   it('loads active reminders sorted by time remaining', () => {
     expect(c.rows.map((r) => r.id)).toEqual(['tea', 'bill'])
     expect(c.summary).toBe('2 reminders')
@@ -139,9 +158,11 @@ describe('RemindersController', () => {
 
   it('Enter on a row opens the edit form, the omnibar edits fields, Enter saves', async () => {
     key(c, 'ArrowDown')!.handler!()
+    key(c, 'ArrowDown')!.handler!()
     expect(c.selected?.id).toBe('bill')
     key(c, 'Enter')!.handler!()
     expect(c.state.edit).toMatchObject({ id: 'bill', field: 0, text: 'pay bill' })
+    expect(omni()).toHaveBeenCalledWith('show') // the form's fields live in the omnibar
     expect(omni()).toHaveBeenLastCalledWith({ type: 'set', value: 'pay bill' })
     c.setQuery('pay the bill')
     key(c, 'ArrowDown')!.handler!()
@@ -158,6 +179,7 @@ describe('RemindersController', () => {
     })
     expect(c.state.edit).toBeNull()
     expect(omni()).toHaveBeenCalledWith({ type: 'set', value: '' })
+    expect(omni()).toHaveBeenLastCalledWith('hide') // back on the edited row
   })
 
   it('claims Backspace only while the edit form is open', () => {
@@ -190,7 +212,6 @@ describe('RemindersController', () => {
 
   it('multi-selects with Space and Ctrl+A', () => {
     key(c, 'ArrowDown')!.handler!()
-    key(c, 'ArrowUp')!.handler!()
     key(c, ' ')!.handler!()
     expect(c.state.checked).toEqual(['tea'])
     expect(c.summary).toBe('2 reminders · 1 selected')
@@ -200,22 +221,28 @@ describe('RemindersController', () => {
     expect(c.state.checked).toEqual([])
   })
 
-  it('Ctrl+K offers Delete for the visibly selected row before the list is focused', () => {
-    expect(c.state.listFocused).toBe(false)
+  it('list focus rule: nothing is selected while the omnibar has focus', () => {
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(c.selected).toBeNull()
     const ids = computeMenuActions(c.getKeyActions()).map((a) => a.id)
-    expect(ids).toContain('reminders-delete')
+    expect(ids).not.toContain('reminders-delete')
   })
 
-  it('Space / Delete act on the visibly selected row while the omnibar is empty', () => {
-    expect(c.state.listFocused).toBe(false)
+  it('Space / Delete act on rows only after ArrowDown moves into the list', () => {
+    expect(key(c, ' ')).toBeUndefined()
+    expect(key(c, 'Delete')).toBeUndefined()
+    key(c, 'ArrowDown')!.handler!()
+    expect(omni()).toHaveBeenLastCalledWith('hide')
     expect(key(c, ' ')).toBeDefined()
     expect(key(c, 'Delete')).toBeDefined()
-    c.store.setState({ query: 'x' })
-    expect(key(c, ' ')).toBeUndefined()
+    c.setQuery('x') // typing returns focus to the omnibar
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(omni()).toHaveBeenLastCalledWith('show')
     expect(key(c, 'Delete')).toBeUndefined()
   })
 
   it('hold-Delete deletes the targets only after the key is released', async () => {
+    key(c, 'ArrowDown')!.handler!()
     key(c, 'ArrowDown')!.handler!()
     const del = action(c, 'reminders-delete')
     expect(del.trigger).toBe('hold')
@@ -247,8 +274,9 @@ describe('RemindersController', () => {
   it('a notification deeplink selects the reminder, widening the filter if needed', () => {
     expect(c.applyDeeplink('reminder/old')).toBe(true)
     expect(c.state.query).toBe('@all')
-    expect(omni()).toHaveBeenLastCalledWith({ type: 'set', value: '@all' })
+    expect(omni()).toHaveBeenCalledWith({ type: 'set', value: '@all' })
     expect(c.selected?.id).toBe('old')
+    expect(omni()).toHaveBeenLastCalledWith('hide') // the list has focus
     expect(c.applyDeeplink('settings')).toBe(false)
   })
 })

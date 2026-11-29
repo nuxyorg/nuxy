@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createMockCore } from '@nuxyorg/extension-sdk/testing'
-import { buildPreview, previewPropertyRows } from '../utils/preview.ts'
+import { buildPreview, pageCounter, previewPropertyRows } from '../utils/preview.ts'
 
 describe('buildPreview', () => {
   it('serves images from the extension cache URL', async () => {
@@ -76,5 +76,17 @@ describe('buildPreview', () => {
       { label: 'preview.meta.name', value: 'a.mp3' },
       { label: 'preview.meta.type', value: 'Audio' },
     ])
+  })
+})
+
+describe('pageCounter', () => {
+  it('is 1-based "current / total" for a batch', () => {
+    expect(pageCounter(0, 14)).toEqual({ current: 1, total: 14 })
+    expect(pageCounter(13, 14)).toEqual({ current: 14, total: 14 })
+  })
+
+  it('is hidden for a single file', () => {
+    expect(pageCounter(0, 1)).toBeNull()
+    expect(pageCounter(0, 0)).toBeNull()
   })
 })

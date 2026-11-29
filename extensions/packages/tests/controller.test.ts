@@ -174,6 +174,26 @@ describe('PackagesController', () => {
   const names = () => controller.rows.map((r) => r.name)
   const count = (channel: string) => calls.filter((c) => c.channel === channel).length
 
+  it('→ enters an overflowing detail panel; ↑↓ scroll it, ←/Esc return, another row resets', async () => {
+    await settle()
+    controller.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    controller.setSelectedIndex(0)
+    action(controller, 'ArrowRight')!.handler!()
+    expect(controller.state.detailFocused).toBe(true)
+    expect(action(controller, 'ArrowDown')!.id).toBe('packages-detail-scroll-pos')
+    expect(action(controller, 'Escape')!.id).toBe('packages-detail-escape')
+    action(controller, 'Escape')!.handler!()
+    expect(controller.state.detailFocused).toBe(false)
+    expect(action(controller, 'ArrowDown')!.id).toBe('packages-navigate-pos')
+    action(controller, 'ArrowRight')!.handler!()
+    controller.setSelectedIndex(1)
+    expect(controller.state.detailFocused).toBe(false)
+  })
+
   describe('installed packages (local mode)', () => {
     it('shows explicitly installed packages, newest first, when the query is empty', async () => {
       await settle()
@@ -211,6 +231,7 @@ describe('PackagesController', () => {
     })
 
     it('shows details from the installed data without a remote lookup', async () => {
+      await press(controller, 'ArrowDown')
       await settle()
       expect(controller.detailFor(controller.selected!)).toEqual({
         loading: false,
@@ -302,6 +323,8 @@ describe('PackagesController', () => {
     it('loads remote details for the preferred source', async () => {
       await query('mpv')
       await settle()
+      await press(controller, 'ArrowDown')
+      await settle()
       expect(calls).toContainEqual({
         channel: 'info',
         payload: { name: 'mpv', repo: 'cachyos-extra-znver4' },
@@ -323,8 +346,18 @@ describe('PackagesController', () => {
   })
 
   describe('install', () => {
+    it('Enter from the omnibar takes the first result and moves focus to it', async () => {
+      await query('mpv')
+      expect(controller.selected).toBeNull()
+      await press(controller, 'Enter')
+      expect(controller.state.selectedIndex).toBe(0)
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
+      expect(controller.state.picker).not.toBeNull() // mpv has several sources
+    })
+
     it('installs a single-source package directly on Enter', async () => {
       await query('mpv')
+      await press(controller, 'ArrowDown')
       await press(controller, 'ArrowDown')
       await press(controller, 'Enter')
       expect(calls).toContainEqual({
@@ -357,6 +390,7 @@ describe('PackagesController', () => {
 
     it('reinstalls an installed (local) package from its repo; foreign ones by name', async () => {
       await query('@aur')
+      await press(controller, 'ArrowDown')
       await press(controller, 'Enter')
       expect(calls).toContainEqual({
         channel: 'install',
@@ -378,6 +412,7 @@ describe('PackagesController', () => {
 
     it('Space toggles the current row and moves on', async () => {
       await query('@installed')
+      await press(controller, 'ArrowDown')
       await press(controller, 'ArrowDown')
       await press(controller, ' ')
       expect(controller.state.checked).toEqual(['yay-bin'])
@@ -424,26 +459,31 @@ describe('PackagesController', () => {
   })
 
   describe('remove', () => {
-    it('Ctrl+K offers Remove / Select all for the visibly selected row before focusing the list', async () => {
+    it('list focus rule: typing selects nothing; Remove needs a selected row', async () => {
       await query('mpv')
-      expect(controller.state.listFocused).toBe(false)
+      expect(controller.state.selectedIndex).toBe(-1)
       const ids = computeMenuActions(controller.getKeyActions()).map((a) => a.id)
-      expect(ids).toContain('packages-remove')
+      expect(ids).not.toContain('packages-remove')
       expect(ids).toContain('packages-select-all')
       expect(action(controller, 'Delete')).toBeUndefined()
     })
 
-    it('Space / Delete act on the visibly selected row while the omnibar is empty', async () => {
+    it('Space / Delete act on rows only after ArrowDown moves into the list', async () => {
       await query('') // installed packages, nothing typed
-      expect(controller.state.listFocused).toBe(false)
+      expect(action(controller, ' ')).toBeUndefined()
+      expect(action(controller, 'Delete')).toBeUndefined()
+      await press(controller, 'ArrowDown')
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
       expect(action(controller, ' ')).toBeDefined()
       expect(action(controller, 'Delete')).toBeDefined()
-      await query('@updates') // a filter token is typed text: keys stay with the omnibar
+      await query('@updates') // typing returns focus to the omnibar
+      expect(controller.state.selectedIndex).toBe(-1)
       expect(action(controller, ' ')).toBeUndefined()
     })
 
     it('is a hold-Delete action, only on installed packages with list focus', async () => {
       await query('mpv')
+      await press(controller, 'ArrowDown')
       await press(controller, 'ArrowDown')
       expect(action(controller, 'Delete')).toBeUndefined() // mpv-memo-git is not installed
       await press(controller, 'ArrowUp')
@@ -466,6 +506,7 @@ describe('PackagesController', () => {
 
     it('removes the current installed package', async () => {
       await query('@installed')
+      await press(controller, 'ArrowDown')
       await press(controller, 'ArrowDown')
       await press(controller, 'Delete')
       await release('Delete')
@@ -585,6 +626,7 @@ describe('PackagesController', () => {
     it('Enter on selected updates warns first instead of a partial upgrade', async () => {
       await query('@updates')
       await press(controller, 'ArrowDown')
+      await press(controller, 'ArrowDown')
       await press(controller, ' ')
       expect(controller.state.checked).toEqual(['ffmpeg'])
       expect(action(controller, 'Enter')!.label).toBe('Update 1 selected…')
@@ -625,6 +667,7 @@ describe('PackagesController', () => {
 
     it('the warning also guards Enter on a single update row', async () => {
       await query('@updates')
+      await press(controller, 'ArrowDown')
       await press(controller, 'Enter')
       expect(controller.state.updateWarning).toEqual({ index: 0 })
       expect(controller.partialTargets.map((r) => r.name)).toEqual([controller.rows[0].name])
@@ -632,6 +675,7 @@ describe('PackagesController', () => {
 
     it('Escape closes the warning without updating; Space/Delete are off meanwhile', async () => {
       await query('@updates')
+      await press(controller, 'ArrowDown')
       await press(controller, 'ArrowDown')
       await press(controller, ' ')
       await press(controller, 'Enter')
@@ -645,6 +689,7 @@ describe('PackagesController', () => {
 
     it('outside @updates Enter still installs directly', async () => {
       await query('@installed')
+      await press(controller, 'ArrowDown')
       await press(controller, 'Enter')
       expect(controller.state.updateWarning).toBeNull()
       expect(count('install')).toBe(1)

@@ -28,7 +28,10 @@
     "openFolder": "フォルダを開く",
     "updateDatabase": "データベースを更新",
     "toggleRegex": "正規表現モードを切り替え",
-    "previewAnyway": "それでもプレビュー"
+    "previewAnyway": "それでもプレビュー",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "preview": {
     "title": "詳細",

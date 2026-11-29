@@ -1,17 +1,27 @@
 import type { ShellAction } from '@nuxyorg/core'
 import { logCaughtError } from '@nuxyorg/core'
 import { BaseExtensionController, setToolSearchPlaceholder } from '@nuxyorg/extension-sdk'
-import { pairedKeyAction } from '../ui-default/src/hooks/paired-key-action.ts'
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listNavKeyAction,
+  moveListFocus,
+  releaseListFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
 import type { Details, ListResult, Row, StopResult } from './types.ts'
 import { deeplinkQuery } from './utils/deeplink.ts'
 import { formatDuration, formatKb } from './utils/format.ts'
 import { EXT_ID, invoke } from './utils/ipc.ts'
+import { DetailPanel } from '../shared/detail-panel.ts'
 
 export interface PortFinderViewState {
+  /** The detail panel has keyboard focus: ↑↓ scroll it instead of the list. */
+  detailFocused: boolean
   loaded: boolean
   query: string
   result: ListResult | null
   error: string | null
+  /** `-1`: the omnibar has focus and no row is selected (list focus rule). */
   selectedIndex: number
   details: Details | null
   /** Last stop outcome per row key. */
@@ -28,6 +38,11 @@ export interface PropRow {
 const MAX_TAKEN_SHOWN = 5
 
 export class PortFinderController extends BaseExtensionController<PortFinderViewState> {
+  readonly detailPanel = new DetailPanel({
+    isFocused: () => this.state.detailFocused,
+    setFocused: (detailFocused) => this.store.setState({ detailFocused }),
+    refresh: () => window.core?.shell?.refreshShellActions(),
+  })
   private pollTimer: ReturnType<typeof setTimeout> | null = null
   private generation = 0
   private detailsGeneration = 0
@@ -41,10 +56,11 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
         query: '',
         result: null,
         error: null,
-        selectedIndex: 0,
+        selectedIndex: OMNIBAR_INDEX,
         details: null,
         status: {},
         busyKey: null,
+        detailFocused: false,
       },
       onUpdate
     )
@@ -69,6 +85,7 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
     this.generation++
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
+    this.detailPanel.destroy()
     this.t.destroy()
   }
 
@@ -76,7 +93,8 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
 
   setQuery(query: string): void {
     if (query === this.state.query && this.state.loaded) return
-    this.store.setState({ query, selectedIndex: 0 })
+    this.detailPanel.reset()
+    this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
     void this.load()
   }
 
@@ -100,7 +118,7 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
       const prevKey = this.selected?.key
       const at = prevKey ? result.rows.findIndex((r) => r.key === prevKey) : -1
       const selectedIndex =
-        at >= 0 ? at : Math.min(this.state.selectedIndex, Math.max(0, result.rows.length - 1))
+        at >= 0 ? at : clampListFocus(this.state.selectedIndex, result.rows.length)
       this.store.setState({ loaded: true, error: null, result, selectedIndex })
       window.core?.shell?.refreshShellActions()
       if (this.selected?.key !== prevKey || !this.state.details) void this.loadDetails()
@@ -156,17 +174,26 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
     return this.rows[this.state.selectedIndex] ?? null
   }
 
+  /** The row Enter acts on: the selected one, or the first result of a typed query. */
+  get target(): Row | null {
+    if (this.selected) return this.selected
+    return this.state.query.trim() ? (this.rows[0] ?? null) : null
+  }
+
   get selectedDetails(): Details | null {
     const d = this.state.details
     return d && d.pid === this.selected?.pid ? d : null
   }
 
+  /** ↑↓: ↓ from the omnibar selects the first row, ↑ on it gives focus back. */
   move(delta: number): void {
-    const n = this.rows.length
-    if (n === 0) return
-    const next = Math.max(0, Math.min(n - 1, this.state.selectedIndex + delta))
+    this.focusRow(moveListFocus(this.state.selectedIndex, delta, this.rows.length))
+  }
+
+  private focusRow(next: number): void {
     if (next === this.state.selectedIndex) return
-    this.store.setState({ selectedIndex: next, details: null })
+    this.detailPanel.reset()
+    this.store.setState({ selectedIndex: next, details: null, detailFocused: false })
     window.core?.shell?.refreshShellActions()
     void this.loadDetails()
   }
@@ -354,7 +381,7 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
   }
 
   private get tcpPort(): number | null {
-    return this.selected?.sockets.find((s) => s.proto === 'tcp')?.port ?? null
+    return this.target?.sockets.find((s) => s.proto === 'tcp')?.port ?? null
   }
 
   async enter(): Promise<void> {
@@ -376,14 +403,25 @@ export class PortFinderController extends BaseExtensionController<PortFinderView
     const idle = () => this.state.busyKey === null
     const elevate = row ? this.state.status[row.key]?.outcome === 'permission' : false
     return [
-      pairedKeyAction({
+      listNavKeyAction({
         id: 'pf-nav',
         label: t('actions.navigate'),
-        allowRepeat: true,
-        activeOn: () => this.rows.length > 1,
-        negative: () => this.move(-1),
-        positive: () => this.move(1),
+        activeOn: () => this.rows.length > 0 && !this.state.detailFocused,
+        getIndex: () => this.state.selectedIndex,
+        setIndex: (i) => this.focusRow(i),
+        getCount: () => this.rows.length,
       }),
+      ...this.detailPanel.actions(
+        'pf',
+        {
+          scroll: t('actions.scrollDetail'),
+          focus: t('actions.focusDetail'),
+          back: t('actions.focusList'),
+          breadcrumb: [row?.name ?? ''],
+        },
+        // Enter already opens / copies the port: only → enters the panel.
+        { focusable: true, enabled: () => this.selected !== null, enterFocuses: false }
+      ),
       {
         id: 'pf-enter',
         key: 'Enter',

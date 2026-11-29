@@ -60,7 +60,10 @@
     "clearSelection": "選択を解除",
     "reorder": "移動",
     "refresh": "更新",
-    "installGweather": "GWeather をインストール (パッケージマネージャー)"
+    "installGweather": "GWeather をインストール (パッケージマネージャー)",
+    "scrollDetail": "パネルをスクロール",
+    "focusDetail": "スクロールモード",
+    "focusList": "リストに戻る"
   },
   "menu": {
     "sort": "並べ替え",

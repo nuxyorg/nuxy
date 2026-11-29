@@ -152,10 +152,20 @@ describe('RegexTesterController', () => {
 
   it('↑↓ move through matches; Enter copies the selected match', async () => {
     await type('\\d+')
+    expect(c.state.selected).toBe(-1) // list focus rule: typing selects nothing
+    await press('regex-primary') // from the omnibar: the first match
+    expect(clipboardWrite).toHaveBeenLastCalledWith('1')
+    await press('regex-navigate', 'positive')
+    expect(c.state.selected).toBe(0)
+    expect(omnibar).toHaveBeenLastCalledWith('hide')
     await press('regex-navigate', 'positive')
     expect(c.state.selected).toBe(1)
     await press('regex-primary')
     expect(clipboardWrite).toHaveBeenCalledWith('22')
+    await press('regex-navigate', 'negative')
+    await press('regex-navigate', 'negative')
+    expect(c.state.selected).toBe(-1)
+    expect(omnibar).toHaveBeenLastCalledWith('show')
   })
 
   it('Example 2: the replacement preview, Enter in Replace copies the converted text', async () => {

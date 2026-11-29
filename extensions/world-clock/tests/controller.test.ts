@@ -214,11 +214,13 @@ describe('WorldClockController', () => {
 
   it('Enter copies the selected city time', async () => {
     await press(c, 'ArrowDown')
+    await press(c, 'ArrowDown')
     await press(c, 'Enter')
     expect(writeText).toHaveBeenCalledWith('Tokyo 20:32')
   })
 
   it('multi-select: Space, Ctrl+A, Esc and the header count', async () => {
+    await press(c, 'ArrowDown')
     await press(c, 'ArrowDown')
     await press(c, ' ')
     expect(c.state.checked).toEqual(['RJTI|Tokyo'])
@@ -231,26 +233,69 @@ describe('WorldClockController', () => {
     expect(c.state.checked).toEqual([])
   })
 
-  it('Ctrl+K acts on the visibly selected row before the list is focused', () => {
-    const ids = () => computeMenuActions(c.getKeyActions()).map((a) => a.id)
-    expect(ids()).toContain('world-clock-select-all')
-    c.store.setState({ selectedIndex: 1, listFocused: false }) // a saved city, not focused
-    expect(ids()).toContain('world-clock-remove')
-    c.store.setState({ query: 'tok' }) // typed text: the key needs list focus
+  it('→ enters an overflowing detail panel; ↑↓ scroll it, Esc returns, another row resets', async () => {
+    c.detailPanel.setEl({
+      scrollHeight: 900,
+      clientHeight: 200,
+      scrollTop: 0,
+    } as unknown as HTMLElement)
+    await press(c, 'ArrowDown')
+    await press(c, 'ArrowRight')
+    expect(c.state.detailFocused).toBe(true)
+    expect(action(c, 'ArrowDown')!.id).toBe('world-clock-detail-scroll-pos')
+    expect(action(c, 'Escape')!.id).toBe('world-clock-detail-escape')
+    await press(c, 'Escape')
+    expect(c.state.detailFocused).toBe(false)
+    expect(action(c, 'ArrowDown')!.id).toBe('world-clock-navigate-pos')
+    await press(c, 'ArrowRight')
+    c.setQuery('tok')
+    expect(c.state.detailFocused).toBe(false)
+  })
+
+  it('list focus rule: the omnibar has focus and no row is selected on open', () => {
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(c.selected).toBeNull()
+    expect(action(c, ' ')).toBeUndefined()
+    expect(action(c, 'Delete')).toBeUndefined()
+    expect(action(c, 'a', ['ctrl'])).toBeUndefined() // Ctrl+A selects the omnibar text
+    expect(computeMenuActions(c.getKeyActions()).map((a) => a.id)).toContain(
+      'world-clock-select-all'
+    )
+  })
+
+  it('ArrowDown hands focus to the list, ArrowUp on the first row gives it back', async () => {
+    const omni = window.core!.shell!.controlOmniBar as ReturnType<typeof vi.fn>
+    await press(c, 'ArrowDown')
+    expect(c.state.selectedIndex).toBe(0)
+    expect(omni).toHaveBeenLastCalledWith('hide')
+    await press(c, 'ArrowDown')
+    expect(action(c, ' ')).toBeDefined()
+    expect(action(c, 'Delete')).toBeDefined()
+    await press(c, 'ArrowUp')
+    await press(c, 'ArrowUp')
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(omni).toHaveBeenLastCalledWith('show')
     expect(action(c, 'Delete')).toBeUndefined()
   })
 
-  it('Space / Delete act on a visibly selected saved city while the omnibar is empty', () => {
-    c.store.setState({ selectedIndex: 1, listFocused: false })
-    expect(action(c, ' ')).toBeDefined()
-    expect(action(c, 'Delete')).toBeDefined()
-    c.store.setState({ query: 'x' })
-    expect(action(c, ' ')).toBeUndefined()
-    expect(action(c, 'Delete')).toBeUndefined()
+  it('typing returns focus to the omnibar and clears the selection', async () => {
+    await press(c, 'ArrowDown')
+    await query('tok')
+    expect(c.state.selectedIndex).toBe(-1)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
+  })
+
+  it('Enter from the omnibar acts on the first result once text is typed', async () => {
+    expect(action(c, 'Enter')).toBeUndefined() // nothing typed, nothing selected
+    await query('tok')
+    expect(c.selected).toBeNull()
+    await press(c, 'Enter')
+    expect(writeText).toHaveBeenCalledWith('Tokyo 20:32')
   })
 
   it('hold Delete removes on keyup only, never the local row', async () => {
-    expect(action(c, 'Delete')).toBeUndefined() // local row selected, list not focused
+    await press(c, 'ArrowDown')
+    expect(action(c, 'Delete')).toBeUndefined() // the local row
     await press(c, 'ArrowDown')
     windowKey('keydown', 'Delete')
     await press(c, 'Delete')
@@ -261,6 +306,7 @@ describe('WorldClockController', () => {
   })
 
   it('Ctrl+↑/↓ reorders saved cities in manual order only', async () => {
+    await press(c, 'ArrowDown')
     await press(c, 'ArrowDown')
     await press(c, 'ArrowDown', ['ctrl'])
     expect(calls.at(-1)).toEqual({

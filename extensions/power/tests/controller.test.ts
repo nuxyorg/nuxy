@@ -59,16 +59,19 @@ describe('PowerController', () => {
     controller.disconnect()
   })
 
-  it('lists all four actions with the first selected', () => {
+  it('lists all four actions, none selected while the omnibar has focus', () => {
     expect(controller.visibleActions).toEqual(['suspend', 'logout', 'restart', 'shutdown'])
-    expect(controller.selectedAction).toBe('suspend')
+    expect(controller.selectedAction).toBeNull()
+    expect(enterActions(controller)).toEqual([]) // Enter never runs a command from the omnibar
   })
 
-  it('filters by query and keeps a valid selection', () => {
+  it('filters by query; typing gives focus back to the omnibar', () => {
     controller.setSelectedIndex(3)
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('hide')
     controller.setQuery('restart')
     expect(controller.visibleActions).toEqual(['restart'])
-    expect(controller.selectedAction).toBe('restart')
+    expect(controller.selectedAction).toBeNull()
+    expect(window.core!.shell!.controlOmniBar).toHaveBeenLastCalledWith('show')
   })
 
   it('shows nothing for an unrelated query', () => {
@@ -85,12 +88,15 @@ describe('PowerController', () => {
     const down = nav.find((a) => a.key === 'ArrowDown')!
     const up = nav.find((a) => a.key === 'ArrowUp')!
     up.handler!()
-    expect(controller.state.selectedIndex).toBe(0)
+    expect(controller.state.selectedIndex).toBe(-1)
     for (let i = 0; i < 10; i++) down.handler!()
     expect(controller.state.selectedIndex).toBe(3)
+    for (let i = 0; i < 10; i++) up.handler!()
+    expect(controller.state.selectedIndex).toBe(-1)
   })
 
   it('runs suspend on a plain Enter press', async () => {
+    controller.setSelectedIndex(0) // ↓
     const [enter] = enterActions(controller)
     expect(enter.trigger ?? 'press').toBe('press')
     await enter.handler!()
@@ -99,6 +105,7 @@ describe('PowerController', () => {
 
   it.each(['logout', 'restart', 'shutdown'] as const)('requires a hold to %s', async (action) => {
     controller.setQuery(action)
+    controller.setSelectedIndex(0) // ↓
     const enters = enterActions(controller)
     expect(enters).toHaveLength(1)
     expect(enters[0].trigger).toBe('hold')
