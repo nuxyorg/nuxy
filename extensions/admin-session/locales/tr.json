@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "name": "Yönetici Oturumu"
+  },
+  "search": {
+    "placeholder": "Dakika (ör. 15, 1sa). Enter yönetici komutlarının kilidini açar…"
+  },
+  "loading": "Yönetici oturumu okunuyor…",
+  "status": {
+    "active": "Kilit açık",
+    "inactive": "Kilitli"
+  },
+  "view": {
+    "endsAt": "Bitiş: {time}",
+    "invalid": "1 ile {max} arasında bir dakika sayısı yaz"
+  },
+  "actions": {
+    "start": "{minutes} dk kilidi aç",
+    "extend": "{minutes} dk olarak ayarla",
+    "stop": "Şimdi kilitle",
+    "adjust": "Süre",
+    "minutesValue": "{minutes} dk"
+  },
+  "island": {
+    "title": "Yönetici oturumu",
+    "body": "Yönetici komutları şifresiz çalışıyor"
+  },
+  "provider": {
+    "start": "Yönetici komutlarının kilidini {minutes} dk aç",
+    "extend": "Yönetici oturumunu {minutes} dk olarak ayarla",
+    "stop": "Yönetici komutlarını kilitle ({remaining} kaldı)",
+    "subtitle": "Yönetici Oturumu"
+  },
+  "glance": {
+    "active": "Yönetici açık · {remaining} kaldı"
+  },
+  "error": {
+    "invalidMinutes": "Süre 1 ile {max} dakika arasında olmalı",
+    "invalid": "Geçersiz istek",
+    "unavailable": "pkexec (polkit) yüklü değil",
+    "dismissed": "Şifre penceresi kapatıldı",
+    "denied": "Yetki verilmedi",
+    "failed": "Yönetici oturumu başlatılamadı"
+  },
+  "detail": {
+    "length": "Süre",
+    "ends": "Bitiş",
+    "wouldEnd": "Şimdi açılırsa biter",
+    "usedBy": "Kullanan araçlar",
+    "usedByValue": "Port Bulucu · Sistem İzleyici · Disk Kullanımı",
+    "title": "Oturum",
+    "lockedCaption": "Şifreyi bir kez gir; süre bitene kadar tekrar sorulmaz.",
+    "activeCaption": "Yönetici komutları şifresiz çalışıyor.",
+    "stepHint": "Dakika yaz ya da ↑↓ kullan"
+  }
+}

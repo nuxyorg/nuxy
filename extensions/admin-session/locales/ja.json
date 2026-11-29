@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "name": "管理者セッション"
+  },
+  "search": {
+    "placeholder": "分数（例: 15、1h）。Enter で管理者コマンドを解除…"
+  },
+  "loading": "管理者セッションを読み込み中…",
+  "status": {
+    "active": "解除中",
+    "inactive": "ロック中"
+  },
+  "view": {
+    "endsAt": "{time} に終了",
+    "invalid": "1〜{max} の分数を入力してください"
+  },
+  "actions": {
+    "start": "{minutes} 分間解除",
+    "extend": "{minutes} 分に設定",
+    "stop": "今すぐロック",
+    "adjust": "長さ",
+    "minutesValue": "{minutes} 分"
+  },
+  "island": {
+    "title": "管理者セッション",
+    "body": "管理者コマンドはパスワードなしで実行されます"
+  },
+  "provider": {
+    "start": "管理者コマンドを {minutes} 分間解除",
+    "extend": "管理者セッションを {minutes} 分に設定",
+    "stop": "管理者コマンドをロック（残り {remaining}）",
+    "subtitle": "管理者セッション"
+  },
+  "glance": {
+    "active": "管理者解除中 · 残り {remaining}"
+  },
+  "error": {
+    "invalidMinutes": "長さは 1〜{max} 分にしてください",
+    "invalid": "無効なリクエスト",
+    "unavailable": "pkexec (polkit) がインストールされていません",
+    "dismissed": "パスワード入力が閉じられました",
+    "denied": "許可されませんでした",
+    "failed": "管理者セッションを開始できませんでした"
+  },
+  "detail": {
+    "length": "長さ",
+    "ends": "終了",
+    "wouldEnd": "今解除した場合の終了",
+    "usedBy": "利用するツール",
+    "usedByValue": "ポート検索 · システムモニター · ディスク使用量",
+    "title": "セッション",
+    "lockedCaption": "パスワードは一度だけ。時間が切れるまで再確認はありません。",
+    "activeCaption": "管理者コマンドはパスワードなしで実行されます。",
+    "stepHint": "分数を入力するか ↑↓ を使用"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "name": "Admin Session"
+  },
+  "search": {
+    "placeholder": "Minutes (e.g. 15, 1h). Enter unlocks admin commands…"
+  },
+  "loading": "Reading the admin session…",
+  "status": {
+    "active": "Unlocked",
+    "inactive": "Locked"
+  },
+  "view": {
+    "endsAt": "Ends at {time}",
+    "invalid": "Type a number of minutes from 1 to {max}"
+  },
+  "actions": {
+    "start": "Unlock for {minutes} min",
+    "extend": "Set to {minutes} min",
+    "stop": "Lock now",
+    "adjust": "Length",
+    "minutesValue": "{minutes} min"
+  },
+  "island": {
+    "title": "Admin session",
+    "body": "Admin commands run without a password"
+  },
+  "provider": {
+    "start": "Unlock admin commands for {minutes} min",
+    "extend": "Set the admin session to {minutes} min",
+    "stop": "Lock admin commands ({remaining} left)",
+    "subtitle": "Admin Session"
+  },
+  "glance": {
+    "active": "Admin unlocked · {remaining} left"
+  },
+  "error": {
+    "invalidMinutes": "The length must be 1 to {max} minutes",
+    "invalid": "Invalid request",
+    "unavailable": "pkexec (polkit) is not installed",
+    "dismissed": "The password prompt was closed",
+    "denied": "Not authorized",
+    "failed": "The admin session could not start"
+  },
+  "detail": {
+    "length": "Length",
+    "ends": "Ends",
+    "wouldEnd": "Ends if unlocked now",
+    "usedBy": "Used by",
+    "usedByValue": "Port Finder · System Monitor · Disk Usage",
+    "title": "Session",
+    "lockedCaption": "Enter the password once, then no prompts until the time runs out.",
+    "activeCaption": "Admin commands run without a password.",
+    "stepHint": "Type minutes or use ↑↓"
+  }
+}
