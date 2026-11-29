@@ -115,14 +115,16 @@ Nyaa does **not** use a separate `nuxy-tool-nyaa.ts` — the element lives in `f
 
 Only declare what you actually use. Available values:
 
-| Permission      | Grants access to     |
-| --------------- | -------------------- |
-| `storage`       | `core.storage.*`     |
-| `clipboard`     | `core.clipboard.*`   |
-| `network`       | outbound HTTP/fetch  |
-| `notifications` | system notifications |
-| `island`        | `core.island.*`      |
-| `media`         | `core.media.*`       |
+| Permission        | Grants access to                                                          |
+| ----------------- | ------------------------------------------------------------------------- |
+| `storage`         | `core.storage.*`                                                          |
+| `clipboard`       | `core.clipboard.*`                                                        |
+| `network`         | outbound HTTP/fetch                                                       |
+| `notifications`   | system notifications                                                      |
+| `island`          | `core.island.*`                                                           |
+| `media`           | `core.media.*`                                                            |
+| `elevate`         | `core.elevate.run` / `status` (root commands; see §4.12)                  |
+| `elevate.session` | `core.elevate.start` / `stop` (opens a timed password-free admin session) |
 
 Using a `core.*` API without declaring the matching permission is a bug. The kernel will reject it at runtime with `PERMISSION_DENIED`.
 
@@ -823,6 +825,25 @@ await core.island.setLive(null) // clear
 - Media card: add `title`, `subtitle` and `artwork` (a small base64 png/jpeg data URL, e.g. from `core.media.getArtwork()`) and the island shows cover + title + buttons with the line below; `text` may then be `''`.
 - Wheel: over a live activity each wheel gesture arrives as `onAction({ id: ISLAND_LIVE_ID, scroll: 1 | -1 })`. Show where the user is with `pager: { index, count }` (dots for 2–9 items).
 
+### 4.12 Root commands via `core.elevate`
+
+Requires `"permissions": ["elevate"]`. Never call `pkexec` or `sudo` through `core.shell`: run the program through the kernel so it honours the **admin session**.
+
+```ts
+import { runElevated } from '../shared/elevated.ts'
+
+const res = await runElevated(core, 'journalctl', ['--vacuum-time=2weeks'], 60)
+if (!res.ok) return showMissing(res.missing) // 'pkexec' or the program
+if (res.code === 126) return cancelled() // password dialog dismissed
+if (res.code === 127) return notAuthorized()
+```
+
+- Without an admin session each call goes through `pkexec` and asks for the password, exactly as before.
+- While a session is open (the **Admin Session** tool, `sudo 15` in the omnibar) the call runs through a root helper the kernel started with one password prompt, without asking. `viaSession` tells which path ran.
+- The session ends at its deadline, on `core.elevate.stop()` (Ctrl+D in the tool), or when Nuxy quits. The helper also exits by itself at the deadline and when the app goes away, so it can never outlive the chosen time.
+- Commands run without a shell (`cmd` + `args`). The kernel logs every call with the caller's id.
+- `elevate.session` (opening a session) is a separate grant: only the Admin Session tool declares it.
+
 ---
 
 ## 5. Frontend Rules
@@ -1213,19 +1234,64 @@ _useToolKeyActions([
 - `activeOn` is evaluated at keydown time, using the latest state via the `actionsRef` pattern.
 - `activeOn` also decides Ctrl+K visibility for `showInMenu` actions, unless you set `menuActiveOn`.
 
-#### `menuActiveOn` — Ctrl+K acts on the visible selection
+#### List focus rule (omnibar ⇄ list) — mandatory
 
-Keys like Delete or Space are often gated on **list focus** (`listFocused`), so typing in the omnibar never deletes or toggles a row. The Ctrl+K palette is an explicit choice, though: it should act on the row that **shows** as selected, even before the user has arrowed into the list. Give such actions a `menuActiveOn` without the focus check; the palette uses it instead of `activeOn`, and the key binding keeps `activeOn`:
+While the omnibar has focus, **no list row is selected or highlighted**. Focus and selection are the same thing:
+
+- **ArrowDown** in the omnibar moves focus to the first row and disables the omnibar (`controlOmniBar('hide')`). **ArrowUp** on the first row gives focus back (`controlOmniBar('show')`) and clears the selection. Typing (a new query) also gives focus back.
+- In a list, encode this as `selectedIndex === -1` (`OMNIBAR_INDEX`). Start at `-1`, never at `0`. In a grid, a tile dashboard or a two-level view that keeps its own cursor, keep a `listFocused` flag that changes **only** together with the omnibar (`hide` when it becomes true, `show` when it becomes false), and draw no highlight while it is false.
+- A key that acts on a row **without a modifier** (Space, Delete, single letters) is `activeOn` only while the list has focus. The shell enforces this too: while the omnibar has focus it never passes plain Space, Delete or letters to a tool. Only plain Backspace (back on an empty omnibar) gets through.
+- **Enter from the omnibar** may act on the **first result** once text is typed (type + Enter), with no row highlighted; the footer label says what it does. That is an input-level shortcut, not a selection. Commands that are hard to undo (Power) still need ↓ first.
+- A prompt that answers with Delete (discard / cancel) moves focus off the omnibar while it is open and gives it back afterwards.
+
+Use the helpers in `extensions/ui-default/src/hooks/list-focus.ts` (`@nuxyorg/ui` exports them too):
+
+```typescript
+import {
+  OMNIBAR_INDEX,
+  clampListFocus,
+  listHasFocus,
+  listNavKeyAction,
+  releaseListFocus,
+} from '../ui-default/src/hooks/list-focus.ts'
+
+// state: { selectedIndex: OMNIBAR_INDEX }
+setQuery(query) {
+  this.store.setState({ query, selectedIndex: releaseListFocus(this.state.selectedIndex) })
+}
+afterRowsChanged() {
+  this.store.setState({ selectedIndex: clampListFocus(this.state.selectedIndex, this.rows.length) })
+}
+getKeyActions() {
+  const focused = listHasFocus(this.state.selectedIndex)
+  return [
+    listNavKeyAction({
+      label: t('actions.navigate'),
+      getIndex: () => this.state.selectedIndex,
+      setIndex: (i) => this.store.setState({ selectedIndex: i }),
+      getCount: () => this.rows.length,
+    }),
+    { key: 'Delete', label: t('actions.remove'), activeOn: () => focused && !!this.selected, handler },
+  ]
+}
+```
+
+`moveListFocus` / `nextListIndex` do the same step for grids (`±cols`) and pages. A controller that sets `selectedIndex` in many places can call `bindListFocus(this.store, (s) => s.selectedIndex)` once in `connect()` instead: it hides / shows the omnibar on every change across `-1`. `extensions/list-focus.test.ts` checks that list controllers start on the omnibar and that plain row keys declare `activeOn`.
+
+#### `menuActiveOn` — Ctrl+K works without list focus
+
+Some keys need list focus although they have a modifier: in the omnibar, Ctrl+A selects its text, so "Select all" is `activeOn` only with list focus. The Ctrl+K palette is an explicit choice, though, and can offer the action from anywhere. Give such actions a `menuActiveOn` without the focus check; the palette uses it instead of `activeOn`, and the key binding keeps `activeOn`:
 
 ```typescript
 {
-  id: 'weather-remove',
-  key: 'Delete',
-  label: t('actions.remove'),
-  showInMenu: removeCount > 0,
-  activeOn: () => (listFocused || checked.length > 0) && removeTargets.length > 0, // the key
-  menuActiveOn: () => removeTargets.length > 0, // Ctrl+K
-  handler: () => removeSelected(),
+  id: 'weather-select-all',
+  key: 'a',
+  modifiers: ['ctrl'],
+  label: t('actions.selectAll'),
+  showInMenu: savedCount > 0,
+  activeOn: () => listFocused && savedCount > 0, // the key
+  menuActiveOn: () => savedCount > 0, // Ctrl+K
+  handler: () => toggleAll(),
 }
 ```
 
@@ -1275,6 +1341,17 @@ Use layout primitives from the UI kit:
 | Dropdown picker       | `SelectBox`         |
 | Grid                  | `Grid` / `GridItem` |
 | Section divider       | `SectionHeader`     |
+
+#### Scrollable right panel — must always be reachable from the keyboard
+
+If the right panel of a `TwoPanel` can overflow (properties, history, logs, long text…), the user **must** always be able to move focus into it and scroll it with the keyboard — never only with the mouse wheel. Use the shared `DetailPanel` (`extensions/shared/detail-panel.ts`); do not hand-roll it:
+
+- Controller: `readonly detailPanel = new DetailPanel({ isFocused, setFocused, refresh })` with a `detailFocused` state field; spread `...this.detailPanel.actions(prefix, labels, { focusable: true })` into the key actions; gate the list's ↑↓ with `!this.state.detailFocused`; call `detailPanel.reset()` whenever the panel shows another row; `detailPanel.destroy()` on disconnect.
+- Element: `new DetailPanelBinding(() => this.controller?.detailPanel)`, bound with a **stable** `ref` callback on the element that actually scrolls (the right slot, or the inner page that has `overflow:auto`), `schedule()` from `updated()`, `destroy()` on disconnect. An inline arrow `ref((el) => …)` unbinds on every render and drops the focus.
+- Keys (given by `DetailPanel`): `→` (and `↵` unless Enter already acts on the row) enters the panel only while it overflows; `↑↓` scroll it; `←` / `Esc` return to the list. A panel that fits shows no extra keys.
+- Without a list on the left (`focusable: false`), `↑↓` scroll the panel directly.
+
+Reference implementations: `pc-health`, `agent-usage`, `network-doctor`, `speed-test`.
 
 ### 5.11 Window / shell events
 
@@ -1701,6 +1778,11 @@ core.island.setLive(live | null)      // → Promise<{ available }>   (persisten
 core.island.onAction(cb)              // → unsubscribe fn; cb({ id, tag?, clicked?, action? })
 
 core.deeplinks.onBackground(cb)       // → unsubscribe fn; cb(DeeplinkPayload) for deeplinks.background paths
+
+core.elevate.run({ cmd, args, timeoutSecs? }) // → Promise<{ code, stdout, stderr, viaSession, timedOut? }>  (needs "elevate")
+core.elevate.status()                 // → Promise<{ active, startedAt, expiresAt }>
+core.elevate.start(minutes)           // → Promise<status>  (needs "elevate.session"; asks the password once)
+core.elevate.stop()                   // → Promise<status>
 
 core.extensions.invoke(id, ch, data)  // → Promise<IpcResult>
 
@@ -2175,6 +2257,7 @@ Before submitting or merging an extension, verify every item:
 - [ ] No `<button>`, `<input>`, `<textarea>`, or custom components
 - [ ] All list navigation uses `useListNavigation`
 - [ ] All key bindings registered via `useToolKeyActions`
+- [ ] A right panel that can overflow is reachable from the keyboard (`DetailPanel`: → enters, ↑↓ scroll, ←/Esc back) — see §5.10
 - [ ] No hardcoded keyboard shortcut hints in UI layout (e.g. `⌃↑↓ to switch` inside components) — rely entirely on `useToolKeyActions` and the shell footer/shortcut bar
 - [ ] No hardcoded colors — only `var(--token-name)` CSS custom properties
 - [ ] No emojis — use icon components
