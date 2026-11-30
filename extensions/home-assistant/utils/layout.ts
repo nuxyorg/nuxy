@@ -1,6 +1,6 @@
-import type { HaEntity, HaLayoutItem, HaLayoutV1 } from '../types.ts'
+import type { HaCardMode, HaCardSize, HaEntity, HaLayout, HaLayoutItem } from '../types.ts'
 
-export type { HaLayoutItem, HaLayoutV1 }
+export type { HaLayoutItem, HaLayout }
 
 export interface Footprint {
   w: number
@@ -9,22 +9,76 @@ export interface Footprint {
 
 export type LayoutDir = 'up' | 'down' | 'left' | 'right'
 
-export const EMPTY_LAYOUT: HaLayoutV1 = { version: 1, items: {} }
+export const EMPTY_LAYOUT: HaLayout = { version: 2, items: {} }
 
-/** Climate always reserves the on-state footprint so off never reflows neighbors. */
-export function footprint(entity: Pick<HaEntity, 'domain'>): Footprint {
-  return entity.domain === 'climate' ? { w: 3, h: 3 } : { w: 1, h: 1 }
+const SIZES: HaCardSize[] = ['1x1', '1x2', '2x1', '2x2', '3x3']
+const MODES: HaCardMode[] = ['switch', 'detail', 'both']
+
+export function parseSize(size: HaCardSize | undefined): Footprint {
+  switch (size) {
+    case '1x2':
+      return { w: 1, h: 2 }
+    case '2x1':
+      return { w: 2, h: 1 }
+    case '2x2':
+      return { w: 2, h: 2 }
+    case '3x3':
+      return { w: 3, h: 3 }
+    default:
+      return { w: 1, h: 1 }
+  }
+}
+
+export function defaultSize(entity: Pick<HaEntity, 'domain' | 'related'>): HaCardSize {
+  if (entity.domain === 'climate') return '3x3'
+  if (entity.domain === 'media_player') return '2x1'
+  if (entity.domain === 'sensor') return '1x1'
+  if ((entity.related?.length ?? 0) > 0) return '2x1'
+  return '1x1'
+}
+
+export function defaultMode(entity: Pick<HaEntity, 'domain' | 'related'>): HaCardMode {
+  if (entity.domain === 'sensor' || entity.domain === 'binary_sensor') return 'detail'
+  if (
+    ['light', 'switch', 'fan', 'input_boolean'].includes(entity.domain) &&
+    (entity.related?.length ?? 0) > 0
+  ) {
+    return 'both'
+  }
+  return 'switch'
+}
+
+/** Prefer layout item size; climate 3×3 default; plugs with metrics default 2×1. */
+export function footprint(
+  entity: Pick<HaEntity, 'domain' | 'related'>,
+  item?: HaLayoutItem | null
+): Footprint {
+  return parseSize(item?.size ?? defaultSize(entity))
 }
 
 function isPositiveInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n >= 1
 }
 
-/** Coerce storage / IPC payloads into a valid v1 layout. */
-export function normalizeLayout(raw: unknown): HaLayoutV1 {
+function parseCardSize(raw: unknown): HaCardSize | undefined {
+  return typeof raw === 'string' && (SIZES as string[]).includes(raw)
+    ? (raw as HaCardSize)
+    : undefined
+}
+
+function parseCardMode(raw: unknown): HaCardMode | undefined {
+  return typeof raw === 'string' && (MODES as string[]).includes(raw)
+    ? (raw as HaCardMode)
+    : undefined
+}
+
+/** Coerce storage / IPC payloads into a valid v2 layout (migrates v1). */
+export function normalizeLayout(raw: unknown): HaLayout {
   if (!raw || typeof raw !== 'object') return EMPTY_LAYOUT
   const obj = raw as Record<string, unknown>
-  if (obj.version !== 1 || !obj.items || typeof obj.items !== 'object') return EMPTY_LAYOUT
+  if ((obj.version !== 1 && obj.version !== 2) || !obj.items || typeof obj.items !== 'object') {
+    return EMPTY_LAYOUT
+  }
   const items: Record<string, HaLayoutItem> = {}
   for (const [id, value] of Object.entries(obj.items as Record<string, unknown>)) {
     if (!value || typeof value !== 'object') continue
@@ -32,9 +86,77 @@ export function normalizeLayout(raw: unknown): HaLayoutV1 {
     if (!isPositiveInt(v.col) || !isPositiveInt(v.row)) continue
     const item: HaLayoutItem = { col: v.col, row: v.row }
     if (v.hidden === true) item.hidden = true
+    const size = parseCardSize(v.size)
+    if (size) item.size = size
+    const mode = parseCardMode(v.mode)
+    if (mode) item.mode = mode
     items[id] = item
   }
-  return { version: 1, items }
+  return { version: 2, items }
+}
+
+export function cycleSize(current: HaCardSize | undefined, domain: string): HaCardSize {
+  const order: HaCardSize[] =
+    domain === 'climate'
+      ? ['3x3', '2x2', '2x1', '1x1']
+      : domain === 'media_player'
+        ? ['2x1', '1x1', '2x2']
+        : ['1x1', '2x1', '1x2']
+  const i = order.indexOf(current ?? order[0]!)
+  return order[(i + 1) % order.length]!
+}
+
+export function cycleMode(current: HaCardMode | undefined): HaCardMode {
+  const order: HaCardMode[] = ['switch', 'both', 'detail']
+  const i = order.indexOf(current ?? 'switch')
+  return order[(i + 1) % order.length]!
+}
+
+/**
+ * Change size at the current position. Returns the same reference when the new
+ * footprint collides or leaves the grid (caller should shake/toast).
+ */
+export function resizeItem(
+  layout: HaLayout,
+  id: string,
+  size: HaCardSize,
+  cols: number,
+  sizes: Map<string, Footprint>
+): HaLayout {
+  const item = layout.items[id]
+  if (!item) return layout
+  if (item.size === size) return layout
+  const nextSize = parseSize(size)
+  if (!fits(item.col, item.row, nextSize, cols)) return layout
+  const nextSizes = new Map(sizes)
+  nextSizes.set(id, nextSize)
+  const nextItems = { ...layout.items, [id]: { ...item, size } }
+  const result: HaLayout = { version: 2, items: nextItems }
+  if (layoutHasOverlap(result, nextSizes)) return layout
+  return result
+}
+
+/** Cycle size for one item; no-ops (same ref) when the next footprint won't fit. */
+export function cycleItemSize(
+  layout: HaLayout,
+  id: string,
+  domain: string,
+  cols: number,
+  sizes: Map<string, Footprint>
+): HaLayout {
+  const item = layout.items[id]
+  if (!item) return layout
+  return resizeItem(layout, id, cycleSize(item.size, domain), cols, sizes)
+}
+
+/** Cycle display mode for one item (sensors stay on `detail`). */
+export function cycleItemMode(layout: HaLayout, id: string, domain: string): HaLayout {
+  const item = layout.items[id]
+  if (!item) return layout
+  if (domain === 'sensor' || domain === 'binary_sensor' || domain === 'climate') return layout
+  const mode = cycleMode(item.mode ?? defaultMode({ domain }))
+  if (item.mode === mode) return layout
+  return { version: 2, items: { ...layout.items, [id]: { ...item, mode } } }
 }
 
 interface Rect {
@@ -58,7 +180,7 @@ function toRect(id: string, item: HaLayoutItem, size: Footprint): Rect {
   return { id, col: item.col, row: item.row, w: size.w, h: size.h }
 }
 
-function occupied(layout: HaLayoutV1, sizes: Map<string, Footprint>, exceptId?: string): Rect[] {
+function occupied(layout: HaLayout, sizes: Map<string, Footprint>, exceptId?: string): Rect[] {
   const out: Rect[] = []
   for (const [id, item] of Object.entries(layout.items)) {
     if (id === exceptId) continue
@@ -91,9 +213,8 @@ function firstFreeCell(
  * Place entities missing from `existing` into free cells. Climates are packed
  * first so tiles fill the side columns. Existing anchors (and hidden flags) stay.
  */
-export function packDefaults(entities: HaEntity[], cols: number, existing: HaLayoutV1): HaLayoutV1 {
+export function packDefaults(entities: HaEntity[], cols: number, existing: HaLayout): HaLayout {
   const gridCols = Math.max(1, cols)
-  const sizes = new Map(entities.map((e) => [e.entityId, footprint(e)]))
   const items: Record<string, HaLayoutItem> = {}
 
   // Keep known placements that still exist.
@@ -102,7 +223,8 @@ export function packDefaults(entities: HaEntity[], cols: number, existing: HaLay
     if (prev) items[e.entityId] = { ...prev }
   }
 
-  let layout: HaLayoutV1 = { version: 1, items }
+  let layout: HaLayout = { version: 2, items }
+  const sizes = new Map(entities.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])]))
   const ordered = [
     ...entities.filter((e) => e.domain === 'climate'),
     ...entities.filter((e) => e.domain !== 'climate'),
@@ -110,12 +232,16 @@ export function packDefaults(entities: HaEntity[], cols: number, existing: HaLay
 
   for (const e of ordered) {
     if (layout.items[e.entityId]) continue
-    const size = sizes.get(e.entityId)!
+    const size = footprint(e)
+    sizes.set(e.entityId, size)
     const blocked = occupied(layout, sizes)
     const spot = firstFreeCell(gridCols, size, blocked)
     layout = {
-      version: 1,
-      items: { ...layout.items, [e.entityId]: { col: spot.col, row: spot.row } },
+      version: 2,
+      items: {
+        ...layout.items,
+        [e.entityId]: { col: spot.col, row: spot.row, size: defaultSize(e), mode: defaultMode(e) },
+      },
     }
   }
 
@@ -123,31 +249,32 @@ export function packDefaults(entities: HaEntity[], cols: number, existing: HaLay
 }
 
 /** Drop layout entries for entities that no longer exist. */
-export function pruneLayout(layout: HaLayoutV1, entityIds: Iterable<string>): HaLayoutV1 {
+export function pruneLayout(layout: HaLayout, entityIds: Iterable<string>): HaLayout {
   const keep = new Set(entityIds)
   const items: Record<string, HaLayoutItem> = {}
   for (const [id, item] of Object.entries(layout.items)) {
     if (keep.has(id)) items[id] = item
   }
-  return { version: 1, items }
+  return { version: 2, items }
 }
 
-export function isHidden(layout: HaLayoutV1, entityId: string): boolean {
+export function isHidden(layout: HaLayout, entityId: string): boolean {
   return layout.items[entityId]?.hidden === true
 }
 
-export function setHidden(layout: HaLayoutV1, entityId: string, hidden: boolean): HaLayoutV1 {
+export function setHidden(layout: HaLayout, entityId: string, hidden: boolean): HaLayout {
   const prev = layout.items[entityId]
   if (!prev) return layout
   if (!!prev.hidden === hidden) return layout
-  const next: HaLayoutItem = { col: prev.col, row: prev.row }
+  const next: HaLayoutItem = { ...prev }
   if (hidden) next.hidden = true
-  return { version: 1, items: { ...layout.items, [entityId]: next } }
+  else delete next.hidden
+  return { version: 2, items: { ...layout.items, [entityId]: next } }
 }
 
 export function visibleEntities(
   entities: HaEntity[],
-  layout: HaLayoutV1,
+  layout: HaLayout,
   opts: { editMode: boolean }
 ): HaEntity[] {
   if (opts.editMode) return entities
@@ -155,7 +282,7 @@ export function visibleEntities(
 }
 
 /** Sort entities by row then col for stable DOM order (tab / paint). */
-export function sortByLayout(entities: HaEntity[], layout: HaLayoutV1): HaEntity[] {
+export function sortByLayout(entities: HaEntity[], layout: HaLayout): HaEntity[] {
   return [...entities].sort((a, b) => {
     const ia = layout.items[a.entityId]
     const ib = layout.items[b.entityId]
@@ -177,7 +304,7 @@ export function gridStyle(
 }
 
 /** Max row occupied by any item (1 when empty). */
-export function layoutMaxRow(layout: HaLayoutV1, sizes: Map<string, Footprint>): number {
+export function layoutMaxRow(layout: HaLayout, sizes: Map<string, Footprint>): number {
   let max = 1
   for (const [id, item] of Object.entries(layout.items)) {
     const size = sizes.get(id) ?? { w: 1, h: 1 }
@@ -199,7 +326,7 @@ export interface EditGridSlot {
  * show the dashed placeholder.
  */
 export function editGridSlots(
-  layout: HaLayoutV1,
+  layout: HaLayout,
   sizes: Map<string, Footprint>,
   cols: number,
   padRows = 2
@@ -218,7 +345,7 @@ export function editGridSlots(
   return slots
 }
 
-function layoutHasOverlap(layout: HaLayoutV1, sizes: Map<string, Footprint>): boolean {
+function layoutHasOverlap(layout: HaLayout, sizes: Map<string, Footprint>): boolean {
   const rects = occupied(layout, sizes)
   for (let i = 0; i < rects.length; i++) {
     for (let j = i + 1; j < rects.length; j++) {
@@ -247,12 +374,12 @@ function cellsOf(r: Rect): { col: number; row: number }[] {
  * Returns the same reference when the slide is impossible.
  */
 export function moveItem(
-  layout: HaLayoutV1,
+  layout: HaLayout,
   id: string,
   dir: LayoutDir,
   cols: number,
   sizes: Map<string, Footprint>
-): HaLayoutV1 {
+): HaLayout {
   const item = layout.items[id]
   const size = sizes.get(id)
   if (!item || !size) return layout
@@ -304,7 +431,7 @@ export function moveItem(
     nextItems[d.id] = { ...dItem, col: placed.col, row: placed.row }
   }
 
-  const result: HaLayoutV1 = { version: 1, items: nextItems }
+  const result: HaLayout = { version: 2, items: nextItems }
   if (layoutHasOverlap(result, sizes)) return layout
   return result
 }

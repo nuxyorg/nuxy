@@ -12,6 +12,7 @@ export const DEFAULT_DOMAINS = new Set([
   'binary_sensor',
   'scene',
   'script',
+  'media_player',
 ])
 
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean'])
@@ -62,6 +63,7 @@ export function actionsForDomain(domain: string): HaActionId[] {
   if (domain === 'cover') return ['open', 'close', 'stop']
   if (domain === 'climate') return ['warmer', 'cooler', 'turnOn', 'turnOff']
   if (domain === 'scene' || domain === 'script') return ['turnOn']
+  if (domain === 'media_player') return ['toggle', 'turnOn', 'turnOff']
   return ['toggle']
 }
 
@@ -131,6 +133,12 @@ export function buildServiceCall(entity: HaEntity, action: HaActionId): HaServic
     if (action === 'turnOff') return { domain: 'climate', service: 'turn_off', data }
   }
 
+  if (domain === 'media_player') {
+    if (action === 'toggle') return { domain: 'media_player', service: 'media_play_pause', data }
+    if (action === 'turnOn') return { domain: 'media_player', service: 'media_play', data }
+    if (action === 'turnOff') return { domain: 'media_player', service: 'media_pause', data }
+  }
+
   if (TOGGLE_DOMAINS.has(domain)) {
     if (action === 'toggle') return { domain, service: 'toggle', data }
     if (action === 'turnOn') return { domain, service: 'turn_on', data }
@@ -156,6 +164,7 @@ export function primaryAction(entity: HaEntity): HaActionId | null {
   if (READ_ONLY_DOMAINS.has(entity.domain)) return null
   if (entity.domain === 'cover') return 'open'
   if (entity.domain === 'scene' || entity.domain === 'script') return 'turnOn'
+  if (entity.domain === 'media_player') return 'toggle'
   return actionsForDomain(entity.domain)[0] ?? 'toggle'
 }
 
@@ -188,6 +197,15 @@ export function formatEntityMeta(entity: HaEntity): string {
       parts.push(`${target}${unit}`)
     }
     return parts.join(' · ')
+  }
+
+  if (entity.domain === 'media_player') {
+    const title =
+      typeof entity.attributes.media_title === 'string' ? entity.attributes.media_title : ''
+    const artist =
+      typeof entity.attributes.media_artist === 'string' ? entity.attributes.media_artist : ''
+    const line = [title, artist].filter(Boolean).join(' — ')
+    return line || entity.state
   }
 
   const state = entity.unit ? `${entity.state} ${entity.unit}` : entity.state

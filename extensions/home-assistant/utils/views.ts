@@ -1,7 +1,7 @@
 /** Root of the HA tool navigation stack. */
 export type GridView = { kind: 'grid' }
 
-export type HaSection = 'more' | 'readings' | 'history' | 'detail'
+export type HaSection = 'more' | 'readings' | 'history' | 'detail' | 'card'
 
 export type SectionView = {
   kind: 'section'

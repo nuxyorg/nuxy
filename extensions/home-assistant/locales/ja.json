@@ -32,6 +32,7 @@
     "on": "オン",
     "off": "オフ",
     "metrics": "センサー",
+    "card": "エアコン",
     "warning": "警告",
     "openHint": "Enter で操作",
     "modes": {
@@ -110,11 +111,18 @@
     "doneEdit": "完了",
     "move": "移動",
     "show": "表示",
-    "hide": "非表示"
+    "hide": "非表示",
+    "cycleSize": "サイズ",
+    "cycleMode": "モード",
+    "mediaPlayPause": "再生/一時停止",
+    "mediaNext": "次へ",
+    "mediaPrevious": "前へ",
+    "openLyra": "Lyra で開く"
   },
   "layout": {
     "editing": "レイアウト編集",
-    "hidden": "非表示"
+    "hidden": "非表示",
+    "sizeRefused": "そのサイズはここに収まりません"
   },
   "connection": {
     "disconnected": "切断",

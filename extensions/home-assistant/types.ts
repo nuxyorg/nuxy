@@ -134,17 +134,34 @@ export interface HaEvalItem {
   confidence: number
 }
 
+/** Card footprint in grid cells (width × height). */
+export type HaCardSize = '1x1' | '1x2' | '2x1' | '2x2' | '3x3'
+
+/** What a switch-like tile shows when it also has related metrics. */
+export type HaCardMode = 'switch' | 'detail' | 'both'
+
 /** Persisted free-grid placement (see utils/layout.ts). */
 export interface HaLayoutItem {
   col: number
   row: number
   hidden?: boolean
+  size?: HaCardSize
+  mode?: HaCardMode
 }
 
+/** @deprecated Prefer HaLayoutV2 — normalizeLayout migrates v1 → v2. */
 export interface HaLayoutV1 {
   version: 1
   items: Record<string, HaLayoutItem>
 }
+
+export interface HaLayoutV2 {
+  version: 2
+  items: Record<string, HaLayoutItem>
+}
+
+/** Current on-disk layout shape. */
+export type HaLayout = HaLayoutV2
 
 export interface IpcChannels extends IpcChannelMap {
   getStatus: { input: void; output: HaStatusResult }
@@ -161,8 +178,8 @@ export interface IpcChannels extends IpcChannelMap {
   unwatch: { input: void; output: void }
   resync: { input: void; output: HaEntity[] }
   openUi: { input: void; output: void }
-  getLayout: { input: void; output: HaLayoutV1 }
-  setLayout: { input: HaLayoutV1; output: HaLayoutV1 }
+  getLayout: { input: void; output: HaLayout }
+  setLayout: { input: HaLayout; output: HaLayout }
   acknowledgeProblem: {
     input: { entityId: string; problemId: HaProblem['id']; value: string }
     output: HaEntity[]

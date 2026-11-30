@@ -30,11 +30,12 @@ describe('parseDomainAllowlist', () => {
     expect([...parseDomainAllowlist(null)].sort()).toEqual([...DEFAULT_DOMAINS].sort())
   })
 
-  it('includes sensor, binary_sensor, scene, and script in the default allowlist', () => {
+  it('includes sensor, binary_sensor, scene, script, and media_player in the default allowlist', () => {
     expect(DEFAULT_DOMAINS.has('sensor')).toBe(true)
     expect(DEFAULT_DOMAINS.has('binary_sensor')).toBe(true)
     expect(DEFAULT_DOMAINS.has('scene')).toBe(true)
     expect(DEFAULT_DOMAINS.has('script')).toBe(true)
+    expect(DEFAULT_DOMAINS.has('media_player')).toBe(true)
   })
 
   it('parses comma-separated domains and trims', () => {
@@ -154,6 +155,17 @@ describe('buildServiceCall', () => {
     expect(buildServiceCall(cover, 'open').service).toBe('open_cover')
     expect(buildServiceCall(cover, 'close').service).toBe('close_cover')
     expect(buildServiceCall(cover, 'stop').service).toBe('stop_cover')
+  })
+
+  it('builds media_player play/pause services', () => {
+    const player = entity({
+      entityId: 'media_player.lyra',
+      domain: 'media_player',
+      state: 'playing',
+    })
+    expect(buildServiceCall(player, 'toggle').service).toBe('media_play_pause')
+    expect(buildServiceCall(player, 'turnOn').service).toBe('media_play')
+    expect(buildServiceCall(player, 'turnOff').service).toBe('media_pause')
   })
 
   it('builds climate set_temperature for warmer/cooler', () => {

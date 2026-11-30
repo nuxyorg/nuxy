@@ -32,6 +32,7 @@
     "on": "On",
     "off": "Off",
     "metrics": "Sensors",
+    "card": "Climate",
     "warning": "Alert",
     "openHint": "Enter to control",
     "modes": {
@@ -110,11 +111,18 @@
     "doneEdit": "Done",
     "move": "Move",
     "show": "Show",
-    "hide": "Hide"
+    "hide": "Hide",
+    "cycleSize": "Size",
+    "cycleMode": "Mode",
+    "mediaPlayPause": "Play/Pause",
+    "mediaNext": "Next",
+    "mediaPrevious": "Previous",
+    "openLyra": "Open in Lyra"
   },
   "layout": {
     "editing": "Edit layout",
-    "hidden": "Hidden"
+    "hidden": "Hidden",
+    "sizeRefused": "That size does not fit here"
   },
   "connection": {
     "disconnected": "Disconnected",

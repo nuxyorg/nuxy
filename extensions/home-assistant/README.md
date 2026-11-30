@@ -46,24 +46,26 @@ Two columns under a header:
 | `Enter`                | Primary action (toggle / open / lock, etc.)               |
 | `O`                    | Turn on / unlock / open                                   |
 | `F`                    | Turn off / lock / close                                   |
-| `+` `-`                | Warmer / cooler (in an AC card)                           |
+| `+` `-`                | Warmer / cooler (AC detail, or compact climate tiles)     |
+| `←` `→`                | Media: previous / next track when a player is selected    |
+| `L`                    | Open the selected media player in Lyra                    |
 | `V` `H` `A`            | Air-flow popover: lock vertical / horizontal, swing range |
 | `R`                    | Refresh                                                   |
 | `Ctrl+E`               | Edit layout (show/hide + Shift+arrows to move cards)      |
 | `Ctrl+U` / Ctrl+K menu | Open the Home Assistant web UI in the browser             |
 
-In **edit layout** mode: empty cells show as grey placeholders; Enter toggles show/hide; Shift+↑↓←→ slides the selected card one cell (iOS-style: cards in the way swap into the hole left behind — no push). Climate cards always reserve a 3×3 footprint so turning an AC on/off does not shove neighbors. Esc or Ctrl+E exits.
+In **edit layout** mode: empty cells show as grey placeholders; Enter toggles show/hide; Shift+↑↓←→ slides the selected card one cell (iOS-style: cards in the way swap into the hole left behind — no push); **S** cycles card size and **M** cycles display mode (switch / detail / both). Climate defaults to 3×3; smaller sizes open the full card in a drill-in section. Esc or Ctrl+E exits.
 
 ---
 
 ## Settings
 
-| Key       | Type     | Default                                                                  | Description                   |
-| --------- | -------- | ------------------------------------------------------------------------ | ----------------------------- |
-| `host`    | text     | `http://homeassistant.local:8123`                                        | HA base URL                   |
-| `token`   | password | _(empty)_                                                                | Long-lived access token       |
-| `domains` | text     | `light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor` | Comma-separated domain filter |
+| Key       | Type     | Default                                                                                            | Description                   |
+| --------- | -------- | -------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `host`    | text     | `http://homeassistant.local:8123`                                                                  | HA base URL                   |
+| `token`   | password | _(empty)_                                                                                          | Long-lived access token       |
+| `domains` | text     | `light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor,scene,script,media_player` | Comma-separated domain filter |
 
-Widen `domains` (e.g. add `media_player,script`) to show more entity types. `sensor` / `binary_sensor` are read-only tiles (sibling plug power folds onto the switch). First-class actions ship for the toggle domains; others list as state-only unless they support toggle.
+`sensor` / `binary_sensor` are read-only tiles (sibling plug power folds onto the switch). Scenes/scripts run on Enter; media players play/pause on Enter.
 
 While the tool is open (and briefly after omnibar lookups), the backend keeps a WebSocket to Home Assistant for live state. `R` forces a resync. If the socket cannot be upgraded, REST polling every 10 s is used instead.

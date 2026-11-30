@@ -23,7 +23,7 @@ import type {
   HaCredentials,
   HaEntity,
   HaEvalItem,
-  HaLayoutV1,
+  HaLayout,
   HaProblem,
   HaStatusResult,
   ListEntitiesPayload,
@@ -472,12 +472,12 @@ export function register(core: CoreContext): void {
     return entities
   })
 
-  core.ipc.handle('getLayout', async (): Promise<HaLayoutV1> => {
+  core.ipc.handle('getLayout', async (): Promise<HaLayout> => {
     const raw = await core.storage.read<unknown>(LAYOUT_FILE).catch(() => null)
     return normalizeLayout(raw)
   })
 
-  core.ipc.handle('setLayout', async (payload: unknown): Promise<HaLayoutV1> => {
+  core.ipc.handle('setLayout', async (payload: unknown): Promise<HaLayout> => {
     const layout = normalizeLayout(payload)
     await core.storage.write(LAYOUT_FILE, layout)
     return layout

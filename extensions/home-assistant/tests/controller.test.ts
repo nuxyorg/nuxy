@@ -59,9 +59,9 @@ function mockInvoke(impl: (channel: string, payload?: unknown) => unknown): void
       return { success: true, data: await impl(channel, payload) }
     } catch (err) {
       // Layout / live-transport channels: older mocks still pass without listing them.
-      if (channel === 'getLayout') return { success: true, data: { version: 1, items: {} } }
+      if (channel === 'getLayout') return { success: true, data: { version: 2, items: {} } }
       if (channel === 'setLayout')
-        return { success: true, data: payload ?? { version: 1, items: {} } }
+        return { success: true, data: payload ?? { version: 2, items: {} } }
       if (channel === 'watch' || channel === 'unwatch') return { success: true, data: undefined }
       if (channel === 'resync') {
         try {
@@ -105,7 +105,7 @@ describe('HomeAssistantController', () => {
         ]
       }
       if (channel === 'getRefreshSeconds') return 0
-      if (channel === 'getLayout') return { version: 1, items: {} }
+      if (channel === 'getLayout') return { version: 2, items: {} }
       if (channel === 'setLayout') return payload
       if (channel === 'callService') return undefined
       throw new Error(`Unexpected channel: ${channel}`)
@@ -230,7 +230,7 @@ describe('HomeAssistantController', () => {
           ]
         }
         if (channel === 'getRefreshSeconds') return 0
-        if (channel === 'getLayout') return { version: 1, items: {} }
+        if (channel === 'getLayout') return { version: 2, items: {} }
         if (channel === 'setLayout') {
           writes.push(payload)
           return payload
@@ -245,7 +245,7 @@ describe('HomeAssistantController', () => {
       c.setSelectedIndex(kitchen)
       const before = c.state.layout.items['light.kitchen']!
       findAction(c.getKeyActions(), 'ha-layout-move-down')!.handler!()
-      expect(c.state.layout.items['light.kitchen']).toEqual({
+      expect(c.state.layout.items['light.kitchen']).toMatchObject({
         col: before.col,
         row: before.row + 1,
         ...(before.hidden ? { hidden: true } : {}),
@@ -253,6 +253,35 @@ describe('HomeAssistantController', () => {
       expect(c.filteredEntities[c.state.selectedIndex]?.entityId).toBe('light.kitchen')
       await vi.advanceTimersByTimeAsync(400)
       expect(writes.length).toBeGreaterThan(0)
+      c.disconnect()
+    })
+
+    it('S cycles size and M cycles mode in edit mode', async () => {
+      const writes: unknown[] = []
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') return [makeEntity()]
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return {
+            version: 2,
+            items: { 'light.kitchen': { col: 1, row: 1, size: '1x1', mode: 'switch' } },
+          }
+        }
+        if (channel === 'setLayout') {
+          writes.push(payload)
+          return payload
+        }
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(1))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.setSelectedIndex(0)
+      findAction(c.getKeyActions(), 'ha-layout-cycle-size')!.handler!()
+      expect(c.state.layout.items['light.kitchen']?.size).toBe('2x1')
+      findAction(c.getKeyActions(), 'ha-layout-cycle-mode')!.handler!()
+      expect(c.state.layout.items['light.kitchen']?.mode).toBe('both')
       c.disconnect()
     })
   })
@@ -1161,7 +1190,7 @@ describe('HomeAssistantController', () => {
         ]
       }
       if (channel === 'getRefreshSeconds') return 0
-      if (channel === 'getLayout') return { version: 1, items: {} }
+      if (channel === 'getLayout') return { version: 2, items: {} }
       throw new Error(`Unexpected channel: ${channel}`)
     })
     controller.connect()
@@ -1174,8 +1203,8 @@ describe('HomeAssistantController', () => {
       'light.x',
       'light.y',
     ])
-    expect(controller.state.layout.items['climate.a']).toEqual({ col: 1, row: 1 })
-    expect(controller.state.layout.items['light.x']).toEqual({ col: 4, row: 1 })
+    expect(controller.state.layout.items['climate.a']).toMatchObject({ col: 1, row: 1 })
+    expect(controller.state.layout.items['light.x']).toMatchObject({ col: 4, row: 1 })
     controller.setSelectedIndex(0)
     findAction(controller.getKeyActions(), 'ha-navigate-right')!.handler!()
     expect(controller.state.selectedIndex).toBe(1)

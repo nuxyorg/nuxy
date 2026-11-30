@@ -14,17 +14,17 @@ import { HomeAssistantController } from './controller.ts'
 import { acCardStyles, isEntityOn, renderAcCard, type AcCardContext } from './ac-card-view.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
 import { formatEntityMeta, primaryAction } from './utils/domains.ts'
+import { planCardContent } from './utils/card-content.ts'
 import {
   COLOR_PRESETS,
   brightnessPct,
   coverPosition,
   lightCapabilities,
 } from './utils/domain-controls.ts'
-import { relatedDetailRows } from './utils/related.ts'
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import type { HaEntity } from './types.ts'
-import { editGridSlots, footprint, gridStyle, isHidden, type HaLayoutV1 } from './utils/layout.ts'
+import { editGridSlots, footprint, gridStyle, isHidden, type HaLayout } from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
@@ -606,9 +606,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   /** Entity id of the card that just moved (Shift+arrows). */
   private _pendingMoveId: string | null = null
   /** Layout before the latest Shift-move (for cell-based FLIP). */
-  private _layoutBeforeMove: HaLayoutV1 | null = null
+  private _layoutBeforeMove: HaLayout | null = null
   /** Last committed layout — becomes `_layoutBeforeMove` on the next change. */
-  private _layoutSnapshot: HaLayoutV1 | null = null
+  private _layoutSnapshot: HaLayout | null = null
   private _slideAnims: Animation[] = []
   private _slideTimer: ReturnType<typeof setTimeout> | null = null
   /** Bumped on every slideSwap / cancel so stale finished callbacks no-op. */
@@ -685,7 +685,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const item = this.controller.filteredEntities[index]
     if (!item) return
     if (item.domain === 'climate') {
-      this.controller.enterDetail(item.entityId)
+      this.controller.openClimateCard(item.entityId)
       return
     }
     if (this.controller.actionsBlocked) {
@@ -870,8 +870,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   private slideSwap(
     movedId: string,
     movedEl: HTMLElement,
-    before: HaLayoutV1,
-    after: HaLayoutV1
+    before: HaLayout,
+    after: HaLayout
   ): void {
     const reduce =
       document.documentElement.getAttribute('data-animations') === 'off' ||
@@ -1025,7 +1025,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     if (!c) return {}
     const spot = c.state.layout.items[item.entityId]
     if (!spot) return {}
-    return gridStyle(spot, footprint(item))
+    return gridStyle(spot, footprint(item, spot))
   }
 
   private controlFocused(controlId: string, focused: boolean): boolean {
@@ -1068,10 +1068,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
     const { selectedIndex, pendingEntityId, detailEntityId, layoutEdit, layout, gridCols } =
       this.controller.state
-    const sizes = new Map(items.map((e) => [e.entityId, footprint(e)]))
+    const sizes = new Map(items.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])]))
     // Include every entity in the layout map so hidden cards still carve out slots.
     for (const e of entities) {
-      if (!sizes.has(e.entityId)) sizes.set(e.entityId, footprint(e))
+      if (!sizes.has(e.entityId)) sizes.set(e.entityId, footprint(e, layout.items[e.entityId]))
     }
     const slots = layoutEdit ? editGridSlots(layout, sizes, gridCols, 2) : []
 
@@ -1091,8 +1091,11 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
               aria-hidden="true"
             ></div>`
         )}
-        ${items.map((item, idx) =>
-          item.domain === 'climate'
+        ${items.map((item, idx) => {
+          const spot = this.controller?.state.layout.items[item.entityId]
+          const fp = footprint(item, spot)
+          const fullClimate = item.domain === 'climate' && fp.w >= 3 && fp.h >= 3
+          return fullClimate
             ? renderAcCard(
                 this.acCtx(item, idx, idx === selectedIndex, detailEntityId === item.entityId)
               )
@@ -1103,7 +1106,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                 pendingEntityId === item.entityId,
                 t
               )
-        )}
+        })}
       </div>
     `
 
@@ -1114,10 +1117,45 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           <div class="nuxy-ha-stack__grid ${section ? 'nuxy-ha-stack__grid--hidden' : ''}">
             ${grid}
           </div>
-          ${section ? renderSectionPanel(this.controller, section, t) : nothing}
+          ${section?.section === 'card'
+            ? this.renderClimateCardSection(section.entityId, t)
+            : section
+              ? renderSectionPanel(this.controller, section, t)
+              : nothing}
         </div>
       </div>
     `
+  }
+
+  /** Spec 04: full 3×3 climate card inside a drill-in section from a compact tile. */
+  private renderClimateCardSection(
+    entityId: string,
+    t: (key: string, vars?: Record<string, string | number>) => string
+  ): TemplateResult | typeof nothing {
+    const c = this.controller
+    if (!c) return nothing
+    const item = c.state.entities.find((e) => e.entityId === entityId)
+    if (!item) return nothing
+    const crumbs = c.breadcrumb()
+    const idx = c.filteredEntities.findIndex((e) => e.entityId === entityId)
+    return html`<div class="nuxy-ha-section" data-section="card">
+      <header class="nuxy-ha-section__header">
+        <button
+          type="button"
+          class="nuxy-ha-section__back"
+          aria-label=${t('actions.back')}
+          @click=${() => c.backView()}
+        >
+          ←
+        </button>
+        <div class="nuxy-ha-section__titles">
+          <span class="nuxy-ha-section__crumb">${crumbs.join(' › ')}</span>
+        </div>
+      </header>
+      <div class="nuxy-ha-section__body nuxy-ha-section__body--card">
+        ${renderAcCard(this.acCtx(item, Math.max(0, idx), true, true))}
+      </div>
+    </div>`
   }
 
   /** Context for the AC card view (ac-card-view.ts). */
@@ -1222,9 +1260,13 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     t: (key: string) => string
   ): TemplateResult {
     const on = isEntityOn(item)
-    const switchable = SWITCH_DOMAINS.has(item.domain)
+    const layoutItem = this.controller?.state.layout.items[item.entityId]
+    const plan = planCardContent(item, layoutItem)
+    const switchable = SWITCH_DOMAINS.has(item.domain) && plan.showSwitch
     const confirming = this.pendingOn(item.entityId)
-    const details = relatedDetailRows(item)
+    const details = plan.showPrimaryReading
+      ? [...(plan.primaryReading ? [plan.primaryReading] : []), ...plan.secondaryReadings]
+      : []
     const layoutEdit = this.controller?.state.layoutEdit === true
     const hidden = this.controller ? isHidden(this.controller.state.layout, item.entityId) : false
     const live = this.controller?.liveUi ?? 'hidden'
@@ -1237,6 +1279,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       details.length > 0 ? 'nuxy-ha-tile--rich' : '',
       hidden ? 'nuxy-ha-tile--hidden' : '',
       offline ? 'nuxy-ha-tile--dimmed' : '',
+      item.domain === 'media_player' ? 'nuxy-ha-tile--media' : '',
+      item.domain === 'climate' ? 'nuxy-ha-tile--climate-compact' : '',
     ]
       .filter(Boolean)
       .join(' ')

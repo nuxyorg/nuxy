@@ -32,6 +32,7 @@
     "on": "Açık",
     "off": "Kapalı",
     "metrics": "Sensörler",
+    "card": "Klima",
     "warning": "Uyarı",
     "openHint": "Kontrol için Enter",
     "modes": {
@@ -110,11 +111,18 @@
     "doneEdit": "Bitti",
     "move": "Taşı",
     "show": "Göster",
-    "hide": "Gizle"
+    "hide": "Gizle",
+    "cycleSize": "Boyut",
+    "cycleMode": "Mod",
+    "mediaPlayPause": "Oynat/Duraklat",
+    "mediaNext": "Sonraki",
+    "mediaPrevious": "Önceki",
+    "openLyra": "Lyra'da aç"
   },
   "layout": {
     "editing": "Düzen düzenleme",
-    "hidden": "Gizli"
+    "hidden": "Gizli",
+    "sizeRefused": "Bu boyut buraya sığmıyor"
   },
   "connection": {
     "disconnected": "Bağlı değil",

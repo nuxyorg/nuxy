@@ -35,6 +35,8 @@ export const TEMP_SEND_DELAY_MS = 600
 import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
 import {
   EMPTY_LAYOUT,
+  cycleItemMode,
+  cycleItemSize,
   footprint,
   isHidden,
   moveItem,
@@ -51,7 +53,7 @@ import {
   type SpatialDir,
   type SpatialItem,
 } from './utils/spatial-nav.ts'
-import type { HaLayoutV1 } from './types.ts'
+import type { HaLayout } from './types.ts'
 import {
   applyTransport,
   initialConnectionStatus,
@@ -124,7 +126,7 @@ export interface HomeAssistantState {
   /** Column count for 2D arrow navigation (synced from the CSS grid). */
   gridCols: number
   /** Free-grid placement + visibility (persisted). */
-  layout: HaLayoutV1
+  layout: HaLayout
   /** Ctrl+E: reposition / show-hide cards. */
   layoutEdit: boolean
   /** When set, keyboard focus is inside this climate card. */
@@ -364,6 +366,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         readings: 'climate.metrics',
         history: 'climate.metrics',
         detail: 'climate.controls',
+        card: 'climate.card',
       }[section] as string)
     let focusReturnId = opts.focusReturnId
     if (!focusReturnId) {
@@ -417,13 +420,18 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     if (!popped || !isSectionView(popped)) return false
     this.endEdit()
     this.store.setState({ views: stack })
-    if (currentView(stack).kind === 'grid' && popped.focusReturnId) {
-      // Stay in AC detail if we opened from inside the card.
-      if (this.state.detailEntityId === popped.entityId || popped.section !== 'detail') {
-        if (!this.state.detailEntityId) {
-          this.enterDetail(popped.entityId, popped.focusReturnId)
-        } else {
-          this.focusClimateControl(popped.focusReturnId)
+    if (currentView(stack).kind === 'grid') {
+      if (popped.section === 'card') {
+        // Compact climate tile: leaving the full-card section returns to the grid.
+        if (this.state.detailEntityId === popped.entityId) this.exitDetail()
+      } else if (popped.focusReturnId) {
+        // Stay in AC detail if we opened from inside the card.
+        if (this.state.detailEntityId === popped.entityId || popped.section !== 'detail') {
+          if (!this.state.detailEntityId) {
+            this.enterDetail(popped.entityId, popped.focusReturnId)
+          } else {
+            this.focusClimateControl(popped.focusReturnId)
+          }
         }
       }
     }
@@ -523,7 +531,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
    */
   nudgeTemperature(direction: 1 | -1): void {
     if (!this.guardOnline()) return
-    const entity = this.detailEntity
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    const entity = this.detailEntity ?? (selected?.domain === 'climate' ? selected : null)
     if (!entity || !tempAdjustable(entity)) return
     const plan = planIntent(
       entity,
@@ -533,6 +542,35 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     if (!plan.change) return
     this.applyPlan(entity, plan)
     this.queueSend(entity.entityId)
+  }
+
+  /** Compact climate tiles open the full card in a section (Spec 04). */
+  openClimateCard(entityId: string): void {
+    const entity = this.state.entities.find((e) => e.entityId === entityId)
+    if (!entity || entity.domain !== 'climate') return
+    const item = this.state.layout.items[entityId]
+    const size = footprint(entity, item)
+    this.enterDetail(entityId)
+    if (size.w < 3 || size.h < 3) {
+      this.openSection('card', {
+        entityId,
+        focusReturnId: String(this.state.selectedIndex),
+        titleKey: 'climate.card',
+      })
+    }
+  }
+
+  mediaSkip(direction: 1 | -1): void {
+    if (!this.guardOnline()) return
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected || selected.domain !== 'media_player') return
+    void this.perform(selected, { kind: 'mediaSkip', direction }, 'tile')
+  }
+
+  openLyraForSelected(): void {
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected || selected.domain !== 'media_player') return
+    window.core?.shell?.openTool?.('com.nuxy.lyra', selected.entityId)
   }
 
   /** Opens the shared problems popover for the detail climate card or a selected tile. */
@@ -1288,7 +1326,9 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const selected = items[this.state.selectedIndex]
     if (!selected) return
     const entityId = selected.entityId
-    const sizes = new Map(items.map((e) => [e.entityId, footprint(e)]))
+    const sizes = new Map(
+      items.map((e) => [e.entityId, footprint(e, this.state.layout.items[e.entityId])])
+    )
     const next = moveItem(this.state.layout, entityId, dir, this.state.gridCols, sizes)
     if (next === this.state.layout) return
     this.tileMemory = null
@@ -1308,6 +1348,43 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     if (!selected) return
     const hidden = !isHidden(this.state.layout, selected.entityId)
     const next = setHidden(this.state.layout, selected.entityId, hidden)
+    if (next === this.state.layout) return
+    this.store.setState({ layout: next })
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
+  }
+
+  cycleSelectedSize(): void {
+    if (!this.state.layoutEdit) return
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected) return
+    const sizes = new Map(
+      this.filteredEntities.map((e) => [
+        e.entityId,
+        footprint(e, this.state.layout.items[e.entityId]),
+      ])
+    )
+    const next = cycleItemSize(
+      this.state.layout,
+      selected.entityId,
+      selected.domain,
+      this.state.gridCols,
+      sizes
+    )
+    if (next === this.state.layout) {
+      window.UI?.toast?.(this.t.t('layout.sizeRefused'), { type: 'error' })
+      return
+    }
+    this.store.setState({ layout: next })
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
+  }
+
+  cycleSelectedMode(): void {
+    if (!this.state.layoutEdit) return
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected) return
+    const next = cycleItemMode(this.state.layout, selected.entityId, selected.domain)
     if (next === this.state.layout) return
     this.store.setState({ layout: next })
     this.scheduleLayoutSave()
@@ -1622,6 +1699,27 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         handler: () => this.toggleSelectedHidden(),
       },
       {
+        id: 'ha-layout-cycle-size',
+        key: 's',
+        label: t('actions.cycleSize'),
+        hint: 'S',
+        activeOn: () => layoutEdit && !!selected,
+        handler: () => this.cycleSelectedSize(),
+      },
+      {
+        id: 'ha-layout-cycle-mode',
+        key: 'm',
+        label: t('actions.cycleMode'),
+        hint: 'M',
+        activeOn: () =>
+          layoutEdit &&
+          !!selected &&
+          selected.domain !== 'climate' &&
+          selected.domain !== 'sensor' &&
+          selected.domain !== 'binary_sensor',
+        handler: () => this.cycleSelectedMode(),
+      },
+      {
         id: 'ha-section-back',
         key: 'Escape',
         label: t('actions.back'),
@@ -1700,8 +1798,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         activeOn: () => !inDetail && items.length > 0,
         up: () => this.moveSelection('up'),
         down: () => this.moveSelection('down'),
-        left: () => this.moveSelection('left'),
-        right: () => this.moveSelection('right'),
+        left: () =>
+          selected?.domain === 'media_player' ? this.mediaSkip(-1) : this.moveSelection('left'),
+        right: () =>
+          selected?.domain === 'media_player' ? this.mediaSkip(1) : this.moveSelection('right'),
       }),
       dualAxisKeyAction({
         id: 'ha-climate-nav',
@@ -1860,7 +1960,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
           }
           if (selected.domain === 'climate') {
             if (!inDetail) {
-              this.enterDetail(selected.entityId)
+              this.openClimateCard(selected.entityId)
               return
             }
             const edit = this.state.climateEdit
@@ -2030,7 +2130,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.warmer'),
         section: 'actions',
         showInMenu: false,
-        activeOn: () => !layoutEdit && !!climateTarget && !busy,
+        activeOn: () => {
+          if (layoutEdit || busy) return false
+          if (climateTarget) return true
+          if (!selected || selected.domain !== 'climate') return false
+          const fp = footprint(selected, this.state.layout.items[selected.entityId])
+          return fp.w < 3 || fp.h < 3
+        },
         handler: () => this.nudgeTemperature(1),
       },
       {
@@ -2039,8 +2145,24 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.cooler'),
         section: 'actions',
         showInMenu: false,
-        activeOn: () => !layoutEdit && !!climateTarget && !busy,
+        activeOn: () => {
+          if (layoutEdit || busy) return false
+          if (climateTarget) return true
+          if (!selected || selected.domain !== 'climate') return false
+          const fp = footprint(selected, this.state.layout.items[selected.entityId])
+          return fp.w < 3 || fp.h < 3
+        },
         handler: () => this.nudgeTemperature(-1),
+      },
+      {
+        id: 'ha-open-lyra',
+        key: 'l',
+        label: t('actions.openLyra'),
+        hint: 'L',
+        showInMenu: !layoutEdit && !inDetail && !!selected && selected.domain === 'media_player',
+        activeOn: () =>
+          !layoutEdit && !inDetail && !!selected && selected.domain === 'media_player',
+        handler: () => this.openLyraForSelected(),
       },
       {
         id: 'ha-stop',

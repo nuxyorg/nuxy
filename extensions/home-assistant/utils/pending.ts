@@ -31,6 +31,7 @@ export type HaIntent =
   | { kind: 'coverPosition'; position: number }
   | { kind: 'coverTilt'; tilt: number }
   | { kind: 'sceneOrScript' }
+  | { kind: 'mediaSkip'; direction: 1 | -1 }
 
 /** What HA must report before the optimistic overlay is dropped. */
 export type Expectation =
@@ -204,6 +205,16 @@ export function planIntent(entity: HaEntity, intent: HaIntent, controlId: string
     }
     return { call, change: null }
   }
+  if (intent.kind === 'mediaSkip') {
+    return {
+      call: {
+        domain: 'media_player',
+        service: intent.direction > 0 ? 'media_next_track' : 'media_previous_track',
+        data,
+      },
+      change: null,
+    }
+  }
 
   const { action } = intent
 
@@ -269,6 +280,22 @@ export function planIntent(entity: HaEntity, intent: HaIntent, controlId: string
           expect: { kind: 'stateNot', value: 'off' },
         },
       }
+    }
+  }
+
+  if (
+    domain === 'media_player' &&
+    (action === 'toggle' || action === 'turnOn' || action === 'turnOff')
+  ) {
+    const playing = action === 'toggle' ? entity.state !== 'playing' : action === 'turnOn'
+    return {
+      call: buildServiceCall(entity, action),
+      change: stateChange(entity, controlId, playing ? 'playing' : 'paused', [
+        playing ? 'playing' : 'paused',
+        'idle',
+        'on',
+        'off',
+      ]),
     }
   }
 
