@@ -10,6 +10,7 @@ import {
 import type { NuxyToolElement } from '@nuxyorg/core'
 import { LyraController, formatTime } from './controller.ts'
 import type { LyricLine, LyraState } from './types.ts'
+import { createFollowScroll, targetScrollTop } from './utils/lyrics-scroll.ts'
 
 const LINE_BASE =
   'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color var(--motion-duration-moderate) var(--motion-ease-standard)'
@@ -31,6 +32,8 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
   private _query = ''
   private activeLine: HTMLElement | null = null
   private scrolledTo = -2
+  private followScroll = createFollowScroll()
+  private followTick: ReturnType<typeof setInterval> | null = null
 
   get query(): string {
     return this._query
@@ -42,6 +45,8 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
 
   connectedCallback(): void {
     super.connectedCallback()
+    this.followScroll = createFollowScroll()
+    this.followTick = setInterval(() => this.followScroll.tick(Date.now()), 500)
     this.style.display = 'flex'
     this.style.flexDirection = 'column'
     this.style.flex = '1'
@@ -52,6 +57,8 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback()
+    if (this.followTick) clearInterval(this.followTick)
+    this.followTick = null
     this.controller?.disconnect()
     this.controller = null
   }
@@ -60,6 +67,16 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     const idx = this.controller?.activeIndex ?? -1
     if (idx === this.scrolledTo || !this.activeLine) return
     this.scrolledTo = idx
+    if (this.followScroll.mode !== 'follow') return
+    const area = this.renderRoot?.querySelector('nuxy-scroll-area') as HTMLElement | null
+    const viewport = area?.shadowRoot?.querySelector('[part="viewport"]') as HTMLElement | null
+    if (viewport && this.activeLine) {
+      const lineTop = this.activeLine.offsetTop
+      const lineHeight = this.activeLine.offsetHeight || 20
+      const top = targetScrollTop(lineTop, lineHeight, viewport.clientHeight)
+      viewport.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+      return
+    }
     const scroll = (window as any).UI?.smoothScrollIntoViewIfNeeded
     scroll?.(this.activeLine, { block: 'center' })
   }

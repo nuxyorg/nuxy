@@ -14,7 +14,15 @@
     "caller": false
   },
   "ipc": {
-    "public": ["getStatus", "eval", "ha:toggle", "ha:open"],
+    "public": [
+      "getStatus",
+      "eval",
+      "ha:toggle",
+      "ha:open",
+      "ha:command",
+      "media.list",
+      "media.control"
+    ],
     "samples": {
       "getStatus": {},
       "eval": {
@@ -25,6 +33,17 @@
       },
       "ha:open": {
         "query": "AC"
+      },
+      "ha:command": {
+        "entityId": "climate.ac",
+        "domain": "climate",
+        "service": "set_temperature",
+        "data": { "temperature": 22 }
+      },
+      "media.list": {},
+      "media.control": {
+        "entityId": "media_player.tv",
+        "action": "play_pause"
       }
     }
   },
@@ -32,7 +51,7 @@
     "onComplete": "stay"
   },
   "broadcasts": {
-    "public": ["attention"]
+    "public": ["attention", "media.state"]
   },
   "entry": {
     "backend": "backend.ts",

@@ -607,4 +607,68 @@ export function register(core: CoreContext): void {
     },
     { expose: 'public' }
   )
+
+  function mediaSnapshot(e: HaEntity): Record<string, unknown> {
+    return {
+      entityId: e.entityId,
+      name: e.name,
+      state: e.state,
+      title: e.attributes.media_title ?? null,
+      artist: e.attributes.media_artist ?? null,
+      album: e.attributes.media_album_name ?? null,
+      duration: e.attributes.media_duration ?? null,
+      position: e.attributes.media_position ?? null,
+      positionUpdatedAt: e.attributes.media_position_updated_at ?? null,
+      volume: e.attributes.volume_level ?? null,
+      appName: e.attributes.app_name ?? null,
+    }
+  }
+
+  core.ipc.handle(
+    'media.list',
+    async (): Promise<{ players: Record<string, unknown>[] }> => {
+      const all = await rawStates()
+      const players = all.filter((e) => e.domain === 'media_player').map(mediaSnapshot)
+      return { players }
+    },
+    { expose: 'public' }
+  )
+
+  const MEDIA_ACTIONS: Record<string, string> = {
+    play_pause: 'media_play_pause',
+    play: 'media_play',
+    pause: 'media_pause',
+    next: 'media_next_track',
+    previous: 'media_previous_track',
+    volume_set: 'volume_set',
+  }
+
+  core.ipc.handle(
+    'media.control',
+    async (payload: unknown): Promise<void> => {
+      const p = payload as { entityId?: string; action?: string; volume?: number } | null
+      if (!p || typeof p.entityId !== 'string' || !ENTITY_ID_RE.test(p.entityId)) {
+        throw new Error('Invalid entity id')
+      }
+      if (!p.entityId.startsWith('media_player.')) throw new Error('Not a media_player entity')
+      const service = typeof p.action === 'string' ? MEDIA_ACTIONS[p.action] : undefined
+      if (!service) throw new Error('Invalid media action')
+      const data: Record<string, unknown> = { entity_id: p.entityId }
+      if (service === 'volume_set') {
+        if (typeof p.volume !== 'number' || !Number.isFinite(p.volume)) {
+          throw new Error('Invalid volume')
+        }
+        data.volume_level = Math.min(1, Math.max(0, p.volume))
+      }
+      statesCache = null
+      await callHaService('media_player', service, data)
+      try {
+        const [fresh] = await client.getStates([p.entityId])
+        if (fresh) core.ipc.broadcast('media.state', mediaSnapshot(fresh))
+      } catch {
+        /* ignore */
+      }
+    },
+    { expose: 'public' }
+  )
 }

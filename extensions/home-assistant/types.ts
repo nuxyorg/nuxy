@@ -203,4 +203,13 @@ export interface IpcChannels extends IpcChannelMap {
   eval: { input: ProviderEvalPayload; output: { items: HaEvalItem[] } }
   'ha:toggle': { input: EntityIdPayload; output: void }
   'ha:open': { input: OpenToolPayload; output: OpenToolResult }
+  'ha:command': {
+    input: {
+      entityId: string
+      domain: string
+      service: string
+      data?: Record<string, unknown>
+    }
+    output: void
+  }
 }
