@@ -49,6 +49,7 @@ import {
   type LayoutDir,
 } from './utils/layout.ts'
 import { qualifiesForHistory } from './utils/history.ts'
+import { moveHistoryCursor } from './utils/history-stats.ts'
 import {
   spatialMoveWithMemory,
   type NavMemory,
@@ -178,6 +179,8 @@ export interface HomeAssistantState {
   pending: PendingChange[]
   /** Spec 06: downsampled 24 h series keyed by entity id (sparkline values). */
   history: Record<string, Array<number | null>>
+  /** Cursor index inside the open history section. */
+  historyCursor: number
 }
 
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
@@ -230,6 +233,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         pendingEntityId: null,
         pending: [],
         history: {},
+        historyCursor: 0,
       },
       onUpdate
     )
@@ -994,6 +998,35 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       problemsFocusIndex: 0,
       tileEdit: null,
       colorPresetIndex: 0,
+    })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  openHistory(entityId?: string): void {
+    const id =
+      entityId ??
+      this.detailEntity?.entityId ??
+      this.filteredEntities[this.state.selectedIndex]?.entityId
+    if (!id) return
+    const entity = this.state.entities.find((e) => e.entityId === id)
+    const sparkId = entity?.domain === 'sensor' ? id : (entity?.related?.[0]?.entityId ?? id)
+    const series = this.state.history[sparkId] ?? []
+    this.store.setState({ historyCursor: Math.max(0, series.length - 1) })
+    this.openSection('history', {
+      entityId: id,
+      focusReturnId: String(this.state.selectedIndex),
+      titleKey: 'history.title',
+    })
+  }
+
+  nudgeHistoryCursor(delta: number): void {
+    if (this.sectionView?.section !== 'history') return
+    const id = this.sectionView.entityId
+    const entity = this.state.entities.find((e) => e.entityId === id)
+    const sparkId = entity?.domain === 'sensor' ? id : (entity?.related?.[0]?.entityId ?? id)
+    const len = this.state.history[sparkId]?.length ?? 0
+    this.store.setState({
+      historyCursor: moveHistoryCursor(len, this.state.historyCursor, delta),
     })
     window.core?.shell?.refreshShellActions()
   }
@@ -2376,6 +2409,43 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         showInMenu: !layoutEdit && !inDetail && !!selected && available.has('stop'),
         activeOn: () => !layoutEdit && !inDetail && !!selected && !busy && available.has('stop'),
         handler: () => selected && void this.runAction(selected, 'stop'),
+      },
+      {
+        id: 'ha-history',
+        key: 'h',
+        label: t('history.title'),
+        hint: 'H',
+        showInMenu: !layoutEdit && !!selected && !busy,
+        activeOn: () =>
+          !layoutEdit &&
+          !!selected &&
+          !busy &&
+          this.sectionView?.section !== 'history' &&
+          ((selected.domain === 'sensor' && !!this.state.history[selected.entityId]?.length) ||
+            !!selected.related?.[0]?.entityId),
+        handler: () => this.openHistory(selected?.entityId),
+      },
+      {
+        id: 'ha-history-cursor',
+        label: t('history.cursor'),
+        hint: ['←', '→'],
+        activeOn: () => this.sectionView?.section === 'history',
+        children: [
+          {
+            id: 'ha-history-left',
+            key: 'ArrowLeft',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.nudgeHistoryCursor(-1),
+          },
+          {
+            id: 'ha-history-right',
+            key: 'ArrowRight',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.nudgeHistoryCursor(1),
+          },
+        ],
       },
       {
         id: 'ha-toggle-sensors',

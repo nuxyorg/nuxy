@@ -35,7 +35,9 @@ export function renderSectionPanel(
         ? renderMoreSection(controller, entity, t)
         : view.section === 'readings'
           ? renderReadingsSection(entity)
-          : html`<nuxy-text size="sm" variant="muted">${t(view.titleKey)}</nuxy-text>`}
+          : view.section === 'history'
+            ? renderHistorySection(controller, entity, t)
+            : html`<nuxy-text size="sm" variant="muted">${t(view.titleKey)}</nuxy-text>`}
     </nuxy-scroll-area>
   </div>`
 }
@@ -98,6 +100,42 @@ function renderReadingsSection(entity: HaEntity): TemplateResult {
   </div>`
 }
 
+function renderHistorySection(
+  controller: HomeAssistantController,
+  entity: HaEntity,
+  t: (key: string, vars?: Record<string, string | number>) => string
+): TemplateResult {
+  const sparkId =
+    entity.domain === 'sensor'
+      ? entity.entityId
+      : (entity.related?.[0]?.entityId ?? entity.entityId)
+  const values = controller.state.history[sparkId] ?? []
+  if (!values.length) {
+    return html`<nuxy-empty-state message=${t('history.none')}></nuxy-empty-state>`
+  }
+  const nums = values.filter((v): v is number => v != null && Number.isFinite(v))
+  const min = nums.length ? Math.min(...nums) : null
+  const max = nums.length ? Math.max(...nums) : null
+  const avg = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null
+  const cursor = controller.state.historyCursor
+  const cursorVal = values[Math.min(values.length - 1, Math.max(0, cursor))]
+  return html`<div class="nuxy-ha-history">
+    <nuxy-sparkline
+      class="nuxy-ha-history__chart"
+      .values=${values}
+      .points=${Math.max(2, values.length)}
+      fill
+      label=${entity.name}
+    ></nuxy-sparkline>
+    <div class="nuxy-ha-history__stats" aria-live="polite">
+      <span>${t('history.min')}: ${min == null ? '—' : min.toFixed(1)}</span>
+      <span>${t('history.max')}: ${max == null ? '—' : max.toFixed(1)}</span>
+      <span>${t('history.avg')}: ${avg == null ? '—' : avg.toFixed(1)}</span>
+      <span>${t('history.cursor')}: ${cursorVal == null ? '—' : cursorVal.toFixed(1)}</span>
+    </div>
+  </div>`
+}
+
 export const SECTION_STYLES = `
   .nuxy-ha-stack {
     position: relative;
@@ -117,6 +155,22 @@ export const SECTION_STYLES = `
     pointer-events: none;
     position: absolute;
     inset: 0;
+  }
+  .nuxy-ha-history {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px;
+  }
+  .nuxy-ha-history__chart {
+    height: 120px;
+  }
+  .nuxy-ha-history__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.85em;
+    opacity: 0.85;
   }
   .nuxy-ha-section {
     display: flex;

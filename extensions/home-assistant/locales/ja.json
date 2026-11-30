@@ -222,6 +222,14 @@
     "toggleSubtitle": "{state} · Enter で切り替え",
     "openSubtitle": "{state} · Enter で操作"
   },
+  "history": {
+    "title": "履歴",
+    "none": "履歴がありません",
+    "min": "最小",
+    "max": "最大",
+    "avg": "平均",
+    "cursor": "カーソル"
+  },
   "omnibar": {
     "setTemp": "{name} を {temp} に設定",
     "turnOff": "{name} をオフ",

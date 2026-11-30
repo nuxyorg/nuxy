@@ -222,6 +222,14 @@
     "toggleSubtitle": "{state} · Aç/kapat için Enter",
     "openSubtitle": "{state} · Kontrol için Enter"
   },
+  "history": {
+    "title": "Geçmiş",
+    "none": "Kayıt yok",
+    "min": "Min",
+    "max": "Maks",
+    "avg": "Ort",
+    "cursor": "İmleç"
+  },
   "omnibar": {
     "setTemp": "{name} → {temp}",
     "turnOff": "{name} kapat",

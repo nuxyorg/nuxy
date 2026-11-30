@@ -222,6 +222,14 @@
     "toggleSubtitle": "{state} · Enter to toggle",
     "openSubtitle": "{state} · Enter to control"
   },
+  "history": {
+    "title": "History",
+    "none": "No history recorded",
+    "min": "Min",
+    "max": "Max",
+    "avg": "Avg",
+    "cursor": "Cursor"
+  },
   "omnibar": {
     "setTemp": "Set {name} to {temp}",
     "turnOff": "Turn off {name}",
