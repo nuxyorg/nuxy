@@ -24,7 +24,13 @@ import {
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import type { HaEntity } from './types.ts'
-import { editGridSlots, footprint, gridStyle, isHidden, type HaLayout } from './utils/layout.ts'
+import {
+  availableEntities,
+  editGridSlots,
+  footprint,
+  gridStyle,
+  type HaLayout,
+} from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
@@ -101,19 +107,71 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       /* Empty cells you can move into (edit mode). */
       .nuxy-ha-slot {
         box-sizing: border-box;
+        appearance: none;
+        margin: 0;
+        padding: 0;
         height: 100%;
         min-height: 0;
         border-radius: var(--radius-xl);
         border: 1px solid transparent;
         background: transparent;
+        font: inherit;
+        color: inherit;
+        cursor: default;
         pointer-events: none;
         z-index: 0;
       }
-
       .nuxy-ha-slot--empty {
         border-color: color-mix(in srgb, var(--syntax-comment) 80%, transparent);
         border-style: dashed;
         background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+        cursor: pointer;
+        pointer-events: auto;
+      }
+      .nuxy-ha-slot--focus {
+        border-color: var(--accent);
+        border-style: solid;
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+      }
+      .nuxy-ha-slot__plus {
+        display: grid;
+        place-items: center;
+        height: 100%;
+        font-size: 1.5rem;
+        color: var(--accent);
+      }
+      .nuxy-ha-add-picker {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px;
+        overflow: auto;
+        background: color-mix(in srgb, var(--bg-primary) 92%, transparent);
+        backdrop-filter: blur(8px);
+      }
+      .nuxy-ha-add-picker__row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      .nuxy-ha-add-picker__row--active,
+      .nuxy-ha-add-picker__row:hover {
+        background: color-mix(in srgb, var(--accent) 16%, transparent);
+      }
+      .nuxy-ha-add-picker__domain {
+        opacity: 0.6;
+        font-size: 0.85em;
       }
 
       .nuxy-ha-grid--edit .nuxy-ha-tile,
@@ -1069,11 +1127,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const { selectedIndex, pendingEntityId, detailEntityId, layoutEdit, layout, gridCols } =
       this.controller.state
     const sizes = new Map(items.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])]))
-    // Include every entity in the layout map so hidden cards still carve out slots.
-    for (const e of entities) {
-      if (!sizes.has(e.entityId)) sizes.set(e.entityId, footprint(e, layout.items[e.entityId]))
-    }
     const slots = layoutEdit ? editGridSlots(layout, sizes, gridCols, 2) : []
+    const editCell = this.controller.state.editCell
+    const addPicker = this.controller.state.addPicker
+    const available = addPicker ? availableEntities(entities, layout) : []
 
     const section = this.controller.sectionView
     const grid = html`
@@ -1083,14 +1140,26 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           : ''}"
         ${ref(this.onGridRef)}
       >
-        ${slots.map(
-          (s) =>
-            html`<div
-              class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''}"
-              style="grid-column:${s.col};grid-row:${s.row}"
-              aria-hidden="true"
-            ></div>`
-        )}
+        ${slots.map((s) => {
+          const focused = !!editCell && editCell.col === s.col && editCell.row === s.row && s.empty
+          return html`<button
+            type="button"
+            class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''} ${focused
+              ? 'nuxy-ha-slot--focus'
+              : ''}"
+            style="grid-column:${s.col};grid-row:${s.row}"
+            ?disabled=${!s.empty}
+            tabindex=${s.empty && layoutEdit ? 0 : -1}
+            @click=${() => {
+              if (!s.empty || !this.controller) return
+              this.controller.focusEditCell(s.col, s.row)
+            }}
+          >
+            ${focused
+              ? html`<span class="nuxy-ha-slot__plus" aria-hidden="true">+</span>`
+              : nothing}
+          </button>`
+        })}
         ${items.map((item, idx) => {
           const spot = this.controller?.state.layout.items[item.entityId]
           const fp = footprint(item, spot)
@@ -1122,6 +1191,31 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
             : section
               ? renderSectionPanel(this.controller, section, t)
               : nothing}
+          ${addPicker
+            ? html`<div class="nuxy-ha-add-picker" role="listbox">
+                ${available.map(
+                  (e, i) =>
+                    html`<button
+                      type="button"
+                      class="nuxy-ha-add-picker__row ${i === this.controller?.state.addPickerIndex
+                        ? 'nuxy-ha-add-picker__row--active'
+                        : ''}"
+                      role="option"
+                      aria-selected=${i === this.controller?.state.addPickerIndex
+                        ? 'true'
+                        : 'false'}
+                      @click=${() => {
+                        if (!this.controller) return
+                        this.controller.selectAddPickerIndex(i)
+                        this.controller.confirmAddPicker()
+                      }}
+                    >
+                      <span>${e.name}</span>
+                      <span class="nuxy-ha-add-picker__domain">${e.domain}</span>
+                    </button>`
+                )}
+              </div>`
+            : nothing}
         </div>
       </div>
     `
@@ -1169,7 +1263,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       selected,
       focused,
       layoutEdit: c.state.layoutEdit,
-      hidden: isHidden(c.state.layout, item.entityId),
+      hidden: false,
       offline: live === 'disconnected',
       reconnecting: live === 'connecting',
       gridColumn: place.gridColumn,
@@ -1268,7 +1362,6 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       ? [...(plan.primaryReading ? [plan.primaryReading] : []), ...plan.secondaryReadings]
       : []
     const layoutEdit = this.controller?.state.layoutEdit === true
-    const hidden = this.controller ? isHidden(this.controller.state.layout, item.entityId) : false
     const live = this.controller?.liveUi ?? 'hidden'
     const offline = live === 'disconnected' || live === 'connecting'
     const place = this.placementStyle(item)
@@ -1277,7 +1370,6 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       on ? 'nuxy-ha-tile--on' : '',
       active ? 'nuxy-ha-tile--active' : '',
       details.length > 0 ? 'nuxy-ha-tile--rich' : '',
-      hidden ? 'nuxy-ha-tile--hidden' : '',
       offline ? 'nuxy-ha-tile--dimmed' : '',
       item.domain === 'media_player' ? 'nuxy-ha-tile--media' : '',
       item.domain === 'climate' ? 'nuxy-ha-tile--climate-compact' : '',
@@ -1333,9 +1425,6 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         aria-disabled=${offline ? 'true' : nothing}
         @click=${() => this.onTileClick(index)}
       >
-        ${layoutEdit && hidden
-          ? html`<span class="nuxy-ha-layout-badge">${t('layout.hidden')}</span>`
-          : nothing}
         ${!layoutEdit
           ? renderProblemBadge(item.problems, {
               open: this.controller?.state.problemsEntityId === item.entityId,

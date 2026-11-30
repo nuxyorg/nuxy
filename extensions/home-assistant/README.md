@@ -54,7 +54,7 @@ Two columns under a header:
 | `Ctrl+E`               | Edit layout (show/hide + Shift+arrows to move cards)      |
 | `Ctrl+U` / Ctrl+K menu | Open the Home Assistant web UI in the browser             |
 
-In **edit layout** mode: empty cells show as grey placeholders; Enter toggles show/hide; Shift+↑↓←→ slides the selected card one cell (iOS-style: cards in the way swap into the hole left behind — no push); **S** cycles card size and **M** cycles display mode (switch / detail / both). Climate defaults to 3×3; smaller sizes open the full card in a drill-in section. Esc or Ctrl+E exits.
+In **edit layout** mode: empty cells show as grey placeholders (focused empty cell shows `+`); Delete/Backspace removes the focused card; Enter on an empty cell opens the add picker; Shift+↑↓←→ slides the selected card; **S** / **M** cycle size / mode; Ctrl+Z undoes within the session. Climate defaults to 3×3; smaller sizes open the full card in a drill-in section. Esc closes the picker, then exits edit mode.
 
 ---
 

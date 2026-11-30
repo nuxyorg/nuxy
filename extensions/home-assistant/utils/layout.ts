@@ -11,6 +11,16 @@ export type LayoutDir = 'up' | 'down' | 'left' | 'right'
 
 export const EMPTY_LAYOUT: HaLayout = { version: 2, items: {} }
 
+function layoutOf(
+  items: Record<string, HaLayoutItem>,
+  skipped?: readonly string[] | null
+): HaLayout {
+  const clean = skipped?.filter((id) => !(id in items))
+  return clean && clean.length > 0
+    ? { version: 2, items, skipped: [...clean] }
+    : { version: 2, items }
+}
+
 const SIZES: HaCardSize[] = ['1x1', '1x2', '2x1', '2x2', '3x3']
 const MODES: HaCardMode[] = ['switch', 'detail', 'both']
 
@@ -80,19 +90,29 @@ export function normalizeLayout(raw: unknown): HaLayout {
     return EMPTY_LAYOUT
   }
   const items: Record<string, HaLayoutItem> = {}
+  const skipped: string[] = []
+  if (Array.isArray(obj.skipped)) {
+    for (const id of obj.skipped) {
+      if (typeof id === 'string' && id) skipped.push(id)
+    }
+  }
   for (const [id, value] of Object.entries(obj.items as Record<string, unknown>)) {
     if (!value || typeof value !== 'object') continue
     const v = value as Record<string, unknown>
     if (!isPositiveInt(v.col) || !isPositiveInt(v.row)) continue
+    // Spec 07: hidden cards leave the board (become available in the add picker).
+    if (v.hidden === true) {
+      skipped.push(id)
+      continue
+    }
     const item: HaLayoutItem = { col: v.col, row: v.row }
-    if (v.hidden === true) item.hidden = true
     const size = parseCardSize(v.size)
     if (size) item.size = size
     const mode = parseCardMode(v.mode)
     if (mode) item.mode = mode
     items[id] = item
   }
-  return { version: 2, items }
+  return layoutOf(items, skipped)
 }
 
 export function cycleSize(current: HaCardSize | undefined, domain: string): HaCardSize {
@@ -131,7 +151,7 @@ export function resizeItem(
   const nextSizes = new Map(sizes)
   nextSizes.set(id, nextSize)
   const nextItems = { ...layout.items, [id]: { ...item, size } }
-  const result: HaLayout = { version: 2, items: nextItems }
+  const result = layoutOf(nextItems, layout.skipped)
   if (layoutHasOverlap(result, nextSizes)) return layout
   return result
 }
@@ -156,7 +176,7 @@ export function cycleItemMode(layout: HaLayout, id: string, domain: string): HaL
   if (domain === 'sensor' || domain === 'binary_sensor' || domain === 'climate') return layout
   const mode = cycleMode(item.mode ?? defaultMode({ domain }))
   if (item.mode === mode) return layout
-  return { version: 2, items: { ...layout.items, [id]: { ...item, mode } } }
+  return layoutOf({ ...layout.items, [id]: { ...item, mode } }, layout.skipped)
 }
 
 interface Rect {
@@ -223,7 +243,8 @@ export function packDefaults(entities: HaEntity[], cols: number, existing: HaLay
     if (prev) items[e.entityId] = { ...prev }
   }
 
-  let layout: HaLayout = { version: 2, items }
+  const skipped = new Set(existing.skipped ?? [])
+  let layout: HaLayout = layoutOf(items, existing.skipped)
   const sizes = new Map(entities.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])]))
   const ordered = [
     ...entities.filter((e) => e.domain === 'climate'),
@@ -231,18 +252,18 @@ export function packDefaults(entities: HaEntity[], cols: number, existing: HaLay
   ]
 
   for (const e of ordered) {
-    if (layout.items[e.entityId]) continue
+    if (layout.items[e.entityId] || skipped.has(e.entityId)) continue
     const size = footprint(e)
     sizes.set(e.entityId, size)
     const blocked = occupied(layout, sizes)
     const spot = firstFreeCell(gridCols, size, blocked)
-    layout = {
-      version: 2,
-      items: {
+    layout = layoutOf(
+      {
         ...layout.items,
         [e.entityId]: { col: spot.col, row: spot.row, size: defaultSize(e), mode: defaultMode(e) },
       },
-    }
+      layout.skipped
+    )
   }
 
   return layout
@@ -255,30 +276,61 @@ export function pruneLayout(layout: HaLayout, entityIds: Iterable<string>): HaLa
   for (const [id, item] of Object.entries(layout.items)) {
     if (keep.has(id)) items[id] = item
   }
-  return { version: 2, items }
+  const skipped = layout.skipped?.filter((id) => keep.has(id))
+  return layoutOf(items, skipped)
 }
 
-export function isHidden(layout: HaLayout, entityId: string): boolean {
-  return layout.items[entityId]?.hidden === true
+/** Drop a card from the board (Spec 07 — replace hide). */
+export function removeItem(layout: HaLayout, id: string): HaLayout {
+  if (!(id in layout.items)) return layout
+  const items = { ...layout.items }
+  delete items[id]
+  const skipped = [...new Set([...(layout.skipped ?? []), id])]
+  return layoutOf(items, skipped)
 }
 
-export function setHidden(layout: HaLayout, entityId: string, hidden: boolean): HaLayout {
-  const prev = layout.items[entityId]
-  if (!prev) return layout
-  if (!!prev.hidden === hidden) return layout
-  const next: HaLayoutItem = { ...prev }
-  if (hidden) next.hidden = true
-  else delete next.hidden
-  return { version: 2, items: { ...layout.items, [entityId]: next } }
+/**
+ * Place an off-board entity at (col, row). Uses default size/mode; falls back to
+ * 1×1 when the default footprint does not fit. Returns the same ref when nothing fits.
+ */
+export function addItemAt(
+  layout: HaLayout,
+  entity: HaEntity,
+  col: number,
+  row: number,
+  cols: number,
+  sizes: Map<string, Footprint>
+): HaLayout {
+  if (layout.items[entity.entityId]) return layout
+  const candidates: HaCardSize[] = [defaultSize(entity), '1x1']
+  for (const size of candidates) {
+    const fp = parseSize(size)
+    if (!fits(col, row, fp, cols)) continue
+    const nextSizes = new Map(sizes)
+    nextSizes.set(entity.entityId, fp)
+    const next = layoutOf(
+      {
+        ...layout.items,
+        [entity.entityId]: { col, row, size, mode: defaultMode(entity) },
+      },
+      layout.skipped
+    )
+    if (!layoutHasOverlap(next, nextSizes)) return next
+  }
+  return layout
+}
+
+/** Entities known to HA but not currently on the board. */
+export function availableEntities(entities: HaEntity[], layout: HaLayout): HaEntity[] {
+  return entities.filter((e) => !layout.items[e.entityId])
 }
 
 export function visibleEntities(
   entities: HaEntity[],
   layout: HaLayout,
-  opts: { editMode: boolean }
+  _opts?: { editMode: boolean }
 ): HaEntity[] {
-  if (opts.editMode) return entities
-  return entities.filter((e) => !isHidden(layout, e.entityId))
+  return entities.filter((e) => !!layout.items[e.entityId])
 }
 
 /** Sort entities by row then col for stable DOM order (tab / paint). */
@@ -431,7 +483,7 @@ export function moveItem(
     nextItems[d.id] = { ...dItem, col: placed.col, row: placed.row }
   }
 
-  const result: HaLayout = { version: 2, items: nextItems }
+  const result = layoutOf(nextItems, layout.skipped)
   if (layoutHasOverlap(result, sizes)) return layout
   return result
 }

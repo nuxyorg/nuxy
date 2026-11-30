@@ -194,18 +194,52 @@ describe('HomeAssistantController', () => {
       expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith('show')
     })
 
-    it('omits hidden entities in normal mode and shows them while editing', async () => {
+    it('removes a card from the board in edit mode and keeps it available', async () => {
       controller.connect()
       await vi.waitFor(() => expect(Object.keys(controller.state.layout.items).length).toBe(3))
       controller.setSelectedIndex(
         controller.filteredEntities.findIndex((e) => e.entityId === 'light.kitchen')
       )
       findAction(controller.getKeyActions(), 'ha-layout-edit')!.handler!()
-      findAction(controller.getKeyActions(), 'ha-layout-toggle-hidden')!.handler!()
-      expect(controller.state.layout.items['light.kitchen']?.hidden).toBe(true)
-      expect(controller.filteredEntities.map((e) => e.entityId)).toContain('light.kitchen')
-      findAction(controller.getKeyActions(), 'ha-layout-exit')!.handler!()
+      findAction(controller.getKeyActions(), 'ha-layout-remove')!.handler!()
+      expect(controller.state.layout.items['light.kitchen']).toBeUndefined()
+      expect(controller.state.layout.skipped).toContain('light.kitchen')
       expect(controller.filteredEntities.map((e) => e.entityId)).not.toContain('light.kitchen')
+      findAction(controller.getKeyActions(), 'ha-layout-undo')!.handler!()
+      expect(controller.state.layout.items['light.kitchen']).toBeTruthy()
+      findAction(controller.getKeyActions(), 'ha-layout-exit')!.handler!()
+    })
+
+    it('adds an available entity onto a focused empty cell', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') {
+          return [
+            makeEntity(),
+            makeEntity({ entityId: 'light.spare', domain: 'light', name: 'Spare' }),
+          ]
+        }
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return {
+            version: 2,
+            items: { 'light.kitchen': { col: 1, row: 1, size: '1x1' } },
+            skipped: ['light.spare'],
+          }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(2))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.focusEditCell(2, 1)
+      findAction(c.getKeyActions(), 'ha-layout-add')!.handler!()
+      expect(c.state.addPicker).toBe(true)
+      findAction(c.getKeyActions(), 'ha-layout-add-confirm')!.handler!()
+      expect(c.state.layout.items['light.spare']).toMatchObject({ col: 2, row: 1 })
+      expect(c.filteredEntities.map((e) => e.entityId)).toContain('light.spare')
+      c.disconnect()
     })
 
     it('Shift+arrows move the selected tile and persist layout', async () => {

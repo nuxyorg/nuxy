@@ -2,15 +2,17 @@ import { describe, it, expect } from 'vitest'
 import type { HaEntity } from '../types.ts'
 import {
   EMPTY_LAYOUT,
+  addItemAt,
+  availableEntities,
   cycleItemMode,
   cycleItemSize,
   editGridSlots,
   footprint,
   gridStyle,
-  isHidden,
   moveItem,
   normalizeLayout,
   packDefaults,
+  removeItem,
   resizeItem,
   visibleEntities,
   type HaLayout,
@@ -39,7 +41,7 @@ describe('normalizeLayout', () => {
     expect(normalizeLayout({ version: 3, items: {} })).toEqual(EMPTY_LAYOUT)
   })
 
-  it('migrates v1 → v2 and keeps valid items', () => {
+  it('migrates v1 → v2, drops hidden items into skipped, and keeps valid items', () => {
     const raw = {
       version: 1 as const,
       items: {
@@ -53,8 +55,8 @@ describe('normalizeLayout', () => {
       version: 2,
       items: {
         'light.a': { col: 2, row: 1 },
-        'light.c': { col: 1, row: 1, hidden: true },
       },
+      skipped: ['light.c'],
     })
   })
 
@@ -93,13 +95,57 @@ describe('packDefaults', () => {
     expect(next.items['switch.b']).toMatchObject({ col: 5, row: 1 })
   })
 
-  it('preserves hidden flag when packing', () => {
+  it('keeps existing placements when packing', () => {
     const existing: HaLayout = {
       version: 2,
-      items: { 'light.a': { col: 1, row: 1, hidden: true } },
+      items: { 'light.a': { col: 2, row: 3, size: '1x1' } },
     }
     const next = packDefaults([entity('light.a')], 5, existing)
-    expect(next.items['light.a']).toEqual({ col: 1, row: 1, hidden: true })
+    expect(next.items['light.a']).toMatchObject({ col: 2, row: 3 })
+  })
+})
+
+describe('removeItem / addItemAt / availableEntities', () => {
+  it('removes a card and frees its cells', () => {
+    const layout: HaLayout = {
+      version: 2,
+      items: {
+        'light.a': { col: 1, row: 1, size: '2x1' },
+        'light.b': { col: 3, row: 1 },
+      },
+    }
+    const next = removeItem(layout, 'light.a')
+    expect(next.items['light.a']).toBeUndefined()
+    expect(next.items['light.b']).toEqual({ col: 3, row: 1 })
+    expect(next.skipped).toEqual(['light.a'])
+  })
+
+  it('does not auto-pack skipped entities', () => {
+    const existing: HaLayout = {
+      version: 2,
+      items: {},
+      skipped: ['light.a'],
+    }
+    const next = packDefaults([entity('light.a'), entity('light.b')], 5, existing)
+    expect(next.items['light.a']).toBeUndefined()
+    expect(next.items['light.b']).toMatchObject({ col: 1, row: 1 })
+    expect(next.skipped).toEqual(['light.a'])
+  })
+
+  it('adds an entity at a cell with default size when it fits', () => {
+    const layout: HaLayout = { version: 2, items: { 'light.a': { col: 1, row: 1 } } }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    const next = addItemAt(layout, entity('light.b'), 2, 1, 5, sizes)
+    expect(next.items['light.b']).toMatchObject({ col: 2, row: 1, size: '1x1' })
+  })
+
+  it('lists entities missing from the board', () => {
+    const entities = [entity('light.a'), entity('light.b'), entity('switch.c')]
+    const layout: HaLayout = { version: 2, items: { 'light.a': { col: 1, row: 1 } } }
+    expect(availableEntities(entities, layout).map((e) => e.entityId)).toEqual([
+      'light.b',
+      'switch.c',
+    ])
   })
 })
 
@@ -300,13 +346,12 @@ describe('editGridSlots', () => {
   })
 })
 
-describe('visibleEntities / isHidden / gridStyle', () => {
-  it('hides entities in normal mode and shows them while editing', () => {
+describe('visibleEntities / gridStyle', () => {
+  it('shows only entities that are on the board', () => {
     const entities = [entity('light.a'), entity('light.b'), entity('climate.ac')]
     const layout: HaLayout = {
       version: 2,
       items: {
-        'light.a': { col: 1, row: 1, hidden: true },
         'light.b': { col: 2, row: 1 },
         'climate.ac': { col: 1, row: 2 },
       },
@@ -316,12 +361,9 @@ describe('visibleEntities / isHidden / gridStyle', () => {
       'climate.ac',
     ])
     expect(visibleEntities(entities, layout, { editMode: true }).map((e) => e.entityId)).toEqual([
-      'light.a',
       'light.b',
       'climate.ac',
     ])
-    expect(isHidden(layout, 'light.a')).toBe(true)
-    expect(isHidden(layout, 'light.b')).toBe(false)
   })
 
   it('builds CSS grid placement from layout + footprint', () => {

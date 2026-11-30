@@ -35,15 +35,16 @@ export const TEMP_SEND_DELAY_MS = 600
 import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
 import {
   EMPTY_LAYOUT,
+  addItemAt,
+  availableEntities,
   cycleItemMode,
   cycleItemSize,
   footprint,
-  isHidden,
   moveItem,
   normalizeLayout,
   packDefaults,
   pruneLayout,
-  setHidden,
+  removeItem,
   visibleEntities,
   type LayoutDir,
 } from './utils/layout.ts'
@@ -127,8 +128,15 @@ export interface HomeAssistantState {
   gridCols: number
   /** Free-grid placement + visibility (persisted). */
   layout: HaLayout
-  /** Ctrl+E: reposition / show-hide cards. */
+  /** Ctrl+E: reposition / remove / add cards. */
   layoutEdit: boolean
+  /** Empty-cell focus while editing (`null` = a card is focused via selectedIndex). */
+  editCell: { col: number; row: number } | null
+  /** Add-picker open over `editCell`. */
+  addPicker: boolean
+  addPickerIndex: number
+  /** Undo stack for the current edit session (layouts before each mutating action). */
+  editUndo: HaLayout[]
   /** When set, keyboard focus is inside this climate card. */
   detailEntityId: string | null
   /** Focused control row/col inside the climate card. */
@@ -194,6 +202,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         gridCols: 5,
         layout: EMPTY_LAYOUT,
         layoutEdit: false,
+        editCell: null,
+        addPicker: false,
+        addPickerIndex: 0,
+        editUndo: [],
         detailEntityId: null,
         climateFocusRow: 0,
         climateFocusCol: 0,
@@ -1295,6 +1307,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.syncLayoutWithEntities(this.state.entities)
     this.store.setState({
       layoutEdit: true,
+      editCell: null,
+      addPicker: false,
+      addPickerIndex: 0,
+      editUndo: [],
       query: '',
       actionError: null,
     })
@@ -1309,8 +1325,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   exitLayoutEdit(): void {
     if (!this.state.layoutEdit) return
-    this.store.setState({ layoutEdit: false })
-    // Re-clamp selection after hidden cards drop out of the list.
+    this.store.setState({
+      layoutEdit: false,
+      editCell: null,
+      addPicker: false,
+      addPickerIndex: 0,
+      editUndo: [],
+    })
     const items = this.filteredEntities
     if (this.state.selectedIndex >= items.length) {
       this.store.setState({ selectedIndex: items.length ? items.length - 1 : -1 })
@@ -1320,8 +1341,19 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
+  private pushEditUndo(): void {
+    this.store.setState({ editUndo: [...this.state.editUndo, this.state.layout] })
+  }
+
+  private applyEditLayout(next: HaLayout): void {
+    this.tileMemory = null
+    this.store.setState({ layout: next })
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
+  }
+
   moveLayoutItem(dir: LayoutDir): void {
-    if (!this.state.layoutEdit) return
+    if (!this.state.layoutEdit || this.state.editCell || this.state.addPicker) return
     const items = this.filteredEntities
     const selected = items[this.state.selectedIndex]
     if (!selected) return
@@ -1331,31 +1363,110 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     )
     const next = moveItem(this.state.layout, entityId, dir, this.state.gridCols, sizes)
     if (next === this.state.layout) return
-    this.tileMemory = null
-    this.store.setState({ layout: next })
-    // Keep selection on the same entity if list membership changed (e.g. hide).
+    this.pushEditUndo()
+    this.applyEditLayout(next)
     const idx = this.filteredEntities.findIndex((e) => e.entityId === entityId)
     if (idx >= 0 && idx !== this.state.selectedIndex) {
       this.store.setState({ selectedIndex: idx })
     }
+  }
+
+  removeSelectedItem(): void {
+    if (!this.state.layoutEdit || this.state.addPicker) return
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected || this.state.editCell) return
+    const next = removeItem(this.state.layout, selected.entityId)
+    if (next === this.state.layout) return
+    this.pushEditUndo()
+    const spot = this.state.layout.items[selected.entityId]
+    this.applyEditLayout(next)
+    if (spot) {
+      this.store.setState({
+        editCell: { col: spot.col, row: spot.row },
+        selectedIndex: -1,
+      })
+    } else {
+      const items = this.filteredEntities
+      this.store.setState({
+        selectedIndex: items.length ? Math.min(this.state.selectedIndex, items.length - 1) : -1,
+      })
+    }
+  }
+
+  undoLayoutEdit(): void {
+    if (!this.state.layoutEdit) return
+    const stack = this.state.editUndo
+    if (!stack.length) return
+    const prev = stack[stack.length - 1]!
+    this.store.setState({
+      layout: prev,
+      editUndo: stack.slice(0, -1),
+      addPicker: false,
+      editCell: null,
+    })
     this.scheduleLayoutSave()
     window.core?.shell?.refreshShellActions()
   }
 
-  toggleSelectedHidden(): void {
+  focusEditCell(col: number, row: number): void {
     if (!this.state.layoutEdit) return
-    const selected = this.filteredEntities[this.state.selectedIndex]
-    if (!selected) return
-    const hidden = !isHidden(this.state.layout, selected.entityId)
-    const next = setHidden(this.state.layout, selected.entityId, hidden)
-    if (next === this.state.layout) return
-    this.store.setState({ layout: next })
-    this.scheduleLayoutSave()
+    this.store.setState({
+      editCell: { col, row },
+      selectedIndex: -1,
+      addPicker: false,
+      addPickerIndex: 0,
+    })
     window.core?.shell?.refreshShellActions()
+  }
+
+  openAddPicker(): void {
+    if (!this.state.layoutEdit || !this.state.editCell) return
+    if (!availableEntities(this.state.entities, this.state.layout).length) return
+    this.store.setState({ addPicker: true, addPickerIndex: 0 })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  closeAddPicker(): void {
+    if (!this.state.addPicker) return
+    this.store.setState({ addPicker: false, addPickerIndex: 0 })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  selectAddPickerIndex(index: number): void {
+    if (!this.state.addPicker) return
+    this.store.setState({ addPickerIndex: Math.max(0, index) })
+  }
+
+  confirmAddPicker(): void {
+    if (!this.state.layoutEdit || !this.state.addPicker || !this.state.editCell) return
+    const list = availableEntities(this.state.entities, this.state.layout)
+    const entity = list[this.state.addPickerIndex]
+    if (!entity) return
+    const { col, row } = this.state.editCell
+    const sizes = new Map(
+      this.filteredEntities.map((e) => [
+        e.entityId,
+        footprint(e, this.state.layout.items[e.entityId]),
+      ])
+    )
+    const next = addItemAt(this.state.layout, entity, col, row, this.state.gridCols, sizes)
+    if (next === this.state.layout) {
+      window.UI?.toast?.(this.t.t('layout.sizeRefused'), { type: 'error' })
+      return
+    }
+    this.pushEditUndo()
+    this.applyEditLayout(next)
+    const idx = this.filteredEntities.findIndex((e) => e.entityId === entity.entityId)
+    this.store.setState({
+      addPicker: false,
+      addPickerIndex: 0,
+      editCell: null,
+      selectedIndex: idx,
+    })
   }
 
   cycleSelectedSize(): void {
-    if (!this.state.layoutEdit) return
+    if (!this.state.layoutEdit || this.state.editCell || this.state.addPicker) return
     const selected = this.filteredEntities[this.state.selectedIndex]
     if (!selected) return
     const sizes = new Map(
@@ -1375,20 +1486,18 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       window.UI?.toast?.(this.t.t('layout.sizeRefused'), { type: 'error' })
       return
     }
-    this.store.setState({ layout: next })
-    this.scheduleLayoutSave()
-    window.core?.shell?.refreshShellActions()
+    this.pushEditUndo()
+    this.applyEditLayout(next)
   }
 
   cycleSelectedMode(): void {
-    if (!this.state.layoutEdit) return
+    if (!this.state.layoutEdit || this.state.editCell || this.state.addPicker) return
     const selected = this.filteredEntities[this.state.selectedIndex]
     if (!selected) return
     const next = cycleItemMode(this.state.layout, selected.entityId, selected.domain)
     if (next === this.state.layout) return
-    this.store.setState({ layout: next })
-    this.scheduleLayoutSave()
-    window.core?.shell?.refreshShellActions()
+    this.pushEditUndo()
+    this.applyEditLayout(next)
   }
 
   /** Apply a prepared dashboard list (from `list` or a live `entities` broadcast). */
@@ -1441,7 +1550,12 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     if (this.state.detailEntityId) return
     const prev = this.state.selectedIndex
     const next = typeof index === 'function' ? index(prev) : index
-    this.store.setState({ selectedIndex: next })
+    this.store.setState({
+      selectedIndex: next,
+      ...(this.state.layoutEdit && next >= 0
+        ? { editCell: null, addPicker: false, addPickerIndex: 0 }
+        : {}),
+    })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -1664,7 +1778,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         breadcrumb: [t('layout.editing')],
         hint: 'Esc',
         activeOn: () => layoutEdit,
-        handler: () => this.exitLayoutEdit(),
+        handler: () => {
+          if (this.state.addPicker) this.closeAddPicker()
+          else this.exitLayoutEdit()
+        },
       },
       {
         id: 'ha-layout-move',
@@ -1688,22 +1805,75 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         })),
       },
       {
-        id: 'ha-layout-toggle-hidden',
+        id: 'ha-layout-remove',
+        key: 'Backspace',
+        label: t('actions.remove'),
+        hint: '⌫',
+        activeOn: () => layoutEdit && !!selected && !this.state.editCell && !this.state.addPicker,
+        handler: () => this.removeSelectedItem(),
+      },
+      {
+        id: 'ha-layout-remove-del',
+        key: 'Delete',
+        label: t('actions.remove'),
+        hint: 'Del',
+        activeOn: () => layoutEdit && !!selected && !this.state.editCell && !this.state.addPicker,
+        handler: () => this.removeSelectedItem(),
+      },
+      {
+        id: 'ha-layout-add',
         key: 'Enter',
-        label:
-          selected && isHidden(this.state.layout, selected.entityId)
-            ? t('actions.show')
-            : t('actions.hide'),
+        label: t('actions.add'),
         hint: '↵',
-        activeOn: () => layoutEdit && !!selected,
-        handler: () => this.toggleSelectedHidden(),
+        activeOn: () => layoutEdit && !!this.state.editCell && !this.state.addPicker,
+        handler: () => this.openAddPicker(),
+      },
+      {
+        id: 'ha-layout-add-confirm',
+        key: 'Enter',
+        label: t('actions.add'),
+        hint: '↵',
+        activeOn: () => layoutEdit && this.state.addPicker,
+        handler: () => this.confirmAddPicker(),
+      },
+      {
+        id: 'ha-layout-add-nav',
+        label: t('actions.navigate'),
+        hint: ['↑', '↓'],
+        activeOn: () => layoutEdit && this.state.addPicker,
+        children: [
+          {
+            id: 'ha-layout-add-up',
+            key: 'ArrowUp',
+            label: '',
+            handler: () => this.selectAddPickerIndex(Math.max(0, this.state.addPickerIndex - 1)),
+          },
+          {
+            id: 'ha-layout-add-down',
+            key: 'ArrowDown',
+            label: '',
+            handler: () => {
+              const n = availableEntities(this.state.entities, this.state.layout).length
+              this.selectAddPickerIndex(Math.min(n - 1, this.state.addPickerIndex + 1))
+            },
+          },
+        ],
+      },
+      {
+        id: 'ha-layout-undo',
+        key: 'z',
+        modifiers: ['ctrl'] as 'ctrl'[],
+        label: t('actions.undo'),
+        hint: 'Ctrl+Z',
+        activeOn: () => layoutEdit && this.state.editUndo.length > 0,
+        handler: () => this.undoLayoutEdit(),
       },
       {
         id: 'ha-layout-cycle-size',
         key: 's',
         label: t('actions.cycleSize'),
         hint: 'S',
-        activeOn: () => layoutEdit && !!selected,
+        activeOn: () => layoutEdit && !!selected && !this.state.editCell && !this.state.addPicker,
         handler: () => this.cycleSelectedSize(),
       },
       {
@@ -1714,6 +1884,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         activeOn: () =>
           layoutEdit &&
           !!selected &&
+          !this.state.editCell &&
+          !this.state.addPicker &&
           selected.domain !== 'climate' &&
           selected.domain !== 'sensor' &&
           selected.domain !== 'binary_sensor',

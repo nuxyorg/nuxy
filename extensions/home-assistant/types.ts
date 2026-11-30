@@ -158,6 +158,8 @@ export interface HaLayoutV1 {
 export interface HaLayoutV2 {
   version: 2
   items: Record<string, HaLayoutItem>
+  /** Spec 07: entity ids removed from the board (or migrated from `hidden`); not auto-packed. */
+  skipped?: string[]
 }
 
 /** Current on-disk layout shape. */
