@@ -33,7 +33,8 @@
     "islandOn": "アイランドに歌詞を表示",
     "islandOff": "アイランドの歌詞を隠す",
     "previousPlayer": "前のプレーヤー",
-    "nextPlayer": "次のプレーヤー"
+    "nextPlayer": "次のプレーヤー",
+    "follow": "現在の行に戻る"
   },
   "errors": {
     "load": "プレーヤーの状態を読み取れませんでした。",

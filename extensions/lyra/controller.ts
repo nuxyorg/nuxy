@@ -26,6 +26,8 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
   private frameTimer: ReturnType<typeof setInterval> | null = null
   private reloadTimer: ReturnType<typeof setInterval> | null = null
   private generation = 0
+  /** Wired by the tool view for Spec 11 follow-scroll resume. */
+  resumeFollow: (() => void) | null = null
 
   constructor(onUpdate: () => void) {
     super(EXT_ID, { data: null, error: null, now: Date.now() }, onUpdate)
@@ -205,6 +207,22 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
         section: 'actions',
         showInMenu: true,
         handler: () => void this.toggleIsland(),
+      },
+      {
+        id: 'lyra-follow',
+        key: '.',
+        label: t('actions.follow'),
+        hint: '.',
+        activeOn: () => !!this.resumeFollow,
+        handler: () => this.resumeFollow?.(),
+      },
+      {
+        id: 'lyra-follow-home',
+        key: 'Home',
+        label: t('actions.follow'),
+        hint: 'Home',
+        activeOn: () => !!this.resumeFollow,
+        handler: () => this.resumeFollow?.(),
       },
     ]
   }

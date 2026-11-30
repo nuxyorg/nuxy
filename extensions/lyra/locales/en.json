@@ -33,7 +33,8 @@
     "islandOn": "Show lyrics on the island",
     "islandOff": "Hide lyrics from the island",
     "previousPlayer": "Previous player",
-    "nextPlayer": "Next player"
+    "nextPlayer": "Next player",
+    "follow": "Back to current line"
   },
   "errors": {
     "load": "Could not read the player state.",

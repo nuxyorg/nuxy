@@ -33,7 +33,8 @@
     "islandOn": "Sözleri adacıkta göster",
     "islandOff": "Sözleri adacıkta gizle",
     "previousPlayer": "Önceki oynatıcı",
-    "nextPlayer": "Sonraki oynatıcı"
+    "nextPlayer": "Sonraki oynatıcı",
+    "follow": "Güncel satıra dön"
   },
   "errors": {
     "load": "Oynatıcının durumu okunamadı.",

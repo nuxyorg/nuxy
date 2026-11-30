@@ -52,6 +52,7 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     this.style.flex = '1'
     this.style.minHeight = '0'
     this.controller = new LyraController(() => this.requestUpdate())
+    this.controller.resumeFollow = () => this.followScroll.resume()
     this.controller.connect()
   }
 
@@ -100,7 +101,11 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     }
     return html`
       ${alert} ${this.renderHeader(data)}
-      <nuxy-scroll-area axis="y" style="flex:1;min-height:0;padding-block:var(--space-3)">
+      <nuxy-scroll-area
+        axis="y"
+        style="flex:1;min-height:0;padding-block:var(--space-3)"
+        @wheel=${() => this.followScroll.noteManualScroll(Date.now())}
+      >
         ${this.renderLyrics(data)}
       </nuxy-scroll-area>
     `

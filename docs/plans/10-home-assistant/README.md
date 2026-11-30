@@ -3,7 +3,7 @@
 All open questions are decided (see each spec's **Decisions**). Each file is one feature and can land on its own unless
 the dependency column says otherwise. TDD applies to every item (tests listed per spec).
 
-**Done:** 01 WebSocket, 02 connection status, 03 problem indicators, 05 section navigation, 09 domain controls, 04 card sizes & modes, 07 edit mode remove/add, 06 sparklines & history (foundation), 08 omnibar commands.
+**Done:** 01–09 (core), 06 history panel + sparklines, 08 omnibar commands. Follow-ups still open in-spec: 06 (7d/30d/compare), 07 (add-all/redo/picker filter), 08 (recent `ha` / full scene names), and [Lyra 11](../11-lyra-media-player.md) (player picker / richer lyrics motion).
 
 | #   | Spec                                                             | Effort | Depends on                                    |
 | --- | ---------------------------------------------------------------- | ------ | --------------------------------------------- |
