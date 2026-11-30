@@ -1,5 +1,12 @@
 import type { HaActionId, HaEntity, HaServiceCall } from '../types.ts'
 import { buildServiceCall, climateTemperatureStep, nextClimateTemperature } from './domains.ts'
+import {
+  planCoverPosition,
+  planCoverTilt,
+  planLightBrightness,
+  planLightColorTemp,
+  planSceneOrScript,
+} from './domain-controls.ts'
 import { patchEntity } from './grouping.ts'
 
 /** An unconfirmed change gives up (and shows HA's real state) after this long. */
@@ -18,6 +25,12 @@ export type HaIntent =
   | { kind: 'hvac'; mode: string }
   | { kind: 'fan'; mode: string }
   | { kind: 'preset'; mode: string }
+  | { kind: 'brightness'; pct: number }
+  | { kind: 'colorTemp'; kelvin: number }
+  | { kind: 'hsColor'; hs: [number, number] }
+  | { kind: 'coverPosition'; position: number }
+  | { kind: 'coverTilt'; tilt: number }
+  | { kind: 'sceneOrScript' }
 
 /** What HA must report before the optimistic overlay is dropped. */
 export type Expectation =
@@ -136,6 +149,60 @@ export function planIntent(entity: HaEntity, intent: HaIntent, controlId: string
       },
       change: attrChange(entity, controlId, 'preset_mode', intent.mode),
     }
+  }
+  if (intent.kind === 'brightness') {
+    const pct = intent.pct
+    return {
+      call: planLightBrightness(entity, pct),
+      change: {
+        key: `${entityId}|brightness`,
+        entityId,
+        controlId,
+        patch: {
+          state: pct <= 0 ? 'off' : 'on',
+          attributes: { brightness: Math.round((pct / 100) * 255), brightness_pct: pct },
+        },
+        expect: { kind: 'attr', name: 'brightness', equals: Math.round((pct / 100) * 255) },
+      },
+    }
+  }
+  if (intent.kind === 'colorTemp') {
+    return {
+      call: planLightColorTemp(entity, intent.kelvin),
+      change: attrChange(entity, controlId, 'color_temp_kelvin', intent.kelvin),
+    }
+  }
+  if (intent.kind === 'hsColor') {
+    return {
+      call: {
+        domain: 'light',
+        service: 'turn_on',
+        data: { ...data, hs_color: intent.hs },
+      },
+      change: attrChange(entity, controlId, 'hs_color', intent.hs),
+    }
+  }
+  if (intent.kind === 'coverPosition') {
+    return {
+      call: planCoverPosition(entity, intent.position),
+      change: attrChange(entity, controlId, 'current_position', intent.position),
+    }
+  }
+  if (intent.kind === 'coverTilt') {
+    return {
+      call: planCoverTilt(entity, intent.tilt),
+      change: attrChange(entity, controlId, 'current_tilt_position', intent.tilt),
+    }
+  }
+  if (intent.kind === 'sceneOrScript') {
+    const call = planSceneOrScript(entity)
+    if (entity.domain === 'script' && entity.state === 'on') {
+      return { call, change: stateChange(entity, controlId, 'off') }
+    }
+    if (entity.domain === 'script') {
+      return { call, change: stateChange(entity, controlId, 'on', ['on', 'off']) }
+    }
+    return { call, change: null }
   }
 
   const { action } = intent

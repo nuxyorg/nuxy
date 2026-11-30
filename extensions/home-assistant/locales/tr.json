@@ -330,5 +330,16 @@
       "title": "Kapalıyken güç çekiyor",
       "detail": "Kapalı olmasına rağmen yaklaşık {watts} W çekiyor."
     }
+  },
+  "color": {
+    "red": "Kırmızı",
+    "orange": "Turuncu",
+    "yellow": "Sarı",
+    "green": "Yeşil",
+    "cyan": "Camgöbeği",
+    "blue": "Mavi",
+    "purple": "Mor",
+    "pink": "Pembe",
+    "white": "Beyaz"
   }
 }

@@ -330,5 +330,16 @@
       "title": "Drawing power while off",
       "detail": "Still drawing about {watts} W while switched off."
     }
+  },
+  "color": {
+    "red": "Red",
+    "orange": "Orange",
+    "yellow": "Yellow",
+    "green": "Green",
+    "cyan": "Cyan",
+    "blue": "Blue",
+    "purple": "Purple",
+    "pink": "Pink",
+    "white": "White"
   }
 }

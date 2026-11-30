@@ -10,6 +10,8 @@ export const DEFAULT_DOMAINS = new Set([
   'input_boolean',
   'sensor',
   'binary_sensor',
+  'scene',
+  'script',
 ])
 
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean'])
@@ -59,6 +61,7 @@ export function actionsForDomain(domain: string): HaActionId[] {
   if (domain === 'lock') return ['toggle', 'lock', 'unlock']
   if (domain === 'cover') return ['open', 'close', 'stop']
   if (domain === 'climate') return ['warmer', 'cooler', 'turnOn', 'turnOff']
+  if (domain === 'scene' || domain === 'script') return ['turnOn']
   return ['toggle']
 }
 
@@ -152,6 +155,7 @@ export function primaryAction(entity: HaEntity): HaActionId | null {
   if (entity.domain === 'climate') return null
   if (READ_ONLY_DOMAINS.has(entity.domain)) return null
   if (entity.domain === 'cover') return 'open'
+  if (entity.domain === 'scene' || entity.domain === 'script') return 'turnOn'
   return actionsForDomain(entity.domain)[0] ?? 'toggle'
 }
 

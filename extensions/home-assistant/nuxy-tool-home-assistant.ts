@@ -14,6 +14,12 @@ import { HomeAssistantController } from './controller.ts'
 import { acCardStyles, isEntityOn, renderAcCard, type AcCardContext } from './ac-card-view.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
 import { formatEntityMeta, primaryAction } from './utils/domains.ts'
+import {
+  COLOR_PRESETS,
+  brightnessPct,
+  coverPosition,
+  lightCapabilities,
+} from './utils/domain-controls.ts'
 import { relatedDetailRows } from './utils/related.ts'
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
@@ -283,6 +289,51 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      .nuxy-ha-tile__fill {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 4px;
+        background: color-mix(in srgb, var(--control-accent) 55%, transparent);
+        pointer-events: none;
+      }
+
+      .nuxy-ha-tile__fill--cover {
+        top: 0;
+        bottom: auto;
+        width: 4px;
+        height: auto;
+        left: 0;
+        right: auto;
+      }
+
+      .nuxy-ha-tile__color-pop {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 10px;
+        z-index: 3;
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        padding: 6px;
+        border-radius: var(--radius-md);
+        background: var(--bg-elevated, var(--bg-primary));
+        border: 1px solid var(--syntax-comment);
+      }
+
+      .nuxy-ha-tile__swatch {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+      }
+
+      .nuxy-ha-tile__swatch--active {
+        border-color: var(--text-primary);
       }
 
       .nuxy-ha-tile__metric-value {
@@ -1217,6 +1268,12 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           </span>`
         : nothing
 
+    const caps = item.domain === 'light' ? lightCapabilities(item) : null
+    const bright = caps?.brightness ? brightnessPct(item) : null
+    const coverPct = item.domain === 'cover' ? coverPosition(item) : null
+    const tileEdit = this.controller?.state.tileEdit
+    const colorOpen = active && tileEdit === 'color'
+
     return html`
       <button
         type="button"
@@ -1268,14 +1325,22 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                   >${confirming
                     ? t('pending.sending')
                     : on
-                      ? t('climate.on')
+                      ? bright != null
+                        ? `${t('climate.on')} · ${bright}%`
+                        : t('climate.on')
                       : t('climate.off')}</span
                 >`
-              : confirming
-                ? html`${busy()}<span class="nuxy-ha-pending-label"
-                      >${formatEntityMeta(item)}</span
-                    >`
-                : formatEntityMeta(item)}
+              : item.domain === 'scene' || item.domain === 'script'
+                ? item.domain === 'script' && item.state === 'on'
+                  ? html`${busy()}<span class="nuxy-ha-pending-label"
+                        >${t('pending.sending')}</span
+                      >`
+                  : item.name
+                : confirming
+                  ? html`${busy()}<span class="nuxy-ha-pending-label"
+                        >${formatEntityMeta(item)}</span
+                      >`
+                  : formatEntityMeta(item)}
         </div>
         ${details.length > 0 && !pending
           ? html`<div class="nuxy-ha-tile__metrics">
@@ -1287,6 +1352,34 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                   </div>
                 `
               )}
+            </div>`
+          : nothing}
+        ${bright != null && on
+          ? html`<div class="nuxy-ha-tile__fill" style="width:${bright}%" aria-hidden="true"></div>`
+          : nothing}
+        ${coverPct != null
+          ? html`<div
+              class="nuxy-ha-tile__fill nuxy-ha-tile__fill--cover"
+              style="height:${coverPct}%"
+              aria-hidden="true"
+            ></div>`
+          : nothing}
+        ${colorOpen
+          ? html`<div class="nuxy-ha-tile__color-pop" @click=${(e: Event) => e.stopPropagation()}>
+              ${COLOR_PRESETS.map((p, i) => {
+                const [h, s] = p.hs
+                const bg =
+                  p.id === 'white'
+                    ? '#f5f5f5'
+                    : `hsl(${h} ${s}% ${p.id === 'yellow' ? '55%' : '45%'})`
+                return html`<span
+                  class="nuxy-ha-tile__swatch ${i === this.controller?.state.colorPresetIndex
+                    ? 'nuxy-ha-tile__swatch--active'
+                    : ''}"
+                  style="background:${bg}"
+                  title=${t(p.labelKey)}
+                ></span>`
+              })}
             </div>`
           : nothing}
       </button>

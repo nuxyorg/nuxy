@@ -330,5 +330,16 @@
       "title": "オフなのに電力消費",
       "detail": "オフでも約 {watts} W 消費しています。"
     }
+  },
+  "color": {
+    "red": "赤",
+    "orange": "オレンジ",
+    "yellow": "黄",
+    "green": "緑",
+    "cyan": "シアン",
+    "blue": "青",
+    "purple": "紫",
+    "pink": "ピンク",
+    "white": "白"
   }
 }

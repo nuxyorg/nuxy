@@ -75,6 +75,20 @@ import {
   type HaView,
   type SectionView,
 } from './utils/views.ts'
+import {
+  ADJUST_SEND_DELAY_MS,
+  COLOR_PRESETS,
+  brightnessPct,
+  coverPosition,
+  coverSupportsTilt,
+  coverTilt,
+  lightCapabilities,
+  nextBrightness,
+  nextColorTempKelvin,
+  nextCoverPosition,
+  nextCoverTilt,
+  scriptFields,
+} from './utils/domain-controls.ts'
 
 /** Debounce before writing layout.json after an edit. */
 export const LAYOUT_SAVE_DELAY_MS = 300
@@ -124,6 +138,10 @@ export interface HomeAssistantState {
   problemsEntityId: string | null
   /** Highlighted row inside the problems popover. */
   problemsFocusIndex: number
+  /** Tile adjust mode for lights / covers (spec 09). */
+  tileEdit: 'brightness' | 'cover' | 'color' | null
+  /** Color swatch index while tileEdit === 'color'. */
+  colorPresetIndex: number
   /** Number entity being edited with the arrows (climateEdit === 'number'). */
   editEntityId: string | null
   /** Inside the air-flow popover: what the arrows / Enter act on. */
@@ -180,6 +198,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         climateEdit: null,
         problemsEntityId: null,
         problemsFocusIndex: 0,
+        tileEdit: null,
+        colorPresetIndex: 0,
         editEntityId: null,
         airFocus: 'pad',
         airRangeIndex: 0,
@@ -841,14 +861,14 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.queueSend(target.entityId)
   }
 
-  private queueSend(entityId: string): void {
+  private queueSend(entityId: string, delayMs: number = TEMP_SEND_DELAY_MS): void {
     const existing = this.queued.get(entityId)
     if (existing) clearTimeout(existing.timer)
     const send = () => this.sendPending(entityId)
     const timer = setTimeout(() => {
       this.queued.delete(entityId)
       void send()
-    }, TEMP_SEND_DELAY_MS)
+    }, delayMs)
     this.queued.set(entityId, { timer, send })
   }
 
@@ -880,6 +900,23 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     } else if (domain === 'number') {
       service = 'set_value'
       data.value = Number(change.patch.state)
+    } else if (domain === 'light') {
+      const attrs = change.patch.attributes as Record<string, unknown> | undefined
+      service = 'turn_on'
+      if (typeof attrs?.brightness_pct === 'number') data.brightness_pct = attrs.brightness_pct
+      else if (typeof attrs?.color_temp_kelvin === 'number')
+        data.color_temp_kelvin = attrs.color_temp_kelvin
+      else if (Array.isArray(attrs?.hs_color)) data.hs_color = attrs.hs_color
+      else return
+    } else if (domain === 'cover') {
+      const attrs = change.patch.attributes as Record<string, unknown> | undefined
+      if (typeof attrs?.current_position === 'number') {
+        service = 'set_cover_position'
+        data.position = attrs.current_position
+      } else if (typeof attrs?.current_tilt_position === 'number') {
+        service = 'set_cover_tilt_position'
+        data.tilt_position = attrs.current_tilt_position
+      } else return
     } else {
       return
     }
@@ -889,13 +926,20 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   /** Leaves editing / closes a list (stays in the card); waiting edits go out now. */
   endEdit(): void {
     this.flushQueued()
-    if (this.state.climateEdit === null && this.state.problemsEntityId === null) return
+    if (
+      this.state.climateEdit === null &&
+      this.state.problemsEntityId === null &&
+      this.state.tileEdit === null
+    )
+      return
     this.store.setState({
       climateEdit: null,
       editEntityId: null,
       airFocus: 'pad',
       problemsEntityId: null,
       problemsFocusIndex: 0,
+      tileEdit: null,
+      colorPresetIndex: 0,
     })
     window.core?.shell?.refreshShellActions()
   }
@@ -909,6 +953,87 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   toggleClimateSensors(): void {
     if (this.sectionView?.section === 'readings') this.backView()
     else this.openSection('readings', { focusReturnId: 'temp', titleKey: 'climate.metrics' })
+  }
+
+  startTileEdit(mode: 'brightness' | 'cover' | 'color'): void {
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    if (!entity) return
+    if (mode === 'brightness' && !lightCapabilities(entity).brightness) return
+    if (mode === 'cover' && entity.domain !== 'cover') return
+    if (mode === 'color' && !lightCapabilities(entity).color) return
+    this.store.setState({ tileEdit: mode, colorPresetIndex: 0 })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  nudgeBrightness(delta: number): void {
+    if (!this.guardOnline()) return
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    if (!entity || entity.domain !== 'light') return
+    const next = nextBrightness(brightnessPct(entity), delta)
+    this.applyPlan(entity, planIntent(entity, { kind: 'brightness', pct: next }, 'brightness'))
+    this.queueSend(entity.entityId, ADJUST_SEND_DELAY_MS)
+  }
+
+  jumpBrightness(pct: number): void {
+    if (!this.guardOnline()) return
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    if (!entity || entity.domain !== 'light' || this.state.tileEdit !== 'brightness') return
+    this.applyPlan(entity, planIntent(entity, { kind: 'brightness', pct }, 'brightness'))
+    this.queueSend(entity.entityId, ADJUST_SEND_DELAY_MS)
+  }
+
+  nudgeColorTemp(direction: 1 | -1): void {
+    if (!this.guardOnline()) return
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    if (!entity || !lightCapabilities(entity).colorTemp) return
+    const kelvin = nextColorTempKelvin(entity, direction)
+    this.applyPlan(entity, planIntent(entity, { kind: 'colorTemp', kelvin }, 'colorTemp'))
+    this.queueSend(entity.entityId, ADJUST_SEND_DELAY_MS)
+  }
+
+  nudgeCover(axis: 'position' | 'tilt', delta: number): void {
+    if (!this.guardOnline()) return
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    if (!entity || entity.domain !== 'cover') return
+    if (axis === 'tilt') {
+      if (!coverSupportsTilt(entity)) return
+      const tilt = nextCoverTilt(coverTilt(entity), delta)
+      this.applyPlan(entity, planIntent(entity, { kind: 'coverTilt', tilt }, 'coverTilt'))
+    } else {
+      const position = nextCoverPosition(coverPosition(entity), delta)
+      this.applyPlan(
+        entity,
+        planIntent(entity, { kind: 'coverPosition', position }, 'coverPosition')
+      )
+    }
+    this.queueSend(entity.entityId, ADJUST_SEND_DELAY_MS)
+  }
+
+  moveColorPreset(delta: number): void {
+    const n = COLOR_PRESETS.length
+    const next = (this.state.colorPresetIndex + delta + n) % n
+    this.store.setState({ colorPresetIndex: next })
+  }
+
+  applyColorPreset(): void {
+    if (!this.guardOnline()) return
+    const entity = this.filteredEntities[this.state.selectedIndex]
+    const preset = COLOR_PRESETS[this.state.colorPresetIndex]
+    if (!entity || !preset) return
+    void this.perform(entity, { kind: 'hsColor', hs: preset.hs }, 'color')
+    this.endEdit()
+  }
+
+  async runSceneOrScript(entity: HaEntity): Promise<void> {
+    if (entity.domain === 'script' && scriptFields(entity).length > 0 && entity.state !== 'on') {
+      this.openSection('detail', {
+        entityId: entity.entityId,
+        focusReturnId: String(this.state.selectedIndex),
+        titleKey: 'climate.controls',
+      })
+      return
+    }
+    await this.perform(entity, { kind: 'sceneOrScript' }, 'tile')
   }
 
   /** Enter on a "More" item: switch toggles, select cycles, button presses, number edits. */
@@ -1684,6 +1809,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         id: 'ha-primary',
         key: 'Enter',
         label: (() => {
+          if (this.state.tileEdit === 'color') return t('actions.choose')
+          if (this.state.tileEdit) return t('actions.done')
           if (climateSelected && !inDetail) return t('actions.control')
           const edit = this.state.climateEdit
           if (inDetail && edit === 'airflow' && this.state.airFocus === 'range') {
@@ -1698,20 +1825,34 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             return t('actions.done')
           }
           if (inDetail) return t('actions.apply')
+          if (selected?.domain === 'scene') return t('actions.turnOn')
+          if (selected?.domain === 'script') {
+            return selected.state === 'on' ? t('actions.turnOff') : t('actions.turnOn')
+          }
+          if (selected?.domain === 'light' && lightCapabilities(selected).brightness) {
+            return t('actions.adjustTemp')
+          }
+          if (selected?.domain === 'cover') return t('actions.adjustTemp')
           const action = selected ? primaryAction(selected) : null
           return action ? t(`actions.${action}`) : t('actions.toggle')
         })(),
         hint: '↵',
         activeOn: () => {
           if (layoutEdit || !selected || busy) return false
+          if (this.state.tileEdit) return true
           if (this.state.problemsEntityId) return true
           if (climateSelected) return true
           if (inDetail) return false
           if ((selected.problems?.length ?? 0) > 0) return true
+          if (selected.domain === 'scene' || selected.domain === 'script') return true
+          if (selected.domain === 'light' && lightCapabilities(selected).brightness) return true
+          if (selected.domain === 'cover') return true
           return primaryAction(selected) !== null
         },
         handler: () => {
           if (layoutEdit || !selected) return
+          if (this.state.tileEdit === 'color') return this.applyColorPreset()
+          if (this.state.tileEdit) return this.endEdit()
           if (this.state.problemsEntityId === selected.entityId) {
             const p = this.problemsEntity?.problems?.[this.state.problemsFocusIndex]
             if (p?.action?.kind === 'resetFilter') return void this.resetFilter()
@@ -1734,6 +1875,18 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             this.activateFocusedClimateControl()
             return
           }
+          if (selected.domain === 'scene' || selected.domain === 'script') {
+            void this.runSceneOrScript(selected)
+            return
+          }
+          if (selected.domain === 'light' && lightCapabilities(selected).brightness) {
+            this.startTileEdit('brightness')
+            return
+          }
+          if (selected.domain === 'cover') {
+            this.startTileEdit('cover')
+            return
+          }
           if ((selected.problems?.length ?? 0) > 0 && primaryAction(selected) === null) {
             this.startProblemsEdit(selected.entityId)
             return
@@ -1743,6 +1896,68 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
           void this.runAction(selected, action)
         },
       },
+      dualAxisKeyAction({
+        id: 'ha-brightness-adjust',
+        label: t('actions.adjustTemp'),
+        allowRepeat: true,
+        activeOn: () => this.state.tileEdit === 'brightness',
+        left: () => this.nudgeBrightness(-5),
+        right: () => this.nudgeBrightness(5),
+        up: () => this.nudgeColorTemp(1),
+        down: () => this.nudgeColorTemp(-1),
+      }),
+      dualAxisKeyAction({
+        id: 'ha-cover-adjust',
+        label: t('actions.adjustTemp'),
+        allowRepeat: true,
+        activeOn: () => this.state.tileEdit === 'cover',
+        up: () => this.nudgeCover('position', 10),
+        down: () => this.nudgeCover('position', -10),
+        left: () => this.nudgeCover('tilt', -10),
+        right: () => this.nudgeCover('tilt', 10),
+      }),
+      dualAxisKeyAction({
+        id: 'ha-color-nav',
+        label: t('actions.navigate'),
+        allowRepeat: true,
+        activeOn: () => this.state.tileEdit === 'color',
+        left: () => this.moveColorPreset(-1),
+        right: () => this.moveColorPreset(1),
+        up: () => this.moveColorPreset(-1),
+        down: () => this.moveColorPreset(1),
+      }),
+      {
+        id: 'ha-color',
+        key: 'c',
+        label: t('actions.choose'),
+        section: 'actions',
+        showInMenu: false,
+        activeOn: () =>
+          !layoutEdit &&
+          !inDetail &&
+          !!selected &&
+          selected.domain === 'light' &&
+          lightCapabilities(selected).color &&
+          this.state.tileEdit !== 'color',
+        handler: () => this.startTileEdit('color'),
+      },
+      {
+        id: 'ha-tile-esc',
+        key: 'Escape',
+        label: t('actions.done'),
+        breadcrumb: [selected?.name ?? ''],
+        hint: 'Esc',
+        activeOn: () => this.state.tileEdit !== null,
+        handler: () => this.endEdit(),
+      },
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((digit) => ({
+        id: `ha-brightness-${digit}`,
+        key: String(digit),
+        label: t('actions.adjustTemp'),
+        showInMenu: false,
+        activeOn: () => this.state.tileEdit === 'brightness',
+        handler: () => this.jumpBrightness(digit === 0 ? 100 : digit * 10),
+      })),
       {
         id: 'ha-on',
         key: 'o',

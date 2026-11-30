@@ -30,9 +30,11 @@ describe('parseDomainAllowlist', () => {
     expect([...parseDomainAllowlist(null)].sort()).toEqual([...DEFAULT_DOMAINS].sort())
   })
 
-  it('includes sensor and binary_sensor in the default allowlist', () => {
+  it('includes sensor, binary_sensor, scene, and script in the default allowlist', () => {
     expect(DEFAULT_DOMAINS.has('sensor')).toBe(true)
     expect(DEFAULT_DOMAINS.has('binary_sensor')).toBe(true)
+    expect(DEFAULT_DOMAINS.has('scene')).toBe(true)
+    expect(DEFAULT_DOMAINS.has('script')).toBe(true)
   })
 
   it('parses comma-separated domains and trims', () => {
@@ -110,8 +112,10 @@ describe('actionsForDomain', () => {
     expect(actionsForDomain('climate')).toEqual(['warmer', 'cooler', 'turnOn', 'turnOff'])
   })
 
-  it('returns toggle-only for unknown domains', () => {
-    expect(actionsForDomain('script')).toEqual(['toggle'])
+  it('returns turnOn for scene/script and toggle-only for unknown domains', () => {
+    expect(actionsForDomain('scene')).toEqual(['turnOn'])
+    expect(actionsForDomain('script')).toEqual(['turnOn'])
+    expect(actionsForDomain('vacuum')).toEqual(['toggle'])
   })
 
   it('returns no actions for read-only sensor domains', () => {
