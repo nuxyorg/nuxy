@@ -240,6 +240,55 @@ export function parseCommand(query: string, entities: HaEntity[], t: Translate):
       continue
     }
 
+    if (num && entity.domain === 'cover' && num.kind === 'pct') {
+      const clamped = Math.min(100, Math.max(0, Math.round(num.value)))
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.setCover', { name: entity.name, pct: clamped }),
+        subtitle: stateLabel(entity, t),
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: 'cover',
+            service: 'set_cover_position',
+            data: { position: clamped },
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.1,
+      })
+      continue
+    }
+
+    const mediaVerb = fold(last)
+    if (entity.domain === 'media_player') {
+      const mediaMap: Record<string, string> = {
+        pause: 'media_pause',
+        play: 'media_play',
+        next: 'media_next_track',
+        previous: 'media_previous_track',
+        prev: 'media_previous_track',
+      }
+      const service = mediaMap[mediaVerb]
+      if (service) {
+        items.push({
+          id: EXT_ID,
+          title: t('omnibar.media', { name: entity.name, action: mediaVerb }),
+          subtitle: stateLabel(entity, t),
+          icon: entityIcon(entity),
+          execute: {
+            channel: 'ha:command',
+            payload: { entityId: entity.entityId, domain: 'media_player', service },
+          },
+          toolQuery: entity.name,
+          confidence: confidence + 0.05,
+        })
+        continue
+      }
+    }
+
     items.push(buildEvalItem(entity, confidence, t))
   }
 

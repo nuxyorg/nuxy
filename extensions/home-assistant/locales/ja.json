@@ -236,6 +236,9 @@
     "turnOn": "{name} をオン",
     "setMode": "{name} を {mode} に設定",
     "setBrightness": "{name} の明るさを {pct} %",
+    "setCover": "{name} の位置を {pct} %",
+    "media": "{name}: {action}",
+    "runScene": "{name} を実行",
     "clamped": "{value} に制限",
     "openTool": "{name} · {state}"
   },

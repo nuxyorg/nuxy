@@ -236,6 +236,9 @@
     "turnOn": "Turn on {name}",
     "setMode": "Set {name} to {mode}",
     "setBrightness": "Set {name} brightness to {pct} %",
+    "setCover": "Set {name} position to {pct} %",
+    "media": "{name}: {action}",
+    "runScene": "Run {name}",
     "clamped": "Clamped to {value}",
     "openTool": "{name} · {state}"
   },

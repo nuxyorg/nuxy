@@ -236,6 +236,9 @@
     "turnOn": "{name} aç",
     "setMode": "{name} → {mode}",
     "setBrightness": "{name} parlaklık {pct} %",
+    "setCover": "{name} konum {pct} %",
+    "media": "{name}: {action}",
+    "runScene": "{name} çalıştır",
     "clamped": "{value} değerine sınırlandı",
     "openTool": "{name} · {state}"
   },
