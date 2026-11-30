@@ -3,7 +3,7 @@
 All open questions are decided (see each spec's **Decisions**). Each file is one feature and can land on its own unless
 the dependency column says otherwise. TDD applies to every item (tests listed per spec).
 
-**Done:** 01–09 + [Lyra 11](../11-lyra-media-player.md) (follow-scroll, HA players, Ctrl+P, player bar, open-tool). Soft follow-ups only: HA area registry for true area-based add-all (domain grouping ships today), and Spec 11’s volume on `Ctrl+↑/↓` (players keep those keys; volume is `Ctrl+Shift+↑/↓` on HA sources).
+**Done:** 01–09 + [Lyra 11](../11-lyra-media-player.md) (follow-scroll, HA players, Ctrl+P, player bar, open-tool, volume on `Ctrl+↑/↓` for HA). Soft follow-up: HA area registry for true area-based add-all (domain grouping ships today).
 
 | #   | Spec                                                             | Effort | Depends on                                    |
 | --- | ---------------------------------------------------------------- | ------ | --------------------------------------------- |

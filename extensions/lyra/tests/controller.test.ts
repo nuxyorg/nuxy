@@ -146,7 +146,7 @@ describe('LyraController', () => {
     expect(c.state.data?.island).toBe(false)
   })
 
-  it('Ctrl+↑/↓ switch players only when there is more than one', async () => {
+  it('Ctrl+⇧+↑/↓ switch players; Ctrl+↑/↓ is volume for HA', async () => {
     action(c, 'lyra-player-next').handler!()
     action(c, 'lyra-player-previous').handler!()
     await settle()
@@ -154,10 +154,28 @@ describe('LyraController', () => {
       { step: 1 },
       { step: -1 },
     ])
-    expect(c.playerName).toBe('Lyra')
-    server = state({ players: [{ source: 'lyra', name: 'Lyra', playing: true }] })
+    expect(action(c, 'lyra-volume-up').activeOn!()).toBe(false)
+    server = state({
+      selected: 'ha:media_player.tv',
+      players: [
+        { source: 'ha:media_player.tv', name: 'TV', playing: true, kind: 'ha' },
+        { source: 'spotify', name: 'Spotify', playing: false },
+      ],
+      track: {
+        title: 'Song',
+        artist: 'Band',
+        source: 'ha:media_player.tv',
+        playing: true,
+        positionMs: 1500,
+        capturedAt: NOW,
+        durationMs: 12_000,
+      },
+    })
     await vi.advanceTimersByTimeAsync(1000)
-    expect(action(c, 'lyra-player-next').activeOn!()).toBe(false)
+    expect(action(c, 'lyra-volume-up').activeOn!()).toBe(true)
+    action(c, 'lyra-volume-up').handler!()
+    await settle()
+    expect(calls.some((x) => x.channel === 'volume' && x.payload?.delta === 0.05)).toBe(true)
   })
 
   it('Ctrl+P opens the player picker and Enter selects a source', async () => {
