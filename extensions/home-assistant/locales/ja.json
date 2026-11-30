@@ -128,6 +128,7 @@
     "hidden": "非表示",
     "sizeRefused": "そのサイズはここに収まりません",
     "addAllDomain": "すべて追加 · {domain}",
+    "addAllArea": "すべて追加 · {area}",
     "doesNotFit": "ここには収まりません"
   },
   "connection": {

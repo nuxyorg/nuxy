@@ -342,17 +342,19 @@ export function filterAvailableEntities(
 }
 
 /**
- * Place every off-board entity in `domain` into free cells (reading order).
+ * Place every off-board entity in a domain or area into free cells (reading order).
  * Stops when the board cannot fit another default footprint.
  */
-export function addAllFromDomain(
+export function addAllFromGroup(
   layout: HaLayout,
   entities: HaEntity[],
-  domain: string,
+  group: { kind: 'domain' | 'area'; value: string },
   cols: number,
   sizes: Map<string, Footprint>
 ): HaLayout {
-  const candidates = availableEntities(entities, layout).filter((e) => e.domain === domain)
+  const candidates = availableEntities(entities, layout).filter((e) =>
+    group.kind === 'domain' ? e.domain === group.value : (e.area ?? '') === group.value
+  )
   let next = layout
   const nextSizes = new Map(sizes)
   for (const entity of candidates) {
@@ -366,6 +368,17 @@ export function addAllFromDomain(
     next = placed
   }
   return next
+}
+
+/** @deprecated Prefer `addAllFromGroup`. */
+export function addAllFromDomain(
+  layout: HaLayout,
+  entities: HaEntity[],
+  domain: string,
+  cols: number,
+  sizes: Map<string, Footprint>
+): HaLayout {
+  return addAllFromGroup(layout, entities, { kind: 'domain', value: domain }, cols, sizes)
 }
 
 export function visibleEntities(

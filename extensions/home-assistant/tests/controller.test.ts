@@ -272,7 +272,7 @@ describe('HomeAssistantController', () => {
       findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
       c.focusEditCell(2, 1)
       findAction(c.getKeyActions(), 'ha-layout-add')!.handler!()
-      c.addAllFromDomain('light')
+      c.addAllFromGroup({ kind: 'domain', value: 'light' })
       expect(c.state.layout.items['light.spare']).toBeTruthy()
       expect(c.state.layout.items['light.hall']).toBeTruthy()
       expect(c.state.layout.items['switch.plug']).toBeUndefined()

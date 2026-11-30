@@ -128,6 +128,7 @@
     "hidden": "Gizli",
     "sizeRefused": "Bu boyut buraya sığmıyor",
     "addAllDomain": "Tümünü ekle · {domain}",
+    "addAllArea": "Tümünü ekle · {area}",
     "doesNotFit": "Buraya sığmıyor"
   },
   "connection": {

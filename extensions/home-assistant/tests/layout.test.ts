@@ -4,6 +4,7 @@ import {
   EMPTY_LAYOUT,
   addItemAt,
   addAllFromDomain,
+  addAllFromGroup,
   availableEntities,
   filterAvailableEntities,
   cycleItemMode,
@@ -173,6 +174,23 @@ describe('removeItem / addItemAt / availableEntities', () => {
     const next = addAllFromDomain(layout, entities, 'light', 5, sizes)
     expect(next.items['light.b']).toBeTruthy()
     expect(next.items['light.c']).toBeTruthy()
+    expect(next.items['switch.d']).toBeUndefined()
+  })
+
+  it('adds every available entity from an area into free cells', () => {
+    const entities = [
+      { ...entity('light.a'), area: 'Kitchen' },
+      { ...entity('light.b'), area: 'Kitchen' },
+      { ...entity('switch.d'), area: 'Hall' },
+    ]
+    const layout: HaLayout = {
+      version: 2,
+      items: { 'light.a': { col: 1, row: 1, size: '1x1' } },
+      skipped: ['light.b', 'switch.d'],
+    }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    const next = addAllFromGroup(layout, entities, { kind: 'area', value: 'Kitchen' }, 5, sizes)
+    expect(next.items['light.b']).toBeTruthy()
     expect(next.items['switch.d']).toBeUndefined()
   })
 })

@@ -35,7 +35,7 @@ export const TEMP_SEND_DELAY_MS = 600
 import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
 import {
   EMPTY_LAYOUT,
-  addAllFromDomain,
+  addAllFromGroup,
   addItemAt,
   availableEntities,
   cycleItemMode,
@@ -1668,8 +1668,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.controlOmniBar('hide')
   }
 
-  /** Spec 07 — fill free cells with every off-board entity in `domain`. */
-  addAllFromDomain(domain: string): void {
+  /** Spec 07 — fill free cells with every off-board entity in a domain or area. */
+  addAllFromGroup(group: { kind: 'domain' | 'area'; value: string }): void {
     if (!this.state.layoutEdit || !this.state.addPicker) return
     const sizes = new Map(
       this.state.entities.map((e) => [
@@ -1677,10 +1677,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         footprint(e, this.state.layout.items[e.entityId]),
       ])
     )
-    const next = addAllFromDomain(
+    const next = addAllFromGroup(
       this.state.layout,
       this.state.entities,
-      domain,
+      group,
       this.state.gridCols,
       sizes
     )

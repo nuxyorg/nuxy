@@ -1149,14 +1149,22 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const boardSizes = new Map(
       entities.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])])
     )
-    const domainGroups = (() => {
+    const useAreas = available.some((e) => !!e.area)
+    const pickerGroups = (() => {
       const map = new Map<string, typeof available>()
       for (const e of available) {
-        const list = map.get(e.domain) ?? []
+        const key = useAreas ? (e.area ?? e.domain) : e.domain
+        const list = map.get(key) ?? []
         list.push(e)
-        map.set(e.domain, list)
+        map.set(key, list)
       }
-      return [...map.entries()]
+      return [...map.entries()].map(([key, group]) => ({
+        key,
+        kind: (useAreas && group.some((e) => e.area === key) ? 'area' : 'domain') as
+          | 'area'
+          | 'domain',
+        group,
+      }))
     })()
 
     const section = this.controller.sectionView
@@ -1229,15 +1237,19 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
               : nothing}
           ${addPicker
             ? html`<div class="nuxy-ha-add-picker" role="listbox">
-                ${domainGroups.map(([domain, group]) => {
-                  let entityOffset = available.findIndex((e) => e.domain === domain)
+                ${pickerGroups.map(({ key, kind, group }) => {
+                  let entityOffset = available.findIndex((e) =>
+                    kind === 'area' ? (e.area ?? e.domain) === key : e.domain === key
+                  )
                   return html`<div class="nuxy-ha-add-picker__group">
                     <button
                       type="button"
                       class="nuxy-ha-add-picker__add-all"
-                      @click=${() => this.controller?.addAllFromDomain(domain)}
+                      @click=${() => this.controller?.addAllFromGroup({ kind, value: key })}
                     >
-                      ${t('layout.addAllDomain', { domain })}
+                      ${kind === 'area'
+                        ? t('layout.addAllArea', { area: key })
+                        : t('layout.addAllDomain', { domain: key })}
                     </button>
                     ${group.map((e) => {
                       const i = entityOffset++
@@ -1269,7 +1281,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                       >
                         <span>${e.name}</span>
                         <span class="nuxy-ha-add-picker__domain"
-                          >${fitsHere ? e.domain : t('layout.doesNotFit')}</span
+                          >${fitsHere ? (e.area ?? e.domain) : t('layout.doesNotFit')}</span
                         >
                       </button>`
                     })}

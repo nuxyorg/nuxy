@@ -58,6 +58,8 @@ export interface HaWebSocket {
   forceResync(): Promise<void>
   callService(domain: string, service: string, data: Record<string, unknown>): Promise<HaEntity[]>
   renderTemplate(template: string): Promise<string>
+  /** Entity id → area name (empty when HA has no area). Cached briefly. */
+  listEntityAreas(): Promise<Map<string, string>>
   dispose(): void
 }
 
@@ -474,6 +476,34 @@ export function createHaWebSocket(opts: HaWebSocketOptions): HaWebSocket {
       })
       if (!Array.isArray(result)) return []
       return result.map((raw) => normalizeEntity(raw as RawHaState))
+    },
+    async listEntityAreas() {
+      const [entitiesRaw, areasRaw] = await Promise.all([
+        request({ type: 'config/entity_registry/list' }),
+        request({ type: 'config/area_registry/list' }),
+      ])
+      const areaNames = new Map<string, string>()
+      if (Array.isArray(areasRaw)) {
+        for (const row of areasRaw) {
+          if (!row || typeof row !== 'object') continue
+          const r = row as { area_id?: unknown; name?: unknown }
+          if (typeof r.area_id === 'string' && typeof r.name === 'string') {
+            areaNames.set(r.area_id, r.name)
+          }
+        }
+      }
+      const out = new Map<string, string>()
+      if (Array.isArray(entitiesRaw)) {
+        for (const row of entitiesRaw) {
+          if (!row || typeof row !== 'object') continue
+          const r = row as { entity_id?: unknown; area_id?: unknown }
+          if (typeof r.entity_id !== 'string') continue
+          if (typeof r.area_id === 'string' && areaNames.has(r.area_id)) {
+            out.set(r.entity_id, areaNames.get(r.area_id)!)
+          }
+        }
+      }
+      return out
     },
     async renderTemplate(template) {
       // render_template is a subscription; take the first event then unsubscribe.

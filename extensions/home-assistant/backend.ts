@@ -194,15 +194,38 @@ export function register(core: CoreContext): void {
     core.ipc.broadcast('attention', { active })
   }
 
+  let areaCache: { at: number; map: Map<string, string> } | null = null
+  const AREA_CACHE_MS = 5 * 60_000
+
+  async function entityAreas(): Promise<Map<string, string>> {
+    if (areaCache && Date.now() - areaCache.at < AREA_CACHE_MS) return areaCache.map
+    if (ws.connectionState !== 'connected') return areaCache?.map ?? new Map()
+    try {
+      const map = await ws.listEntityAreas()
+      areaCache = { at: Date.now(), map }
+      return map
+    } catch (err) {
+      core.logger.silly('home-assistant: area registry failed', err)
+      return areaCache?.map ?? new Map()
+    }
+  }
+
   async function prepareDashboard(all: HaEntity[], query = ''): Promise<HaEntity[]> {
     const domains = await getDomains()
     const extrasIds = await extrasEntityIds()
-    const coreEntities = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
+    const areas = await entityAreas()
+    const withAreas = all.map((e) => {
+      const area = areas.get(e.entityId)
+      return area ? { ...e, area } : e
+    })
+    const coreEntities = extrasIds.size
+      ? withAreas.filter((e) => !extrasIds.has(e.entityId))
+      : withAreas
     const prepared = attachClimateExtras(
       groupClimateDevices(
         attachRelatedMetrics(filterEntities(coreEntities, domains, query), coreEntities)
       ),
-      all,
+      withAreas,
       extrasIds
     )
     const withProblems = await attachProblems(prepared)

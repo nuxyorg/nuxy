@@ -42,6 +42,8 @@ export interface HaEntity {
   domain: string
   name: string
   state: string
+  /** Home Assistant area name when the entity is assigned to one (Spec 07). */
+  area?: string
   unit?: string
   attributes: Record<string, unknown>
   /** Epoch ms of HA `last_changed` (unavailable / door-open timing). */
