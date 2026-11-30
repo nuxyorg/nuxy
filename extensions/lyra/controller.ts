@@ -31,6 +31,8 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
   private generation = 0
   /** Wired by the tool view for Spec 11 follow-scroll resume. */
   resumeFollow: (() => void) | null = null
+  /** Wired by the tool view for manual lyric scroll (↑/↓/Page). */
+  scrollLyrics: ((delta: 'line-up' | 'line-down' | 'page-up' | 'page-down') => void) | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -310,6 +312,42 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
         section: 'actions',
         showInMenu: true,
         handler: () => void this.toggleIsland(),
+      },
+      {
+        id: 'lyra-scroll',
+        label: t('actions.scroll'),
+        hint: ['↑', '↓'],
+        activeOn: () => !!this.scrollLyrics && !picker() && this.hasTrack,
+        children: [
+          {
+            id: 'lyra-scroll-up',
+            key: 'ArrowUp',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.scrollLyrics?.('line-up'),
+          },
+          {
+            id: 'lyra-scroll-down',
+            key: 'ArrowDown',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.scrollLyrics?.('line-down'),
+          },
+          {
+            id: 'lyra-scroll-page-up',
+            key: 'PageUp',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.scrollLyrics?.('page-up'),
+          },
+          {
+            id: 'lyra-scroll-page-down',
+            key: 'PageDown',
+            label: '',
+            allowRepeat: true,
+            handler: () => this.scrollLyrics?.('page-down'),
+          },
+        ],
       },
       {
         id: 'lyra-follow',

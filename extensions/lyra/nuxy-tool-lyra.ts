@@ -13,9 +13,11 @@ import type { LyricLine, LyraState } from './types.ts'
 import { createFollowScroll, targetScrollTop } from './utils/lyrics-scroll.ts'
 
 const LINE_BASE =
-  'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color var(--motion-duration-moderate) var(--motion-ease-standard)'
+  'display:block;padding:var(--space-1) var(--space-4);line-height:1.5;transition:color var(--motion-duration-moderate) var(--motion-ease-standard),opacity var(--motion-duration-moderate) var(--motion-ease-standard),transform var(--motion-duration-moderate) var(--motion-ease-standard)'
 const WORD_FILL =
   'background:linear-gradient(90deg,var(--text-primary) var(--p),var(--text-dim) var(--p));-webkit-background-clip:text;background-clip:text;color:transparent'
+const REDUCED_MOTION =
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 @customElement('nuxy-tool-lyra')
 export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
@@ -54,8 +56,26 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     this.style.minHeight = '0'
     this.controller = new LyraController(() => this.requestUpdate())
     this.controller.resumeFollow = () => this.followScroll.resume()
+    this.controller.scrollLyrics = (delta) => this.manualScroll(delta)
     this.controller.connect()
     if (this._query.trim()) this.controller.applyPlayerHint(this._query)
+  }
+
+  private manualScroll(delta: 'line-up' | 'line-down' | 'page-up' | 'page-down'): void {
+    this.followScroll.noteManualScroll(Date.now())
+    const area = this.renderRoot?.querySelector('nuxy-scroll-area') as HTMLElement | null
+    const viewport = area?.shadowRoot?.querySelector('[part="viewport"]') as HTMLElement | null
+    if (!viewport) return
+    const line = this.activeLine?.offsetHeight || 28
+    const amount =
+      delta === 'line-up'
+        ? -line
+        : delta === 'line-down'
+          ? line
+          : delta === 'page-up'
+            ? -viewport.clientHeight
+            : viewport.clientHeight
+    viewport.scrollBy({ top: amount, behavior: REDUCED_MOTION ? 'auto' : 'smooth' })
   }
 
   disconnectedCallback(): void {
@@ -77,7 +97,10 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
       const lineTop = this.activeLine.offsetTop
       const lineHeight = this.activeLine.offsetHeight || 20
       const top = targetScrollTop(lineTop, lineHeight, viewport.clientHeight)
-      viewport.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+      viewport.scrollTo({
+        top: Math.max(0, top),
+        behavior: REDUCED_MOTION ? 'auto' : 'smooth',
+      })
       return
     }
     const scroll = (window as any).UI?.smoothScrollIntoViewIfNeeded
@@ -219,10 +242,11 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     }
     const dist = active < 0 ? 2 : Math.abs(i - active)
     const opacity = dist === 0 ? 1 : dist === 1 ? 0.6 : dist === 2 ? 0.4 : 0.3
+    const scale = REDUCED_MOTION ? 1 : dist === 0 ? 1.04 : 1
     if (i !== active) {
       const color = i < active ? 'var(--text-muted)' : 'var(--text-dim)'
       return html`<div
-        style=${`${LINE_BASE};color:${color};font-size:var(--font-md);opacity:${opacity};transform:scale(1);transform-origin:center left`}
+        style=${`${LINE_BASE};color:${color};font-size:var(--font-md);opacity:${opacity};transform:scale(${scale});transform-origin:center left`}
       >
         ${line.text}
       </div>`
@@ -232,7 +256,7 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
       ${ref((el) => {
         if (el) this.activeLine = el as HTMLElement
       })}
-      style=${`${LINE_BASE};font-size:var(--font-lg);font-weight:var(--font-semibold);opacity:1;transform:scale(1.04);transform-origin:center left`}
+      style=${`${LINE_BASE};font-size:var(--font-lg);font-weight:var(--font-semibold);opacity:1;transform:scale(${scale});transform-origin:center left`}
     >
       ${line.words.map(
         (w, j) =>

@@ -127,11 +127,25 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         border-style: solid;
         background: color-mix(in srgb, var(--accent) 12%, transparent);
       }
+      .nuxy-ha-slot--preview {
+        z-index: 2;
+        outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+        outline-offset: -2px;
+      }
       .nuxy-ha-slot__plus {
         display: grid;
         place-items: center;
         height: 100%;
         font-size: 1.5rem;
+        color: var(--accent);
+      }
+      .nuxy-ha-slot__preview {
+        display: grid;
+        place-items: center;
+        height: 100%;
+        padding: 4px;
+        font-size: 0.75rem;
+        text-align: center;
         color: var(--accent);
       }
       .nuxy-ha-add-picker {
@@ -1155,12 +1169,19 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       >
         ${slots.map((s) => {
           const focused = !!editCell && editCell.col === s.col && editCell.row === s.row && s.empty
+          const preview =
+            focused && addPicker ? available[this.controller?.state.addPickerIndex ?? 0] : undefined
+          const previewFp = preview ? footprint(preview) : null
           return html`<button
             type="button"
             class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''} ${focused
               ? 'nuxy-ha-slot--focus'
+              : ''} ${previewFp ? 'nuxy-ha-slot--preview' : ''}"
+            style="grid-column:${s.col}${previewFp && previewFp.w > 1
+              ? ` / span ${previewFp.w}`
+              : ''};grid-row:${s.row}${previewFp && previewFp.h > 1
+              ? ` / span ${previewFp.h}`
               : ''}"
-            style="grid-column:${s.col};grid-row:${s.row}"
             ?disabled=${!s.empty}
             tabindex=${s.empty && layoutEdit ? 0 : -1}
             @click=${() => {
@@ -1169,7 +1190,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
             }}
           >
             ${focused
-              ? html`<span class="nuxy-ha-slot__plus" aria-hidden="true">+</span>`
+              ? preview
+                ? html`<span class="nuxy-ha-slot__preview">${preview.name}</span>`
+                : html`<span class="nuxy-ha-slot__plus" aria-hidden="true">+</span>`
               : nothing}
           </button>`
         })}
