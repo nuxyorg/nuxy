@@ -131,6 +131,18 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
     }
   }
 
+  /** Spec 11 — volume nudge for HA players (MPRIS volume is not exposed). */
+  async nudgeVolume(delta: number): Promise<void> {
+    const source = this.state.data?.selected
+    if (!source?.startsWith('ha:')) return
+    try {
+      await invoke<boolean>('volume', { delta })
+      setTimeout(() => void this.load(), 250)
+    } catch (err) {
+      logCaughtError('lyra', err)
+    }
+  }
+
   async selectPlayer(step: 1 | -1): Promise<void> {
     try {
       await invoke<string | null>('selectPlayer', { step })
@@ -291,7 +303,7 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
         hint: ['Ctrl', '↑↓'],
         section: 'actions',
         showInMenu: true,
-        activeOn: severalPlayers,
+        activeOn: () => severalPlayers() && !picker(),
         handler: () => void this.selectPlayer(-1),
       },
       {
@@ -301,8 +313,30 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
         label: t('actions.nextPlayer'),
         section: 'actions',
         showInMenu: true,
-        activeOn: severalPlayers,
+        activeOn: () => severalPlayers() && !picker(),
         handler: () => void this.selectPlayer(1),
+      },
+      {
+        id: 'lyra-volume-up',
+        key: 'ArrowUp',
+        modifiers: ['ctrl', 'shift'] as ('ctrl' | 'shift')[],
+        label: t('actions.volumeUp'),
+        hint: ['Ctrl', '⇧', '↑'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => !!this.state.data?.selected?.startsWith('ha:') && !picker(),
+        handler: () => void this.nudgeVolume(0.05),
+      },
+      {
+        id: 'lyra-volume-down',
+        key: 'ArrowDown',
+        modifiers: ['ctrl', 'shift'] as ('ctrl' | 'shift')[],
+        label: t('actions.volumeDown'),
+        hint: ['Ctrl', '⇧', '↓'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => !!this.state.data?.selected?.startsWith('ha:') && !picker(),
+        handler: () => void this.nudgeVolume(-0.05),
       },
       {
         id: 'lyra-island',

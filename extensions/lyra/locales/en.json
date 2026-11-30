@@ -37,6 +37,8 @@
     "nextPlayer": "Next player",
     "follow": "Back to current line",
     "scroll": "Scroll lyrics",
+    "volumeUp": "Volume up",
+    "volumeDown": "Volume down",
     "players": "Players",
     "selectPlayer": "Select player",
     "closePlayers": "Close picker"

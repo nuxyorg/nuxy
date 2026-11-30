@@ -14,11 +14,13 @@ import {
 } from './utils/recent-commands.ts'
 import { normalizeLayout } from './utils/layout.ts'
 import {
+  appendLivePoint,
   downsampleHistory,
   historyBucketMs,
   historyRangeMs,
   isHistoryCacheFresh,
   parseHistoryResponse,
+  qualifiesForHistory,
   type HistoryPoint,
   type HistoryRange,
   type HistorySeries,
@@ -212,8 +214,22 @@ export function register(core: CoreContext): void {
     core.ipc.broadcast('entities', { entities })
   })
 
+  function appendLiveHistory(all: HaEntity[]): void {
+    const now = Date.now()
+    for (const e of all) {
+      if (!qualifiesForHistory(e)) continue
+      const key = `r:24h:${e.entityId}`
+      const cached = historyCache.get(key)
+      if (!cached) continue
+      const n = Number(e.state)
+      const v = Number.isFinite(n) && e.state !== 'unavailable' && e.state !== 'unknown' ? n : null
+      historyCache.set(key, appendLivePoint(cached, v, now))
+    }
+  }
+
   async function pushPrepared(all: HaEntity[]): Promise<void> {
     try {
+      appendLiveHistory(all)
       push.push(await prepareDashboard(all))
     } catch (err) {
       core.logger.silly('home-assistant: push prepare failed', err)

@@ -37,6 +37,8 @@
     "nextPlayer": "次のプレーヤー",
     "follow": "現在の行に戻る",
     "scroll": "歌詞をスクロール",
+    "volumeUp": "音量を上げる",
+    "volumeDown": "音量を下げる",
     "players": "プレーヤー",
     "selectPlayer": "プレーヤーを選ぶ",
     "closePlayers": "閉じる"

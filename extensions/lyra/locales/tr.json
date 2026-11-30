@@ -37,6 +37,8 @@
     "nextPlayer": "Sonraki oynatıcı",
     "follow": "Güncel satıra dön",
     "scroll": "Şarkı sözlerini kaydır",
+    "volumeUp": "Sesi artır",
+    "volumeDown": "Sesi azalt",
     "players": "Oynatıcılar",
     "selectPlayer": "Oynatıcı seç",
     "closePlayers": "Listeyi kapat"

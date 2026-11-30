@@ -281,6 +281,7 @@ export function register(core: CoreContext): void {
   }
 
   const haNames = new Map<string, string>()
+  const haVolumes = new Map<string, number>()
 
   async function listHaPlayers(): Promise<NowPlaying[]> {
     try {
@@ -289,6 +290,7 @@ export function register(core: CoreContext): void {
       const playersRaw = (res.data as { players?: unknown } | undefined)?.players
       if (!Array.isArray(playersRaw)) return []
       haNames.clear()
+      haVolumes.clear()
       return playersRaw
         .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
         .map((p) => {
@@ -304,8 +306,14 @@ export function register(core: CoreContext): void {
             duration: typeof p.duration === 'number' ? p.duration : null,
             position: typeof p.position === 'number' ? p.position : null,
             positionUpdatedAt: typeof p.positionUpdatedAt === 'string' ? p.positionUpdatedAt : null,
+            volume: typeof p.volume === 'number' ? p.volume : null,
           })
-          if (np.source) haNames.set(np.source, name)
+          if (np.source) {
+            haNames.set(np.source, name)
+            if (typeof p.volume === 'number' && Number.isFinite(p.volume)) {
+              haVolumes.set(np.source, p.volume)
+            }
+          }
           return np
         })
         .filter((p) => !!p.source && p.source !== 'ha:')
@@ -433,6 +441,33 @@ export function register(core: CoreContext): void {
     settings = { ...settings, island }
     sync(true)
     return island
+  })
+
+  core.ipc.handle('volume', async (payload: unknown): Promise<boolean> => {
+    const delta = (payload as { delta?: unknown } | null)?.delta
+    if (typeof delta !== 'number' || !Number.isFinite(delta)) {
+      throw new Error('volume: delta must be a number')
+    }
+    const source = np?.source
+    if (!source || !isHaSource(source)) return false
+    const entityId = haEntityIdFromSource(source)
+    if (!entityId) return false
+    const current = haVolumes.get(source) ?? 0.5
+    const level = Math.min(1, Math.max(0, current + delta))
+    haVolumes.set(source, level)
+    try {
+      await core.extensions.invoke('com.nuxy.home-assistant', 'media.control', {
+        entityId,
+        action: 'volume_set',
+        volume: level,
+      })
+    } catch (err) {
+      core.logger.warn('lyra: HA volume failed', err)
+      return false
+    }
+    if (pollTimer) clearTimeout(pollTimer)
+    pollTimer = setTimeout(() => void poll(), 200)
+    return true
   })
 
   void poll()
