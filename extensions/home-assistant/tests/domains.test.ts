@@ -30,6 +30,11 @@ describe('parseDomainAllowlist', () => {
     expect([...parseDomainAllowlist(null)].sort()).toEqual([...DEFAULT_DOMAINS].sort())
   })
 
+  it('includes sensor and binary_sensor in the default allowlist', () => {
+    expect(DEFAULT_DOMAINS.has('sensor')).toBe(true)
+    expect(DEFAULT_DOMAINS.has('binary_sensor')).toBe(true)
+  })
+
   it('parses comma-separated domains and trims', () => {
     expect(parseDomainAllowlist(' light, Switch ,climate ')).toEqual(
       new Set(['light', 'switch', 'climate'])
@@ -101,6 +106,11 @@ describe('actionsForDomain', () => {
 
   it('returns toggle-only for unknown domains', () => {
     expect(actionsForDomain('script')).toEqual(['toggle'])
+  })
+
+  it('returns no actions for read-only sensor domains', () => {
+    expect(actionsForDomain('sensor')).toEqual([])
+    expect(actionsForDomain('binary_sensor')).toEqual([])
   })
 })
 
@@ -213,10 +223,21 @@ describe('climate helpers', () => {
   it('primaryAction is null for climate (Enter opens detail)', () => {
     expect(primaryAction(entity({ entityId: 'climate.ac', domain: 'climate' }))).toBeNull()
   })
+
+  it('primaryAction is null for sensors (read-only tiles)', () => {
+    expect(
+      primaryAction(entity({ entityId: 'sensor.t', domain: 'sensor', state: '21' }))
+    ).toBeNull()
+    expect(
+      primaryAction(
+        entity({ entityId: 'binary_sensor.door', domain: 'binary_sensor', state: 'off' })
+      )
+    ).toBeNull()
+  })
 })
 
 describe('formatEntityMeta', () => {
-  it('shows state and unit', () => {
+  it('shows sensor value and unit without a domain prefix', () => {
     expect(
       formatEntityMeta(
         entity({
@@ -226,7 +247,30 @@ describe('formatEntityMeta', () => {
           unit: '°C',
         })
       )
-    ).toBe('sensor · 21.5 °C')
+    ).toBe('21.5 °C')
+  })
+
+  it('shows door binary_sensor as open/closed', () => {
+    expect(
+      formatEntityMeta(
+        entity({
+          entityId: 'binary_sensor.contact_sensor',
+          domain: 'binary_sensor',
+          state: 'off',
+          attributes: { device_class: 'door' },
+        })
+      )
+    ).toBe('closed')
+    expect(
+      formatEntityMeta(
+        entity({
+          entityId: 'binary_sensor.contact_sensor',
+          domain: 'binary_sensor',
+          state: 'on',
+          attributes: { device_class: 'door' },
+        })
+      )
+    ).toBe('open')
   })
 
   it('shows climate current and target temps when present', () => {

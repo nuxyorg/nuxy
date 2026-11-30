@@ -2,21 +2,28 @@ import type { HaEntity, HaRelatedMetric } from '../types.ts'
 
 const METRIC_DOMAINS = new Set(['sensor', 'binary_sensor'])
 
-/** Prefer this display order when present (matches SmartThings AC device page). */
+/** Prefer this display order when present (AC metrics + plug energy). */
 const METRIC_ORDER = [
   'air_quality',
   'volume',
   'pm10',
   'pm2_5',
   'pm1',
-  'energy',
   'power',
+  'energy_today',
+  'energy_month',
+  'energy',
   'energy_difference',
   'power_energy',
   'energy_saved',
   'humidity',
   'temperature',
+  'signal',
+  'rssi',
 ]
+
+/** Parents that can own sibling sensor / binary_sensor metrics. */
+const RELATED_PARENT_DOMAINS = new Set(['climate', 'switch', 'light', 'binary_sensor'])
 
 /** EPA-ish 24h breakpoints — above these we surface a collapsed warning. */
 const PM_WARN_THRESHOLD: Record<string, number> = {
@@ -72,13 +79,14 @@ function metricRank(key: string): number {
   return i >= 0 ? i : 1000
 }
 
-/** Sensors/binary_sensors that share the climate entity's object-id prefix. */
-export function relatedClimateMetrics(climate: HaEntity, all: HaEntity[]): HaRelatedMetric[] {
-  const objectId = climateObjectId(climate.entityId)
+/** Sensors/binary_sensors that share a parent's object-id prefix. */
+export function relatedMetricsFor(parent: HaEntity, all: HaEntity[]): HaRelatedMetric[] {
+  const objectId = climateObjectId(parent.entityId)
   const prefix = `${objectId}_`
 
   return all
     .filter((e) => METRIC_DOMAINS.has(e.domain))
+    .filter((e) => e.entityId !== parent.entityId)
     .filter((e) => {
       const id = climateObjectId(e.entityId)
       return id.startsWith(prefix)
@@ -89,7 +97,7 @@ export function relatedClimateMetrics(climate: HaEntity, all: HaEntity[]): HaRel
       return {
         entityId: e.entityId,
         key,
-        name: relatedMetricLabel(climate.name, e.name),
+        name: relatedMetricLabel(parent.name, e.name),
         state: e.state,
         unit: e.unit,
         display: formatRelatedState(e.state, e.unit),
@@ -103,12 +111,81 @@ export function relatedClimateMetrics(climate: HaEntity, all: HaEntity[]): HaRel
     })
 }
 
+/** @deprecated Prefer `relatedMetricsFor` — kept for existing AC call sites/tests. */
+export function relatedClimateMetrics(climate: HaEntity, all: HaEntity[]): HaRelatedMetric[] {
+  return relatedMetricsFor(climate, all)
+}
+
+/**
+ * Attaches sibling sensors onto climate / switch / light / binary_sensor parents and
+ * removes those sensors from the flat list so they are not duplicated as tiles.
+ */
+export function attachRelatedMetrics(entities: HaEntity[], all: HaEntity[]): HaEntity[] {
+  const withRelated = entities.map((e) => {
+    if (!RELATED_PARENT_DOMAINS.has(e.domain)) return e
+    const related = relatedMetricsFor(e, all)
+    return related.length ? { ...e, related } : e
+  })
+  const folded = new Set(withRelated.flatMap((e) => (e.related ?? []).map((m) => m.entityId)))
+  return withRelated.filter((e) => !folded.has(e.entityId))
+}
+
+/** Climate-only attach (does not strip sensors from the list). Prefer `attachRelatedMetrics`. */
 export function attachClimateRelated(entities: HaEntity[], all: HaEntity[]): HaEntity[] {
   return entities.map((e) => {
     if (e.domain !== 'climate') return e
-    const related = relatedClimateMetrics(e, all)
+    const related = relatedMetricsFor(e, all)
     return related.length ? { ...e, related } : e
   })
+}
+
+/** Pretty-print energy Wh as kWh when the value is large enough. */
+export function formatEnergyDisplay(state: string, unit?: string): string {
+  const u = (unit ?? '').trim().toLowerCase()
+  const n = Number(state)
+  if (
+    (u === 'wh' || u === 'watt-hour' || u === 'watt_hour') &&
+    Number.isFinite(n) &&
+    Math.abs(n) >= 1000
+  ) {
+    const kwh = Math.round((n / 1000) * 100) / 100
+    return `${kwh} kWh`
+  }
+  return formatRelatedState(state, unit)
+}
+
+export interface RelatedDetailRow {
+  key: string
+  name: string
+  display: string
+}
+
+/** Labeled rows for every folded sensor on a tile (plugs, door, …). */
+export function relatedDetailRows(entity: HaEntity): RelatedDetailRow[] {
+  return (entity.related ?? []).map((m) => ({
+    key: m.key,
+    name: m.name,
+    display:
+      m.key === 'energy_month' || m.key === 'energy_today' || m.key === 'energy'
+        ? formatEnergyDisplay(m.state, m.unit)
+        : m.display,
+  }))
+}
+
+/** Compact power / today-energy line (omnibar / short labels). */
+export function switchRelatedSummary(entity: HaEntity): string | null {
+  const rows = relatedDetailRows(entity)
+  if (rows.length === 0) return null
+  const power = rows.find((m) => m.key === 'power')
+  const today = rows.find((m) => m.key === 'energy_today')
+  const parts: string[] = []
+  if (power) parts.push(power.display)
+  if (today) parts.push(today.display)
+  if (parts.length) return parts.join(' · ')
+  return rows
+    .slice(0, 2)
+    .map((m) => m.display)
+    .join(' · ')
 }
 
 function normalizeMetricKey(key: string): string {

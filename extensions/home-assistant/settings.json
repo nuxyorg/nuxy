@@ -21,8 +21,8 @@
       "key": "domains",
       "label": "Domain Allowlist",
       "type": "text",
-      "default": "light,switch,climate,cover,fan,lock,input_boolean",
-      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean",
+      "default": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
+      "placeholder": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
       "description": "Comma-separated entity domains to show (empty = defaults)"
     },
     {

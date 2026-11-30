@@ -8,9 +8,12 @@ export const DEFAULT_DOMAINS = new Set([
   'fan',
   'lock',
   'input_boolean',
+  'sensor',
+  'binary_sensor',
 ])
 
 const TOGGLE_DOMAINS = new Set(['light', 'switch', 'fan', 'input_boolean'])
+const READ_ONLY_DOMAINS = new Set(['sensor', 'binary_sensor'])
 
 export function parseDomainAllowlist(raw: string | null | undefined): Set<string> {
   if (raw == null || !raw.trim()) return new Set(DEFAULT_DOMAINS)
@@ -51,6 +54,7 @@ export function filterEntities(
 }
 
 export function actionsForDomain(domain: string): HaActionId[] {
+  if (READ_ONLY_DOMAINS.has(domain)) return []
   if (TOGGLE_DOMAINS.has(domain)) return ['toggle', 'turnOn', 'turnOff']
   if (domain === 'lock') return ['toggle', 'lock', 'unlock']
   if (domain === 'cover') return ['open', 'close', 'stop']
@@ -146,11 +150,27 @@ export function buildServiceCall(entity: HaEntity, action: HaActionId): HaServic
 /** Primary Enter action for a domain. Climate Enter opens the in-card detail UI. */
 export function primaryAction(entity: HaEntity): HaActionId | null {
   if (entity.domain === 'climate') return null
+  if (READ_ONLY_DOMAINS.has(entity.domain)) return null
   if (entity.domain === 'cover') return 'open'
   return actionsForDomain(entity.domain)[0] ?? 'toggle'
 }
 
 export function formatEntityMeta(entity: HaEntity): string {
+  if (entity.domain === 'sensor') {
+    return entity.unit ? `${entity.state} ${entity.unit}` : entity.state
+  }
+
+  if (entity.domain === 'binary_sensor') {
+    const deviceClass = entity.attributes.device_class
+    if (deviceClass === 'door' || deviceClass === 'window' || deviceClass === 'garage_door') {
+      return entity.state === 'on' ? 'open' : 'closed'
+    }
+    if (deviceClass === 'battery') {
+      return entity.state === 'on' ? 'low' : 'ok'
+    }
+    return entity.state
+  }
+
   const parts: string[] = [entity.domain]
 
   if (entity.domain === 'climate') {

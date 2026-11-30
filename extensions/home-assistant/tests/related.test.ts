@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
   attachClimateRelated,
+  attachRelatedMetrics,
   climateMetricWarnings,
   climateObjectId,
   formatClimateWarningsLine,
   formatRelatedState,
   relatedClimateMetrics,
+  relatedDetailRows,
   relatedMetricLabel,
+  relatedMetricsFor,
+  switchRelatedSummary,
 } from '../utils/related.ts'
 import type { HaEntity, HaRelatedMetric } from '../types.ts'
 
@@ -85,6 +89,92 @@ describe('relatedClimateMetrics', () => {
     const out = attachClimateRelated(listed, all)
     expect(out[0]?.related?.map((m) => m.key)).toEqual(['air_quality', 'pm10', 'humidity'])
     expect(out[1]?.related).toBeUndefined()
+  })
+})
+
+describe('attachRelatedMetrics', () => {
+  const cloudbox = entity({
+    entityId: 'switch.cloudbox',
+    domain: 'switch',
+    name: 'Cloudbox',
+    state: 'on',
+  })
+  const power = entity({
+    entityId: 'sensor.cloudbox_power',
+    domain: 'sensor',
+    name: 'Cloudbox Power',
+    state: '146.6',
+    unit: 'W',
+  })
+  const today = entity({
+    entityId: 'sensor.cloudbox_energy_today',
+    domain: 'sensor',
+    name: 'Cloudbox Energy Today',
+    state: '86',
+    unit: 'Wh',
+  })
+  const month = entity({
+    entityId: 'sensor.cloudbox_energy_month',
+    domain: 'sensor',
+    name: 'Cloudbox Energy Month',
+    state: '51500',
+    unit: 'Wh',
+  })
+  const signal = entity({
+    entityId: 'sensor.cloudbox_signal',
+    domain: 'sensor',
+    name: 'Cloudbox Signal',
+    state: '-71',
+    unit: 'dBm',
+  })
+  const door = entity({
+    entityId: 'binary_sensor.contact_sensor',
+    domain: 'binary_sensor',
+    name: 'Contact Sensor',
+    state: 'off',
+    attributes: { device_class: 'door' },
+  })
+  const doorSignal = entity({
+    entityId: 'sensor.contact_sensor_signal',
+    domain: 'sensor',
+    name: 'Contact Sensor Signal',
+    state: '-18',
+    unit: 'dBm',
+  })
+  const hubFw = entity({
+    entityId: 'sensor.tapo_hub_firmware',
+    domain: 'sensor',
+    name: 'Tapo Hub Firmware',
+    state: '1.7.10',
+  })
+
+  it('folds plug sensors onto the switch and drops them from the list', () => {
+    const listed = [cloudbox, power, today, month, signal, hubFw]
+    const out = attachRelatedMetrics(listed, listed)
+    expect(out.map((e) => e.entityId)).toEqual(['switch.cloudbox', 'sensor.tapo_hub_firmware'])
+    expect(out[0]?.related?.map((m) => m.key)).toEqual([
+      'power',
+      'energy_today',
+      'energy_month',
+      'signal',
+    ])
+    expect(switchRelatedSummary(out[0]!)).toBe('146.6 W · 86 Wh')
+    expect(relatedDetailRows(out[0]!)).toEqual([
+      { key: 'power', name: 'Power', display: '146.6 W' },
+      { key: 'energy_today', name: 'Energy Today', display: '86 Wh' },
+      { key: 'energy_month', name: 'Energy Month', display: '51.5 kWh' },
+      { key: 'signal', name: 'Signal', display: '-71 dBm' },
+    ])
+  })
+
+  it('folds contact signal onto the door binary_sensor', () => {
+    const listed = [door, doorSignal]
+    const out = attachRelatedMetrics(listed, listed)
+    expect(out.map((e) => e.entityId)).toEqual(['binary_sensor.contact_sensor'])
+    expect(relatedMetricsFor(door, listed).map((m) => m.key)).toEqual(['signal'])
+    expect(relatedDetailRows(out[0]!)).toEqual([
+      { key: 'signal', name: 'Signal', display: '-18 dBm' },
+    ])
   })
 })
 
