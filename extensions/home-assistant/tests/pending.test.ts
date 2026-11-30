@@ -162,6 +162,19 @@ describe('reconcile', () => {
     expect(out.entities[0]!.state).toBe('cool')
     expect(out.entities[0]!.linked).toHaveLength(1)
   })
+
+  it('clears pending when a matching state event arrives for that entity', () => {
+    const out = reconcile(grouped, [e({ state: 'on' })], pending, 2000)
+    expect(out.pending).toEqual([])
+    expect(out.entities[0]!.linked![0]!.state).toBe('on')
+  })
+
+  it('keeps pending when an unrelated entity state event arrives', () => {
+    const out = reconcile(grouped, [{ ...climate, state: 'cool' }], pending, 2000)
+    expect(out.pending).toHaveLength(1)
+    expect(out.entities[0]!.linked![0]!.state).toBe('on')
+    expect(out.entities[0]!.state).toBe('cool')
+  })
 })
 
 describe('confirmDelay', () => {

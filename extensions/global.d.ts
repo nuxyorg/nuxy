@@ -20,6 +20,12 @@ declare global {
           payload?: unknown,
           options?: { callerExtId?: string }
         ) => Promise<unknown>
+        on: (
+          extId: string,
+          channel: string,
+          handler: (data: unknown) => void,
+          options?: { subscriberExtId?: string }
+        ) => () => void
       }
       window: {
         ready: () => void

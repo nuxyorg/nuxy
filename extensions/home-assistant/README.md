@@ -58,11 +58,12 @@ In **edit layout** mode: empty cells show as grey placeholders; Enter toggles sh
 
 ## Settings
 
-| Key              | Type     | Default                                                                  | Description                     |
-| ---------------- | -------- | ------------------------------------------------------------------------ | ------------------------------- |
-| `host`           | text     | `http://homeassistant.local:8123`                                        | HA base URL                     |
-| `token`          | password | _(empty)_                                                                | Long-lived access token         |
-| `domains`        | text     | `light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor` | Comma-separated domain filter   |
-| `refreshSeconds` | select   | `0`                                                                      | Auto-refresh while tool is open |
+| Key       | Type     | Default                                                                  | Description                   |
+| --------- | -------- | ------------------------------------------------------------------------ | ----------------------------- |
+| `host`    | text     | `http://homeassistant.local:8123`                                        | HA base URL                   |
+| `token`   | password | _(empty)_                                                                | Long-lived access token       |
+| `domains` | text     | `light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor` | Comma-separated domain filter |
 
 Widen `domains` (e.g. add `media_player,script`) to show more entity types. `sensor` / `binary_sensor` are read-only tiles (sibling plug power folds onto the switch). First-class actions ship for the toggle domains; others list as state-only unless they support toggle.
+
+While the tool is open (and briefly after omnibar lookups), the backend keeps a WebSocket to Home Assistant for live state. `R` forces a resync. If the socket cannot be upgraded, REST polling every 10 s is used instead.

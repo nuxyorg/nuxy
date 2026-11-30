@@ -24,19 +24,6 @@
       "default": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
       "placeholder": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
       "description": "Comma-separated entity domains to show (empty = defaults)"
-    },
-    {
-      "key": "refreshSeconds",
-      "label": "Auto-Refresh",
-      "type": "select",
-      "default": "0",
-      "options": [
-        { "value": "0", "label": "Off" },
-        { "value": "5", "label": "Every 5 seconds" },
-        { "value": "15", "label": "Every 15 seconds" },
-        { "value": "30", "label": "Every 30 seconds" }
-      ],
-      "description": "How often to reload entity states while the tool is open"
     }
   ]
 }

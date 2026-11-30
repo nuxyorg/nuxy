@@ -120,7 +120,6 @@ export interface HomeAssistantState {
 }
 
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
-  private pollTimer: ReturnType<typeof setInterval> | null = null
   private confirmTimer: ReturnType<typeof setTimeout> | null = null
   private layoutSaveTimer: ReturnType<typeof setTimeout> | null = null
   private confirmAttempt = 0
@@ -775,7 +774,19 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       this.store.setState({ loading: true })
     }
     void this.loadLayout()
-    void this.refresh().then(() => void this.startPolling())
+    void invoke('watch').catch(() => {})
+    const off = window.core?.ipc.on?.(
+      EXT_ID,
+      'entities',
+      (data: unknown) => {
+        const entities = (data as { entities?: HaEntity[] } | null)?.entities
+        if (!Array.isArray(entities) || this.disposed) return
+        this.applyEntityList(entities)
+      },
+      { subscriberExtId: EXT_ID }
+    )
+    if (off) this.cleanups.push(off)
+    void this.refresh()
     this.bindActions()
   }
 
@@ -783,7 +794,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.disposed = true
     for (const q of this.queued.values()) clearTimeout(q.timer)
     this.queued.clear()
-    this.stopPolling()
+    void invoke('unwatch').catch(() => {})
     this.stopConfirming()
     this.flushLayoutSave()
     this.cleanups.forEach((fn) => fn())
@@ -909,23 +920,25 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
-  private async startPolling(): Promise<void> {
-    this.stopPolling()
-    let seconds = 0
-    try {
-      seconds = await invoke<number>('getRefreshSeconds')
-    } catch {
-      seconds = 0
-    }
-    if (seconds <= 0) return
-    this.pollTimer = setInterval(() => void this.refresh(), seconds * 1000)
-  }
-
-  private stopPolling(): void {
-    if (this.pollTimer !== null) {
-      clearInterval(this.pollTimer)
-      this.pollTimer = null
-    }
+  /** Apply a prepared dashboard list (from `list` or a live `entities` broadcast). */
+  private applyEntityList(fresh: HaEntity[]): void {
+    const merged = reconcile(fresh, [], this.state.pending, Date.now())
+    entitySnapshot = fresh
+    const detailStillThere =
+      this.state.detailEntityId != null &&
+      merged.entities.some((e) => e.entityId === this.state.detailEntityId)
+    this.store.setState({
+      entities: merged.entities,
+      pending: merged.pending,
+      loading: false,
+      error: null,
+      connectionState: null,
+      pendingEntityId: null,
+      detailEntityId: detailStillThere ? this.state.detailEntityId : null,
+    })
+    this.syncLayoutWithEntities(merged.entities)
+    this.reportExpired(merged.expired)
+    window.core?.shell?.refreshShellActions()
   }
 
   syncSearchPlaceholder(): void {
@@ -949,24 +962,9 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   async refresh(): Promise<void> {
     try {
-      const fresh = await invoke<HaEntity[]>('list')
-      // The list is regrouped by the backend; pending overlays go back on top.
-      const merged = reconcile(fresh, [], this.state.pending, Date.now())
-      entitySnapshot = fresh
-      const detailStillThere =
-        this.state.detailEntityId != null &&
-        merged.entities.some((e) => e.entityId === this.state.detailEntityId)
-      this.store.setState({
-        entities: merged.entities,
-        pending: merged.pending,
-        loading: false,
-        error: null,
-        connectionState: null,
-        pendingEntityId: null,
-        detailEntityId: detailStillThere ? this.state.detailEntityId : null,
-      })
-      this.syncLayoutWithEntities(merged.entities)
-      this.reportExpired(merged.expired)
+      // Prefer a full WS resync when the socket is up; falls back to REST `list`.
+      const fresh = await invoke<HaEntity[]>('resync').catch(() => invoke<HaEntity[]>('list'))
+      this.applyEntityList(fresh)
     } catch (err) {
       if (err instanceof Error) {
         const mapped = mapHaError(err)
@@ -982,8 +980,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
           connectionState: 'error',
         })
       }
+      window.core?.shell?.refreshShellActions()
     }
-    window.core?.shell?.refreshShellActions()
   }
 
   async openUi(): Promise<void> {

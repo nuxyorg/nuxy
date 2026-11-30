@@ -1,12 +1,14 @@
 import type { CoreContext } from '@nuxyorg/extension-sdk'
 import type { ProviderEvalPayload } from '@nuxyorg/core'
 import { createHaClient, normalizeHost, probeHaStatus } from './utils/ha-client.ts'
-import { filterEntities, parseDomainAllowlist, parseRefreshSeconds } from './utils/domains.ts'
+import { filterEntities, parseDomainAllowlist } from './utils/domains.ts'
 import { attachRelatedMetrics } from './utils/related.ts'
 import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
 import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
 import { normalizeLayout } from './utils/layout.ts'
+import { createHaWebSocket } from './utils/ha-ws.ts'
+import { createThrottle } from './utils/throttle.ts'
 import type {
   CallServicePayload,
   EntityIdPayload,
@@ -23,8 +25,11 @@ import type {
 } from './types.ts'
 
 const LAYOUT_FILE = 'layout.json'
-
 const ENTITY_ID_RE = /^[a-z_]+\.[\w]+$/
+/** Animation-friendly coalesce for chatty power sensors. */
+const PUSH_THROTTLE_MS = 100
+/** REST poll while the WebSocket upgrade is unavailable (proxy, etc.). */
+const REST_FALLBACK_MS = 10_000
 
 export function register(core: CoreContext): void {
   core.registry.registerTool({ name: 'home-assistant' })
@@ -54,7 +59,7 @@ export function register(core: CoreContext): void {
     if (extrasCache && Date.now() - extrasCache.at < EXTRAS_CACHE_MS) return extrasCache.ids
     let ids = new Set<string>()
     try {
-      const raw = await client.renderTemplate(
+      const raw = await renderTemplate(
         `{{ integration_entities('${EXTRAS_INTEGRATION}') | tojson }}`
       )
       const parsed = JSON.parse(raw) as unknown
@@ -67,16 +72,124 @@ export function register(core: CoreContext): void {
   }
 
   let statesCache: { at: number; entities: Promise<HaEntity[]> } | null = null
+  let restPollTimer: ReturnType<typeof setInterval> | null = null
+  let restFallback = false
 
   function cachedStates(): Promise<HaEntity[]> {
     if (statesCache && Date.now() - statesCache.at < STATES_CACHE_MS) return statesCache.entities
     const entities = client.listStates()
     statesCache = { at: Date.now(), entities }
-    // A failed fetch must not stick in the cache.
     entities.catch(() => {
       if (statesCache?.entities === entities) statesCache = null
     })
     return entities
+  }
+
+  async function prepareDashboard(all: HaEntity[], query = ''): Promise<HaEntity[]> {
+    const domains = await getDomains()
+    const extrasIds = await extrasEntityIds()
+    const coreEntities = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
+    return attachClimateExtras(
+      groupClimateDevices(
+        attachRelatedMetrics(filterEntities(coreEntities, domains, query), coreEntities)
+      ),
+      all,
+      extrasIds
+    )
+  }
+
+  const push = createThrottle(PUSH_THROTTLE_MS, (entities: HaEntity[]) => {
+    core.ipc.broadcast('entities', { entities })
+  })
+
+  async function pushPrepared(all: HaEntity[]): Promise<void> {
+    try {
+      push.push(await prepareDashboard(all))
+    } catch (err) {
+      core.logger.silly('home-assistant: push prepare failed', err)
+    }
+  }
+
+  function stopRestFallback(): void {
+    restFallback = false
+    if (restPollTimer !== null) {
+      clearInterval(restPollTimer)
+      restPollTimer = null
+    }
+  }
+
+  function startRestFallback(): void {
+    if (restFallback) return
+    restFallback = true
+    core.logger.warn('home-assistant: WebSocket unavailable — falling back to REST polling')
+    const tick = (): void => {
+      void client
+        .listStates()
+        .then((all) => {
+          statesCache = { at: Date.now(), entities: Promise.resolve(all) }
+          return pushPrepared(all)
+        })
+        .catch((err) => core.logger.silly('home-assistant: REST poll failed', err))
+    }
+    tick()
+    restPollTimer = setInterval(tick, REST_FALLBACK_MS)
+  }
+
+  const ws = createHaWebSocket({
+    getCredentials,
+    onEntities: (all) => {
+      stopRestFallback()
+      statesCache = { at: Date.now(), entities: Promise.resolve(all) }
+      void pushPrepared(all)
+    },
+    onConnection: (state) => {
+      if (state === 'connected') stopRestFallback()
+      if (state === 'auth_failed') stopRestFallback()
+      // First reconnect cycle after a failed upgrade → REST until WS recovers.
+      if (state === 'reconnecting' && !restFallback) startRestFallback()
+      core.ipc.broadcast('connection', { state })
+    },
+  })
+
+  /** Prefer the live WS map; otherwise REST (cached for omnibar bursts). */
+  async function rawStates(): Promise<HaEntity[]> {
+    if (ws.connectionState === 'connected') {
+      const live = ws.getEntities()
+      if (live.length > 0) return live
+    }
+    return cachedStates()
+  }
+
+  async function renderTemplate(template: string): Promise<string> {
+    if (ws.connectionState === 'connected') {
+      try {
+        return await ws.renderTemplate(template)
+      } catch {
+        /* fall through to REST */
+      }
+    }
+    return client.renderTemplate(template)
+  }
+
+  async function callHaService(
+    domain: string,
+    service: string,
+    data: Record<string, unknown>
+  ): Promise<HaEntity[]> {
+    if (ws.connectionState === 'connected') {
+      try {
+        return await ws.callService(domain, service, data)
+      } catch (err) {
+        core.logger.silly('home-assistant: WS call_service failed, trying REST', err)
+      }
+    }
+    return client.callService(domain, service, data)
+  }
+
+  /** Opens (or keeps) the socket; paired release starts the idle close timer. */
+  function touchSocket(): void {
+    ws.retain()
+    ws.release()
   }
 
   core.ipc.handle(
@@ -85,7 +198,7 @@ export function register(core: CoreContext): void {
       const result = await probeHaStatus(getCredentials, () => client.probe())
       if (result.state !== 'ready') return result
       try {
-        const entities = await client.listStates()
+        const entities = await rawStates()
         const domains = await getDomains()
         const count = groupClimateDevices(
           attachRelatedMetrics(filterEntities(entities, domains), entities)
@@ -98,8 +211,25 @@ export function register(core: CoreContext): void {
     { expose: 'public' }
   )
 
-  core.ipc.handle('getRefreshSeconds', async (): Promise<number> => {
-    return parseRefreshSeconds(await core.settings.read<string>('refreshSeconds'))
+  /** @deprecated Spec 01 removes refreshSeconds; kept returning 0 for old frontends. */
+  core.ipc.handle('getRefreshSeconds', async (): Promise<number> => 0)
+
+  core.ipc.handle('watch', async (): Promise<void> => {
+    ws.retain()
+  })
+
+  core.ipc.handle('unwatch', async (): Promise<void> => {
+    ws.release()
+  })
+
+  core.ipc.handle('resync', async (): Promise<HaEntity[]> => {
+    touchSocket()
+    if (ws.connectionState === 'connected') {
+      await ws.forceResync()
+      return prepareDashboard(ws.getEntities())
+    }
+    statesCache = null
+    return prepareDashboard(await client.listStates())
   })
 
   core.ipc.handle('list', async (payload?: unknown): Promise<HaEntity[]> => {
@@ -107,16 +237,9 @@ export function register(core: CoreContext): void {
       payload && typeof payload === 'object' && 'query' in payload
         ? String((payload as ListEntitiesPayload).query ?? '')
         : ''
-    const all = await client.listStates()
-    const domains = await getDomains()
-    const extrasIds = await extrasEntityIds()
-    // Extras are attached to their AC only: never tiles, Controls toggles or metrics.
-    const core = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
-    return attachClimateExtras(
-      groupClimateDevices(attachRelatedMetrics(filterEntities(core, domains, query), core)),
-      all,
-      extrasIds
-    )
+    // Socket is retained by `watch` (tool open) or `eval` (omnibar); list stays request/response.
+    const all = await rawStates()
+    return prepareDashboard(all, query)
   })
 
   core.ipc.handle('states', async (payload: unknown): Promise<HaEntity[]> => {
@@ -124,6 +247,12 @@ export function register(core: CoreContext): void {
     if (!Array.isArray(ids)) throw new Error('Invalid entity id list')
     for (const id of ids) {
       if (typeof id !== 'string' || !ENTITY_ID_RE.test(id)) throw new Error('Invalid entity id')
+    }
+    if (ws.connectionState === 'connected') {
+      const live = ws.getEntities()
+      const want = new Set(ids as string[])
+      const found = live.filter((e) => want.has(e.entityId))
+      if (found.length === want.size) return found
     }
     return client.getStates(ids as string[])
   })
@@ -136,7 +265,7 @@ export function register(core: CoreContext): void {
     if (typeof domain !== 'string' || typeof service !== 'string') {
       throw new Error('Invalid service call')
     }
-    const changed = await client.callService(domain, service, {
+    const changed = await callHaService(domain, service, {
       entity_id: entityId,
       ...(data ?? {}),
     })
@@ -150,13 +279,13 @@ export function register(core: CoreContext): void {
     service: string,
     data: Record<string, unknown> = {}
   ): Promise<void> {
-    await client.callService(domain, service, { entity_id: entityId, ...data })
+    await callHaService(domain, service, { entity_id: entityId, ...data })
   }
 
   async function toggleEntity(entityId: string): Promise<void> {
     const domain = entityId.split('.')[0] ?? ''
     if (domain === 'lock') {
-      const entities = await client.listStates()
+      const entities = await rawStates()
       const entity = entities.find((e) => e.entityId === entityId)
       const service = entity?.state === 'locked' ? 'unlock' : 'lock'
       await entityService(entityId, 'lock', service)
@@ -247,8 +376,9 @@ export function register(core: CoreContext): void {
       try {
         const { token } = await getCredentials()
         if (!token.trim()) return { items: [] }
+        touchSocket()
         const domains = await getDomains()
-        const entities = filterEntities(await cachedStates(), domains)
+        const entities = filterEntities(await rawStates(), domains)
         const t = (key: string, params?: Record<string, string | number>): string =>
           core.i18n.t(key, params)
         return {

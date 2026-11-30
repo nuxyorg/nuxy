@@ -3,7 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const hoisted = vi.hoisted(async () => {
   const h = await import('@nuxyorg/extension-sdk/testing')
   h.setupDomGlobals({
-    ipc: { invoke: vi.fn() },
+    ipc: {
+      invoke: vi.fn(),
+      on: vi.fn(() => () => {}),
+    },
     shell: {
       registerShellActions: vi.fn(),
       refreshShellActions: vi.fn(),
@@ -55,10 +58,18 @@ function mockInvoke(impl: (channel: string, payload?: unknown) => unknown): void
     try {
       return { success: true, data: await impl(channel, payload) }
     } catch (err) {
-      // Layout channels are new; older channel mocks still pass without listing them.
+      // Layout / live-transport channels: older mocks still pass without listing them.
       if (channel === 'getLayout') return { success: true, data: { version: 1, items: {} } }
       if (channel === 'setLayout')
         return { success: true, data: payload ?? { version: 1, items: {} } }
+      if (channel === 'watch' || channel === 'unwatch') return { success: true, data: undefined }
+      if (channel === 'resync') {
+        try {
+          return { success: true, data: await impl('list', payload) }
+        } catch (listErr) {
+          return { success: false, error: (listErr as Error).message }
+        }
+      }
       return { success: false, error: (err as Error).message }
     }
   })
@@ -261,9 +272,10 @@ describe('HomeAssistantController', () => {
       if (channel === 'getExtensionTranslations') {
         return { success: true, data: { locale: 'en', dir: 'ltr', translations: enTranslations } }
       }
-      if (channel === 'list') {
+      if (channel === 'list' || channel === 'resync') {
         return { success: false, error: 'Home Assistant access token is not configured' }
       }
+      if (channel === 'watch' || channel === 'unwatch') return { success: true, data: undefined }
       if (channel === 'getRefreshSeconds') return { success: true, data: 0 }
       return { success: true, data: undefined }
     })
@@ -1247,21 +1259,42 @@ describe('HomeAssistantController', () => {
     ])
   })
 
-  it('starts polling when refreshSeconds > 0', async () => {
-    const listCalls: number[] = []
+  it('watches the backend and applies live entity broadcasts', async () => {
+    const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
+    const watched: string[] = []
     mockInvoke((channel) => {
-      if (channel === 'list') {
-        listCalls.push(Date.now())
-        return [makeEntity()]
+      if (channel === 'watch') {
+        watched.push('watch')
+        return undefined
       }
-      if (channel === 'getRefreshSeconds') return 5
+      if (channel === 'unwatch') {
+        watched.push('unwatch')
+        return undefined
+      }
+      if (channel === 'list' || channel === 'resync') return [makeEntity()]
       if (channel === 'callService') return undefined
       throw new Error(`Unexpected channel: ${channel}`)
     })
 
     controller.connect()
-    await vi.waitFor(() => expect(listCalls.length).toBe(1))
-    await vi.advanceTimersByTimeAsync(5000)
-    await vi.waitFor(() => expect(listCalls.length).toBeGreaterThanOrEqual(2))
+    await vi.waitFor(() => expect(watched).toContain('watch'))
+    expect(window.core!.ipc!.on).toHaveBeenCalledWith(
+      'com.nuxy.home-assistant',
+      'entities',
+      expect.any(Function),
+      { subscriberExtId: 'com.nuxy.home-assistant' }
+    )
+    const handler = (window.core!.ipc!.on as ReturnType<typeof vi.fn>).mock.calls.at(-1)![2] as (
+      data: unknown
+    ) => void
+    handler({
+      entities: [makeEntity({ entityId: 'light.live', name: 'Live', state: 'off' })],
+    })
+    expect(controller.state.entities).toEqual([
+      expect.objectContaining({ entityId: 'light.live', state: 'off' }),
+    ])
+    controller.disconnect()
+    await vi.waitFor(() => expect(watched).toContain('unwatch'))
+    expect(ipcInvoke).toHaveBeenCalled()
   })
 })

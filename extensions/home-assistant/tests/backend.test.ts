@@ -395,8 +395,8 @@ describe('home-assistant backend', () => {
   })
 
   describe('getRefreshSeconds', () => {
-    it('returns the configured interval', async () => {
-      expect(await handlers.getRefreshSeconds()).toBe(5)
+    it('always returns 0 (live updates replace the refresh interval)', async () => {
+      expect(await handlers.getRefreshSeconds()).toBe(0)
     })
   })
 

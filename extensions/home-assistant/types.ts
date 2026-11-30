@@ -137,7 +137,11 @@ export interface IpcChannels extends IpcChannelMap {
   turnOn: { input: EntityIdPayload; output: void }
   turnOff: { input: EntityIdPayload; output: void }
   setClimate: { input: SetClimatePayload; output: void }
+  /** @deprecated Always 0 — live updates use the WebSocket push path. */
   getRefreshSeconds: { input: void; output: number }
+  watch: { input: void; output: void }
+  unwatch: { input: void; output: void }
+  resync: { input: void; output: HaEntity[] }
   openUi: { input: void; output: void }
   getLayout: { input: void; output: HaLayoutV1 }
   setLayout: { input: HaLayoutV1; output: HaLayoutV1 }

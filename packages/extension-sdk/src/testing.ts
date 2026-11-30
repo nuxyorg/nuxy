@@ -6,6 +6,12 @@ export type MockIpcHandler = (payload?: unknown, context?: IpcInvokeContext) => 
 interface WindowCoreConfig {
   ipc?: {
     invoke?: (...args: any[]) => any
+    on?: (
+      extId: string,
+      channel: string,
+      handler: (data: unknown) => void,
+      options?: { subscriberExtId?: string }
+    ) => () => void
   }
   shell?: Record<string, any>
   events?: Record<string, any>
