@@ -1478,6 +1478,65 @@ describe('HomeAssistantController', () => {
     expect(toast).not.toHaveBeenCalled()
   })
 
+  it('switches history range and compare from the detail section', async () => {
+    const historyCalls: unknown[] = []
+    mockInvoke((channel, payload) => {
+      if (channel === 'list') {
+        return [
+          makeEntity({
+            entityId: 'sensor.temp',
+            domain: 'sensor',
+            name: 'Temp',
+            state: '22',
+            unit: '°C',
+            attributes: { state_class: 'measurement', unit_of_measurement: '°C' },
+          }),
+        ]
+      }
+      if (channel === 'getRefreshSeconds') return 0
+      if (channel === 'getLayout') return { version: 2, items: {} }
+      if (channel === 'setLayout') return payload
+      if (channel === 'getHistory') {
+        historyCalls.push(payload)
+        const series = {
+          'sensor.temp': [
+            { t: 1, v: 20 },
+            { t: 2, v: 22 },
+          ],
+        }
+        return {
+          series,
+          ...((payload as { compare?: boolean })?.compare
+            ? {
+                compare: {
+                  'sensor.temp': [
+                    { t: 1, v: 18 },
+                    { t: 2, v: 19 },
+                  ],
+                },
+              }
+            : {}),
+        }
+      }
+      throw new Error(`Unexpected channel: ${channel}`)
+    })
+    const c = new HomeAssistantController(() => {})
+    c.connect()
+    await vi.waitFor(() => expect(c.state.entities).toHaveLength(1))
+    await vi.waitFor(() => expect(c.state.history['sensor.temp']?.length).toBe(2))
+    c.setSelectedIndex(0)
+    c.openHistory('sensor.temp')
+    findAction(c.getKeyActions(), 'ha-history-range-7d')!.handler!()
+    await vi.waitFor(() =>
+      expect(historyCalls.some((p) => (p as { range?: string }).range === '7d')).toBe(true)
+    )
+    expect(c.state.historyRange).toBe('7d')
+    findAction(c.getKeyActions(), 'ha-history-compare')!.handler!()
+    await vi.waitFor(() => expect(c.state.historyCompareOn).toBe(true))
+    await vi.waitFor(() => expect(c.state.historyCompare['sensor.temp']?.length).toBe(2))
+    c.disconnect()
+  })
+
   it('watches the backend and applies live entity broadcasts', async () => {
     const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
     const watched: string[] = []

@@ -231,7 +231,12 @@
     "min": "Min",
     "max": "Maks",
     "avg": "Ort",
-    "cursor": "İmleç"
+    "cursor": "İmleç",
+    "range24h": "24 saat",
+    "range7d": "7 gün",
+    "range30d": "30 gün",
+    "compare": "Öncekiyle karşılaştır",
+    "compareOff": "Karşılaştırmayı gizle"
   },
   "omnibar": {
     "setTemp": "{name} → {temp}",

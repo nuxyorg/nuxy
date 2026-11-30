@@ -8,11 +8,13 @@ import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, parseCommand } from './utils/omnibar.ts'
 import { normalizeLayout } from './utils/layout.ts'
 import {
-  HISTORY_WINDOW_MS,
   downsampleHistory,
+  historyBucketMs,
+  historyRangeMs,
   isHistoryCacheFresh,
   parseHistoryResponse,
   type HistoryPoint,
+  type HistoryRange,
   type HistorySeries,
 } from './utils/history.ts'
 import { createHaWebSocket } from './utils/ha-ws.ts'
@@ -162,7 +164,7 @@ export function register(core: CoreContext): void {
     const [settings, acked] = await Promise.all([warnSettings(), loadAcked()])
     const now = Date.now()
     return entities.map((e) => {
-      const hist = historyCache.get(e.entityId)?.points
+      const hist = historyCache.get(`r:24h:${e.entityId}`)?.points
       const history =
         hist
           ?.filter((p): p is { t: number; v: number } => p.v != null && Number.isFinite(p.v))
@@ -499,40 +501,78 @@ export function register(core: CoreContext): void {
     return layout
   })
 
-  core.ipc.handle(
-    'getHistory',
-    async (payload: unknown): Promise<Record<string, HistoryPoint[]>> => {
-      const idsRaw = (payload as { entityIds?: unknown } | null)?.entityIds
-      if (!Array.isArray(idsRaw)) throw new Error('Invalid entity id list')
-      const ids = idsRaw.filter(
-        (id): id is string => typeof id === 'string' && ENTITY_ID_RE.test(id)
-      )
-      const now = Date.now()
-      const startMs = now - HISTORY_WINDOW_MS
-      const needFetch = ids.filter((id) => {
-        const cached = historyCache.get(id)
-        return !cached || !isHistoryCacheFresh(cached.fetchedAt, now)
-      })
-      if (needFetch.length) {
-        const startIso = new Date(startMs).toISOString()
-        try {
-          const raw = await client.history(needFetch, startIso)
-          for (const id of needFetch) {
-            const points = downsampleHistory(parseHistoryResponse(raw[id] ?? [], id), startMs, now)
-            historyCache.set(id, { entityId: id, fetchedAt: now, points })
-          }
-        } catch (err) {
-          core.logger.silly('home-assistant: history fetch failed', err)
-          for (const id of needFetch) {
-            if (!historyCache.has(id)) {
-              historyCache.set(id, { entityId: id, fetchedAt: now, points: [] })
-            }
+  async function fetchHistoryWindow(
+    ids: string[],
+    startMs: number,
+    endMs: number,
+    range: HistoryRange,
+    cachePrefix: string
+  ): Promise<Record<string, HistoryPoint[]>> {
+    const bucket = historyBucketMs(range)
+    const out: Record<string, HistoryPoint[]> = {}
+    const needFetch = ids.filter((id) => {
+      const cached = historyCache.get(`${cachePrefix}:${id}`)
+      return !cached || !isHistoryCacheFresh(cached.fetchedAt, endMs)
+    })
+    if (needFetch.length) {
+      const startIso = new Date(startMs).toISOString()
+      try {
+        const raw = await client.history(needFetch, startIso)
+        for (const id of needFetch) {
+          const points = downsampleHistory(
+            parseHistoryResponse(raw[id] ?? [], id),
+            startMs,
+            endMs,
+            bucket
+          )
+          historyCache.set(`${cachePrefix}:${id}`, { entityId: id, fetchedAt: endMs, points })
+        }
+      } catch (err) {
+        core.logger.silly('home-assistant: history fetch failed', err)
+        for (const id of needFetch) {
+          const key = `${cachePrefix}:${id}`
+          if (!historyCache.has(key)) {
+            historyCache.set(key, { entityId: id, fetchedAt: endMs, points: [] })
           }
         }
       }
-      const out: Record<string, HistoryPoint[]> = {}
-      for (const id of ids) out[id] = historyCache.get(id)?.points ?? []
-      return out
+    }
+    for (const id of ids) out[id] = historyCache.get(`${cachePrefix}:${id}`)?.points ?? []
+    return out
+  }
+
+  core.ipc.handle(
+    'getHistory',
+    async (
+      payload: unknown
+    ): Promise<{
+      series: Record<string, HistoryPoint[]>
+      compare?: Record<string, HistoryPoint[]>
+    }> => {
+      const p = (payload ?? {}) as {
+        entityIds?: unknown
+        range?: unknown
+        compare?: unknown
+      }
+      if (!Array.isArray(p.entityIds)) throw new Error('Invalid entity id list')
+      const ids = p.entityIds.filter(
+        (id): id is string => typeof id === 'string' && ENTITY_ID_RE.test(id)
+      )
+      const range: HistoryRange =
+        p.range === '7d' || p.range === '30d' || p.range === '24h' ? p.range : '24h'
+      const now = Date.now()
+      const windowMs = historyRangeMs(range)
+      const startMs = now - windowMs
+      const series = await fetchHistoryWindow(ids, startMs, now, range, `r:${range}`)
+      if (!p.compare) return { series }
+      const compare = await fetchHistoryWindow(
+        ids,
+        startMs - windowMs,
+        startMs,
+        range,
+        `c:${range}`
+      )
+      return { series, compare }
     }
   )
 

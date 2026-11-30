@@ -51,7 +51,7 @@ import {
   visibleEntities,
   type LayoutDir,
 } from './utils/layout.ts'
-import { qualifiesForHistory } from './utils/history.ts'
+import { isEnergySensor, qualifiesForHistory, type HistoryRange } from './utils/history.ts'
 import { moveHistoryCursor } from './utils/history-stats.ts'
 import {
   spatialMoveWithMemory,
@@ -182,8 +182,14 @@ export interface HomeAssistantState {
   pendingEntityId: string | null
   /** Sent but not yet confirmed by HA; drawn optimistically with a busy indicator. */
   pending: PendingChange[]
-  /** Spec 06: downsampled 24 h series keyed by entity id (sparkline values). */
+  /** Spec 06: downsampled series keyed by entity id (sparkline / detail chart). */
   history: Record<string, Array<number | null>>
+  /** Previous-period overlay when compare is on. */
+  historyCompare: Record<string, Array<number | null>>
+  /** Active detail-chart range. */
+  historyRange: HistoryRange
+  /** Whether the previous period overlay is shown. */
+  historyCompareOn: boolean
   /** Cursor index inside the open history section. */
   historyCursor: number
 }
@@ -239,6 +245,9 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         pendingEntityId: null,
         pending: [],
         history: {},
+        historyCompare: {},
+        historyRange: '24h',
+        historyCompareOn: false,
         historyCursor: 0,
       },
       onUpdate
@@ -1023,18 +1032,84 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       focusReturnId: String(this.state.selectedIndex),
       titleKey: 'history.title',
     })
+    void this.reloadHistoryDetail(sparkId)
+  }
+
+  private historySparkId(entityId: string): string {
+    const entity = this.state.entities.find((e) => e.entityId === entityId)
+    return entity?.domain === 'sensor' ? entityId : (entity?.related?.[0]?.entityId ?? entityId)
   }
 
   nudgeHistoryCursor(delta: number): void {
     if (this.sectionView?.section !== 'history') return
-    const id = this.sectionView.entityId
-    const entity = this.state.entities.find((e) => e.entityId === id)
-    const sparkId = entity?.domain === 'sensor' ? id : (entity?.related?.[0]?.entityId ?? id)
+    const sparkId = this.historySparkId(this.sectionView.entityId)
     const len = this.state.history[sparkId]?.length ?? 0
     this.store.setState({
       historyCursor: moveHistoryCursor(len, this.state.historyCursor, delta),
     })
     window.core?.shell?.refreshShellActions()
+  }
+
+  setHistoryRange(range: HistoryRange): void {
+    if (this.state.historyRange === range) return
+    this.store.setState({ historyRange: range })
+    const id = this.sectionView?.section === 'history' ? this.sectionView.entityId : null
+    void this.reloadHistoryDetail(id ? this.historySparkId(id) : undefined)
+    window.core?.shell?.refreshShellActions()
+  }
+
+  toggleHistoryCompare(): void {
+    const next = !this.state.historyCompareOn
+    this.store.setState({ historyCompareOn: next })
+    const id = this.sectionView?.section === 'history' ? this.sectionView.entityId : null
+    void this.reloadHistoryDetail(id ? this.historySparkId(id) : undefined)
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Whether the open history entity should use energy bars (total_increasing). */
+  historyIsEnergy(entityId?: string): boolean {
+    const id =
+      entityId ?? (this.sectionView?.section === 'history' ? this.sectionView.entityId : '')
+    if (!id) return false
+    const sparkId = this.historySparkId(id)
+    const entity =
+      this.state.entities.find((e) => e.entityId === sparkId) ??
+      this.state.entities.find((e) => e.entityId === id)
+    return entity ? isEnergySensor(entity) : false
+  }
+
+  private async reloadHistoryDetail(sparkId?: string): Promise<void> {
+    const ids = sparkId
+      ? [sparkId]
+      : this.state.entities.filter((e) => qualifiesForHistory(e)).map((e) => e.entityId)
+    if (!ids.length) return
+    try {
+      const raw = await invoke<{
+        series: Record<string, Array<{ t: number; v: number | null }>>
+        compare?: Record<string, Array<{ t: number; v: number | null }>>
+      }>('getHistory', {
+        entityIds: ids,
+        range: this.state.historyRange,
+        compare: this.state.historyCompareOn,
+      })
+      if (this.disposed) return
+      const history: Record<string, Array<number | null>> = { ...this.state.history }
+      for (const [id, points] of Object.entries(raw?.series ?? {})) {
+        history[id] = points.map((p) => p.v)
+      }
+      const historyCompare: Record<string, Array<number | null>> = {}
+      for (const [id, points] of Object.entries(raw?.compare ?? {})) {
+        historyCompare[id] = points.map((p) => p.v)
+      }
+      const cursorLen = sparkId ? (history[sparkId]?.length ?? 0) : 0
+      this.store.setState({
+        history,
+        historyCompare,
+        ...(sparkId ? { historyCursor: Math.max(0, cursorLen - 1) } : {}),
+      })
+    } catch {
+      /* recorder optional */
+    }
   }
 
   /** @deprecated Spec 05 — use `openSection('more')`. */
@@ -1641,15 +1716,16 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     }
     if (!ids.size) return
     try {
-      const raw = await invoke<Record<string, Array<{ t: number; v: number | null }>>>(
-        'getHistory',
-        {
-          entityIds: [...ids],
-        }
-      )
+      const raw = await invoke<{
+        series: Record<string, Array<{ t: number; v: number | null }>>
+        compare?: Record<string, Array<{ t: number; v: number | null }>>
+      }>('getHistory', {
+        entityIds: [...ids],
+        range: '24h',
+      })
       if (this.disposed) return
       const history: Record<string, Array<number | null>> = { ...this.state.history }
-      for (const [id, points] of Object.entries(raw ?? {})) {
+      for (const [id, points] of Object.entries(raw?.series ?? {})) {
         history[id] = points.map((p) => p.v)
       }
       this.store.setState({ history })
@@ -2544,6 +2620,38 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
           ((selected.domain === 'sensor' && !!this.state.history[selected.entityId]?.length) ||
             !!selected.related?.[0]?.entityId),
         handler: () => this.openHistory(selected?.entityId),
+      },
+      {
+        id: 'ha-history-range-24h',
+        key: '1',
+        label: t('history.range24h'),
+        hint: '1',
+        activeOn: () => this.sectionView?.section === 'history',
+        handler: () => this.setHistoryRange('24h'),
+      },
+      {
+        id: 'ha-history-range-7d',
+        key: '7',
+        label: t('history.range7d'),
+        hint: '7',
+        activeOn: () => this.sectionView?.section === 'history',
+        handler: () => this.setHistoryRange('7d'),
+      },
+      {
+        id: 'ha-history-range-30d',
+        key: '3',
+        label: t('history.range30d'),
+        hint: '3',
+        activeOn: () => this.sectionView?.section === 'history',
+        handler: () => this.setHistoryRange('30d'),
+      },
+      {
+        id: 'ha-history-compare',
+        key: 'c',
+        label: this.state.historyCompareOn ? t('history.compareOff') : t('history.compare'),
+        hint: 'C',
+        activeOn: () => this.sectionView?.section === 'history',
+        handler: () => this.toggleHistoryCompare(),
       },
       {
         id: 'ha-history-cursor',

@@ -20,6 +20,34 @@ const WINDOW_MS = 24 * 3600_000
 const MAX_POINTS = 96
 const BUCKET_MS = 15 * 60_000
 
+export type HistoryRange = '24h' | '7d' | '30d'
+
+export function historyRangeMs(range: HistoryRange): number {
+  switch (range) {
+    case '7d':
+      return 7 * 24 * 3600_000
+    case '30d':
+      return 30 * 24 * 3600_000
+    default:
+      return WINDOW_MS
+  }
+}
+
+export function historyBucketMs(range: HistoryRange): number {
+  switch (range) {
+    case '7d':
+      return 60 * 60_000
+    case '30d':
+      return 6 * 60 * 60_000
+    default:
+      return BUCKET_MS
+  }
+}
+
+export function isEnergySensor(entity: Pick<HaEntity, 'attributes'>): boolean {
+  return entity.attributes.state_class === 'total_increasing'
+}
+
 const NUMERIC_STATE_CLASSES = new Set(['measurement', 'total', 'total_increasing'])
 
 export function qualifiesForHistory(
@@ -73,16 +101,18 @@ export function parseHistoryResponse(raw: unknown, _entityId: string): HistoryPo
 export function downsampleHistory(
   points: HistoryPoint[],
   startMs: number,
-  endMs: number
+  endMs: number,
+  bucketMs: number = BUCKET_MS
 ): HistoryPoint[] {
   if (!points.length) return []
+  const step = Math.max(1, bucketMs)
   const buckets = new Map<
     number,
     { sum: number; count: number; min: number; max: number; gap: boolean }
   >()
   for (const p of points) {
     if (p.t < startMs || p.t > endMs) continue
-    const key = Math.floor((p.t - startMs) / BUCKET_MS) * BUCKET_MS + startMs
+    const key = Math.floor((p.t - startMs) / step) * step + startMs
     let b = buckets.get(key)
     if (!b) {
       b = {

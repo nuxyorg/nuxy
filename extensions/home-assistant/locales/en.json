@@ -231,7 +231,12 @@
     "min": "Min",
     "max": "Max",
     "avg": "Avg",
-    "cursor": "Cursor"
+    "cursor": "Cursor",
+    "range24h": "24 hours",
+    "range7d": "7 days",
+    "range30d": "30 days",
+    "compare": "Compare previous",
+    "compareOff": "Hide compare"
   },
   "omnibar": {
     "setTemp": "Set {name} to {temp}",

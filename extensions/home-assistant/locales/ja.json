@@ -231,7 +231,12 @@
     "min": "最小",
     "max": "最大",
     "avg": "平均",
-    "cursor": "カーソル"
+    "cursor": "カーソル",
+    "range24h": "24時間",
+    "range7d": "7日間",
+    "range30d": "30日間",
+    "compare": "前回と比較",
+    "compareOff": "比較を隠す"
   },
   "omnibar": {
     "setTemp": "{name} を {temp} に設定",

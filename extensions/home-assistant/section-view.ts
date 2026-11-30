@@ -113,17 +113,27 @@ function renderHistorySection(
   if (!values.length) {
     return html`<nuxy-empty-state message=${t('history.none')}></nuxy-empty-state>`
   }
+  const compare = controller.state.historyCompareOn
+    ? (controller.state.historyCompare[sparkId] ?? [])
+    : []
   const nums = values.filter((v): v is number => v != null && Number.isFinite(v))
   const min = nums.length ? Math.min(...nums) : null
   const max = nums.length ? Math.max(...nums) : null
   const avg = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null
   const cursor = controller.state.historyCursor
   const cursorVal = values[Math.min(values.length - 1, Math.max(0, cursor))]
+  const range = controller.state.historyRange
+  const energy = controller.historyIsEnergy(entity.entityId)
   return html`<div class="nuxy-ha-history">
+    <div class="nuxy-ha-history__range">
+      ${t(`history.range${range === '24h' ? '24h' : range === '7d' ? '7d' : '30d'}`)}
+    </div>
     <nuxy-line-chart
       class="nuxy-ha-history__chart"
       .values=${values}
+      .compareValues=${compare}
       .cursor=${cursor}
+      .mode=${energy ? 'bars' : 'line'}
       label=${entity.name}
       unit=${entity.unit ?? ''}
     ></nuxy-line-chart>
@@ -161,6 +171,10 @@ export const SECTION_STYLES = `
     flex-direction: column;
     gap: 12px;
     padding: 8px;
+  }
+  .nuxy-ha-history__range {
+    font-size: 0.85em;
+    opacity: 0.75;
   }
   .nuxy-ha-history__chart {
     height: 120px;

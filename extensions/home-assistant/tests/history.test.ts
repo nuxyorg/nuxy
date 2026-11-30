@@ -2,7 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   appendLivePoint,
   downsampleHistory,
+  historyBucketMs,
   historyCacheKey,
+  historyRangeMs,
+  isEnergySensor,
   isHistoryCacheFresh,
   parseHistoryResponse,
   qualifiesForHistory,
@@ -54,6 +57,33 @@ describe('parseHistoryResponse', () => {
       { t: 3000_000, v: 22.5 },
       { t: 4000_000, v: null },
     ])
+  })
+})
+
+describe('history ranges', () => {
+  it('maps 24h / 7d / 30d to windows and bucket sizes', () => {
+    expect(historyRangeMs('24h')).toBe(24 * 3600_000)
+    expect(historyRangeMs('7d')).toBe(7 * 24 * 3600_000)
+    expect(historyRangeMs('30d')).toBe(30 * 24 * 3600_000)
+    expect(historyBucketMs('24h')).toBe(15 * 60_000)
+    expect(historyBucketMs('7d')).toBe(60 * 60_000)
+    expect(historyBucketMs('30d')).toBe(6 * 60 * 60_000)
+    expect(
+      isEnergySensor(
+        sensor({ attributes: { state_class: 'total_increasing', unit_of_measurement: 'kWh' } })
+      )
+    ).toBe(true)
+    expect(isEnergySensor(sensor())).toBe(false)
+  })
+
+  it('downsamples 7d with hourly buckets', () => {
+    const start = 0
+    const end = 7 * 24 * 3600_000
+    const points: HistoryPoint[] = []
+    for (let t = start; t < end; t += 15 * 60_000) points.push({ t, v: 1 })
+    const down = downsampleHistory(points, start, end, historyBucketMs('7d'))
+    expect(down.length).toBeLessThanOrEqual(96)
+    expect(down.length).toBeGreaterThan(20)
   })
 })
 
