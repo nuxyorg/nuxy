@@ -35,11 +35,13 @@ export const TEMP_SEND_DELAY_MS = 600
 import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
 import {
   EMPTY_LAYOUT,
+  addAllFromDomain,
   addItemAt,
   availableEntities,
   cycleItemMode,
   cycleItemSize,
   editGridSlots,
+  filterAvailableEntities,
   footprint,
   moveItem,
   normalizeLayout,
@@ -140,6 +142,8 @@ export interface HomeAssistantState {
   addPickerIndex: number
   /** Undo stack for the current edit session (layouts before each mutating action). */
   editUndo: HaLayout[]
+  /** Redo stack (cleared on a new mutating action). */
+  editRedo: HaLayout[]
   /** When set, keyboard focus is inside this climate card. */
   detailEntityId: string | null
   /** Focused control row/col inside the climate card. */
@@ -213,6 +217,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         addPicker: false,
         addPickerIndex: 0,
         editUndo: [],
+        editRedo: [],
         detailEntityId: null,
         climateFocusRow: 0,
         climateFocusCol: 0,
@@ -1349,6 +1354,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       addPicker: false,
       addPickerIndex: 0,
       editUndo: [],
+      editRedo: [],
       query: '',
       actionError: null,
     })
@@ -1369,6 +1375,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       addPicker: false,
       addPickerIndex: 0,
       editUndo: [],
+      editRedo: [],
     })
     const items = this.filteredEntities
     if (this.state.selectedIndex >= items.length) {
@@ -1380,7 +1387,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   private pushEditUndo(): void {
-    this.store.setState({ editUndo: [...this.state.editUndo, this.state.layout] })
+    this.store.setState({
+      editUndo: [...this.state.editUndo, this.state.layout],
+      editRedo: [],
+    })
   }
 
   private applyEditLayout(next: HaLayout): void {
@@ -1439,6 +1449,23 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.store.setState({
       layout: prev,
       editUndo: stack.slice(0, -1),
+      editRedo: [...this.state.editRedo, this.state.layout],
+      addPicker: false,
+      editCell: null,
+    })
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
+  }
+
+  redoLayoutEdit(): void {
+    if (!this.state.layoutEdit) return
+    const stack = this.state.editRedo
+    if (!stack.length) return
+    const next = stack[stack.length - 1]!
+    this.store.setState({
+      layout: next,
+      editRedo: stack.slice(0, -1),
+      editUndo: [...this.state.editUndo, this.state.layout],
       addPicker: false,
       editCell: null,
     })
@@ -1484,16 +1511,23 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.focusEditCell(next.col, next.row)
   }
 
+  /** Off-board entities shown in the add picker (honours live query filter). */
+  get addPickerEntities(): HaEntity[] {
+    return filterAvailableEntities(this.state.entities, this.state.layout, this.state.query)
+  }
+
   openAddPicker(): void {
     if (!this.state.layoutEdit || !this.state.editCell) return
     if (!availableEntities(this.state.entities, this.state.layout).length) return
-    this.store.setState({ addPicker: true, addPickerIndex: 0 })
+    this.store.setState({ addPicker: true, addPickerIndex: 0, query: '' })
+    window.core?.shell?.controlOmniBar('show')
     window.core?.shell?.refreshShellActions()
   }
 
   closeAddPicker(): void {
     if (!this.state.addPicker) return
-    this.store.setState({ addPicker: false, addPickerIndex: 0 })
+    this.store.setState({ addPicker: false, addPickerIndex: 0, query: '' })
+    window.core?.shell?.controlOmniBar('hide')
     window.core?.shell?.refreshShellActions()
   }
 
@@ -1504,7 +1538,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   confirmAddPicker(): void {
     if (!this.state.layoutEdit || !this.state.addPicker || !this.state.editCell) return
-    const list = availableEntities(this.state.entities, this.state.layout)
+    const list = this.addPickerEntities
     const entity = list[this.state.addPickerIndex]
     if (!entity) return
     const { col, row } = this.state.editCell
@@ -1527,7 +1561,39 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       addPickerIndex: 0,
       editCell: null,
       selectedIndex: idx,
+      query: '',
     })
+    window.core?.shell?.controlOmniBar('hide')
+  }
+
+  /** Spec 07 — fill free cells with every off-board entity in `domain`. */
+  addAllFromDomain(domain: string): void {
+    if (!this.state.layoutEdit || !this.state.addPicker) return
+    const sizes = new Map(
+      this.state.entities.map((e) => [
+        e.entityId,
+        footprint(e, this.state.layout.items[e.entityId]),
+      ])
+    )
+    const next = addAllFromDomain(
+      this.state.layout,
+      this.state.entities,
+      domain,
+      this.state.gridCols,
+      sizes
+    )
+    if (next === this.state.layout) return
+    this.pushEditUndo()
+    this.applyEditLayout(next)
+    this.store.setState({
+      addPicker: false,
+      addPickerIndex: 0,
+      editCell: null,
+      selectedIndex: this.filteredEntities.length ? 0 : -1,
+      query: '',
+    })
+    window.core?.shell?.controlOmniBar('hide')
+    window.core?.shell?.refreshShellActions()
   }
 
   cycleSelectedSize(): void {
@@ -1627,6 +1693,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   setQuery(query: string): void {
     if (query === this.state.query) return
     this.tileMemory = null
+    if (this.state.addPicker) {
+      const filtered = filterAvailableEntities(this.state.entities, this.state.layout, query)
+      this.store.setState({
+        query,
+        addPickerIndex: Math.min(this.state.addPickerIndex, Math.max(0, filtered.length - 1)),
+      })
+      window.core?.shell?.refreshShellActions()
+      return
+    }
     // Omnibar typing always wins: leave section panels and return to the grid.
     const { stack } = popToGrid(this.state.views)
     this.store.setState({
@@ -1946,7 +2021,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             key: 'ArrowDown',
             label: '',
             handler: () => {
-              const n = availableEntities(this.state.entities, this.state.layout).length
+              const n = this.addPickerEntities.length
               this.selectAddPickerIndex(Math.min(n - 1, this.state.addPickerIndex + 1))
             },
           },
@@ -1960,6 +2035,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         hint: 'Ctrl+Z',
         activeOn: () => layoutEdit && this.state.editUndo.length > 0,
         handler: () => this.undoLayoutEdit(),
+      },
+      {
+        id: 'ha-layout-redo',
+        key: 'z',
+        modifiers: ['ctrl', 'shift'] as ('ctrl' | 'shift')[],
+        label: t('actions.redo'),
+        hint: 'Ctrl+⇧+Z',
+        activeOn: () => layoutEdit && this.state.editRedo.length > 0,
+        handler: () => this.redoLayoutEdit(),
       },
       {
         id: 'ha-layout-cycle-size',

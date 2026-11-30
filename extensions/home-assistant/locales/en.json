@@ -115,6 +115,7 @@
     "remove": "Remove",
     "add": "Add",
     "undo": "Undo",
+    "redo": "Redo",
     "cycleSize": "Size",
     "cycleMode": "Mode",
     "mediaPlayPause": "Play/Pause",
@@ -125,7 +126,9 @@
   "layout": {
     "editing": "Edit layout",
     "hidden": "Hidden",
-    "sizeRefused": "That size does not fit here"
+    "sizeRefused": "That size does not fit here",
+    "addAllDomain": "Add all · {domain}",
+    "doesNotFit": "Doesn't fit here"
   },
   "connection": {
     "disconnected": "Disconnected",

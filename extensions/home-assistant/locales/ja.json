@@ -115,6 +115,7 @@
     "remove": "削除",
     "add": "追加",
     "undo": "元に戻す",
+    "redo": "やり直す",
     "cycleSize": "サイズ",
     "cycleMode": "モード",
     "mediaPlayPause": "再生/一時停止",
@@ -125,7 +126,9 @@
   "layout": {
     "editing": "レイアウト編集",
     "hidden": "非表示",
-    "sizeRefused": "そのサイズはここに収まりません"
+    "sizeRefused": "そのサイズはここに収まりません",
+    "addAllDomain": "すべて追加 · {domain}",
+    "doesNotFit": "ここには収まりません"
   },
   "connection": {
     "disconnected": "切断",

@@ -325,6 +325,49 @@ export function availableEntities(entities: HaEntity[], layout: HaLayout): HaEnt
   return entities.filter((e) => !layout.items[e.entityId])
 }
 
+/** Off-board entities whose name/id/domain contain every query word (any order). */
+export function filterAvailableEntities(
+  entities: HaEntity[],
+  layout: HaLayout,
+  query: string
+): HaEntity[] {
+  const list = availableEntities(entities, layout)
+  const q = query.trim().toLowerCase()
+  if (!q) return list
+  const words = q.split(/\s+/).filter(Boolean)
+  return list.filter((e) => {
+    const hay = `${e.name} ${e.entityId} ${e.domain}`.toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
+
+/**
+ * Place every off-board entity in `domain` into free cells (reading order).
+ * Stops when the board cannot fit another default footprint.
+ */
+export function addAllFromDomain(
+  layout: HaLayout,
+  entities: HaEntity[],
+  domain: string,
+  cols: number,
+  sizes: Map<string, Footprint>
+): HaLayout {
+  const candidates = availableEntities(entities, layout).filter((e) => e.domain === domain)
+  let next = layout
+  const nextSizes = new Map(sizes)
+  for (const entity of candidates) {
+    if (next.items[entity.entityId]) continue
+    const size = footprint(entity)
+    nextSizes.set(entity.entityId, size)
+    const blocked = occupied(next, nextSizes)
+    const spot = firstFreeCell(cols, size, blocked)
+    const placed = addItemAt(next, entity, spot.col, spot.row, cols, nextSizes)
+    if (placed === next) break
+    next = placed
+  }
+  return next
+}
+
 export function visibleEntities(
   entities: HaEntity[],
   layout: HaLayout,

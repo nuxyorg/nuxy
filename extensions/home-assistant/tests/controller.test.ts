@@ -207,7 +207,77 @@ describe('HomeAssistantController', () => {
       expect(controller.filteredEntities.map((e) => e.entityId)).not.toContain('light.kitchen')
       findAction(controller.getKeyActions(), 'ha-layout-undo')!.handler!()
       expect(controller.state.layout.items['light.kitchen']).toBeTruthy()
+      findAction(controller.getKeyActions(), 'ha-layout-redo')!.handler!()
+      expect(controller.state.layout.items['light.kitchen']).toBeUndefined()
+      expect(controller.state.layout.skipped).toContain('light.kitchen')
       findAction(controller.getKeyActions(), 'ha-layout-exit')!.handler!()
+    })
+
+    it('filters the add picker by the live query', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') {
+          return [
+            makeEntity(),
+            makeEntity({ entityId: 'light.spare', domain: 'light', name: 'Spare Lamp' }),
+            makeEntity({ entityId: 'switch.plug', domain: 'switch', name: 'Desk Plug' }),
+          ]
+        }
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return {
+            version: 2,
+            items: { 'light.kitchen': { col: 1, row: 1, size: '1x1' } },
+            skipped: ['light.spare', 'switch.plug'],
+          }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(3))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.focusEditCell(2, 1)
+      findAction(c.getKeyActions(), 'ha-layout-add')!.handler!()
+      expect(c.addPickerEntities.map((e) => e.entityId)).toEqual(['light.spare', 'switch.plug'])
+      c.setQuery('plug')
+      expect(c.addPickerEntities.map((e) => e.entityId)).toEqual(['switch.plug'])
+      c.disconnect()
+    })
+
+    it('adds every available entity from a domain into free cells', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') {
+          return [
+            makeEntity(),
+            makeEntity({ entityId: 'light.spare', domain: 'light', name: 'Spare' }),
+            makeEntity({ entityId: 'light.hall', domain: 'light', name: 'Hall' }),
+            makeEntity({ entityId: 'switch.plug', domain: 'switch', name: 'Plug' }),
+          ]
+        }
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return {
+            version: 2,
+            items: { 'light.kitchen': { col: 1, row: 1, size: '1x1' } },
+            skipped: ['light.spare', 'light.hall', 'switch.plug'],
+          }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(4))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.focusEditCell(2, 1)
+      findAction(c.getKeyActions(), 'ha-layout-add')!.handler!()
+      c.addAllFromDomain('light')
+      expect(c.state.layout.items['light.spare']).toBeTruthy()
+      expect(c.state.layout.items['light.hall']).toBeTruthy()
+      expect(c.state.layout.items['switch.plug']).toBeUndefined()
+      expect(c.state.addPicker).toBe(false)
+      c.disconnect()
     })
 
     it('adds an available entity onto a focused empty cell', async () => {

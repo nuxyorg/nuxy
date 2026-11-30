@@ -24,13 +24,7 @@ import {
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import type { HaEntity } from './types.ts'
-import {
-  availableEntities,
-  editGridSlots,
-  footprint,
-  gridStyle,
-  type HaLayout,
-} from './utils/layout.ts'
+import { addItemAt, editGridSlots, footprint, gridStyle, type HaLayout } from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
@@ -1136,7 +1130,20 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const slots = layoutEdit ? editGridSlots(layout, sizes, gridCols, 2) : []
     const editCell = this.controller.state.editCell
     const addPicker = this.controller.state.addPicker
-    const available = addPicker ? availableEntities(entities, layout) : []
+    const available = addPicker ? this.controller.addPickerEntities : []
+    const editCellSpot = this.controller.state.editCell
+    const boardSizes = new Map(
+      entities.map((e) => [e.entityId, footprint(e, layout.items[e.entityId])])
+    )
+    const domainGroups = (() => {
+      const map = new Map<string, typeof available>()
+      for (const e of available) {
+        const list = map.get(e.domain) ?? []
+        list.push(e)
+        map.set(e.domain, list)
+      }
+      return [...map.entries()]
+    })()
 
     const section = this.controller.sectionView
     const grid = html`
@@ -1199,27 +1206,52 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
               : nothing}
           ${addPicker
             ? html`<div class="nuxy-ha-add-picker" role="listbox">
-                ${available.map(
-                  (e, i) =>
-                    html`<button
+                ${domainGroups.map(([domain, group]) => {
+                  let entityOffset = available.findIndex((e) => e.domain === domain)
+                  return html`<div class="nuxy-ha-add-picker__group">
+                    <button
                       type="button"
-                      class="nuxy-ha-add-picker__row ${i === this.controller?.state.addPickerIndex
-                        ? 'nuxy-ha-add-picker__row--active'
-                        : ''}"
-                      role="option"
-                      aria-selected=${i === this.controller?.state.addPickerIndex
-                        ? 'true'
-                        : 'false'}
-                      @click=${() => {
-                        if (!this.controller) return
-                        this.controller.selectAddPickerIndex(i)
-                        this.controller.confirmAddPicker()
-                      }}
+                      class="nuxy-ha-add-picker__add-all"
+                      @click=${() => this.controller?.addAllFromDomain(domain)}
                     >
-                      <span>${e.name}</span>
-                      <span class="nuxy-ha-add-picker__domain">${e.domain}</span>
-                    </button>`
-                )}
+                      ${t('layout.addAllDomain', { domain })}
+                    </button>
+                    ${group.map((e) => {
+                      const i = entityOffset++
+                      const fitsHere =
+                        !!editCellSpot &&
+                        addItemAt(
+                          layout,
+                          e,
+                          editCellSpot.col,
+                          editCellSpot.row,
+                          gridCols,
+                          boardSizes
+                        ) !== layout
+                      return html`<button
+                        type="button"
+                        class="nuxy-ha-add-picker__row ${i === this.controller?.state.addPickerIndex
+                          ? 'nuxy-ha-add-picker__row--active'
+                          : ''} ${fitsHere ? '' : 'nuxy-ha-add-picker__row--disabled'}"
+                        role="option"
+                        ?disabled=${!fitsHere}
+                        aria-selected=${i === this.controller?.state.addPickerIndex
+                          ? 'true'
+                          : 'false'}
+                        @click=${() => {
+                          if (!this.controller || !fitsHere) return
+                          this.controller.selectAddPickerIndex(i)
+                          this.controller.confirmAddPicker()
+                        }}
+                      >
+                        <span>${e.name}</span>
+                        <span class="nuxy-ha-add-picker__domain"
+                          >${fitsHere ? e.domain : t('layout.doesNotFit')}</span
+                        >
+                      </button>`
+                    })}
+                  </div>`
+                })}
               </div>`
             : nothing}
         </div>

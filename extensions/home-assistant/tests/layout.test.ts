@@ -3,7 +3,9 @@ import type { HaEntity } from '../types.ts'
 import {
   EMPTY_LAYOUT,
   addItemAt,
+  addAllFromDomain,
   availableEntities,
+  filterAvailableEntities,
   cycleItemMode,
   cycleItemSize,
   editGridSlots,
@@ -146,6 +148,32 @@ describe('removeItem / addItemAt / availableEntities', () => {
       'light.b',
       'switch.c',
     ])
+  })
+
+  it('filters available entities by query words', () => {
+    const entities = [
+      entity('light.spare', 'Spare Lamp'),
+      entity('switch.plug', 'Desk Plug'),
+      entity('light.hall', 'Hall'),
+    ]
+    const layout: HaLayout = { version: 2, items: {} }
+    expect(filterAvailableEntities(entities, layout, 'plug').map((e) => e.entityId)).toEqual([
+      'switch.plug',
+    ])
+  })
+
+  it('adds every available entity from a domain into free cells', () => {
+    const entities = [entity('light.a'), entity('light.b'), entity('light.c'), entity('switch.d')]
+    const layout: HaLayout = {
+      version: 2,
+      items: { 'light.a': { col: 1, row: 1, size: '1x1' } },
+      skipped: ['light.b', 'light.c', 'switch.d'],
+    }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    const next = addAllFromDomain(layout, entities, 'light', 5, sizes)
+    expect(next.items['light.b']).toBeTruthy()
+    expect(next.items['light.c']).toBeTruthy()
+    expect(next.items['switch.d']).toBeUndefined()
   })
 })
 

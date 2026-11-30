@@ -115,6 +115,7 @@
     "remove": "Kaldır",
     "add": "Ekle",
     "undo": "Geri al",
+    "redo": "Yinele",
     "cycleSize": "Boyut",
     "cycleMode": "Mod",
     "mediaPlayPause": "Oynat/Duraklat",
@@ -125,7 +126,9 @@
   "layout": {
     "editing": "Düzen düzenleme",
     "hidden": "Gizli",
-    "sizeRefused": "Bu boyut buraya sığmıyor"
+    "sizeRefused": "Bu boyut buraya sığmıyor",
+    "addAllDomain": "Tümünü ekle · {domain}",
+    "doesNotFit": "Buraya sığmıyor"
   },
   "connection": {
     "disconnected": "Bağlı değil",
