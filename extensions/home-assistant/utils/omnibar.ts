@@ -57,7 +57,29 @@ function stateLabel(entity: HaEntity, t: Translate): string {
   return entity.unit ? `${entity.state} ${entity.unit}` : entity.state
 }
 
+export function buildSceneItem(entity: HaEntity, confidence: number, t: Translate): HaEvalItem {
+  return {
+    id: EXT_ID,
+    title: t('omnibar.runScene', { name: entity.name }),
+    subtitle: stateLabel(entity, t),
+    icon: entity.domain === 'script' ? 'play' : 'zap',
+    execute: {
+      channel: 'ha:command',
+      payload: {
+        entityId: entity.entityId,
+        domain: entity.domain,
+        service: 'turn_on',
+      },
+    },
+    toolQuery: entity.name,
+    confidence: confidence + 0.05,
+  }
+}
+
 export function buildEvalItem(entity: HaEntity, confidence: number, t: Translate): HaEvalItem {
+  if (entity.domain === 'scene' || entity.domain === 'script') {
+    return buildSceneItem(entity, confidence, t)
+  }
   const toggles = OMNIBAR_TOGGLE_DOMAINS.has(entity.domain)
   return {
     id: EXT_ID,
@@ -111,6 +133,19 @@ export function parseCommand(query: string, entities: HaEntity[], t: Translate):
   const raw = query.trim()
   if (raw.length < MIN_QUERY_LENGTH) return []
   const tokens = raw.split(/\s+/).filter(Boolean)
+
+  // Full-query scene/script match before verb parsing (`film mode`, `goodnight`).
+  const sceneHits = matchEntities(
+    entities.filter((e) => e.domain === 'scene' || e.domain === 'script'),
+    raw
+  )
+  if (sceneHits.length && tokens.length >= 1) {
+    const sceneItems = sceneHits.map((m) => buildSceneItem(m.entity, m.confidence, t))
+    if (tokens.length < 2) return sceneItems
+    // Prefer an exact/near-exact scene name over treating the last word as a verb.
+    if (sceneHits[0]!.confidence >= 0.75) return sceneItems
+  }
+
   if (tokens.length < 2) {
     return matchEntities(entities, raw).map((m) => buildEvalItem(m.entity, m.confidence, t))
   }

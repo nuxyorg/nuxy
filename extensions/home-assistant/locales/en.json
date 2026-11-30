@@ -248,7 +248,8 @@
     "media": "{name}: {action}",
     "runScene": "Run {name}",
     "clamped": "Clamped to {value}",
-    "openTool": "{name} · {state}"
+    "openTool": "{name} · {state}",
+    "recent": "Recent"
   },
   "errors": {
     "noConfirm": "{name} didn't confirm the change — showing its real state."

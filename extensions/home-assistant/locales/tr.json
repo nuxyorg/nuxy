@@ -248,7 +248,8 @@
     "media": "{name}: {action}",
     "runScene": "{name} çalıştır",
     "clamped": "{value} değerine sınırlandı",
-    "openTool": "{name} · {state}"
+    "openTool": "{name} · {state}",
+    "recent": "Son komutlar"
   },
   "errors": {
     "noConfirm": "{name} değişikliği onaylamadı — gerçek durumu gösteriliyor."

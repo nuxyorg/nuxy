@@ -6,6 +6,12 @@ import { attachRelatedMetrics } from './utils/related.ts'
 import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
 import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, parseCommand } from './utils/omnibar.ts'
+import {
+  isHaRecentQuery,
+  pushRecentCommand,
+  recentCommandsToEvalItems,
+  type RecentCommand,
+} from './utils/recent-commands.ts'
 import { normalizeLayout } from './utils/layout.ts'
 import {
   downsampleHistory,
@@ -45,6 +51,7 @@ import type {
 
 const LAYOUT_FILE = 'layout.json'
 const ACK_FILE = 'problems-ack.json'
+const RECENT_FILE = 'recent-commands.json'
 const ENTITY_ID_RE = /^[a-z_]+\.[\w]+$/
 /** Animation-friendly coalesce for chatty power sensors. */
 const PUSH_THROTTLE_MS = 100
@@ -578,6 +585,25 @@ export function register(core: CoreContext): void {
 
   // ── omnibar ────────────────────────────────────────────────────────────────
 
+  async function loadRecent(): Promise<RecentCommand[]> {
+    const raw = await core.storage.read<unknown>(RECENT_FILE).catch(() => null)
+    if (!Array.isArray(raw)) return []
+    return raw.filter(
+      (x): x is RecentCommand =>
+        !!x &&
+        typeof x === 'object' &&
+        typeof (x as RecentCommand).entityId === 'string' &&
+        typeof (x as RecentCommand).domain === 'string' &&
+        typeof (x as RecentCommand).service === 'string' &&
+        typeof (x as RecentCommand).title === 'string'
+    )
+  }
+
+  async function rememberCommand(cmd: RecentCommand): Promise<void> {
+    const next = pushRecentCommand(await loadRecent(), cmd)
+    await core.storage.write(RECENT_FILE, next)
+  }
+
   core.ipc.handle(
     'eval',
     async (payload: unknown): Promise<{ items: HaEvalItem[] }> => {
@@ -588,11 +614,14 @@ export function register(core: CoreContext): void {
       try {
         const { token } = await getCredentials()
         if (!token.trim()) return { items: [] }
+        const t = (key: string, params?: Record<string, string | number>): string =>
+          core.i18n.t(key, params)
+        if (isHaRecentQuery(text)) {
+          return { items: recentCommandsToEvalItems(await loadRecent(), t) }
+        }
         touchSocket()
         const domains = await getDomains()
         const entities = filterEntities(await rawStates(), domains)
-        const t = (key: string, params?: Record<string, string | number>): string =>
-          core.i18n.t(key, params)
         return { items: parseCommand(text, entities, t) }
       } catch (err) {
         core.logger.silly('home-assistant: omnibar lookup failed', err)
@@ -632,6 +661,7 @@ export function register(core: CoreContext): void {
         domain?: string
         service?: string
         data?: Record<string, unknown>
+        title?: string
       } | null
       if (!p || typeof p.entityId !== 'string' || !ENTITY_ID_RE.test(p.entityId)) {
         throw new Error('Invalid entity id')
@@ -643,6 +673,18 @@ export function register(core: CoreContext): void {
       await callHaService(p.domain, p.service, {
         entity_id: p.entityId,
         ...(p.data ?? {}),
+      })
+      const name = p.entityId.includes('.')
+        ? p.entityId.slice(p.entityId.indexOf('.') + 1)
+        : p.entityId
+      void rememberCommand({
+        title:
+          typeof p.title === 'string' && p.title ? p.title : `${p.domain}.${p.service} · ${name}`,
+        entityId: p.entityId,
+        domain: p.domain,
+        service: p.service,
+        ...(p.data ? { data: p.data } : {}),
+        toolQuery: name,
       })
     },
     { expose: 'public' }

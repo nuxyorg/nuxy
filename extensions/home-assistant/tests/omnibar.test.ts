@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { buildEvalItem, matchEntities, parseCommand } from '../utils/omnibar.ts'
+import {
+  isHaRecentQuery,
+  pushRecentCommand,
+  recentCommandsToEvalItems,
+} from '../utils/recent-commands.ts'
 import type { HaEntity } from '../types.ts'
 
 function entity(entityId: string, name: string, state = 'off'): HaEntity {
@@ -104,6 +109,7 @@ describe('parseCommand', () => {
       'omnibar.setBrightness': `Set ${params?.name} brightness to ${params?.pct} %`,
       'omnibar.openTool': `${params?.name} · ${params?.state}`,
       'omnibar.clamped': `Clamped to ${params?.value}`,
+      'omnibar.runScene': `Run ${params?.name}`,
     }
     return map[key] ?? key
   }
@@ -155,5 +161,44 @@ describe('parseCommand', () => {
   it('opens the tool for read-only sensors without a command verb', () => {
     const item = parseCommand('kapı', [door], tEn)[0]!
     expect(item.execute.channel).toBe('ha:open')
+  })
+
+  it('runs scenes and scripts by full name', () => {
+    const scene = entity('scene.film_mode', 'Film mode')
+    const script = entity('script.goodnight', 'Goodnight')
+    const film = parseCommand('film mode', [scene, lamp], tEn)[0]!
+    expect(film.title).toMatch(/Film mode/i)
+    expect(film.execute).toEqual({
+      channel: 'ha:command',
+      payload: { entityId: 'scene.film_mode', domain: 'scene', service: 'turn_on' },
+    })
+    expect(parseCommand('goodnight', [script], tEn)[0]?.execute).toMatchObject({
+      payload: { domain: 'script', service: 'turn_on' },
+    })
+  })
+})
+
+describe('recent commands', () => {
+  it('recognises the ha shortcut query', () => {
+    expect(isHaRecentQuery('ha')).toBe(true)
+    expect(isHaRecentQuery('Home Assistant')).toBe(true)
+    expect(isHaRecentQuery('salon ac')).toBe(false)
+  })
+
+  it('keeps the last five unique commands newest-first', () => {
+    let list: ReturnType<typeof pushRecentCommand> = []
+    for (let i = 0; i < 6; i++) {
+      list = pushRecentCommand(list, {
+        title: `Cmd ${i}`,
+        entityId: `light.l${i}`,
+        domain: 'light',
+        service: 'turn_on',
+      })
+    }
+    expect(list).toHaveLength(5)
+    expect(list[0]?.entityId).toBe('light.l5')
+    expect(list[4]?.entityId).toBe('light.l1')
+    const items = recentCommandsToEvalItems(list, (k) => k)
+    expect(items[0]?.execute.channel).toBe('ha:command')
   })
 })

@@ -248,7 +248,8 @@
     "media": "{name}: {action}",
     "runScene": "{name} を実行",
     "clamped": "{value} に制限",
-    "openTool": "{name} · {state}"
+    "openTool": "{name} · {state}",
+    "recent": "最近"
   },
   "errors": {
     "noConfirm": "{name} が変更を確認しませんでした — 実際の状態を表示しています。"
