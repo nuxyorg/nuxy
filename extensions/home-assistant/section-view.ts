@@ -120,13 +120,13 @@ function renderHistorySection(
   const cursor = controller.state.historyCursor
   const cursorVal = values[Math.min(values.length - 1, Math.max(0, cursor))]
   return html`<div class="nuxy-ha-history">
-    <nuxy-sparkline
+    <nuxy-line-chart
       class="nuxy-ha-history__chart"
       .values=${values}
-      .points=${Math.max(2, values.length)}
-      fill
+      .cursor=${cursor}
       label=${entity.name}
-    ></nuxy-sparkline>
+      unit=${entity.unit ?? ''}
+    ></nuxy-line-chart>
     <div class="nuxy-ha-history__stats" aria-live="polite">
       <span>${t('history.min')}: ${min == null ? '—' : min.toFixed(1)}</span>
       <span>${t('history.max')}: ${max == null ? '—' : max.toFixed(1)}</span>
