@@ -116,6 +116,14 @@
     "editing": "Düzen düzenleme",
     "hidden": "Gizli"
   },
+  "connection": {
+    "disconnected": "Bağlı değil",
+    "reconnecting": "Yeniden bağlanıyor…",
+    "offline": "Çevrimdışı",
+    "offlineRetry": "Çevrimdışı · {seconds} sn içinde yeniden denenecek",
+    "polling": "Canlı güncelleme yok (polling)",
+    "offlineToast": "Home Assistant çevrimdışı"
+  },
   "settings": {
     "host": {
       "label": "Home Assistant URL",

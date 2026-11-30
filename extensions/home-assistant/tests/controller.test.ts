@@ -1259,6 +1259,31 @@ describe('HomeAssistantController', () => {
     ])
   })
 
+  it('blocks toggle actions while disconnected and toasts once', async () => {
+    const toast = vi.fn()
+    ;(window as { UI?: { toast?: typeof toast } }).UI = { toast }
+    mockInvoke((channel) => {
+      if (channel === 'list' || channel === 'resync') return [makeEntity()]
+      if (channel === 'watch' || channel === 'unwatch') return undefined
+      if (channel === 'callService') throw new Error('should not call')
+      throw new Error(`Unexpected channel: ${channel}`)
+    })
+    controller.connect()
+    await vi.waitFor(() => expect(controller.state.entities.length).toBeGreaterThan(0))
+    // Simulate a lost link past the grace window.
+    const { applyTransport, DISCONNECT_GRACE_MS } = await import('../utils/connection-status.ts')
+    const lost = applyTransport(controller.state.link, 'idle', Date.now())
+    controller.store.setState({
+      link: { ...lost, disconnectedSince: Date.now() - DISCONNECT_GRACE_MS - 1 },
+    })
+    expect(controller.actionsBlocked).toBe(true)
+    await controller.runAction(controller.state.entities[0]!, 'toggle')
+    expect(toast).toHaveBeenCalledWith('Home Assistant is offline', { type: 'error' })
+    toast.mockClear()
+    await controller.runAction(controller.state.entities[0]!, 'toggle')
+    expect(toast).not.toHaveBeenCalled()
+  })
+
   it('watches the backend and applies live entity broadcasts', async () => {
     const ipcInvoke = window.core!.ipc!.invoke as ReturnType<typeof vi.fn>
     const watched: string[] = []
@@ -1284,9 +1309,9 @@ describe('HomeAssistantController', () => {
       expect.any(Function),
       { subscriberExtId: 'com.nuxy.home-assistant' }
     )
-    const handler = (window.core!.ipc!.on as ReturnType<typeof vi.fn>).mock.calls.at(-1)![2] as (
-      data: unknown
-    ) => void
+    const handler = (window.core!.ipc!.on as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c) => c[1] === 'entities'
+    )![2] as (data: unknown) => void
     handler({
       entities: [makeEntity({ entityId: 'light.live', name: 'Live', state: 'off' })],
     })

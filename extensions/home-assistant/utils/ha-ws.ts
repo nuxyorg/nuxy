@@ -44,7 +44,7 @@ export interface HaWebSocketOptions {
   clearTimeout?: (id: ReturnType<typeof setTimeout>) => void
   random?: () => number
   onEntities?: (entities: HaEntity[], changedIds: string[]) => void
-  onConnection?: (state: HaWsConnectionState) => void
+  onConnection?: (state: HaWsConnectionState, meta?: { retryInMs?: number }) => void
   idleMs?: number
   pingIntervalMs?: number
   maxMissedPongs?: number
@@ -148,10 +148,10 @@ export function createHaWebSocket(opts: HaWebSocketOptions): HaWebSocket {
   let useStateChanged = false
   let authed = false
 
-  function setState(state: HaWsConnectionState): void {
-    if (connectionState === state) return
+  function setState(state: HaWsConnectionState, meta?: { retryInMs?: number }): void {
+    if (connectionState === state && meta?.retryInMs == null) return
     connectionState = state
-    opts.onConnection?.(state)
+    opts.onConnection?.(state, meta)
   }
 
   function emitEntities(changedIds: string[]): void {
@@ -378,10 +378,10 @@ export function createHaWebSocket(opts: HaWebSocketOptions): HaWebSocket {
         setState('idle')
         return
       }
-      setState('reconnecting')
       clearReconnect()
       const delay = nextBackoffMs(reconnectAttempt, random)
       reconnectAttempt++
+      setState('reconnecting', { retryInMs: delay })
       reconnectTimer = schedule(() => {
         reconnectTimer = null
         void openSocket()
@@ -412,9 +412,9 @@ export function createHaWebSocket(opts: HaWebSocketOptions): HaWebSocket {
       attach(s)
     } catch {
       if (disposed || retainCount <= 0) return
-      setState('reconnecting')
       const delay = nextBackoffMs(reconnectAttempt, random)
       reconnectAttempt++
+      setState('reconnecting', { retryInMs: delay })
       reconnectTimer = schedule(() => {
         reconnectTimer = null
         void openSocket()

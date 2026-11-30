@@ -122,6 +122,7 @@ export function register(core: CoreContext): void {
     if (restFallback) return
     restFallback = true
     core.logger.warn('home-assistant: WebSocket unavailable — falling back to REST polling')
+    core.ipc.broadcast('connection', { state: 'polling', retryInMs: null })
     const tick = (): void => {
       void client
         .listStates()
@@ -142,12 +143,14 @@ export function register(core: CoreContext): void {
       statesCache = { at: Date.now(), entities: Promise.resolve(all) }
       void pushPrepared(all)
     },
-    onConnection: (state) => {
-      if (state === 'connected') stopRestFallback()
-      if (state === 'auth_failed') stopRestFallback()
+    onConnection: (state, meta) => {
+      if (state === 'connected' || state === 'auth_failed') stopRestFallback()
       // First reconnect cycle after a failed upgrade → REST until WS recovers.
       if (state === 'reconnecting' && !restFallback) startRestFallback()
-      core.ipc.broadcast('connection', { state })
+      core.ipc.broadcast('connection', {
+        state: restFallback && state !== 'connected' ? 'polling' : state,
+        retryInMs: meta?.retryInMs ?? null,
+      })
     },
   })
 

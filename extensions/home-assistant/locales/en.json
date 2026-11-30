@@ -116,6 +116,14 @@
     "editing": "Edit layout",
     "hidden": "Hidden"
   },
+  "connection": {
+    "disconnected": "Disconnected",
+    "reconnecting": "Reconnecting…",
+    "offline": "Offline",
+    "offlineRetry": "Offline · retrying in {seconds} s",
+    "polling": "Live updates unavailable (polling)",
+    "offlineToast": "Home Assistant is offline"
+  },
   "settings": {
     "host": {
       "label": "Home Assistant URL",

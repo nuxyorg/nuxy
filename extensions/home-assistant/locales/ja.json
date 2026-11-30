@@ -116,6 +116,14 @@
     "editing": "レイアウト編集",
     "hidden": "非表示"
   },
+  "connection": {
+    "disconnected": "切断",
+    "reconnecting": "再接続中…",
+    "offline": "オフライン",
+    "offlineRetry": "オフライン · {seconds} 秒後に再試行",
+    "polling": "ライブ更新なし（ポーリング）",
+    "offlineToast": "Home Assistant はオフラインです"
+  },
   "settings": {
     "host": {
       "label": "Home Assistant の URL",

@@ -40,6 +40,9 @@ export interface AcCardContext {
   /** Layout edit mode: ghosted when hidden. */
   layoutEdit?: boolean
   hidden?: boolean
+  /** Live link overlay (spec 02): dim + replace power with chip. */
+  offline?: boolean
+  reconnecting?: boolean
   /** Explicit free-grid placement. */
   gridColumn?: string
   gridRow?: string
@@ -227,6 +230,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
     selected && !focused ? 'nuxy-ha-climate--selected' : '',
     focused ? 'nuxy-ha-climate--focused' : '',
     ctx.hidden ? 'nuxy-ha-climate--hidden' : '',
+    ctx.offline || ctx.reconnecting ? 'nuxy-ha-climate--dimmed' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -297,19 +301,38 @@ function renderHeader(ctx: AcCardContext, mode: string): TemplateResult {
             </div>
             <span class="nuxy-ac__divider" aria-hidden="true"></span>`
         : nothing}
-      <button
-        type="button"
-        data-nav-id=${power.id}
-        ${ref(ctx.trackNav)}
-        class="nuxy-ac__icon-btn nuxy-ac__power ${off ? '' : 'nuxy-ac__icon-btn--on'}"
-        title=${off ? ctx.t('climate.on') : ctx.t('climate.off')}
-        aria-label=${ctx.t('climate.power')}
-        aria-pressed=${off ? 'false' : 'true'}
-        aria-busy=${powerPending ? 'true' : 'false'}
-        @click=${() => ctx.run(power)}
-      >
-        ${powerPending ? busy('nuxy-ha-busy--lg') : icon(ICONS.powerBtn, 18)}
-      </button>
+      ${ctx.offline || ctx.reconnecting
+        ? html`<span
+            class="nuxy-ha-link-chip ${ctx.reconnecting ? 'nuxy-ha-link-chip--busy' : ''}"
+            role="status"
+            title=${ctx.reconnecting
+              ? ctx.t('connection.reconnecting')
+              : ctx.t('connection.disconnected')}
+            aria-label=${ctx.reconnecting
+              ? ctx.t('connection.reconnecting')
+              : ctx.t('connection.disconnected')}
+          >
+            <span aria-hidden="true">⌁</span>
+            <span
+              >${ctx.reconnecting
+                ? ctx.t('connection.reconnecting')
+                : ctx.t('connection.disconnected')}</span
+            >
+            ${ctx.reconnecting ? busy('nuxy-ha-busy--badge') : nothing}
+          </span>`
+        : html`<button
+            type="button"
+            data-nav-id=${power.id}
+            ${ref(ctx.trackNav)}
+            class="nuxy-ac__icon-btn nuxy-ac__power ${off ? '' : 'nuxy-ac__icon-btn--on'}"
+            title=${off ? ctx.t('climate.on') : ctx.t('climate.off')}
+            aria-label=${ctx.t('climate.power')}
+            aria-pressed=${off ? 'false' : 'true'}
+            aria-busy=${powerPending ? 'true' : 'false'}
+            @click=${() => ctx.run(power)}
+          >
+            ${powerPending ? busy('nuxy-ha-busy--lg') : icon(ICONS.powerBtn, 18)}
+          </button>`}
     </div>
   `
 }

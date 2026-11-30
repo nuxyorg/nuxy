@@ -52,6 +52,17 @@ import {
   type SpatialItem,
 } from './utils/spatial-nav.ts'
 import type { HaLayoutV1 } from './types.ts'
+import {
+  applyTransport,
+  initialConnectionStatus,
+  noteOfflineToast,
+  shouldBlockActions,
+  statusBarText,
+  visibleUi,
+  type ConnectionStatusState,
+  type LiveConnectionUi,
+  type TransportSignal,
+} from './utils/connection-status.ts'
 
 /** Debounce before writing layout.json after an edit. */
 export const LAYOUT_SAVE_DELAY_MS = 300
@@ -112,6 +123,8 @@ export interface HomeAssistantState {
   loading: boolean
   error: string | null
   connectionState: HaConnectionState | null
+  /** Live WS/REST link overlay (spec 02) — separate from first-load `connectionState`. */
+  link: ConnectionStatusState
   actionError: string | null
   /** Entity whose fire-and-forget call (e.g. cover stop) is in flight. */
   pendingEntityId: string | null
@@ -122,6 +135,7 @@ export interface HomeAssistantState {
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
   private confirmTimer: ReturnType<typeof setTimeout> | null = null
   private layoutSaveTimer: ReturnType<typeof setTimeout> | null = null
+  private linkTickTimer: ReturnType<typeof setInterval> | null = null
   private confirmAttempt = 0
   private disposed = false
   private navLayout: NavLayoutProvider | null = null
@@ -156,12 +170,22 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         loading: false,
         error: null,
         connectionState: null,
+        link: initialConnectionStatus(),
         actionError: null,
         pendingEntityId: null,
         pending: [],
       },
       onUpdate
     )
+  }
+
+  /** Tile/chip UI mode after the disconnect grace. */
+  get liveUi(): LiveConnectionUi {
+    return visibleUi(this.state.link, Date.now())
+  }
+
+  get actionsBlocked(): boolean {
+    return shouldBlockActions(this.liveUi)
   }
 
   setLayoutProvider(provider: NavLayoutProvider | null): void {
@@ -355,6 +379,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
    * arrows have been still for TEMP_SEND_DELAY_MS, so holding → sends one command.
    */
   nudgeTemperature(direction: 1 | -1): void {
+    if (!this.guardOnline()) return
     const entity = this.detailEntity
     if (!entity || !tempAdjustable(entity)) return
     const plan = planIntent(
@@ -775,7 +800,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     }
     void this.loadLayout()
     void invoke('watch').catch(() => {})
-    const off = window.core?.ipc.on?.(
+    const offEntities = window.core?.ipc.on?.(
       EXT_ID,
       'entities',
       (data: unknown) => {
@@ -785,7 +810,21 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       },
       { subscriberExtId: EXT_ID }
     )
-    if (off) this.cleanups.push(off)
+    if (offEntities) this.cleanups.push(offEntities)
+    const offLink = window.core?.ipc.on?.(
+      EXT_ID,
+      'connection',
+      (data: unknown) => {
+        if (this.disposed) return
+        const msg = data as { state?: string; retryInMs?: number | null } | null
+        const transport = msg?.state
+        if (typeof transport !== 'string') return
+        this.applyLink(transport as TransportSignal, msg?.retryInMs ?? null)
+      },
+      { subscriberExtId: EXT_ID }
+    )
+    if (offLink) this.cleanups.push(offLink)
+    this.startLinkTicker()
     void this.refresh()
     this.bindActions()
   }
@@ -794,6 +833,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.disposed = true
     for (const q of this.queued.values()) clearTimeout(q.timer)
     this.queued.clear()
+    this.stopLinkTicker()
     void invoke('unwatch').catch(() => {})
     this.stopConfirming()
     this.flushLayoutSave()
@@ -801,6 +841,43 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.cleanups = []
     window.core?.shell?.registerShellActions(null)
     this.t.destroy()
+  }
+
+  private applyLink(transport: TransportSignal, retryInMs: number | null): void {
+    const next = applyTransport(this.state.link, transport, Date.now(), retryInMs)
+    this.store.setState({ link: next })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private startLinkTicker(): void {
+    this.stopLinkTicker()
+    // Refresh grace / retry countdown in the status bar about once a second.
+    this.linkTickTimer = setInterval(() => {
+      if (this.disposed) return
+      if (visibleUi(this.state.link, Date.now()) === 'connected' && !this.state.link.retryInMs) {
+        return
+      }
+      this.store.setState({ link: { ...this.state.link } })
+      window.core?.shell?.refreshShellActions()
+    }, 500)
+  }
+
+  private stopLinkTicker(): void {
+    if (this.linkTickTimer !== null) {
+      clearInterval(this.linkTickTimer)
+      this.linkTickTimer = null
+    }
+  }
+
+  /** Returns false when offline chips are up — toggles must no-op. */
+  guardOnline(): boolean {
+    if (!this.actionsBlocked) return true
+    const noted = noteOfflineToast(this.state.link, Date.now())
+    this.store.setState({ link: noted.state })
+    if (noted.show) {
+      window.UI?.toast?.(this.t.t('connection.offlineToast'), { type: 'error' })
+    }
+    return false
   }
 
   private async loadLayout(): Promise<void> {
@@ -927,12 +1004,18 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     const detailStillThere =
       this.state.detailEntityId != null &&
       merged.entities.some((e) => e.entityId === this.state.detailEntityId)
+    // A successful list means HA answered. Keep `polling` if REST fallback is active.
+    const link =
+      this.state.link.transport === 'polling'
+        ? { ...this.state.link, everConnected: true }
+        : applyTransport(this.state.link, 'connected', Date.now())
     this.store.setState({
       entities: merged.entities,
       pending: merged.pending,
       loading: false,
       error: null,
       connectionState: null,
+      link,
       pendingEntityId: null,
       detailEntityId: detailStillThere ? this.state.detailEntityId : null,
     })
@@ -1015,6 +1098,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
    * then polls the entity until HA reports it — cloud devices can take seconds.
    */
   private async perform(entity: HaEntity, intent: HaIntent, controlId: string): Promise<void> {
+    if (!this.guardOnline()) return
     let plan: ReturnType<typeof planIntent>
     try {
       plan = planIntent(entity, intent, controlId)
@@ -1511,6 +1595,12 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         showInMenu: inDetail && !!climateTarget && (climateTarget.related?.length ?? 0) > 0,
         activeOn: () => inDetail && !!climateTarget && (climateTarget.related?.length ?? 0) > 0,
         handler: () => this.toggleClimateSensors(),
+      },
+      {
+        id: 'ha-link-status',
+        label: statusBarText(this.state.link, Date.now(), t) ?? '',
+        hint: '⌁',
+        activeOn: () => statusBarText(this.state.link, Date.now(), t) != null,
       },
       {
         id: 'ha-refresh',

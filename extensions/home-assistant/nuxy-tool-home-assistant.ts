@@ -147,6 +147,38 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         pointer-events: none;
       }
 
+      .nuxy-ha-tile--dimmed,
+      .nuxy-ha-climate--dimmed {
+        opacity: 0.55;
+        transition: opacity var(--motion-duration-moderate, 200ms) var(--motion-ease-out, ease);
+      }
+
+      .nuxy-ha-link-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: var(--font-xs);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        padding: 2px 8px;
+        border-radius: var(--radius-full, 999px);
+        border: 1px solid color-mix(in srgb, var(--syntax-comment) 50%, transparent);
+        color: var(--text-secondary, var(--syntax-comment));
+        background: color-mix(in srgb, var(--bg-base) 70%, transparent);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      .nuxy-ha-link-chip--compact {
+        padding: 2px 6px;
+      }
+
+      .nuxy-ha-climate--dimmed button,
+      .nuxy-ha-climate--dimmed [role='slider'],
+      .nuxy-ha-climate--dimmed [role='listbox'] {
+        pointer-events: none;
+      }
+
       .nuxy-ha-tile {
         appearance: none;
         position: relative;
@@ -600,6 +632,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       this.controller.enterDetail(item.entityId)
       return
     }
+    if (this.controller.actionsBlocked) {
+      this.controller.guardOnline()
+      return
+    }
     const action = primaryAction(item)
     if (action) void this.controller.runAction(item, action)
   }
@@ -1022,6 +1058,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   private acCtx(item: HaEntity, index: number, selected: boolean, focused: boolean): AcCardContext {
     const c = this.controller!
     const place = this.placementStyle(item)
+    const live = c.liveUi
     return {
       item,
       index,
@@ -1029,6 +1066,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       focused,
       layoutEdit: c.state.layoutEdit,
       hidden: isHidden(c.state.layout, item.entityId),
+      offline: live === 'disconnected',
+      reconnecting: live === 'connecting',
       gridColumn: place.gridColumn,
       gridRow: place.gridRow,
       controller: c,
@@ -1122,6 +1161,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const details = relatedDetailRows(item)
     const layoutEdit = this.controller?.state.layoutEdit === true
     const hidden = this.controller ? isHidden(this.controller.state.layout, item.entityId) : false
+    const live = this.controller?.liveUi ?? 'hidden'
+    const offline = live === 'disconnected' || live === 'connecting'
     const place = this.placementStyle(item)
     const classes = [
       'nuxy-ha-tile',
@@ -1129,12 +1170,36 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       active ? 'nuxy-ha-tile--active' : '',
       details.length > 0 ? 'nuxy-ha-tile--rich' : '',
       hidden ? 'nuxy-ha-tile--hidden' : '',
+      offline ? 'nuxy-ha-tile--dimmed' : '',
     ]
       .filter(Boolean)
       .join(' ')
     const placeStyle =
       place.gridColumn && place.gridRow
         ? `grid-column:${place.gridColumn};grid-row:${place.gridRow}`
+        : nothing
+    const linkChip =
+      live === 'disconnected' || live === 'connecting'
+        ? html`<span
+            class="nuxy-ha-link-chip ${switchable ? '' : 'nuxy-ha-link-chip--compact'} ${live ===
+            'connecting'
+              ? 'nuxy-ha-link-chip--busy'
+              : ''}"
+            role="status"
+            aria-label=${live === 'connecting'
+              ? t('connection.reconnecting')
+              : t('connection.disconnected')}
+          >
+            <span aria-hidden="true">⌁</span>
+            ${switchable
+              ? html`<span
+                  >${live === 'connecting'
+                    ? t('connection.reconnecting')
+                    : t('connection.disconnected')}</span
+                >`
+              : nothing}
+            ${live === 'connecting' ? busy('nuxy-ha-busy--badge') : nothing}
+          </span>`
         : nothing
 
     return html`
@@ -1146,9 +1211,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         class=${classes}
         style=${placeStyle}
         title=${item.name}
-        role=${switchable ? 'switch' : nothing}
-        aria-checked=${switchable ? (on ? 'true' : 'false') : nothing}
+        role=${switchable && !offline ? 'switch' : nothing}
+        aria-checked=${switchable && !offline ? (on ? 'true' : 'false') : nothing}
         aria-busy=${confirming ? 'true' : 'false'}
+        aria-disabled=${offline ? 'true' : nothing}
         @click=${() => this.onTileClick(index)}
       >
         ${layoutEdit && hidden
@@ -1156,11 +1222,13 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           : nothing}
         <div class="nuxy-ha-tile__head">
           <div class="nuxy-ha-tile__domain">${item.domain}</div>
-          ${switchable
-            ? html`<span class="nuxy-ha-climate__track" aria-hidden="true">
-                <span class="nuxy-ha-climate__thumb">${confirming ? busy() : nothing}</span>
-              </span>`
-            : nothing}
+          ${offline
+            ? linkChip
+            : switchable
+              ? html`<span class="nuxy-ha-climate__track" aria-hidden="true">
+                  <span class="nuxy-ha-climate__thumb">${confirming ? busy() : nothing}</span>
+                </span>`
+              : nothing}
         </div>
         <div class="nuxy-ha-tile__name">${item.name}</div>
         <div class="nuxy-ha-tile__state ${switchable ? 'nuxy-ha-tile__state--switch' : ''}">
