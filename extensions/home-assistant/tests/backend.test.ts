@@ -127,7 +127,9 @@ describe('home-assistant backend', () => {
   })
 
   it('exposes getStatus and the omnibar channels publicly', () => {
-    expect(publicChannels).toEqual(new Set(['getStatus', 'eval', 'ha:toggle', 'ha:open']))
+    expect(publicChannels).toEqual(
+      new Set(['getStatus', 'eval', 'ha:toggle', 'ha:open', 'ha:command'])
+    )
   })
 
   describe('eval (omnibar)', () => {

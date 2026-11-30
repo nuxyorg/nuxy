@@ -222,6 +222,15 @@
     "toggleSubtitle": "{state} · Enter で切り替え",
     "openSubtitle": "{state} · Enter で操作"
   },
+  "omnibar": {
+    "setTemp": "{name} を {temp} に設定",
+    "turnOff": "{name} をオフ",
+    "turnOn": "{name} をオン",
+    "setMode": "{name} を {mode} に設定",
+    "setBrightness": "{name} の明るさを {pct} %",
+    "clamped": "{value} に制限",
+    "openTool": "{name} · {state}"
+  },
   "errors": {
     "noConfirm": "{name} が変更を確認しませんでした — 実際の状態を表示しています。"
   },

@@ -5,7 +5,7 @@ import { filterEntities, parseDomainAllowlist } from './utils/domains.ts'
 import { attachRelatedMetrics } from './utils/related.ts'
 import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
 import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
-import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
+import { EXT_ID, parseCommand } from './utils/omnibar.ts'
 import { normalizeLayout } from './utils/layout.ts'
 import {
   HISTORY_WINDOW_MS,
@@ -553,9 +553,7 @@ export function register(core: CoreContext): void {
         const entities = filterEntities(await rawStates(), domains)
         const t = (key: string, params?: Record<string, string | number>): string =>
           core.i18n.t(key, params)
-        return {
-          items: matchEntities(entities, text).map((m) => buildEvalItem(m.entity, m.confidence, t)),
-        }
+        return { items: parseCommand(text, entities, t) }
       } catch (err) {
         core.logger.silly('home-assistant: omnibar lookup failed', err)
         return { items: [] }
@@ -582,6 +580,30 @@ export function register(core: CoreContext): void {
     async (payload: unknown): Promise<OpenToolResult> => {
       const query = (payload as Partial<OpenToolPayload> | null)?.query
       return { toolId: EXT_ID, query: typeof query === 'string' ? query : '' }
+    },
+    { expose: 'public' }
+  )
+
+  core.ipc.handle(
+    'ha:command',
+    async (payload: unknown): Promise<void> => {
+      const p = payload as {
+        entityId?: string
+        domain?: string
+        service?: string
+        data?: Record<string, unknown>
+      } | null
+      if (!p || typeof p.entityId !== 'string' || !ENTITY_ID_RE.test(p.entityId)) {
+        throw new Error('Invalid entity id')
+      }
+      if (typeof p.domain !== 'string' || typeof p.service !== 'string') {
+        throw new Error('Invalid service call')
+      }
+      statesCache = null
+      await callHaService(p.domain, p.service, {
+        entity_id: p.entityId,
+        ...(p.data ?? {}),
+      })
     },
     { expose: 'public' }
   )

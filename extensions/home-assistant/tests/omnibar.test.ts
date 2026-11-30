@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildEvalItem, matchEntities } from '../utils/omnibar.ts'
+import { buildEvalItem, matchEntities, parseCommand } from '../utils/omnibar.ts'
 import type { HaEntity } from '../types.ts'
 
 function entity(entityId: string, name: string, state = 'off'): HaEntity {
@@ -76,5 +76,84 @@ describe('buildEvalItem', () => {
   it('opens the tool for climate entities', () => {
     const item = buildEvalItem(ENTITIES[3]!, 0.6, t)
     expect(item.execute).toEqual({ channel: 'ha:open', payload: { query: 'AC' } })
+  })
+})
+
+describe('parseCommand', () => {
+  const climate = entity('climate.salon_ac', 'Salon AC', 'cool')
+  climate.attributes = {
+    temperature: 22,
+    min_temp: 16,
+    max_temp: 30,
+    hvac_modes: ['off', 'cool', 'heat'],
+  }
+  climate.unit = '°C'
+  const lamp = entity('light.desk', 'Desk Lamp', 'on')
+  lamp.attributes = { brightness: 128 }
+  const plug = entity('switch.plug', 'Priz', 'off')
+  const door = entity('binary_sensor.door', 'Kapı', 'off')
+  door.attributes = { device_class: 'door' }
+  const pool = [climate, lamp, plug, door]
+
+  const tEn = (key: string, params?: Record<string, string | number>): string => {
+    const map: Record<string, string> = {
+      'omnibar.setTemp': `Set ${params?.name} to ${params?.temp}`,
+      'omnibar.turnOff': `Turn off ${params?.name}`,
+      'omnibar.turnOn': `Turn on ${params?.name}`,
+      'omnibar.setMode': `Set ${params?.name} to ${params?.mode}`,
+      'omnibar.setBrightness': `Set ${params?.name} brightness to ${params?.pct} %`,
+      'omnibar.openTool': `${params?.name} · ${params?.state}`,
+      'omnibar.clamped': `Clamped to ${params?.value}`,
+    }
+    return map[key] ?? key
+  }
+
+  it('parses temperature set for climate', () => {
+    const items = parseCommand('salon ac 24', pool, tEn)
+    expect(items[0]?.title).toMatch(/24/)
+    expect(items[0]?.execute).toEqual({
+      channel: 'ha:command',
+      payload: {
+        entityId: 'climate.salon_ac',
+        domain: 'climate',
+        service: 'set_temperature',
+        data: { temperature: 24 },
+      },
+    })
+  })
+
+  it('parses off / on keywords in en and tr', () => {
+    expect(parseCommand('salon ac off', pool, tEn)[0]?.execute).toMatchObject({
+      channel: 'ha:command',
+      payload: { service: 'turn_off' },
+    })
+    expect(parseCommand('priz aç', [plug], tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'turn_on' },
+    })
+    expect(parseCommand('salon ac kapat', pool, tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'turn_off' },
+    })
+  })
+
+  it('parses hvac mode and brightness percent', () => {
+    expect(parseCommand('salon ac cool', pool, tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'set_hvac_mode', data: { hvac_mode: 'cool' } },
+    })
+    expect(parseCommand('desk lamp 40%', pool, tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'turn_on', data: { brightness_pct: 40 } },
+    })
+  })
+
+  it('clamps out-of-range temperatures', () => {
+    const item = parseCommand('salon ac 99', pool, tEn)[0]!
+    expect(item.execute).toMatchObject({
+      payload: { data: { temperature: 30 } },
+    })
+    expect(item.subtitle.toLowerCase()).toMatch(/clamp|30/)
+  })
+
+  it('opens the tool for read-only sensors without a command verb', () => {
+    const item = parseCommand('kapı', [door], tEn)[0]!
+    expect(item.execute.channel).toBe('ha:open')
   })
 })

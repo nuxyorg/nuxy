@@ -222,6 +222,15 @@
     "toggleSubtitle": "{state} · Enter to toggle",
     "openSubtitle": "{state} · Enter to control"
   },
+  "omnibar": {
+    "setTemp": "Set {name} to {temp}",
+    "turnOff": "Turn off {name}",
+    "turnOn": "Turn on {name}",
+    "setMode": "Set {name} to {mode}",
+    "setBrightness": "Set {name} brightness to {pct} %",
+    "clamped": "Clamped to {value}",
+    "openTool": "{name} · {state}"
+  },
   "errors": {
     "noConfirm": "{name} didn't confirm the change — showing its real state."
   },

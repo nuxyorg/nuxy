@@ -129,6 +129,15 @@ export interface HaEvalItem {
   execute:
     | { channel: 'ha:toggle'; payload: EntityIdPayload }
     | { channel: 'ha:open'; payload: OpenToolPayload }
+    | {
+        channel: 'ha:command'
+        payload: {
+          entityId: string
+          domain: string
+          service: string
+          data?: Record<string, unknown>
+        }
+      }
   /** Shift+Enter opens the tool filtered to this entity. */
   toolQuery: string
   confidence: number

@@ -73,3 +73,178 @@ export function buildEvalItem(entity: HaEntity, confidence: number, t: Translate
     confidence,
   }
 }
+
+const OFF_WORDS = new Set(['off', 'kapat', 'kapa', '关闭', 'オフ', '消す'])
+// `ac` is the diacritic-folded form of Turkish `aç` (turn on).
+const ON_WORDS = new Set(['on', 'aç', 'ac', '打开', 'オン', '点ける'])
+const HVAC_ALIASES: Record<string, string> = {
+  cool: 'cool',
+  cold: 'cool',
+  soğutma: 'cool',
+  sogutma: 'cool',
+  heat: 'heat',
+  ısıtma: 'heat',
+  isitma: 'heat',
+  dry: 'dry',
+  fan: 'fan_only',
+  auto: 'auto',
+}
+
+function fold(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+function parseTrailingNumber(token: string): { value: number; kind: 'temp' | 'pct' } | null {
+  const m = token.match(/^(-?\d+(?:[.,]\d+)?)\s*(%|°|º|c)?$/i)
+  if (!m) return null
+  const value = Number(m[1]!.replace(',', '.'))
+  if (!Number.isFinite(value)) return null
+  if (m[2] === '%') return { value, kind: 'pct' }
+  return { value, kind: 'temp' }
+}
+
+/**
+ * Parse omnibar command grammar (Spec 08). Returns command items when a trailing
+ * verb/number is present; otherwise falls back to plain entity matches.
+ */
+export function parseCommand(query: string, entities: HaEntity[], t: Translate): HaEvalItem[] {
+  const raw = query.trim()
+  if (raw.length < MIN_QUERY_LENGTH) return []
+  const tokens = raw.split(/\s+/).filter(Boolean)
+  if (tokens.length < 2) {
+    return matchEntities(entities, raw).map((m) => buildEvalItem(m.entity, m.confidence, t))
+  }
+
+  const last = tokens[tokens.length - 1]!
+  const lastFold = fold(last)
+  const entityQuery = tokens.slice(0, -1).join(' ')
+  const matches = matchEntities(entities, entityQuery)
+  if (!matches.length) {
+    return matchEntities(entities, raw).map((m) => buildEvalItem(m.entity, m.confidence, t))
+  }
+
+  const num = parseTrailingNumber(lastFold)
+  const items: HaEvalItem[] = []
+
+  for (const { entity, confidence } of matches) {
+    if (OFF_WORDS.has(lastFold) && entity.domain !== 'binary_sensor') {
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.turnOff', { name: entity.name }),
+        subtitle: stateLabel(entity, t),
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: entity.domain === 'climate' ? 'climate' : entity.domain,
+            service: 'turn_off',
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.05,
+      })
+      continue
+    }
+    if (ON_WORDS.has(lastFold) && entity.domain !== 'binary_sensor') {
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.turnOn', { name: entity.name }),
+        subtitle: stateLabel(entity, t),
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: entity.domain === 'climate' ? 'climate' : entity.domain,
+            service: 'turn_on',
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.05,
+      })
+      continue
+    }
+
+    const hvac = HVAC_ALIASES[lastFold]
+    if (hvac && entity.domain === 'climate') {
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.setMode', { name: entity.name, mode: hvac }),
+        subtitle: stateLabel(entity, t),
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: 'climate',
+            service: 'set_hvac_mode',
+            data: { hvac_mode: hvac },
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.05,
+      })
+      continue
+    }
+
+    if (num && entity.domain === 'climate' && num.kind === 'temp') {
+      const min = typeof entity.attributes.min_temp === 'number' ? entity.attributes.min_temp : 7
+      const max = typeof entity.attributes.max_temp === 'number' ? entity.attributes.max_temp : 35
+      const clamped = Math.min(max, Math.max(min, num.value))
+      const wasClamped = clamped !== num.value
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.setTemp', {
+          name: entity.name,
+          temp: `${clamped}${entity.unit ? ` ${entity.unit}` : ' °C'}`,
+        }),
+        subtitle: wasClamped
+          ? t('omnibar.clamped', { value: String(clamped) })
+          : `${entity.attributes.temperature ?? '—'} → ${clamped}`,
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: 'climate',
+            service: 'set_temperature',
+            data: { temperature: clamped },
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.1,
+      })
+      continue
+    }
+
+    if (num && entity.domain === 'light' && num.kind === 'pct') {
+      const clamped = Math.min(100, Math.max(0, Math.round(num.value)))
+      items.push({
+        id: EXT_ID,
+        title: t('omnibar.setBrightness', { name: entity.name, pct: clamped }),
+        subtitle: stateLabel(entity, t),
+        icon: entityIcon(entity),
+        execute: {
+          channel: 'ha:command',
+          payload: {
+            entityId: entity.entityId,
+            domain: 'light',
+            service: 'turn_on',
+            data: { brightness_pct: clamped },
+          },
+        },
+        toolQuery: entity.name,
+        confidence: confidence + 0.1,
+      })
+      continue
+    }
+
+    items.push(buildEvalItem(entity, confidence, t))
+  }
+
+  if (!items.length) {
+    return matchEntities(entities, raw).map((m) => buildEvalItem(m.entity, m.confidence, t))
+  }
+  return items.sort((a, b) => b.confidence - a.confidence).slice(0, MAX_RESULTS)
+}
