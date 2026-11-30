@@ -39,6 +39,7 @@ import {
   availableEntities,
   cycleItemMode,
   cycleItemSize,
+  editGridSlots,
   footprint,
   moveItem,
   normalizeLayout,
@@ -1456,6 +1457,33 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
+  /** Arrow-move among empty cells while an edit-cell is focused (Spec 07). */
+  moveEditCell(dir: LayoutDir): void {
+    if (!this.state.layoutEdit || !this.state.editCell || this.state.addPicker) return
+    const { col, row } = this.state.editCell
+    const d =
+      dir === 'left'
+        ? { col: -1, row: 0 }
+        : dir === 'right'
+          ? { col: 1, row: 0 }
+          : dir === 'up'
+            ? { col: 0, row: -1 }
+            : { col: 0, row: 1 }
+    const next = { col: col + d.col, row: row + d.row }
+    if (next.col < 1 || next.row < 1 || next.col > this.state.gridCols) return
+    const sizes = new Map(
+      this.filteredEntities.map((e) => [
+        e.entityId,
+        footprint(e, this.state.layout.items[e.entityId]),
+      ])
+    )
+    const empty = editGridSlots(this.state.layout, sizes, this.state.gridCols, 2).some(
+      (s) => s.empty && s.col === next.col && s.row === next.row
+    )
+    if (!empty) return
+    this.focusEditCell(next.col, next.row)
+  }
+
   openAddPicker(): void {
     if (!this.state.layoutEdit || !this.state.editCell) return
     if (!availableEntities(this.state.entities, this.state.layout).length) return
@@ -2032,13 +2060,21 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         id: 'ha-navigate',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => !inDetail && items.length > 0,
-        up: () => this.moveSelection('up'),
-        down: () => this.moveSelection('down'),
-        left: () =>
-          selected?.domain === 'media_player' ? this.mediaSkip(-1) : this.moveSelection('left'),
-        right: () =>
-          selected?.domain === 'media_player' ? this.mediaSkip(1) : this.moveSelection('right'),
+        activeOn: () =>
+          (!inDetail && items.length > 0) ||
+          (layoutEdit && !!this.state.editCell && !this.state.addPicker),
+        up: () => (this.state.editCell ? this.moveEditCell('up') : this.moveSelection('up')),
+        down: () => (this.state.editCell ? this.moveEditCell('down') : this.moveSelection('down')),
+        left: () => {
+          if (this.state.editCell) return this.moveEditCell('left')
+          if (selected?.domain === 'media_player') return this.mediaSkip(-1)
+          this.moveSelection('left')
+        },
+        right: () => {
+          if (this.state.editCell) return this.moveEditCell('right')
+          if (selected?.domain === 'media_player') return this.mediaSkip(1)
+          this.moveSelection('right')
+        },
       }),
       dualAxisKeyAction({
         id: 'ha-climate-nav',
