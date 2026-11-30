@@ -1,7 +1,7 @@
 import type { HaEntity } from '../types.ts'
 import { climateStringList } from './domains.ts'
 import { acModes, presetOptions } from './samsung-ac.ts'
-import { airflowModel, filterAlert, moreGroups, motionWindModel } from './ac-extras.ts'
+import { airflowModel, moreGroups, motionWindModel } from './ac-extras.ts'
 
 export type ClimateControl =
   /** Target temperature (the gauge): Enter starts editing with the arrow keys. */
@@ -17,8 +17,8 @@ export type ClimateControl =
   | { id: string; kind: 'preset'; mode: string }
   /** AI Motion Wind button next to air-flow: opens the mode popover. */
   | { id: string; kind: 'windMenu' }
-  /** Filter alert button under the gauge: opens a popover with the message and Reset. */
-  | { id: string; kind: 'filterMenu' }
+  /** Problem badge (`!`): opens the shared problems popover. */
+  | { id: string; kind: 'problemsMenu' }
   /** Shows/hides the "More settings" list. */
   | { id: string; kind: 'moreToggle' }
   /** A SmartThings Extras entity (More list, filter reset). */
@@ -87,10 +87,11 @@ export function buildClimateControlRows(
   entity: HaEntity,
   opts: { showMore?: boolean } = {}
 ): ClimateControl[][] {
+  const hasProblems = (entity.problems?.length ?? 0) > 0
   const header: ClimateControl[] = [
-    // Off (small card): the filter alert sits in the header.
-    ...(entity.state === 'off' && filterAlert(entity)
-      ? [{ id: 'filter', kind: 'filterMenu' as const }]
+    // Off (small card): the problem badge sits in the header.
+    ...(entity.state === 'off' && hasProblems
+      ? [{ id: 'problems', kind: 'problemsMenu' as const }]
       : []),
     ...(entity.linked ?? []).map((l) => ({
       id: `linked:${l.entityId}`,
@@ -103,8 +104,8 @@ export function buildClimateControlRows(
 
   if (entity.state !== 'off') {
     rows.push([{ id: 'temp', kind: 'temp' }])
-    // On: the filter alert sits in the gauge's bottom gap.
-    if (filterAlert(entity)) rows.push([{ id: 'filter', kind: 'filterMenu' }])
+    // On: the problem badge sits in the gauge's bottom gap.
+    if (hasProblems) rows.push([{ id: 'problems', kind: 'problemsMenu' }])
 
     const fanRow: ClimateControl[] = []
     const fan = climateStringList(entity.attributes, 'fan_modes')

@@ -149,6 +149,62 @@
         "15": "15 秒ごと",
         "30": "30 秒ごと"
       }
+    },
+    "warn.batteryLow": {
+      "label": "バッテリー低下 (%)",
+      "description": "関連バッテリーがこの値未満で警告"
+    },
+    "warn.batteryCritical": {
+      "label": "バッテリー危険 (%)",
+      "description": "この値未満で重大として表示"
+    },
+    "warn.doorOpenMinutes": {
+      "label": "ドア開放が長い (分)",
+      "description": "ドア/ガレージがこの時間開いていたら警告"
+    },
+    "warn.plugOffWatts": {
+      "label": "オフ時の電力 (W)",
+      "description": "オフなのに関連電力がこれを超えたら警告"
+    },
+    "warn.tempMin": {
+      "label": "室内温度の下限 (°C)",
+      "description": "異常温度の絶対下限（°F 環境では換算）"
+    },
+    "warn.tempMax": {
+      "label": "室内温度の上限 (°C)",
+      "description": "異常温度の絶対上限（°F 環境では換算）"
+    },
+    "warn.tempJump": {
+      "label": "温度ジャンプ (°C / 30分)",
+      "description": "30分以内にこれ以上変化したら警告"
+    },
+    "warn.unavailableSeconds": {
+      "label": "利用不可の経過 (秒)",
+      "description": "この秒数以上 unavailable なら警告"
+    },
+    "warn.enable.filter": {
+      "label": "警告: ACフィルター",
+      "description": "フィルター洗浄/交換が必要なら表示"
+    },
+    "warn.enable.unavailable": {
+      "label": "警告: 利用不可",
+      "description": "unavailable のままのエンティティを表示"
+    },
+    "warn.enable.battery": {
+      "label": "警告: バッテリー低下",
+      "description": "低バッテリーを表示"
+    },
+    "warn.enable.abnormalTemp": {
+      "label": "警告: 異常温度",
+      "description": "異常な温度履歴を表示（履歴が必要）"
+    },
+    "warn.enable.doorOpen": {
+      "label": "警告: ドア開放が長い",
+      "description": "ドアが長く開いていたら表示"
+    },
+    "warn.enable.plugOffWatts": {
+      "label": "警告: オフ時の電力",
+      "description": "オフなのに電力消費があれば表示"
     }
   },
   "provider": {
@@ -246,5 +302,33 @@
     "periodic_sensing_now": "測定",
     "auto_clean_stop": "停止",
     "auto_dry_stop": "停止"
+  },
+  "problems": {
+    "title": "問題",
+    "acknowledge": "確認",
+    "filter": {
+      "title": "フィルター要確認",
+      "detail": "状態: {status}{usage}"
+    },
+    "unavailable": {
+      "title": "利用不可",
+      "detail": "このエンティティは長時間利用できません。"
+    },
+    "battery": {
+      "title": "バッテリー低下",
+      "detail": "バッテリー {value}%。"
+    },
+    "abnormalTemp": {
+      "title": "異常な温度",
+      "detail": "値 {value} が異常です（{reason}）。"
+    },
+    "doorOpen": {
+      "title": "ドア開放が長い",
+      "detail": "{minutes} 分以上開いています。"
+    },
+    "plugOffWatts": {
+      "title": "オフなのに電力消費",
+      "detail": "オフでも約 {watts} W 消費しています。"
+    }
   }
 }

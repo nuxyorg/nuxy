@@ -149,6 +149,62 @@
         "15": "Every 15 seconds",
         "30": "Every 30 seconds"
       }
+    },
+    "warn.batteryLow": {
+      "label": "Battery low (%)",
+      "description": "Warn when a related battery sensor falls below this percent"
+    },
+    "warn.batteryCritical": {
+      "label": "Battery critical (%)",
+      "description": "Mark battery problems critical below this percent"
+    },
+    "warn.doorOpenMinutes": {
+      "label": "Door open too long (minutes)",
+      "description": "Warn when a door/garage binary sensor stays open this long"
+    },
+    "warn.plugOffWatts": {
+      "label": "Plug drawing while off (W)",
+      "description": "Warn when a switch is off but related power still exceeds this"
+    },
+    "warn.tempMin": {
+      "label": "Indoor temperature min (°C)",
+      "description": "Abnormal temperature absolute floor (converted for °F installs)"
+    },
+    "warn.tempMax": {
+      "label": "Indoor temperature max (°C)",
+      "description": "Abnormal temperature absolute ceiling (converted for °F installs)"
+    },
+    "warn.tempJump": {
+      "label": "Temperature jump (°C / 30 min)",
+      "description": "Warn on a jump larger than this within 30 minutes"
+    },
+    "warn.unavailableSeconds": {
+      "label": "Unavailable after (seconds)",
+      "description": "Warn when an entity stays unavailable at least this long"
+    },
+    "warn.enable.filter": {
+      "label": "Warn: AC filter",
+      "description": "Show a problem when the AC filter needs washing or replacing"
+    },
+    "warn.enable.unavailable": {
+      "label": "Warn: unavailable entities",
+      "description": "Show a problem for entities stuck unavailable"
+    },
+    "warn.enable.battery": {
+      "label": "Warn: low battery",
+      "description": "Show a problem for low related battery sensors"
+    },
+    "warn.enable.abnormalTemp": {
+      "label": "Warn: abnormal temperature",
+      "description": "Show a problem for unusual temperature history (needs history)"
+    },
+    "warn.enable.doorOpen": {
+      "label": "Warn: door open too long",
+      "description": "Show a problem when a door stays open too long"
+    },
+    "warn.enable.plugOffWatts": {
+      "label": "Warn: plug drawing while off",
+      "description": "Show a problem when an off switch still draws power"
     }
   },
   "provider": {
@@ -246,5 +302,33 @@
     "periodic_sensing_now": "Sense",
     "auto_clean_stop": "Stop",
     "auto_dry_stop": "Stop"
+  },
+  "problems": {
+    "title": "Problems",
+    "acknowledge": "Acknowledge",
+    "filter": {
+      "title": "Filter needs attention",
+      "detail": "Status: {status}{usage}"
+    },
+    "unavailable": {
+      "title": "Unavailable",
+      "detail": "This entity has been unavailable for too long."
+    },
+    "battery": {
+      "title": "Low battery",
+      "detail": "Battery at {value}%."
+    },
+    "abnormalTemp": {
+      "title": "Abnormal temperature",
+      "detail": "Reading {value} looks unusual ({reason})."
+    },
+    "doorOpen": {
+      "title": "Door open too long",
+      "detail": "Open for more than {minutes} minutes."
+    },
+    "plugOffWatts": {
+      "title": "Drawing power while off",
+      "detail": "Still drawing about {watts} W while switched off."
+    }
   }
 }

@@ -244,6 +244,8 @@ export class ShellController {
   private _footerVisibleCount: number | null = null
   private _glanceSegments: ListItem[] = []
   private _glanceGeneration = 0
+  /** Public `attention` broadcasts from tools (e.g. HA problems). */
+  private _attention: Record<string, boolean> = {}
 
   constructor(private onUpdate: () => void) {
     this._host = {
@@ -486,6 +488,7 @@ export class ShellController {
     this._bindPositionClamp()
     this._bindHomeSettings()
     this._bindHomeHeightAnimation()
+    this._bindAttentionBroadcasts()
     this.loadHomePrefs()
     this.providers.recompute(this.tools.tools, '', this.tools.recentToolIds, this.tools.usageStats)
     this._beginOpenWithoutMotion()
@@ -921,6 +924,7 @@ export class ShellController {
       showHidden: this._homeSettings.showHidden,
       activeCategory: this._activeCategory,
       t: (key, vars, count) => this.t.t(key, vars, count),
+      attention: this._attention,
     }
   }
 
@@ -1026,6 +1030,38 @@ export class ShellController {
         this._recompute()
       })
       .catch((err) => logCaughtError(SHELL_EXT_ID, err, 'glance'))
+  }
+
+  /** Tools that broadcast public `attention` (e.g. HA problems) update the tool-list dot. */
+  private _bindAttentionBroadcasts(): void {
+    void window.core?.ipc
+      .invoke('kernel', 'listPublicBroadcasts', {})
+      .then((raw) => {
+        const res = raw as { success?: boolean; data?: unknown } | undefined
+        const data = res?.data
+        if (!res?.success || !data || typeof data !== 'object') return
+        for (const [extId, channels] of Object.entries(data as Record<string, unknown>)) {
+          if (!Array.isArray(channels) || !channels.includes('attention')) continue
+          const off = window.core?.ipc.on(
+            extId,
+            'attention',
+            (payload) => {
+              const active =
+                !!payload &&
+                typeof payload === 'object' &&
+                (payload as { active?: unknown }).active === true
+              if (this._attention[extId] === active) return
+              this._attention = { ...this._attention, [extId]: active }
+              this._recompute()
+            },
+            { subscriberExtId: SHELL_EXT_ID }
+          )
+          if (off) this.cleanups.push(off)
+        }
+      })
+      .catch(() => {
+        /* kernel may be unavailable in unit tests */
+      })
   }
 
   /** Home settings (`showHiddenTools`, `homeGlance`, …) changed in the Settings tool. */

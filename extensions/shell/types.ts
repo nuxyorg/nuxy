@@ -103,6 +103,8 @@ export interface ListItem {
   openTool?: string
   /** Omnibar query for the Shift+Enter "open in tool" action. */
   toolQuery?: string
+  /** Tool row attention dot (e.g. Home Assistant unacked problems). */
+  attention?: boolean
 }
 
 export interface ProviderState {

@@ -24,6 +24,114 @@
       "default": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
       "placeholder": "light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor",
       "description": "Comma-separated entity domains to show (empty = defaults)"
+    },
+    {
+      "key": "warn.batteryLow",
+      "label": "Battery low (%)",
+      "type": "number",
+      "default": 15,
+      "min": 1,
+      "max": 100,
+      "description": "Warn when a related battery sensor falls below this percent"
+    },
+    {
+      "key": "warn.batteryCritical",
+      "label": "Battery critical (%)",
+      "type": "number",
+      "default": 5,
+      "min": 0,
+      "max": 100,
+      "description": "Mark battery problems critical below this percent"
+    },
+    {
+      "key": "warn.doorOpenMinutes",
+      "label": "Door open too long (minutes)",
+      "type": "number",
+      "default": 15,
+      "min": 1,
+      "max": 1440,
+      "description": "Warn when a door/garage binary sensor stays open this long"
+    },
+    {
+      "key": "warn.plugOffWatts",
+      "label": "Plug drawing while off (W)",
+      "type": "number",
+      "default": 5,
+      "min": 0,
+      "max": 500,
+      "description": "Warn when a switch is off but related power still exceeds this"
+    },
+    {
+      "key": "warn.tempMin",
+      "label": "Indoor temperature min (°C)",
+      "type": "number",
+      "default": 10,
+      "description": "Abnormal temperature absolute floor (converted for °F installs)"
+    },
+    {
+      "key": "warn.tempMax",
+      "label": "Indoor temperature max (°C)",
+      "type": "number",
+      "default": 35,
+      "description": "Abnormal temperature absolute ceiling (converted for °F installs)"
+    },
+    {
+      "key": "warn.tempJump",
+      "label": "Temperature jump (°C / 30 min)",
+      "type": "number",
+      "default": 4,
+      "description": "Warn on a jump larger than this within 30 minutes"
+    },
+    {
+      "key": "warn.unavailableSeconds",
+      "label": "Unavailable after (seconds)",
+      "type": "number",
+      "default": 60,
+      "min": 0,
+      "max": 86400,
+      "description": "Warn when an entity stays unavailable at least this long"
+    },
+    {
+      "key": "warn.enable.filter",
+      "label": "Warn: AC filter",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem when the AC filter needs washing or replacing"
+    },
+    {
+      "key": "warn.enable.unavailable",
+      "label": "Warn: unavailable entities",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem for entities stuck unavailable"
+    },
+    {
+      "key": "warn.enable.battery",
+      "label": "Warn: low battery",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem for low related battery sensors"
+    },
+    {
+      "key": "warn.enable.abnormalTemp",
+      "label": "Warn: abnormal temperature",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem for unusual temperature history (needs history)"
+    },
+    {
+      "key": "warn.enable.doorOpen",
+      "label": "Warn: door open too long",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem when a door stays open too long"
+    },
+    {
+      "key": "warn.enable.plugOffWatts",
+      "label": "Warn: plug drawing while off",
+      "type": "toggle",
+      "default": true,
+      "description": "Show a problem when an off switch still draws power"
     }
   ]
 }

@@ -37,6 +37,11 @@ export function normalizeEntity(raw: RawHaState): HaEntity {
   const name = typeof friendly === 'string' && friendly.trim() ? friendly : entityId
   const unitRaw = raw.attributes.unit_of_measurement
   const unit = typeof unitRaw === 'string' && unitRaw.trim() ? unitRaw : undefined
+  let lastChangedMs: number | undefined
+  if (typeof raw.last_changed === 'string' && raw.last_changed) {
+    const ms = Date.parse(raw.last_changed)
+    if (Number.isFinite(ms)) lastChangedMs = ms
+  }
   return {
     entityId,
     domain,
@@ -44,6 +49,7 @@ export function normalizeEntity(raw: RawHaState): HaEntity {
     state: raw.state,
     unit,
     attributes: raw.attributes ?? {},
+    ...(lastChangedMs != null ? { lastChangedMs } : {}),
   }
 }
 

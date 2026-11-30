@@ -20,6 +20,8 @@ export interface HomeOptions {
   activeCategory: ExtensionCategory | null
   /** Shell translator; English fallbacks are used without it. */
   t?: HomeTranslate
+  /** Ext ids with an active attention signal (tool-list `!` dot). */
+  attention?: Record<string, boolean>
 }
 
 /** Number of recent tools on home (pinned tools are skipped). */
@@ -57,7 +59,7 @@ export function toolCategory(tool: Tool): ExtensionCategory {
 }
 
 /** Base list row for a tool (shared by home and the typed flat list). */
-export function toolListItem(t: Tool): ListItem {
+export function toolListItem(t: Tool, attention?: boolean): ListItem {
   return {
     id: t.id,
     title: t.manifest.name,
@@ -66,6 +68,7 @@ export function toolListItem(t: Tool): ListItem {
     isTool: true,
     kind: 'tool',
     value: t.manifest.name,
+    ...(attention ? { attention: true } : {}),
   }
 }
 
@@ -121,8 +124,9 @@ export function buildHomeSections(
   for (const tool of tools) if (!byId.has(tool.id)) byId.set(tool.id, tool)
 
   const visible = (id: string) => opts.showHidden || !hiddenSet.has(id)
+  const attention = opts.attention ?? {}
   const row = (tool: Tool, extra: Partial<ListItem>): ListItem => ({
-    ...toolListItem(tool),
+    ...toolListItem(tool, attention[tool.id] === true),
     ...(hiddenSet.has(tool.id) ? { hiddenFromHome: true } : {}),
     ...extra,
   })

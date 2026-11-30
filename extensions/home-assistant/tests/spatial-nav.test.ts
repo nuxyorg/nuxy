@@ -25,29 +25,29 @@ const card: SpatialItem[] = [
 ]
 
 describe('spatialMove', () => {
-  describe('a control nested inside another (filter icon in the gauge gap)', () => {
-    // Gauge 124×124 at (12,50); the round filter icon sits in its bottom gap; fan row below;
+  describe('a control nested inside another (problem badge in the gauge gap)', () => {
+    // Gauge 124×124 at (12,50); the round problem badge sits in its bottom gap; fan row below;
     // a mode chip to the right, level with the top of the gauge.
     const nested: SpatialItem[] = [
       box('power', 500, 0, 28, 28),
       box('temp', 12, 50, 124, 124),
-      box('filter', 61, 145, 26, 26),
+      box('problems', 61, 145, 26, 26),
       box('fan:auto', 40, 200, 40, 24),
       box('air', 90, 200, 26, 24),
       box('hvac:auto', 180, 60, 120, 24),
     ]
 
     it('↓ from the gauge enters the icon inside it, ↓ again leaves for the fan row', () => {
-      expect(spatialMove(nested, 'temp', 'down')).toBe('filter')
-      expect(spatialMove(nested, 'filter', 'down')).toBe('fan:auto')
+      expect(spatialMove(nested, 'temp', 'down')).toBe('problems')
+      expect(spatialMove(nested, 'problems', 'down')).toBe('fan:auto')
     })
 
     it('↑ from the icon goes back to the gauge around it', () => {
-      expect(spatialMove(nested, 'filter', 'up')).toBe('temp')
+      expect(spatialMove(nested, 'problems', 'up')).toBe('temp')
     })
 
     it('↑ from the fan row lands on the icon, not on the gauge that contains it', () => {
-      expect(spatialMove(nested, 'fan:auto', 'up')).toBe('filter')
+      expect(spatialMove(nested, 'fan:auto', 'up')).toBe('problems')
     })
 
     it('↑ from the gauge does not pick the icon below its centre', () => {

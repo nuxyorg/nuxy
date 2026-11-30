@@ -24,7 +24,12 @@ export function renderListRow(item: ListItem, opts: ListRowOptions) {
       @click=${() => opts.onClick(item)}
     >
       ${item.icon
-        ? html`<nuxy-icon name=${item.icon} size="16" style="flex-shrink:0"></nuxy-icon>`
+        ? html`<span class="nuxy-shell-row__icon"
+            ><nuxy-icon name=${item.icon} size="16" style="flex-shrink:0"></nuxy-icon
+            >${item.attention
+              ? html`<span class="nuxy-shell-row__attention" aria-hidden="true"></span>`
+              : nothing}</span
+          >`
         : nothing}
       <nuxy-list-item-body>
         <nuxy-list-item-text>${item.title}</nuxy-list-item-text>

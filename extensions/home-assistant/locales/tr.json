@@ -149,6 +149,62 @@
         "15": "Her 15 saniye",
         "30": "Her 30 saniye"
       }
+    },
+    "warn.batteryLow": {
+      "label": "Düşük pil (%)",
+      "description": "İlgili pil sensörü bu yüzdenin altına düşünce uyar"
+    },
+    "warn.batteryCritical": {
+      "label": "Kritik pil (%)",
+      "description": "Bu yüzdenin altında pil sorununu kritik yap"
+    },
+    "warn.doorOpenMinutes": {
+      "label": "Kapı uzun açık (dakika)",
+      "description": "Kapı/garaj sensörü bu kadar açık kalınca uyar"
+    },
+    "warn.plugOffWatts": {
+      "label": "Kapalıyken güç (W)",
+      "description": "Anahtar kapalıyken güç bu değeri aşınca uyar"
+    },
+    "warn.tempMin": {
+      "label": "İç ortam min sıcaklık (°C)",
+      "description": "Olağandışı sıcaklık alt sınırı (°F kurulumlarda dönüştürülür)"
+    },
+    "warn.tempMax": {
+      "label": "İç ortam max sıcaklık (°C)",
+      "description": "Olağandışı sıcaklık üst sınırı (°F kurulumlarda dönüştürülür)"
+    },
+    "warn.tempJump": {
+      "label": "Sıcaklık sıçraması (°C / 30 dk)",
+      "description": "30 dakikada bundan büyük sıçramada uyar"
+    },
+    "warn.unavailableSeconds": {
+      "label": "Kullanılamaz süresi (sn)",
+      "description": "Bu kadar süre unavailable kalınca uyar"
+    },
+    "warn.enable.filter": {
+      "label": "Uyarı: AC filtresi",
+      "description": "Filtre yıkama/değişim gerektiğinde göster"
+    },
+    "warn.enable.unavailable": {
+      "label": "Uyarı: kullanılamayan varlıklar",
+      "description": "Unavailable kalan varlıklar için göster"
+    },
+    "warn.enable.battery": {
+      "label": "Uyarı: düşük pil",
+      "description": "Düşük pil sensörleri için göster"
+    },
+    "warn.enable.abnormalTemp": {
+      "label": "Uyarı: olağandışı sıcaklık",
+      "description": "Olağandışı sıcaklık geçmişi için göster (geçmiş gerekir)"
+    },
+    "warn.enable.doorOpen": {
+      "label": "Uyarı: kapı uzun açık",
+      "description": "Kapı uzun açık kalınca göster"
+    },
+    "warn.enable.plugOffWatts": {
+      "label": "Uyarı: kapalıyken güç",
+      "description": "Kapalı anahtar hâlâ güç çekince göster"
     }
   },
   "provider": {
@@ -246,5 +302,33 @@
     "periodic_sensing_now": "Ölç",
     "auto_clean_stop": "Durdur",
     "auto_dry_stop": "Durdur"
+  },
+  "problems": {
+    "title": "Sorunlar",
+    "acknowledge": "Onayla",
+    "filter": {
+      "title": "Filtre bakımı gerekli",
+      "detail": "Durum: {status}{usage}"
+    },
+    "unavailable": {
+      "title": "Kullanılamıyor",
+      "detail": "Bu varlık uzun süredir kullanılamıyor."
+    },
+    "battery": {
+      "title": "Düşük pil",
+      "detail": "Pil %{value}."
+    },
+    "abnormalTemp": {
+      "title": "Olağandışı sıcaklık",
+      "detail": "{value} okuması olağandışı görünüyor ({reason})."
+    },
+    "doorOpen": {
+      "title": "Kapı uzun süre açık",
+      "detail": "{minutes} dakikadan uzun süredir açık."
+    },
+    "plugOffWatts": {
+      "title": "Kapalıyken güç çekiyor",
+      "detail": "Kapalı olmasına rağmen yaklaşık {watts} W çekiyor."
+    }
   }
 }

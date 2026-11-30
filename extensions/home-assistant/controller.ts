@@ -107,7 +107,11 @@ export interface HomeAssistantState {
   climateFocusRow: number
   climateFocusCol: number
   /** Inside the card: arrows adjust the temperature, or move in the open preset list. */
-  climateEdit: 'temp' | 'airflow' | 'wind' | 'filter' | 'number' | null
+  climateEdit: 'temp' | 'airflow' | 'wind' | 'problems' | 'number' | null
+  /** Entity whose problems popover is open (tiles + AC). */
+  problemsEntityId: string | null
+  /** Highlighted row inside the problems popover. */
+  problemsFocusIndex: number
   /** Number entity being edited with the arrows (climateEdit === 'number'). */
   editEntityId: string | null
   /** Inside the air-flow popover: what the arrows / Enter act on. */
@@ -161,6 +165,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         climateFocusRow: 0,
         climateFocusCol: 0,
         climateEdit: null,
+        problemsEntityId: null,
+        problemsFocusIndex: 0,
         editEntityId: null,
         airFocus: 'pad',
         airRangeIndex: 0,
@@ -331,8 +337,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       case 'windMenu':
         this.startWindEdit()
         return
-      case 'filterMenu':
-        this.startFilterEdit()
+      case 'problemsMenu':
+        this.startProblemsEdit()
         return
       case 'moreToggle':
         this.toggleMore()
@@ -392,20 +398,77 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.queueSend(entity.entityId)
   }
 
-  /** Opens the filter popover (message + Reset). */
-  startFilterEdit(): void {
-    const entity = this.detailEntity
-    if (!entity || !filterAlert(entity)) return
-    this.store.setState({ climateEdit: 'filter' })
+  /** Opens the shared problems popover for the detail climate card or a selected tile. */
+  startProblemsEdit(entityId?: string): void {
+    const id =
+      entityId ??
+      this.detailEntity?.entityId ??
+      this.filteredEntities[this.state.selectedIndex]?.entityId
+    if (!id) return
+    const entity = this.state.entities.find((e) => e.entityId === id)
+    if (!entity?.problems?.length) return
+    this.store.setState({
+      climateEdit: entity.domain === 'climate' ? 'problems' : this.state.climateEdit,
+      problemsEntityId: id,
+      problemsFocusIndex: 0,
+    })
     window.core?.shell?.refreshShellActions()
   }
 
-  /** Presses the filter Reset button (when the device has one) and closes the popover. */
+  toggleProblems(entityId: string): void {
+    if (this.state.problemsEntityId === entityId) {
+      this.endEdit()
+      return
+    }
+    this.startProblemsEdit(entityId)
+  }
+
+  /** Presses filter Reset when the focused problem carries that action. */
   async resetFilter(): Promise<void> {
-    const entity = this.detailEntity
-    const resetId = entity ? filterAlert(entity)?.resetEntityId : null
+    const entity = this.problemsEntity ?? this.detailEntity
+    const problem = entity?.problems?.[this.state.problemsFocusIndex]
+    const resetId =
+      problem?.action?.kind === 'resetFilter'
+        ? problem.action.entityId
+        : entity
+          ? filterAlert(entity)?.resetEntityId
+          : null
     this.endEdit()
     if (entity && resetId) await this.activateExtra(entity, resetId, 'filter')
+  }
+
+  async acknowledgeFocusedProblem(): Promise<void> {
+    const entity = this.problemsEntity
+    const problem = entity?.problems?.[this.state.problemsFocusIndex]
+    if (!entity || !problem) return
+    try {
+      const entities = await invoke<HaEntity[]>('acknowledgeProblem', {
+        entityId: problem.entityId,
+        problemId: problem.id,
+        value: problem.value,
+      })
+      this.store.setState({ entities })
+      const next = entities.find((e) => e.entityId === entity.entityId)
+      if (!next?.problems?.length) this.endEdit()
+      else {
+        this.store.setState({
+          problemsFocusIndex: Math.min(
+            this.state.problemsFocusIndex,
+            Math.max(0, (next.problems?.length ?? 1) - 1)
+          ),
+        })
+      }
+    } catch (err) {
+      this.store.setState({
+        actionError: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+
+  get problemsEntity(): HaEntity | null {
+    const id = this.state.problemsEntityId
+    if (!id) return null
+    return this.state.entities.find((e) => e.entityId === id) ?? null
   }
 
   /** AI wind popover options: "off" first, then the modes available right now. */
@@ -709,8 +772,14 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   /** Leaves editing / closes a list (stays in the card); waiting edits go out now. */
   endEdit(): void {
     this.flushQueued()
-    if (this.state.climateEdit === null) return
-    this.store.setState({ climateEdit: null, editEntityId: null, airFocus: 'pad' })
+    if (this.state.climateEdit === null && this.state.problemsEntityId === null) return
+    this.store.setState({
+      climateEdit: null,
+      editEntityId: null,
+      airFocus: 'pad',
+      problemsEntityId: null,
+      problemsFocusIndex: 0,
+    })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -1316,14 +1385,24 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
               temp: 'climate.target',
               airflow: 'climate.airflow',
               wind: 'climate.motionWind',
-              filter: 'climate.filter',
+              problems: 'problems.title',
               number: 'climate.more',
             }[this.state.climateEdit ?? 'temp']
           ),
         ],
         hint: 'Esc',
-        activeOn: () => !layoutEdit && inDetail && this.state.climateEdit !== null,
+        activeOn: () =>
+          !layoutEdit &&
+          ((inDetail && this.state.climateEdit !== null) || this.state.problemsEntityId !== null),
         handler: () => this.endEdit(),
+      },
+      {
+        id: 'ha-ack-problem',
+        key: 'a',
+        label: t('problems.acknowledge'),
+        hint: 'A',
+        activeOn: () => this.state.problemsEntityId !== null,
+        handler: () => void this.acknowledgeFocusedProblem(),
       },
       {
         id: 'ha-back-backspace',
@@ -1455,10 +1534,9 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             return t('actions.choose')
           }
           if (inDetail && edit === 'wind') return t('actions.choose')
-          if (inDetail && edit === 'filter') {
-            return detailEntity && filterAlert(detailEntity)?.resetEntityId
-              ? t('climate.filterReset')
-              : t('actions.done')
+          if (inDetail && edit === 'problems') {
+            const p = this.problemsEntity?.problems?.[this.state.problemsFocusIndex]
+            return p?.action?.kind === 'resetFilter' ? t('climate.filterReset') : t('actions.done')
           }
           if (inDetail && (edit === 'temp' || edit === 'airflow' || edit === 'number')) {
             return t('actions.done')
@@ -1470,12 +1548,19 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         hint: '↵',
         activeOn: () => {
           if (layoutEdit || !selected || busy) return false
+          if (this.state.problemsEntityId) return true
           if (climateSelected) return true
           if (inDetail) return false
+          if ((selected.problems?.length ?? 0) > 0) return true
           return primaryAction(selected) !== null
         },
         handler: () => {
           if (layoutEdit || !selected) return
+          if (this.state.problemsEntityId === selected.entityId) {
+            const p = this.problemsEntity?.problems?.[this.state.problemsFocusIndex]
+            if (p?.action?.kind === 'resetFilter') return void this.resetFilter()
+            return this.endEdit()
+          }
           if (selected.domain === 'climate') {
             if (!inDetail) {
               this.enterDetail(selected.entityId)
@@ -1484,9 +1569,17 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             const edit = this.state.climateEdit
             if (edit === 'airflow') return this.activateAirflow()
             if (edit === 'wind') return void this.chooseWind()
-            if (edit === 'filter') return void this.resetFilter()
+            if (edit === 'problems') {
+              const p = this.problemsEntity?.problems?.[this.state.problemsFocusIndex]
+              if (p?.action?.kind === 'resetFilter') return void this.resetFilter()
+              return this.endEdit()
+            }
             if (edit === 'temp' || edit === 'number') return this.endEdit()
             this.activateFocusedClimateControl()
+            return
+          }
+          if ((selected.problems?.length ?? 0) > 0 && primaryAction(selected) === null) {
+            this.startProblemsEdit(selected.entityId)
             return
           }
           const action = primaryAction(selected)

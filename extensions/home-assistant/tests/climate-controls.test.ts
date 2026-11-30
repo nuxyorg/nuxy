@@ -104,11 +104,26 @@ describe('buildClimateControlRows', () => {
         },
       ],
     })
-    const on = ids(buildClimateControlRows(wash))
+    const withProblems = {
+      ...wash,
+      problems: [
+        {
+          id: 'filter' as const,
+          severity: 'warning' as const,
+          titleKey: 'problems.filter.title',
+          detailKey: 'problems.filter.detail',
+          entityId: wash.entityId,
+          value: 'wash',
+        },
+      ],
+    }
+    const on = ids(buildClimateControlRows(withProblems))
     expect(on[0]).toEqual(['power'])
-    expect(on[on.findIndex((r) => r.includes('temp')) + 1]).toEqual(['filter'])
+    expect(on[on.findIndex((r) => r.includes('temp')) + 1]).toEqual(['problems'])
     // Off (small card): header icon (and filter_reset does not go under More).
-    expect(ids(buildClimateControlRows({ ...wash, state: 'off' }))).toEqual([['filter', 'power']])
+    expect(ids(buildClimateControlRows({ ...withProblems, state: 'off' }))).toEqual([
+      ['problems', 'power'],
+    ])
   })
 
   it('keeps power + temp when mode lists are empty', () => {

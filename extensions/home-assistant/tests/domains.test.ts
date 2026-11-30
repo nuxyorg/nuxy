@@ -61,7 +61,7 @@ describe('filterEntities', () => {
     expect(filtered.map((e) => e.entityId)).toEqual(['light.kitchen', 'switch.tapo'])
   })
 
-  it('drops unavailable and unknown entities', () => {
+  it('keeps unavailable entities but drops unknown', () => {
     const mixed = [
       ...items,
       entity({
@@ -70,10 +70,16 @@ describe('filterEntities', () => {
         name: 'Demo',
         state: 'unavailable',
       }),
+      entity({
+        entityId: 'light.ghost',
+        domain: 'light',
+        name: 'Ghost',
+        state: 'unknown',
+      }),
     ]
     expect(
       filterEntities(mixed, new Set(['light', 'switch', 'input_boolean'])).map((e) => e.entityId)
-    ).toEqual(['light.kitchen', 'switch.tapo'])
+    ).toEqual(['input_boolean.demo_lamp', 'light.kitchen', 'switch.tapo'])
   })
 
   it('filters by name, entity id, and domain query', () => {

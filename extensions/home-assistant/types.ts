@@ -11,6 +11,8 @@ export interface RawHaState {
   entity_id: string
   state: string
   attributes: Record<string, unknown>
+  /** ISO timestamp from REST; compressed WS uses `lc` instead. */
+  last_changed?: string
 }
 
 /** Sensor/binary_sensor linked to a climate device (same object-id prefix). */
@@ -23,6 +25,18 @@ export interface HaRelatedMetric {
   display: string
 }
 
+/** Problem badge payload computed in the backend (see utils/problems.ts). */
+export interface HaProblem {
+  id: 'filter' | 'unavailable' | 'battery' | 'abnormalTemp' | 'doorOpen' | 'plugOffWatts'
+  severity: 'warning' | 'critical'
+  titleKey: string
+  detailKey: string
+  detailVars?: Record<string, string | number>
+  entityId: string
+  value: string
+  action?: { kind: 'resetFilter'; entityId: string } | { kind: 'none' }
+}
+
 export interface HaEntity {
   entityId: string
   domain: string
@@ -30,6 +44,8 @@ export interface HaEntity {
   state: string
   unit?: string
   attributes: Record<string, unknown>
+  /** Epoch ms of HA `last_changed` (unavailable / door-open timing). */
+  lastChangedMs?: number
   /** Sibling HA sensors folded onto climate / switch / light / binary_sensor parents. */
   related?: HaRelatedMetric[]
   /** Climate only: same-device toggles (display light, beep…) folded into the card. */
@@ -39,6 +55,8 @@ export interface HaEntity {
    * (air-flow direction, AI Motion Wind, cleaning, away saving, …).
    */
   extras?: HaEntity[]
+  /** Active (unacknowledged) problems for the `!` badge — filled by the backend. */
+  problems?: HaProblem[]
 }
 
 export type HaConnectionState = 'ready' | 'misconfigured' | 'unreachable' | 'auth_failed' | 'error'
@@ -145,6 +163,10 @@ export interface IpcChannels extends IpcChannelMap {
   openUi: { input: void; output: void }
   getLayout: { input: void; output: HaLayoutV1 }
   setLayout: { input: HaLayoutV1; output: HaLayoutV1 }
+  acknowledgeProblem: {
+    input: { entityId: string; problemId: HaProblem['id']; value: string }
+    output: HaEntity[]
+  }
   eval: { input: ProviderEvalPayload; output: { items: HaEvalItem[] } }
   'ha:toggle': { input: EntityIdPayload; output: void }
   'ha:open': { input: OpenToolPayload; output: OpenToolResult }

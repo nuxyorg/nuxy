@@ -31,6 +31,9 @@
   "behavior": {
     "onComplete": "stay"
   },
+  "broadcasts": {
+    "public": ["attention"]
+  },
   "entry": {
     "backend": "backend.ts",
     "frontend": "frontend.ts",

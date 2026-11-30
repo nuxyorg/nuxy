@@ -48,7 +48,8 @@ function filterTools(
   usageStats: UsageStats = {},
   home?: HomeOptions
 ): ListItem[] {
-  const toolItems: ListItem[] = tools.map(toolListItem)
+  const attention = home?.attention ?? {}
+  const toolItems: ListItem[] = tools.map((t) => toolListItem(t, attention[t.id] === true))
 
   if (savedQuery.trim().length > 0) {
     const needle = searchKey(savedQuery)

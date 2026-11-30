@@ -9,6 +9,14 @@ import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
 import { normalizeLayout } from './utils/layout.ts'
 import { createHaWebSocket } from './utils/ha-ws.ts'
 import { createThrottle } from './utils/throttle.ts'
+import {
+  acknowledgeKey,
+  parseWarnSettings,
+  problemsForEntity,
+  tempUnitOf,
+  visibleProblems,
+  type Problem,
+} from './utils/problems.ts'
 import type {
   CallServicePayload,
   EntityIdPayload,
@@ -16,6 +24,7 @@ import type {
   HaEntity,
   HaEvalItem,
   HaLayoutV1,
+  HaProblem,
   HaStatusResult,
   ListEntitiesPayload,
   OpenToolPayload,
@@ -25,6 +34,7 @@ import type {
 } from './types.ts'
 
 const LAYOUT_FILE = 'layout.json'
+const ACK_FILE = 'problems-ack.json'
 const ENTITY_ID_RE = /^[a-z_]+\.[\w]+$/
 /** Animation-friendly coalesce for chatty power sensors. */
 const PUSH_THROTTLE_MS = 100
@@ -85,17 +95,92 @@ export function register(core: CoreContext): void {
     return entities
   }
 
+  async function loadAcked(): Promise<Set<string>> {
+    const raw = await core.storage.read<unknown>(ACK_FILE).catch(() => null)
+    if (!Array.isArray(raw)) return new Set()
+    return new Set(raw.filter((v): v is string => typeof v === 'string'))
+  }
+
+  async function saveAcked(acked: Set<string>): Promise<void> {
+    await core.storage.write(ACK_FILE, [...acked])
+  }
+
+  async function warnSettings() {
+    const cache = new Map<string, unknown>()
+    const read = (key: string): unknown => {
+      if (cache.has(key)) return cache.get(key)
+      return undefined
+    }
+    const keys = [
+      'warn.batteryLow',
+      'warn.batteryCritical',
+      'warn.doorOpenMinutes',
+      'warn.plugOffWatts',
+      'warn.tempMin',
+      'warn.tempMax',
+      'warn.tempJump',
+      'warn.unavailableSeconds',
+      'warn.enable.filter',
+      'warn.enable.unavailable',
+      'warn.enable.battery',
+      'warn.enable.abnormalTemp',
+      'warn.enable.doorOpen',
+      'warn.enable.plugOffWatts',
+    ]
+    await Promise.all(
+      keys.map(async (key) => {
+        cache.set(key, await core.settings.read(key))
+      })
+    )
+    return parseWarnSettings((key) => cache.get(key))
+  }
+
+  function toHaProblem(p: Problem): HaProblem {
+    return {
+      id: p.id,
+      severity: p.severity,
+      titleKey: p.titleKey,
+      detailKey: p.detailKey,
+      detailVars: p.detailVars,
+      entityId: p.entityId,
+      value: p.value,
+      action: p.action,
+    }
+  }
+
+  async function attachProblems(entities: HaEntity[]): Promise<HaEntity[]> {
+    const [settings, acked] = await Promise.all([warnSettings(), loadAcked()])
+    const now = Date.now()
+    return entities.map((e) => {
+      const all = problemsForEntity(e, {
+        now,
+        settings,
+        tempUnit: tempUnitOf(e),
+      })
+      const visible = visibleProblems(all, acked).map(toHaProblem)
+      return visible.length ? { ...e, problems: visible } : { ...e, problems: undefined }
+    })
+  }
+
+  function publishAttention(entities: HaEntity[]): void {
+    const active = entities.some((e) => (e.problems?.length ?? 0) > 0)
+    core.ipc.broadcast('attention', { active })
+  }
+
   async function prepareDashboard(all: HaEntity[], query = ''): Promise<HaEntity[]> {
     const domains = await getDomains()
     const extrasIds = await extrasEntityIds()
     const coreEntities = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
-    return attachClimateExtras(
+    const prepared = attachClimateExtras(
       groupClimateDevices(
         attachRelatedMetrics(filterEntities(coreEntities, domains, query), coreEntities)
       ),
       all,
       extrasIds
     )
+    const withProblems = await attachProblems(prepared)
+    publishAttention(withProblems)
+    return withProblems
   }
 
   const push = createThrottle(PUSH_THROTTLE_MS, (entities: HaEntity[]) => {
@@ -354,6 +439,37 @@ export function register(core: CoreContext): void {
     const url = normalizeHost(host)
     if (!url) throw new Error('Home Assistant URL is not configured')
     await core.shell.open(url)
+  })
+
+  core.ipc.handle('acknowledgeProblem', async (payload: unknown): Promise<HaEntity[]> => {
+    const p = payload as {
+      entityId?: unknown
+      problemId?: unknown
+      value?: unknown
+    } | null
+    if (
+      typeof p?.entityId !== 'string' ||
+      typeof p.problemId !== 'string' ||
+      typeof p.value !== 'string'
+    ) {
+      throw new Error('Invalid acknowledgeProblem payload')
+    }
+    const key = acknowledgeKey({
+      id: p.problemId as Problem['id'],
+      severity: 'warning',
+      titleKey: '',
+      detailKey: '',
+      entityId: p.entityId,
+      value: p.value,
+    })
+    const acked = await loadAcked()
+    acked.add(key)
+    await saveAcked(acked)
+    statesCache = null
+    const all = await rawStates()
+    const entities = await prepareDashboard(all)
+    publishAttention(entities)
+    return entities
   })
 
   core.ipc.handle('getLayout', async (): Promise<HaLayoutV1> => {

@@ -8,7 +8,6 @@ import {
   airflowModel,
   airflowPadHull,
   columnInHorizontalSwingRange,
-  filterAlert,
   horizontalSwingSide,
   moreGroups,
   motionWindModel,
@@ -16,6 +15,7 @@ import {
   type AirflowAxis,
 } from './utils/ac-extras.ts'
 import { climateMetricWarnings } from './utils/related.ts'
+import { renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
 
 /**
  * The AC (climate) card. Layout:
@@ -273,7 +273,7 @@ function renderHeader(ctx: AcCardContext, mode: string): TemplateResult {
         <span class="nuxy-ac__name">${item.name}</span>
         <span class="nuxy-ac__sub">${modeLabel(ctx, item, mode)}</span>
       </div>
-      ${off ? renderFilter(ctx, 'header') : nothing}
+      ${off ? renderProblems(ctx, 'header') : nothing}
       ${item.linked?.length
         ? html`<div class="nuxy-ac__tools">
               ${item.linked.map((l) => {
@@ -384,8 +384,8 @@ function renderGauge(ctx: AcCardContext, mode: string): TemplateResult {
               >`
             : html`<span class="nuxy-ac__target-whole">—</span>`}
         </div>
-        ${filterAlert(item)
-          ? html`<div slot="actions">${renderFilter(ctx, 'gauge')}</div>`
+        ${(item.problems?.length ?? 0) > 0
+          ? html`<div slot="actions">${renderProblems(ctx, 'gauge')}</div>`
           : nothing}
       </nuxy-gauge>
     </div>
@@ -692,59 +692,38 @@ function renderAirQuality(ctx: AcCardContext): TemplateResult | typeof nothing {
 }
 
 /**
- * Filter needs washing: a round alert icon centred in the gauge's bottom gap while on;
- * in the header (before the switch icons) while off, when the card is small. Enter opens a popover with the message and Reset; Enter there
- * presses Reset, Esc closes.
+ * Shared `!` problem badge: gauge gap while on, header while off. Enter opens the
+ * popover (reset / acknowledge); Esc closes.
  */
-function renderFilter(
+function renderProblems(
   ctx: AcCardContext,
   place: 'header' | 'gauge'
 ): TemplateResult | typeof nothing {
-  const alert = filterAlert(ctx.item)
-  if (!alert) return nothing
-  const text =
-    alert.status === 'replace' ? ctx.t('climate.filterReplace') : ctx.t('climate.filterWash')
-  const usage = alert.usage != null ? ctx.t('climate.filterUsage', { n: alert.usage }) : ''
-  const label = usage ? `${text} · ${usage}` : text
-  const open = ctx.focused && ctx.controller.state.climateEdit === 'filter'
-  const pending = alert.resetEntityId ? ctx.isPending(alert.resetEntityId) : false
+  const open =
+    ctx.focused &&
+    (ctx.controller.state.climateEdit === 'problems' ||
+      ctx.controller.state.problemsEntityId === ctx.item.entityId)
   return html`<div
     class="nuxy-ac__air nuxy-ac__filter-wrap nuxy-ac__filter-wrap--${place}"
+    style="position:relative"
     @click=${(e: Event) => e.stopPropagation()}
     @wheel=${(e: Event) => e.stopPropagation()}
   >
-    <button
-      type="button"
-      data-nav-id="filter"
-      ${ref(ctx.trackNav)}
-      class="nuxy-ac__filter ${open ? 'nuxy-ac__filter--open' : ''}"
-      aria-haspopup="dialog"
-      aria-expanded=${open ? 'true' : 'false'}
-      aria-label=${label}
-      title=${label}
-      aria-busy=${pending ? 'true' : 'false'}
-      @click=${() =>
-        open ? ctx.controller.endEdit() : ctx.run({ id: 'filter', kind: 'filterMenu' })}
-    >
-      ${pending ? busy() : icon(ICONS.alert, 14)}
-    </button>
+    ${renderProblemBadge(ctx.item.problems, {
+      open,
+      trackNav: ctx.trackNav,
+      navId: 'problems',
+      className: place === 'gauge' ? 'nuxy-ha-problem--inline' : '',
+      onToggle: () =>
+        open ? ctx.controller.endEdit() : ctx.run({ id: 'problems', kind: 'problemsMenu' }),
+    })}
     ${open
-      ? html`<div class="nuxy-ac__air-pop nuxy-ac__filter-pop" role="dialog" aria-label=${label}>
-          <span class="nuxy-ac__filter-title">${icon(ICONS.alert, 14)} ${text}</span>
-          ${usage ? html`<span class="nuxy-ac__filter-usage">${usage}</span>` : nothing}
-          ${alert.resetEntityId
-            ? html`<span class="nuxy-ac__filter-hint">${ctx.t('climate.filterResetHint')}</span>
-                <button
-                  type="button"
-                  class="nuxy-ac__filter-reset nuxy-ac__kbd"
-                  aria-busy=${pending ? 'true' : 'false'}
-                  @click=${() => void ctx.controller.resetFilter()}
-                >
-                  ${pending ? busy() : nothing}${ctx.t('climate.filterReset')}
-                  <span class="nuxy-ac__filter-key">↵</span>
-                </button>`
-            : nothing}
-        </div>`
+      ? renderProblemPopover(ctx.item, {
+          t: ctx.t,
+          focusedIndex: ctx.controller.state.problemsFocusIndex,
+          onAcknowledge: () => void ctx.controller.acknowledgeFocusedProblem(),
+          onAction: () => void ctx.controller.resetFilter(),
+        })
       : nothing}
   </div>`
 }

@@ -963,9 +963,20 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('filter alert (on) sits right under the gauge; its popover Enter presses Reset', async () => {
+    it('problem badge (on) sits right under the gauge; Enter presses Reset', async () => {
       const entity = acWithExtras()
       entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
+      entity.problems = [
+        {
+          id: 'filter',
+          severity: 'warning',
+          titleKey: 'problems.filter.title',
+          detailKey: 'problems.filter.detail',
+          entityId: entity.entityId,
+          value: 'wash',
+          action: { kind: 'resetFilter', entityId: 'button.ac_filter_reset' },
+        },
+      ]
       const calls = setup(entity)
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
@@ -973,14 +984,15 @@ describe('HomeAssistantController', () => {
       const ids = rows.flat().map((c) => c.id)
       // On: its own row straight after the temperature (the gauge's bottom gap).
       const tempRow = rows.findIndex((r) => r.some((c) => c.id === 'temp'))
-      expect(rows[tempRow + 1]!.map((c) => c.id)).toEqual(['filter'])
-      expect(rows[0]!.map((c) => c.id)).not.toContain('filter')
+      expect(rows[tempRow + 1]!.map((c) => c.id)).toEqual(['problems'])
+      expect(rows[0]!.map((c) => c.id)).not.toContain('problems')
       expect(ids).not.toContain('filter-reset')
       expect(ids).not.toContain('more:filter_reset')
 
-      controller.enterDetail('climate.ac', 'filter')
+      controller.enterDetail('climate.ac', 'problems')
       act('ha-primary')!.handler!()
-      expect(controller.state.climateEdit).toBe('filter')
+      expect(controller.state.climateEdit).toBe('problems')
+      expect(controller.state.problemsEntityId).toBe('climate.ac')
       expect(calls).toEqual([])
       act('ha-primary')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
@@ -994,17 +1006,29 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('Esc closes the filter popover without resetting', async () => {
+    it('Esc closes the problems popover without resetting', async () => {
       const entity = acWithExtras()
       entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
+      entity.problems = [
+        {
+          id: 'filter',
+          severity: 'warning',
+          titleKey: 'problems.filter.title',
+          detailKey: 'problems.filter.detail',
+          entityId: entity.entityId,
+          value: 'wash',
+          action: { kind: 'resetFilter', entityId: 'button.ac_filter_reset' },
+        },
+      ]
       const calls = setup(entity)
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
-      controller.enterDetail('climate.ac', 'filter')
+      controller.enterDetail('climate.ac', 'problems')
       act('ha-primary')!.handler!()
       act('ha-edit-done')!.handler!()
       await vi.advanceTimersByTimeAsync(0)
       expect(controller.state.climateEdit).toBeNull()
+      expect(controller.state.problemsEntityId).toBeNull()
       expect(calls).toEqual([])
     })
 

@@ -374,6 +374,23 @@ export class NuxyShellViewElement extends LitElement {
       opacity: 0.55;
     }
 
+    .nuxy-shell-row__icon {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    .nuxy-shell-row__attention {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-warning);
+      box-shadow: 0 0 0 1.5px var(--bg-primary, #111);
+    }
+
     :host-context(:root[data-animations='off']) .nuxy-shell-tool-loading,
     :host-context(:root[data-animations='reduced']) .nuxy-shell-tool-loading {
       animation: none;

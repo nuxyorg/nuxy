@@ -2,6 +2,7 @@ import {
   LitElement,
   html,
   css,
+  unsafeCSS,
   nothing,
   customElement,
   property,
@@ -20,6 +21,7 @@ import type { HaEntity } from './types.ts'
 import { editGridSlots, footprint, gridStyle, isHidden, type HaLayoutV1 } from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
+import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
 
 /** Must match `.nuxy-ha-grid` track + gap. */
 const GRID_ROW_PX = 92
@@ -534,6 +536,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       }
     `,
     acCardStyles,
+    unsafeCSS(PROBLEM_STYLES),
   ]
 
   @property({ type: String })
@@ -1219,6 +1222,20 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       >
         ${layoutEdit && hidden
           ? html`<span class="nuxy-ha-layout-badge">${t('layout.hidden')}</span>`
+          : nothing}
+        ${!layoutEdit
+          ? renderProblemBadge(item.problems, {
+              open: this.controller?.state.problemsEntityId === item.entityId,
+              onToggle: () => this.controller?.toggleProblems(item.entityId),
+            })
+          : nothing}
+        ${this.controller?.state.problemsEntityId === item.entityId
+          ? renderProblemPopover(item, {
+              t,
+              focusedIndex: this.controller.state.problemsFocusIndex,
+              onAcknowledge: () => void this.controller?.acknowledgeFocusedProblem(),
+              onAction: () => void this.controller?.resetFilter(),
+            })
           : nothing}
         <div class="nuxy-ha-tile__head">
           <div class="nuxy-ha-tile__domain">${item.domain}</div>

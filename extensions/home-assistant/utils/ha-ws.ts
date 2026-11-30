@@ -87,11 +87,16 @@ export function nextBackoffMs(attempt: number, random: () => number = Math.rando
 }
 
 export function compressedToEntity(entityId: string, raw: CompressedEntity): HaEntity {
-  return normalizeEntity({
+  const entity = normalizeEntity({
     entity_id: entityId,
     state: typeof raw.s === 'string' ? raw.s : 'unknown',
     attributes: raw.a && typeof raw.a === 'object' ? raw.a : {},
   })
+  // HA compressed `lc` is unix seconds.
+  if (typeof raw.lc === 'number' && Number.isFinite(raw.lc)) {
+    entity.lastChangedMs = raw.lc * 1000
+  }
+  return entity
 }
 
 /** Mutates `map`; returns entity ids that were added, changed, or removed. */

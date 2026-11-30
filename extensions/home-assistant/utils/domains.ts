@@ -38,8 +38,8 @@ export function filterEntities(
   return (
     entities
       .filter((e) => domains.has(e.domain))
-      // Ghost entities left after YAML removals, etc.
-      .filter((e) => e.state !== 'unavailable' && e.state !== 'unknown')
+      // Drop forever-unknown ghosts; keep `unavailable` so problem rules can flag them.
+      .filter((e) => e.state !== 'unknown')
       .filter((e) => {
         if (!q) return true
         return (
