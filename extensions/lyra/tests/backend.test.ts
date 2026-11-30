@@ -392,6 +392,6 @@ describe('lyra backend', () => {
     expect(s.selected).toBe('lyra')
     await expect(handlers.selectPlayer({ step: 1 })).resolves.toBe('firefox.instance_1')
     expect((await handlers.state()).track.title).toBe('firefox.instance_1 song')
-    await expect(handlers.selectPlayer({ step: 3 })).rejects.toThrow(/step/)
+    await expect(handlers.selectPlayer({ step: 3 })).rejects.toThrow(/step|source/)
   })
 })

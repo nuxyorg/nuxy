@@ -27,7 +27,8 @@ export function haPlayerToNowPlaying(p: HaMediaPlayer, nowMs = Date.now()): NowP
   }
   return {
     source: `ha:${p.entityId}`,
-    title: typeof p.title === 'string' ? p.title : undefined,
+    // Prefer friendly HA name when no track title yet (picker / empty state).
+    title: typeof p.title === 'string' ? p.title : p.name || undefined,
     artist: typeof p.artist === 'string' ? p.artist : undefined,
     album: typeof p.album === 'string' ? p.album : undefined,
     playing,

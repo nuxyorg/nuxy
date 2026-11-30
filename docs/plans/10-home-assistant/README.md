@@ -3,7 +3,7 @@
 All open questions are decided (see each spec's **Decisions**). Each file is one feature and can land on its own unless
 the dependency column says otherwise. TDD applies to every item (tests listed per spec).
 
-**Done:** 01–09 (core), 06 history panel + sparklines, 08 omnibar commands. Follow-ups still open in-spec: 06 (7d/30d/compare), 07 (add-all/redo/picker filter), 08 (recent `ha` / full scene names), and [Lyra 11](../11-lyra-media-player.md) (player picker / richer lyrics motion).
+**Done:** 01–09, including 06 ranges/compare, 07 redo/add-all/filter, 08 scenes + recent `ha`. See [Lyra 11](../11-lyra-media-player.md) for media player + lyrics follow (Ctrl+P picker / player bar shipped; lyric scale polish optional).
 
 | #   | Spec                                                             | Effort | Depends on                                    |
 | --- | ---------------------------------------------------------------- | ------ | --------------------------------------------- |

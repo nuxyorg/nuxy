@@ -14,6 +14,9 @@ export interface LyraViewState {
   data: LyraState | null
   error: string | null
   now: number
+  /** Ctrl+P player picker open. */
+  playerPicker: boolean
+  playerPickerIndex: number
 }
 
 /** `m:ss`. */
@@ -30,7 +33,11 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
   resumeFollow: (() => void) | null = null
 
   constructor(onUpdate: () => void) {
-    super(EXT_ID, { data: null, error: null, now: Date.now() }, onUpdate)
+    super(
+      EXT_ID,
+      { data: null, error: null, now: Date.now(), playerPicker: false, playerPickerIndex: 0 },
+      onUpdate
+    )
   }
 
   syncSearchPlaceholder(): void {
@@ -131,6 +138,53 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
     }
   }
 
+  /** Select by MPRIS/HA source id (Spec 11 picker / open-tool context). */
+  async selectPlayerSource(source: string): Promise<void> {
+    if (!source.trim()) return
+    try {
+      await invoke<string | null>('selectPlayer', { source: source.trim() })
+      this.store.setState({ playerPicker: false, playerPickerIndex: 0 })
+      await this.load()
+    } catch (err) {
+      logCaughtError('lyra', err)
+    }
+  }
+
+  /** Prefer `ha:…` / entity id from HA's L key or open-tool query. */
+  applyPlayerHint(hint: string): void {
+    const q = hint.trim()
+    if (!q) return
+    void this.selectPlayerSource(q.startsWith('ha:') || q.includes('.') ? q : q)
+  }
+
+  togglePlayerPicker(): void {
+    const open = !this.state.playerPicker
+    const players = this.state.data?.players ?? []
+    const selected = this.state.data?.selected
+    const idx = Math.max(
+      0,
+      players.findIndex((p) => p.source === selected)
+    )
+    this.store.setState({ playerPicker: open, playerPickerIndex: idx >= 0 ? idx : 0 })
+    window.core?.shell?.refreshShellActions?.()
+  }
+
+  nudgePlayerPicker(delta: number): void {
+    if (!this.state.playerPicker) return
+    const n = this.state.data?.players.length ?? 0
+    if (!n) return
+    this.store.setState({
+      playerPickerIndex: Math.max(0, Math.min(n - 1, this.state.playerPickerIndex + delta)),
+    })
+  }
+
+  confirmPlayerPicker(): void {
+    if (!this.state.playerPicker) return
+    const p = this.state.data?.players[this.state.playerPickerIndex]
+    if (p) void this.selectPlayerSource(p.source)
+    else this.store.setState({ playerPicker: false })
+  }
+
   async toggleIsland(): Promise<void> {
     try {
       const island = await invoke<boolean>('toggleIsland')
@@ -147,13 +201,62 @@ export class LyraController extends BaseExtensionController<LyraViewState> {
     const playing = !!this.state.data?.track?.playing
     const hasTrack = () => this.hasTrack
     const severalPlayers = () => (this.state.data?.players.length ?? 0) > 1
+    const picker = () => this.state.playerPicker
     return [
+      {
+        id: 'lyra-picker',
+        key: 'p',
+        modifiers: ['ctrl'],
+        label: t('actions.players'),
+        hint: ['Ctrl', 'P'],
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => (this.state.data?.players.length ?? 0) > 0,
+        handler: () => this.togglePlayerPicker(),
+      },
+      {
+        id: 'lyra-picker-nav',
+        label: t('actions.players'),
+        hint: ['↑', '↓'],
+        activeOn: picker,
+        children: [
+          {
+            id: 'lyra-picker-up',
+            key: 'ArrowUp',
+            label: '',
+            handler: () => this.nudgePlayerPicker(-1),
+          },
+          {
+            id: 'lyra-picker-down',
+            key: 'ArrowDown',
+            label: '',
+            handler: () => this.nudgePlayerPicker(1),
+          },
+        ],
+      },
+      {
+        id: 'lyra-picker-confirm',
+        key: 'Enter',
+        label: t('actions.selectPlayer'),
+        hint: '↵',
+        activeOn: picker,
+        handler: () => this.confirmPlayerPicker(),
+      },
+      {
+        id: 'lyra-picker-esc',
+        key: 'Escape',
+        label: t('actions.closePlayers'),
+        breadcrumb: [t('actions.players')],
+        hint: 'Esc',
+        activeOn: picker,
+        handler: () => this.store.setState({ playerPicker: false }),
+      },
       {
         id: 'lyra-toggle',
         key: 'Enter',
         label: playing ? t('actions.pause') : t('actions.play'),
         hint: '↵',
-        activeOn: hasTrack,
+        activeOn: () => hasTrack() && !picker(),
         handler: () => void this.command('playPause'),
       },
       {

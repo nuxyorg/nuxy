@@ -38,6 +38,8 @@ export interface PlayerSummary {
   title?: string
   artist?: string
   playing: boolean
+  /** MPRIS vs Home Assistant (Spec 11 picker). */
+  kind?: 'mpris' | 'ha'
 }
 
 export interface LyraState {
@@ -53,6 +55,8 @@ export interface LyraState {
   /** Lyrics offset from settings, ms (positive = lyrics earlier). */
   offsetMs: number
   island: boolean
+  /** Cover art data URL when available (player bar). */
+  artwork?: string | null
   /** `Date.now()` of the backend when it answered; clocks in the tool are relative to it. */
   now: number
 }

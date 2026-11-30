@@ -11,7 +11,8 @@
     "message": "MPRIS 対応プレーヤー（Lyra、Spotify、ブラウザ）で曲を再生すると、歌詞がこことアイランドに表示されます。"
   },
   "status": {
-    "paused": "一時停止中"
+    "paused": "一時停止中",
+    "playing": "再生中"
   },
   "source": {
     "player": "プレーヤーから",
@@ -34,7 +35,10 @@
     "islandOff": "アイランドの歌詞を隠す",
     "previousPlayer": "前のプレーヤー",
     "nextPlayer": "次のプレーヤー",
-    "follow": "現在の行に戻る"
+    "follow": "現在の行に戻る",
+    "players": "プレーヤー",
+    "selectPlayer": "プレーヤーを選ぶ",
+    "closePlayers": "閉じる"
   },
   "errors": {
     "load": "プレーヤーの状態を読み取れませんでした。",

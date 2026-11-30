@@ -2018,6 +2018,11 @@ export class ShellController {
       this.openToolFromApi(toolId, query)
     )
     if (off) this.cleanups.push(off)
+    const offEvent = window.core?.events?.on('open-tool', (detail) => {
+      if (!detail?.toolId) return
+      this.openToolFromApi(detail.toolId, detail.query ?? '')
+    })
+    if (offEvent) this.cleanups.push(offEvent)
   }
 
   /** Clamp window position to viewport bounds whenever store updates. */

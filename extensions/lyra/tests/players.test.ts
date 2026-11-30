@@ -5,6 +5,13 @@ import { choosePlayer, playerName, stepPlayer } from '../utils/players.ts'
 const p = (source: string, playing: boolean): NowPlaying => ({ source, playing, title: source })
 const was = (entries: Record<string, boolean>) => new Map(Object.entries(entries))
 
+describe('playerName', () => {
+  it('pretty-prints HA and MPRIS sources', () => {
+    expect(playerName('ha:media_player.living_room_tv')).toBe('Living room tv')
+    expect(playerName('spotify')).toBe('Spotify')
+  })
+})
+
 describe('choosePlayer', () => {
   it('is null without players', () => {
     expect(choosePlayer([], 'spotify', was({}))).toBeNull()

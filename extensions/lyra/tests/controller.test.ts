@@ -89,7 +89,10 @@ describe('LyraController', () => {
         if (channel === 'state') return { success: true, data: server }
         if (channel === 'control') return { success: true, data: true }
         if (channel === 'toggleIsland') return { success: true, data: !server.island }
-        if (channel === 'selectPlayer') return { success: true, data: 'spotify' }
+        if (channel === 'selectPlayer') {
+          if (payload?.source) return { success: true, data: payload.source }
+          return { success: true, data: 'spotify' }
+        }
         return { success: false, error: 'unknown' }
       }
     )
@@ -155,5 +158,18 @@ describe('LyraController', () => {
     server = state({ players: [{ source: 'lyra', name: 'Lyra', playing: true }] })
     await vi.advanceTimersByTimeAsync(1000)
     expect(action(c, 'lyra-player-next').activeOn!()).toBe(false)
+  })
+
+  it('Ctrl+P opens the player picker and Enter selects a source', async () => {
+    action(c, 'lyra-picker').handler!()
+    expect(c.state.playerPicker).toBe(true)
+    action(c, 'lyra-picker-down').handler!()
+    expect(c.state.playerPickerIndex).toBe(1)
+    action(c, 'lyra-picker-confirm').handler!()
+    await settle()
+    expect(calls.some((x) => x.channel === 'selectPlayer' && x.payload?.source === 'spotify')).toBe(
+      true
+    )
+    expect(c.state.playerPicker).toBe(false)
   })
 })

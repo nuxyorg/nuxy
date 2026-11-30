@@ -605,7 +605,12 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   openLyraForSelected(): void {
     const selected = this.filteredEntities[this.state.selectedIndex]
     if (!selected || selected.domain !== 'media_player') return
-    window.core?.shell?.openTool?.('com.nuxy.lyra', selected.entityId)
+    const player = `ha:${selected.entityId}`
+    window.core?.events?.emit('open-tool', {
+      toolId: 'com.nuxy.lyra',
+      query: player,
+      context: { player },
+    })
   }
 
   /** Opens the shared problems popover for the detail climate card or a selected tile. */

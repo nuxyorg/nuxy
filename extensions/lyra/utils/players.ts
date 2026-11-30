@@ -35,8 +35,15 @@ export function stepPlayer(
   return players[(i + step + players.length) % players.length]!.source ?? null
 }
 
-/** `firefox.instance_1_101` → `Firefox`. */
+/** `firefox.instance_1_101` → `Firefox`; `ha:media_player.tv` → `Tv`. */
 export function playerName(source: string | undefined): string {
-  const base = (source ?? '').split('.')[0] ?? ''
+  if (!source) return ''
+  if (source.startsWith('ha:')) {
+    const id = source.slice(3)
+    const leaf = id.includes('.') ? id.slice(id.indexOf('.') + 1) : id
+    const pretty = leaf.replace(/_/g, ' ')
+    return pretty ? pretty[0]!.toUpperCase() + pretty.slice(1) : 'Home Assistant'
+  }
+  const base = source.split('.')[0] ?? ''
   return base ? base[0]!.toUpperCase() + base.slice(1) : ''
 }

@@ -41,6 +41,7 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
 
   set query(value: string) {
     this._query = value ?? ''
+    if (this._query.trim()) this.controller?.applyPlayerHint(this._query)
   }
 
   connectedCallback(): void {
@@ -54,6 +55,7 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     this.controller = new LyraController(() => this.requestUpdate())
     this.controller.resumeFollow = () => this.followScroll.resume()
     this.controller.connect()
+    if (this._query.trim()) this.controller.applyPlayerHint(this._query)
   }
 
   disconnectedCallback(): void {
@@ -92,15 +94,16 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     if (!data) {
       return html`${alert}<nuxy-loading-state message=${t('loading')}></nuxy-loading-state>`
     }
+    const picker = c.state.playerPicker ? this.renderPlayerPicker(data) : nothing
     if (!data.track) {
-      return html`${alert}<nuxy-empty-state
+      return html`${alert}${picker}<nuxy-empty-state
           page
           title=${t('empty.title')}
           message=${t('empty.message')}
         ></nuxy-empty-state>`
     }
     return html`
-      ${alert} ${this.renderHeader(data)}
+      ${alert} ${picker} ${this.renderPlayerBar(data)}
       <nuxy-scroll-area
         axis="y"
         style="flex:1;min-height:0;padding-block:var(--space-3)"
@@ -111,7 +114,39 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     `
   }
 
-  private renderHeader(d: LyraState): TemplateResult {
+  private renderPlayerPicker(d: LyraState): TemplateResult {
+    const c = this.controller!
+    const t = c.t.t
+    const idx = c.state.playerPickerIndex
+    return html`<div
+      role="listbox"
+      style="padding:var(--space-2) var(--space-4);display:flex;flex-direction:column;gap:var(--space-1)"
+    >
+      <nuxy-text size="sm" variant="muted">${t('actions.players')}</nuxy-text>
+      ${d.players.map(
+        (p, i) =>
+          html`<button
+            type="button"
+            role="option"
+            aria-selected=${i === idx ? 'true' : 'false'}
+            style="text-align:start;padding:var(--space-2);border-radius:var(--radius-md);border:none;background:${i ===
+            idx
+              ? 'var(--surface-raised)'
+              : 'transparent'};color:inherit;cursor:pointer"
+            @click=${() => void c.selectPlayerSource(p.source)}
+          >
+            <nuxy-text>${p.name}</nuxy-text>
+            <nuxy-text size="sm" variant="muted"
+              >${p.kind === 'ha' ? 'Home Assistant' : 'MPRIS'}${p.playing
+                ? ` · ${t('status.playing')}`
+                : ''}</nuxy-text
+            >
+          </button>`
+      )}
+    </div>`
+  }
+
+  private renderPlayerBar(d: LyraState): TemplateResult {
     const c = this.controller!
     const t = c.t.t
     const track = d.track!
@@ -121,26 +156,37 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
       pos !== null && track.durationMs ? `${formatTime(pos)} / ${formatTime(track.durationMs)}` : ''
     return html`
       <div
-        style="display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3) var(--space-4)"
+        style="display:flex;gap:var(--space-3);align-items:center;padding:var(--space-3) var(--space-4)"
       >
-        <div style="display:flex;align-items:center;gap:var(--space-2)">
-          <nuxy-heading level="3" style="flex:1;min-width:0">${track.title ?? ''}</nuxy-heading>
-          ${track.playing
-            ? nothing
-            : html`<nuxy-tag variant="orange">${t('status.paused')}</nuxy-tag>`}
-          ${c.playerName ? html`<nuxy-tag>${c.playerName}</nuxy-tag>` : nothing}
-          ${d.source ? html`<nuxy-tag>${t(`source.${d.source}`)}</nuxy-tag>` : nothing}
-        </div>
-        ${sub ? html`<nuxy-text size="sm" variant="muted">${sub}</nuxy-text>` : nothing}
-        ${pos !== null && track.durationMs
-          ? html`<nuxy-progress-bar
-              size="sm"
-              instant
-              .value=${pos}
-              .max=${track.durationMs}
-              label=${time}
-            ></nuxy-progress-bar>`
+        ${d.artwork
+          ? html`<img
+              src=${d.artwork}
+              alt=""
+              width="56"
+              height="56"
+              style="border-radius:var(--radius-md);object-fit:cover;flex-shrink:0"
+            />`
           : nothing}
+        <div style="display:flex;flex-direction:column;gap:var(--space-1);flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:var(--space-2)">
+            <nuxy-heading level="3" style="flex:1;min-width:0">${track.title ?? ''}</nuxy-heading>
+            ${track.playing
+              ? nothing
+              : html`<nuxy-tag variant="orange">${t('status.paused')}</nuxy-tag>`}
+            ${c.playerName ? html`<nuxy-tag>${c.playerName}</nuxy-tag>` : nothing}
+            ${d.source ? html`<nuxy-tag>${t(`source.${d.source}`)}</nuxy-tag>` : nothing}
+          </div>
+          ${sub ? html`<nuxy-text size="sm" variant="muted">${sub}</nuxy-text>` : nothing}
+          ${pos !== null && track.durationMs
+            ? html`<nuxy-progress-bar
+                size="sm"
+                instant
+                .value=${pos}
+                .max=${track.durationMs}
+                label=${time}
+              ></nuxy-progress-bar>`
+            : nothing}
+        </div>
       </div>
     `
   }

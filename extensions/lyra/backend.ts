@@ -280,18 +280,23 @@ export function register(core: CoreContext): void {
     sync()
   }
 
+  const haNames = new Map<string, string>()
+
   async function listHaPlayers(): Promise<NowPlaying[]> {
     try {
       const res = await core.extensions.invoke('com.nuxy.home-assistant', 'media.list', {})
       if (!res.success) return []
       const playersRaw = (res.data as { players?: unknown } | undefined)?.players
       if (!Array.isArray(playersRaw)) return []
+      haNames.clear()
       return playersRaw
         .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
-        .map((p) =>
-          haPlayerToNowPlaying({
-            entityId: String(p.entityId ?? ''),
-            name: String(p.name ?? p.entityId ?? ''),
+        .map((p) => {
+          const entityId = String(p.entityId ?? '')
+          const name = String(p.name ?? entityId)
+          const np = haPlayerToNowPlaying({
+            entityId,
+            name,
             state: String(p.state ?? ''),
             title: (p.title as string | null) ?? null,
             artist: (p.artist as string | null) ?? null,
@@ -300,7 +305,9 @@ export function register(core: CoreContext): void {
             position: typeof p.position === 'number' ? p.position : null,
             positionUpdatedAt: typeof p.positionUpdatedAt === 'string' ? p.positionUpdatedAt : null,
           })
-        )
+          if (np.source) haNames.set(np.source, name)
+          return np
+        })
         .filter((p) => !!p.source && p.source !== 'ha:')
     } catch {
       return []
@@ -377,16 +384,18 @@ export function register(core: CoreContext): void {
       source,
       players: players.map((p) => ({
         source: p.source ?? '',
-        name: playerName(p.source),
+        name: haNames.get(p.source ?? '') ?? playerName(p.source),
         title: p.title,
         artist: p.artist,
         playing: p.playing,
+        kind: isHaSource(p.source) ? ('ha' as const) : ('mpris' as const),
       })),
       selected,
       lines: lyrics?.lines ?? [],
       plain: lyrics?.plain ?? [],
       offsetMs: settings.offsetMs,
       island: settings.island,
+      artwork,
       now: Date.now(),
     })
   )
@@ -400,8 +409,20 @@ export function register(core: CoreContext): void {
   })
 
   core.ipc.handle('selectPlayer', async (payload: unknown): Promise<string | null> => {
-    const step = (payload as { step?: unknown } | null)?.step
-    if (step !== 1 && step !== -1) throw new Error('selectPlayer: step must be 1 or -1')
+    const p = (payload ?? {}) as { step?: unknown; source?: unknown }
+    if (typeof p.source === 'string' && p.source) {
+      const hit = players.find((x) => x.source === p.source)
+      if (hit?.source) select(hit.source)
+      else if (p.source.startsWith('ha:') || p.source.includes('.')) {
+        // Prefer exact; also accept bare media_player.* from HA's L key.
+        const want = p.source.startsWith('ha:') ? p.source : `ha:${p.source}`
+        const ha = players.find((x) => x.source === want)
+        if (ha?.source) select(ha.source)
+      }
+      return selected
+    }
+    const step = p.step
+    if (step !== 1 && step !== -1) throw new Error('selectPlayer: step must be 1 | -1 | source')
     if (players.length > 1) select(stepPlayer(players, selected, step))
     return selected
   })

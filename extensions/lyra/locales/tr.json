@@ -11,7 +11,8 @@
     "message": "Bir MPRIS oynatıcısında (Lyra, Spotify, tarayıcı) şarkı başlatın; sözleri burada ve adacıkta görünür."
   },
   "status": {
-    "paused": "Duraklatıldı"
+    "paused": "Duraklatıldı",
+    "playing": "Çalıyor"
   },
   "source": {
     "player": "Oynatıcıdan",
@@ -34,7 +35,10 @@
     "islandOff": "Sözleri adacıkta gizle",
     "previousPlayer": "Önceki oynatıcı",
     "nextPlayer": "Sonraki oynatıcı",
-    "follow": "Güncel satıra dön"
+    "follow": "Güncel satıra dön",
+    "players": "Oynatıcılar",
+    "selectPlayer": "Oynatıcı seç",
+    "closePlayers": "Listeyi kapat"
   },
   "errors": {
     "load": "Oynatıcının durumu okunamadı.",

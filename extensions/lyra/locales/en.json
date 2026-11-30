@@ -11,7 +11,8 @@
     "message": "Start a song in an MPRIS player (Lyra, Spotify, a browser) and its lyrics appear here and on the island."
   },
   "status": {
-    "paused": "Paused"
+    "paused": "Paused",
+    "playing": "Playing"
   },
   "source": {
     "player": "From the player",
@@ -34,7 +35,10 @@
     "islandOff": "Hide lyrics from the island",
     "previousPlayer": "Previous player",
     "nextPlayer": "Next player",
-    "follow": "Back to current line"
+    "follow": "Back to current line",
+    "players": "Players",
+    "selectPlayer": "Select player",
+    "closePlayers": "Close picker"
   },
   "errors": {
     "load": "Could not read the player state.",

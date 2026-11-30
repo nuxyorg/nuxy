@@ -6,6 +6,15 @@ export interface NuxyRendererEventMap {
   'settings-loaded': Record<string, unknown>
   'extension-settings-updated': { extId: string; values: Record<string, unknown> }
   'composition-ready': undefined
+  /**
+   * Open a tool from another tool frontend (Spec 11). Renderer-internal only —
+   * not reachable from outside Nuxy.
+   */
+  'open-tool': {
+    toolId: string
+    query?: string
+    context?: Record<string, unknown>
+  }
 }
 
 export type NuxyRendererEvent = keyof NuxyRendererEventMap
