@@ -70,23 +70,17 @@ export function splitFanModes(modes: string[]): { levels: string[]; extras: stri
   return { levels, extras }
 }
 
-/** Domains that can be acted on from the "More" list. */
-const INTERACTIVE_EXTRA_DOMAINS = new Set(['switch', 'select', 'number', 'button'])
-
 /**
  * Focus rows in the card's reading order (fallback model when the view has not supplied
  * on-screen boxes; spatial navigation uses the same ids):
- *   header  = filter alert icon while off (popover), same-device switch icons, power
- *   left    = temperature, filter alert while on (gauge gap, popover), fan levels/extras
+ *   header  = problem badge while off (popover), same-device switch icons, power
+ *   left    = temperature, problem badge while on (gauge gap, popover), fan levels/extras
  *             + air-flow and AI wind buttons (popovers)
  *   right   = mode cards, preset cards (only usable options)
- *   bottom  = More toggle (+ its items while expanded)
+ *   bottom  = More settings toggle (opens a drill-in section)
  * While off the card collapses to the header (and the bottom rows).
  */
-export function buildClimateControlRows(
-  entity: HaEntity,
-  opts: { showMore?: boolean } = {}
-): ClimateControl[][] {
+export function buildClimateControlRows(entity: HaEntity): ClimateControl[][] {
   const hasProblems = (entity.problems?.length ?? 0) > 0
   const header: ClimateControl[] = [
     // Off (small card): the problem badge sits in the header.
@@ -129,22 +123,9 @@ export function buildClimateControlRows(
     }
   }
 
-  const groups = moreGroups(entity)
-  if (groups.length) {
+  // More settings is a drill-in section (spec 05); only the toggle stays on the card.
+  if (moreGroups(entity).length) {
     rows.push([{ id: 'more', kind: 'moreToggle' }])
-    if (opts.showMore) {
-      for (const g of groups) {
-        const row = g.items
-          .filter((i) => INTERACTIVE_EXTRA_DOMAINS.has(i.entity.domain))
-          .map((i) => ({
-            id: `more:${i.key}`,
-            kind: 'extra' as const,
-            entityId: i.entity.entityId,
-            key: i.key,
-          }))
-        if (row.length) rows.push(row)
-      }
-    }
   }
 
   return rows

@@ -3,7 +3,7 @@
 All open questions are decided (see each spec's **Decisions**). Each file is one feature and can land on its own unless
 the dependency column says otherwise. TDD applies to every item (tests listed per spec).
 
-**Done:** 01 WebSocket, 02 connection status, 03 problem indicators.
+**Done:** 01 WebSocket, 02 connection status, 03 problem indicators, 05 section navigation.
 
 | #   | Spec                                                             | Effort | Depends on                                    |
 | --- | ---------------------------------------------------------------- | ------ | --------------------------------------------- |

@@ -63,6 +63,18 @@ import {
   type LiveConnectionUi,
   type TransportSignal,
 } from './utils/connection-status.ts'
+import {
+  GRID_VIEW,
+  breadcrumbLabels,
+  currentView,
+  isSectionView,
+  popToGrid,
+  popView,
+  pushSection,
+  type HaSection,
+  type HaView,
+  type SectionView,
+} from './utils/views.ts'
 
 /** Debounce before writing layout.json after an edit. */
 export const LAYOUT_SAVE_DELAY_MS = 300
@@ -120,10 +132,11 @@ export interface HomeAssistantState {
   airRangeIndex: number
   /** Highlighted option in the AI wind popover (index into windOptions()). */
   windIndex: number
-  /** "More" settings (SmartThings Extras) expanded in the AC card. */
-  showMore: boolean
-  /** Full related-sensor grid on climate cards (Ctrl+K toggle). */
-  showClimateSensors: boolean
+  /**
+   * Navigation stack: grid root, then drill-in section panels (More / readings / …).
+   * Spec 05 — replaces inline `showMore` / `showClimateSensors` expand.
+   */
+  views: HaView[]
   loading: boolean
   error: string | null
   connectionState: HaConnectionState | null
@@ -171,8 +184,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         airFocus: 'pad',
         airRangeIndex: 0,
         windIndex: 0,
-        showMore: false,
-        showClimateSensors: false,
+        views: [GRID_VIEW],
         loading: false,
         error: null,
         connectionState: null,
@@ -212,7 +224,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   /** Control rows for the card, including the expanded "More" section. */
   private rowsFor(entity: HaEntity): ClimateControl[][] {
-    return buildClimateControlRows(entity, { showMore: this.state.showMore })
+    return buildClimateControlRows(entity)
   }
 
   climateControlRows(entity?: HaEntity | null): ReturnType<typeof buildClimateControlRows> {
@@ -305,14 +317,119 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     return null
   }
 
-  toggleClimateSensors(): void {
-    this.store.setState({ showClimateSensors: !this.state.showClimateSensors })
-    window.core?.shell?.refreshShellActions()
-  }
-
   climateHasSensors(entity?: HaEntity | null): boolean {
     const target = entity ?? this.detailEntity
     return (target?.related?.length ?? 0) > 0
+  }
+
+  get topView(): HaView {
+    return currentView(this.state.views)
+  }
+
+  get sectionView(): SectionView | null {
+    const v = this.topView
+    return isSectionView(v) ? v : null
+  }
+
+  openSection(
+    section: HaSection,
+    opts: { entityId?: string; focusReturnId?: string; titleKey?: string } = {}
+  ): void {
+    const entityId = opts.entityId ?? this.detailEntity?.entityId
+    if (!entityId) return
+    const titleKey =
+      opts.titleKey ??
+      ({
+        more: 'climate.more',
+        readings: 'climate.metrics',
+        history: 'climate.metrics',
+        detail: 'climate.controls',
+      }[section] as string)
+    let focusReturnId = opts.focusReturnId
+    if (!focusReturnId) {
+      if (section === 'more') focusReturnId = 'more'
+      else if (section === 'readings') focusReturnId = 'temp'
+      else {
+        const entity = this.state.entities.find((e) => e.entityId === entityId)
+        focusReturnId = entity
+          ? (climateControlAt(
+              this.rowsFor(entity),
+              this.state.climateFocusRow,
+              this.state.climateFocusCol
+            )?.id ?? 'temp')
+          : 'temp'
+      }
+    }
+    // Reopening the same section restores session scroll/row when present on a prior entry.
+    const prior = [...this.state.views]
+      .reverse()
+      .find(
+        (v): v is SectionView =>
+          isSectionView(v) && v.entityId === entityId && v.section === section
+      )
+    this.endEdit()
+    this.store.setState({
+      views: pushSection(this.state.views, {
+        entityId,
+        section,
+        titleKey,
+        focusReturnId,
+        scrollTop: prior?.scrollTop,
+        selectedRow: prior?.selectedRow ?? 0,
+      }),
+    })
+    window.core?.shell?.controlOmniBar('hide')
+    window.core?.shell?.refreshShellActions()
+  }
+
+  /** Persist scroll/row for the open section (call from the view). */
+  updateSectionMemory(patch: { scrollTop?: number; selectedRow?: number }): void {
+    const views = [...this.state.views]
+    const top = views[views.length - 1]
+    if (!top || !isSectionView(top)) return
+    views[views.length - 1] = { ...top, ...patch }
+    this.store.setState({ views })
+  }
+
+  /** Pop one section; restore AC detail focus to `focusReturnId` when returning to the grid. */
+  backView(): boolean {
+    const { stack, popped } = popView(this.state.views)
+    if (!popped || !isSectionView(popped)) return false
+    this.endEdit()
+    this.store.setState({ views: stack })
+    if (currentView(stack).kind === 'grid' && popped.focusReturnId) {
+      // Stay in AC detail if we opened from inside the card.
+      if (this.state.detailEntityId === popped.entityId || popped.section !== 'detail') {
+        if (!this.state.detailEntityId) {
+          this.enterDetail(popped.entityId, popped.focusReturnId)
+        } else {
+          this.focusClimateControl(popped.focusReturnId)
+        }
+      }
+    }
+    window.core?.shell?.refreshShellActions()
+    return true
+  }
+
+  focusClimateControl(focusId: string): void {
+    const entity = this.detailEntity
+    if (!entity) return
+    const rows = this.rowsFor(entity)
+    for (let r = 0; r < rows.length; r++) {
+      const c = rows[r]!.findIndex((ctrl) => ctrl.id === focusId)
+      if (c >= 0) {
+        this.store.setState({ climateFocusRow: r, climateFocusCol: c })
+        return
+      }
+    }
+  }
+
+  breadcrumb(): string[] {
+    return breadcrumbLabels(
+      this.state.views,
+      (id) => this.state.entities.find((e) => e.entityId === id)?.name ?? id,
+      (key) => this.t.t(key)
+    )
   }
 
   activateFocusedClimateControl(): void {
@@ -341,7 +458,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         this.startProblemsEdit()
         return
       case 'moreToggle':
-        this.toggleMore()
+        this.openSection('more', { entityId: entity.entityId, focusReturnId: 'more' })
         return
       case 'extra':
         await this.activateExtra(entity, control.entityId, control.id)
@@ -783,9 +900,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
+  /** @deprecated Spec 05 — use `openSection('more')`. */
   toggleMore(): void {
-    this.store.setState({ showMore: !this.state.showMore })
-    window.core?.shell?.refreshShellActions()
+    if (this.sectionView?.section === 'more') this.backView()
+    else this.openSection('more')
+  }
+
+  toggleClimateSensors(): void {
+    if (this.sectionView?.section === 'readings') this.backView()
+    else this.openSection('readings', { focusReturnId: 'temp', titleKey: 'climate.metrics' })
   }
 
   /** Enter on a "More" item: switch toggles, select cycles, button presses, number edits. */
@@ -1100,7 +1223,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   setQuery(query: string): void {
     if (query === this.state.query) return
     this.tileMemory = null
-    this.store.setState({ query, selectedIndex: -1, detailEntityId: null, actionError: null })
+    // Omnibar typing always wins: leave section panels and return to the grid.
+    const { stack } = popToGrid(this.state.views)
+    this.store.setState({
+      query,
+      selectedIndex: -1,
+      detailEntityId: null,
+      actionError: null,
+      views: stack,
+    })
     window.core?.shell?.refreshShellActions()
   }
 
@@ -1366,12 +1497,22 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         handler: () => this.toggleSelectedHidden(),
       },
       {
+        id: 'ha-section-back',
+        key: 'Escape',
+        label: t('actions.back'),
+        breadcrumb: this.breadcrumb(),
+        hint: 'Esc',
+        activeOn: () => !layoutEdit && this.sectionView != null && this.state.climateEdit === null,
+        handler: () => this.backView(),
+      },
+      {
         id: 'ha-back',
         key: 'Escape',
         label: t('actions.back'),
         breadcrumb: [detailEntity?.name ?? detailEntityId ?? ''],
         hint: 'Esc',
-        activeOn: () => !layoutEdit && inDetail && this.state.climateEdit === null,
+        activeOn: () =>
+          !layoutEdit && inDetail && this.state.climateEdit === null && this.sectionView == null,
         handler: () => this.exitDetail(),
       },
       {
@@ -1405,11 +1546,26 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         handler: () => void this.acknowledgeFocusedProblem(),
       },
       {
+        id: 'ha-section-backspace',
+        key: 'Backspace',
+        label: t('actions.back'),
+        activeOn: () =>
+          !layoutEdit &&
+          this.sectionView != null &&
+          this.state.query === '' &&
+          this.state.climateEdit === null,
+        handler: () => this.backView(),
+      },
+      {
         id: 'ha-back-backspace',
         key: 'Backspace',
         label: t('actions.back'),
         activeOn: () =>
-          !layoutEdit && inDetail && this.state.query === '' && this.state.climateEdit === null,
+          !layoutEdit &&
+          inDetail &&
+          this.sectionView == null &&
+          this.state.query === '' &&
+          this.state.climateEdit === null,
         handler: () => this.exitDetail(),
       },
       dualAxisKeyAction({
@@ -1683,7 +1839,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       {
         id: 'ha-toggle-sensors',
         key: 'm',
-        label: this.state.showClimateSensors ? t('actions.hideSensors') : t('actions.showSensors'),
+        label:
+          this.sectionView?.section === 'readings'
+            ? t('actions.hideSensors')
+            : t('actions.showSensors'),
         section: 'actions',
         showInMenu: inDetail && !!climateTarget && (climateTarget.related?.length ?? 0) > 0,
         activeOn: () => inDetail && !!climateTarget && (climateTarget.related?.length ?? 0) > 0,

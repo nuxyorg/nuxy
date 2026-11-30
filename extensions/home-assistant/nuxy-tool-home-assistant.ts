@@ -22,6 +22,7 @@ import { editGridSlots, footprint, gridStyle, isHidden, type HaLayoutV1 } from '
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
+import { SECTION_STYLES, renderSectionPanel } from './section-view.ts'
 
 /** Must match `.nuxy-ha-grid` track + gap. */
 const GRID_ROW_PX = 92
@@ -537,6 +538,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     `,
     acCardStyles,
     unsafeCSS(PROBLEM_STYLES),
+    unsafeCSS(SECTION_STYLES),
   ]
 
   @property({ type: String })
@@ -1022,36 +1024,46 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     }
     const slots = layoutEdit ? editGridSlots(layout, sizes, gridCols, 2) : []
 
+    const section = this.controller.sectionView
+    const grid = html`
+      <div
+        class="nuxy-ha-grid ${detailEntityId ? 'nuxy-ha-grid--detail' : ''} ${layoutEdit
+          ? 'nuxy-ha-grid--edit'
+          : ''}"
+        ${ref(this.onGridRef)}
+      >
+        ${slots.map(
+          (s) =>
+            html`<div
+              class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''}"
+              style="grid-column:${s.col};grid-row:${s.row}"
+              aria-hidden="true"
+            ></div>`
+        )}
+        ${items.map((item, idx) =>
+          item.domain === 'climate'
+            ? renderAcCard(
+                this.acCtx(item, idx, idx === selectedIndex, detailEntityId === item.entityId)
+              )
+            : this.renderTile(
+                item,
+                idx,
+                idx === selectedIndex && !detailEntityId,
+                pendingEntityId === item.entityId,
+                t
+              )
+        )}
+      </div>
+    `
+
     return html`
       <div class="nuxy-ha-panel">
         ${actionError ? html`<nuxy-alert variant="error">${actionError}</nuxy-alert>` : nothing}
-        <div
-          class="nuxy-ha-grid ${detailEntityId ? 'nuxy-ha-grid--detail' : ''} ${layoutEdit
-            ? 'nuxy-ha-grid--edit'
-            : ''}"
-          ${ref(this.onGridRef)}
-        >
-          ${slots.map(
-            (s) =>
-              html`<div
-                class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''}"
-                style="grid-column:${s.col};grid-row:${s.row}"
-                aria-hidden="true"
-              ></div>`
-          )}
-          ${items.map((item, idx) =>
-            item.domain === 'climate'
-              ? renderAcCard(
-                  this.acCtx(item, idx, idx === selectedIndex, detailEntityId === item.entityId)
-                )
-              : this.renderTile(
-                  item,
-                  idx,
-                  idx === selectedIndex && !detailEntityId,
-                  pendingEntityId === item.entityId,
-                  t
-                )
-          )}
+        <div class="nuxy-ha-stack">
+          <div class="nuxy-ha-stack__grid ${section ? 'nuxy-ha-stack__grid--hidden' : ''}">
+            ${grid}
+          </div>
+          ${section ? renderSectionPanel(this.controller, section, t) : nothing}
         </div>
       </div>
     `

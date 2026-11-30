@@ -257,7 +257,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
         ? html`<span class="nuxy-ha-layout-badge">${ctx.t('layout.hidden')}</span>`
         : nothing}
       ${renderHeader(ctx, mode)} ${off ? renderOffBody(ctx) : renderOnBody(ctx, mode)}
-      ${renderMore(ctx)} ${renderSensors(ctx)}
+      ${renderMore(ctx)}
     </div>
   `
 }
@@ -828,70 +828,11 @@ function renderOffBody(ctx: AcCardContext): TemplateResult {
 
 // ── More settings (SmartThings Extras), sensors ───────────────────────────────
 
-function itemLabel(ctx: AcCardContext, key: string, entity: HaEntity): string {
-  return tr(ctx, `extras.${key}`, entity.name.replace(/^AC\s+/, ''))
-}
-
-function renderMoreRow(ctx: AcCardContext, key: string, entity: HaEntity): TemplateResult {
-  const control: ClimateControl = {
-    id: `more:${key}`,
-    kind: 'extra',
-    entityId: entity.entityId,
-    key,
-  }
-  const interactive = ['switch', 'select', 'number', 'button'].includes(entity.domain)
-  const pending = ctx.isPending(entity.entityId)
-  const editing =
-    ctx.controller.state.climateEdit === 'number' &&
-    ctx.controller.state.editEntityId === entity.entityId
-  const unitRaw = entity.attributes.unit_of_measurement
-  const unit = typeof unitRaw === 'string' ? ` ${unitRaw}` : ''
-  let value: string
-  let kind = ''
-  switch (entity.domain) {
-    case 'switch':
-      value = entity.state === 'on' ? ctx.t('climate.on') : ctx.t('climate.off')
-      kind = entity.state === 'on' ? 'on' : ''
-      break
-    case 'button':
-      value = tr(ctx, `extrasActions.${key}`, ctx.t('extrasValues.press'))
-      kind = 'action'
-      break
-    case 'time':
-      value = entity.state.slice(0, 5)
-      break
-    case 'number':
-      value = editing ? `‹ ${entity.state}${unit} ›` : `${entity.state}${unit}`
-      kind = editing ? 'editing' : ''
-      break
-    case 'select':
-      value = `${valueLabel(ctx, entity.state)} ⟳`
-      break
-    default:
-      value = valueLabel(ctx, entity.state)
-  }
-  const body = html`<span class="nuxy-ac__more-label">${itemLabel(ctx, key, entity)}</span>
-    <span class="nuxy-ac__more-value ${kind ? `nuxy-ac__more-value--${kind}` : ''}"
-      >${pending ? busy() : nothing}${pending ? ctx.t('pending.sending') : value}</span
-    >`
-  if (!interactive) return html`<div class="nuxy-ac__more-row">${body}</div>`
-  return html`<button
-    type="button"
-    data-nav-id=${control.id}
-    ${ref(ctx.trackNav)}
-    class="nuxy-ac__more-row nuxy-ac__more-row--action"
-    aria-busy=${pending ? 'true' : 'false'}
-    @click=${() => ctx.run(control)}
-  >
-    ${body}
-  </button>`
-}
-
 function renderMore(ctx: AcCardContext): TemplateResult | typeof nothing {
   const groups = moreGroups(ctx.item)
   if (!groups.length) return nothing
-  const open = ctx.controller.state.showMore
   const titles = groups.map((g) => tr(ctx, `extrasGroups.${g.id}`, humanize(g.id)))
+  const open = ctx.controller.sectionView?.section === 'more'
   return html`<div class="nuxy-ac__more">
     <button
       type="button"
@@ -907,32 +848,6 @@ function renderMore(ctx: AcCardContext): TemplateResult | typeof nothing {
       >
       ${icon(ICONS.chevron, 16)}
     </button>
-    ${open
-      ? html`<div class="nuxy-ac__more-grid">
-          ${groups.map(
-            (g, i) =>
-              html`<div class="nuxy-ac__more-group">
-                <span class="nuxy-ac__label">${titles[i]}</span>
-                ${g.items.map((it) => renderMoreRow(ctx, it.key, it.entity))}
-              </div>`
-          )}
-        </div>`
-      : nothing}
-  </div>`
-}
-
-/** All same-device sensor readings (toggled with M). */
-function renderSensors(ctx: AcCardContext): TemplateResult | typeof nothing {
-  const metrics = ctx.item.related ?? []
-  if (!metrics.length || !ctx.controller.state.showClimateSensors) return nothing
-  return html`<div class="nuxy-ac__sensors">
-    ${metrics.map(
-      (m) =>
-        html`<div class="nuxy-ac__more-row" title=${m.name}>
-          <span class="nuxy-ac__more-label">${m.name}</span>
-          <span class="nuxy-ac__more-value">${m.display}</span>
-        </div>`
-    )}
   </div>`
 }
 

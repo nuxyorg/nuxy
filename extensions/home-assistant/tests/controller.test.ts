@@ -939,20 +939,23 @@ describe('HomeAssistantController', () => {
       ])
     })
 
-    it('"More" toggles open; switches toggle, selects cycle, buttons press', async () => {
+    it('"More" opens a section panel; extras still activate from the panel', async () => {
       const calls = setup(acWithExtras())
       controller.connect()
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
       controller.enterDetail('climate.ac', 'more')
       act('ha-primary')!.handler!()
-      expect(controller.state.showMore).toBe(true)
+      expect(controller.sectionView?.section).toBe('more')
+      expect(controller.sectionView?.focusReturnId).toBe('more')
 
-      controller.enterDetail('climate.ac', 'more:auto_dry')
-      act('ha-primary')!.handler!()
-      controller.enterDetail('climate.ac', 'more:motion_wind_direction')
-      act('ha-primary')!.handler!()
-      controller.enterDetail('climate.ac', 'more:filter_reset')
-      act('ha-primary')!.handler!()
+      const entity = controller.state.entities[0]!
+      await controller.activateExtra(entity, 'switch.ac_auto_dry', 'more:auto_dry')
+      await controller.activateExtra(
+        entity,
+        'select.ac_motion_wind_direction',
+        'more:motion_wind_direction'
+      )
+      await controller.activateExtra(entity, 'button.ac_filter_reset', 'more:filter_reset')
       await vi.advanceTimersByTimeAsync(0)
       expect(calls).toEqual([
         expect.objectContaining({ domain: 'switch', service: 'turn_on' }),
@@ -961,6 +964,36 @@ describe('HomeAssistantController', () => {
         }),
         expect.objectContaining({ domain: 'button', service: 'press' }),
       ])
+    })
+
+    it('Esc pops the More section and restores focus to the More button', async () => {
+      setup(acWithExtras())
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      controller.enterDetail('climate.ac', 'more')
+      act('ha-primary')!.handler!()
+      expect(controller.sectionView?.section).toBe('more')
+      act('ha-section-back')!.handler!()
+      expect(controller.sectionView).toBeNull()
+      expect(controller.state.detailEntityId).toBe('climate.ac')
+      const focused =
+        controller.climateControlRows()[controller.state.climateFocusRow]?.[
+          controller.state.climateFocusCol
+        ]
+      expect(focused?.id).toBe('more')
+    })
+
+    it('omnibar typing pops section panels back to the grid', async () => {
+      setup(acWithExtras())
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      controller.enterDetail('climate.ac', 'more')
+      act('ha-primary')!.handler!()
+      expect(controller.sectionView?.section).toBe('more')
+      controller.setQuery('ac')
+      expect(controller.sectionView).toBeNull()
+      expect(controller.state.detailEntityId).toBeNull()
+      expect(controller.state.views).toEqual([{ kind: 'grid' }])
     })
 
     it('problem badge (on) sits right under the gauge; Enter presses Reset', async () => {
@@ -1038,8 +1071,12 @@ describe('HomeAssistantController', () => {
       await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
       controller.enterDetail('climate.ac', 'more')
       act('ha-primary')!.handler!()
-      controller.enterDetail('climate.ac', 'more:room_size')
-      act('ha-primary')!.handler!()
+      expect(controller.sectionView?.section).toBe('more')
+      await controller.activateExtra(
+        controller.state.entities[0]!,
+        'number.ac_room_size',
+        'more:room_size'
+      )
       expect(controller.state.climateEdit).toBe('number')
       act('ha-number-adjust-right')!.handler!()
       act('ha-number-adjust-right')!.handler!()
@@ -1177,13 +1214,13 @@ describe('HomeAssistantController', () => {
 
     expect(findAction(controller.getKeyActions(), 'ha-toggle-sensors')?.showInMenu).toBeFalsy()
     controller.enterDetail('climate.ac')
-    expect(controller.state.showClimateSensors).toBe(false)
+    expect(controller.sectionView).toBeNull()
 
     const toggle = findAction(controller.getKeyActions(), 'ha-toggle-sensors')
     expect(toggle?.showInMenu).toBe(true)
     expect(toggle?.label).toMatch(/show sensors/i)
     toggle!.handler!()
-    expect(controller.state.showClimateSensors).toBe(true)
+    expect(controller.sectionView?.section).toBe('readings')
     expect(findAction(controller.getKeyActions(), 'ha-toggle-sensors')?.label).toMatch(
       /hide sensors/i
     )
