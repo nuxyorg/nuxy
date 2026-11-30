@@ -8,7 +8,7 @@
   "providerGroup": "actions",
   "providerGroupLabel": "Home Assistant",
   "description": "Control Home Assistant lights, switches, climate, covers and locks from the launcher.",
-  "permissions": ["network", "shell"],
+  "permissions": ["network", "shell", "storage"],
   "capabilities": {
     "callable": true,
     "caller": false

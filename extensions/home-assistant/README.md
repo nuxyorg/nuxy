@@ -49,17 +49,20 @@ Two columns under a header:
 | `+` `-`                | Warmer / cooler (in an AC card)                           |
 | `V` `H` `A`            | Air-flow popover: lock vertical / horizontal, swing range |
 | `R`                    | Refresh                                                   |
+| `Ctrl+E`               | Edit layout (show/hide + Shift+arrows to move cards)      |
 | `Ctrl+U` / Ctrl+K menu | Open the Home Assistant web UI in the browser             |
+
+In **edit layout** mode: empty cells show as grey placeholders; Enter toggles show/hide; Shift+↑↓←→ slides the selected card one cell (iOS-style: cards in the way swap into the hole left behind — no push). Climate cards always reserve a 3×3 footprint so turning an AC on/off does not shove neighbors. Esc or Ctrl+E exits.
 
 ---
 
 ## Settings
 
-| Key              | Type     | Default                                             | Description                     |
-| ---------------- | -------- | --------------------------------------------------- | ------------------------------- |
-| `host`           | text     | `http://homeassistant.local:8123`                   | HA base URL                     |
-| `token`          | password | _(empty)_                                           | Long-lived access token         |
-| `domains`        | text     | `light,switch,climate,cover,fan,lock,input_boolean` | Comma-separated domain filter   |
-| `refreshSeconds` | select   | `0`                                                 | Auto-refresh while tool is open |
+| Key              | Type     | Default                                                                  | Description                     |
+| ---------------- | -------- | ------------------------------------------------------------------------ | ------------------------------- |
+| `host`           | text     | `http://homeassistant.local:8123`                                        | HA base URL                     |
+| `token`          | password | _(empty)_                                                                | Long-lived access token         |
+| `domains`        | text     | `light,switch,climate,cover,fan,lock,input_boolean,sensor,binary_sensor` | Comma-separated domain filter   |
+| `refreshSeconds` | select   | `0`                                                                      | Auto-refresh while tool is open |
 
-Widen `domains` (e.g. add `media_player,script`) to show more entity types. First-class actions ship for the default domains; others list as state-only unless they support toggle.
+Widen `domains` (e.g. add `media_player,script`) to show more entity types. `sensor` / `binary_sensor` are read-only tiles (sibling plug power folds onto the switch). First-class actions ship for the toggle domains; others list as state-only unless they support toggle.

@@ -105,7 +105,16 @@
     "lockVertical": "上下固定",
     "swingWidth": "スイング幅",
     "lockHorizontal": "左右固定",
-    "swingRange": "スイング範囲"
+    "swingRange": "スイング範囲",
+    "editLayout": "レイアウト編集",
+    "doneEdit": "完了",
+    "move": "移動",
+    "show": "表示",
+    "hide": "非表示"
+  },
+  "layout": {
+    "editing": "レイアウト編集",
+    "hidden": "非表示"
   },
   "settings": {
     "host": {

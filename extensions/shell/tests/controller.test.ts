@@ -281,7 +281,7 @@ describe('ShellController tryOrchestratorRoute', () => {
   })
 
   it('clears the loading state when the call fails', async () => {
-    vi.mocked(window.core!.ipc.invoke).mockRejectedValue(new Error('IPC timeout'))
+    vi.mocked(window.core!.ipc.invoke).mockRejectedValueOnce(new Error('IPC timeout'))
     const ctrl = new ShellController(() => {})
     ctrl.store.setState({ savedQuery: 'hava' })
     ctrl.tools.setOrchestrators(orchestrators as never[])

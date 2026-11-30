@@ -55,6 +55,10 @@ function mockInvoke(impl: (channel: string, payload?: unknown) => unknown): void
     try {
       return { success: true, data: await impl(channel, payload) }
     } catch (err) {
+      // Layout channels are new; older channel mocks still pass without listing them.
+      if (channel === 'getLayout') return { success: true, data: { version: 1, items: {} } }
+      if (channel === 'setLayout')
+        return { success: true, data: payload ?? { version: 1, items: {} } }
       return { success: false, error: (err as Error).message }
     }
   })
@@ -70,7 +74,7 @@ describe('HomeAssistantController', () => {
   beforeEach(() => {
     resetEntitySnapshot()
     vi.useFakeTimers()
-    mockInvoke((channel) => {
+    mockInvoke((channel, payload) => {
       if (channel === 'list') {
         return [
           makeEntity(),
@@ -90,6 +94,8 @@ describe('HomeAssistantController', () => {
         ]
       }
       if (channel === 'getRefreshSeconds') return 0
+      if (channel === 'getLayout') return { version: 1, items: {} }
+      if (channel === 'setLayout') return payload
       if (channel === 'callService') return undefined
       throw new Error(`Unexpected channel: ${channel}`)
     })
@@ -161,6 +167,83 @@ describe('HomeAssistantController', () => {
     await vi.waitFor(() => expect(controller.state.entities.length).toBe(3))
     controller.setQuery('garage')
     expect(controller.filteredEntities.map((e) => e.entityId)).toEqual(['cover.garage'])
+  })
+
+  describe('layout edit', () => {
+    it('Ctrl+E toggles layout edit and Esc exits', async () => {
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(3))
+      const edit = findAction(controller.getKeyActions(), 'ha-layout-edit')
+      expect(edit?.modifiers).toEqual(['ctrl'])
+      edit!.handler!()
+      expect(controller.state.layoutEdit).toBe(true)
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith('hide')
+      findAction(controller.getKeyActions(), 'ha-layout-exit')!.handler!()
+      expect(controller.state.layoutEdit).toBe(false)
+      expect(window.core!.shell!.controlOmniBar).toHaveBeenCalledWith('show')
+    })
+
+    it('omits hidden entities in normal mode and shows them while editing', async () => {
+      controller.connect()
+      await vi.waitFor(() => expect(Object.keys(controller.state.layout.items).length).toBe(3))
+      controller.setSelectedIndex(
+        controller.filteredEntities.findIndex((e) => e.entityId === 'light.kitchen')
+      )
+      findAction(controller.getKeyActions(), 'ha-layout-edit')!.handler!()
+      findAction(controller.getKeyActions(), 'ha-layout-toggle-hidden')!.handler!()
+      expect(controller.state.layout.items['light.kitchen']?.hidden).toBe(true)
+      expect(controller.filteredEntities.map((e) => e.entityId)).toContain('light.kitchen')
+      findAction(controller.getKeyActions(), 'ha-layout-exit')!.handler!()
+      expect(controller.filteredEntities.map((e) => e.entityId)).not.toContain('light.kitchen')
+    })
+
+    it('Shift+arrows move the selected tile and persist layout', async () => {
+      const writes: unknown[] = []
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') {
+          return [
+            makeEntity(),
+            makeEntity({
+              entityId: 'climate.ac',
+              domain: 'climate',
+              name: 'AC',
+              state: 'cool',
+              attributes: { temperature: 22 },
+            }),
+            makeEntity({
+              entityId: 'cover.garage',
+              domain: 'cover',
+              name: 'Garage',
+              state: 'closed',
+            }),
+          ]
+        }
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') return { version: 1, items: {} }
+        if (channel === 'setLayout') {
+          writes.push(payload)
+          return payload
+        }
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(3))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      const kitchen = c.filteredEntities.findIndex((e) => e.entityId === 'light.kitchen')
+      c.setSelectedIndex(kitchen)
+      const before = c.state.layout.items['light.kitchen']!
+      findAction(c.getKeyActions(), 'ha-layout-move-down')!.handler!()
+      expect(c.state.layout.items['light.kitchen']).toEqual({
+        col: before.col,
+        row: before.row + 1,
+        ...(before.hidden ? { hidden: true } : {}),
+      })
+      expect(c.filteredEntities[c.state.selectedIndex]?.entityId).toBe('light.kitchen')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(writes.length).toBeGreaterThan(0)
+      c.disconnect()
+    })
   })
 
   it('maps connection errors', async () => {
@@ -994,7 +1077,7 @@ describe('HomeAssistantController', () => {
     expect(focusId()).toBe('preset:sleep')
   })
 
-  it('arrow navigation treats full-width AC cards as their own rows', async () => {
+  it('arrow navigation follows free-grid placement (AC 3×3 footprints)', async () => {
     mockInvoke((channel) => {
       if (channel === 'list') {
         return [
@@ -1005,19 +1088,25 @@ describe('HomeAssistantController', () => {
         ]
       }
       if (channel === 'getRefreshSeconds') return 0
+      if (channel === 'getLayout') return { version: 1, items: {} }
       throw new Error(`Unexpected channel: ${channel}`)
     })
     controller.connect()
     await vi.waitFor(() => expect(controller.state.entities).toHaveLength(4))
-    controller.setGridCols(3)
+    controller.setGridCols(5)
+    // Stable list order (no layout sort — keeps card DOM alive while editing).
+    expect(controller.filteredEntities.map((e) => e.entityId)).toEqual([
+      'climate.a',
+      'climate.b',
+      'light.x',
+      'light.y',
+    ])
+    expect(controller.state.layout.items['climate.a']).toEqual({ col: 1, row: 1 })
+    expect(controller.state.layout.items['light.x']).toEqual({ col: 4, row: 1 })
     controller.setSelectedIndex(0)
-    findAction(controller.getKeyActions(), 'ha-navigate-down')!.handler!()
+    findAction(controller.getKeyActions(), 'ha-navigate-right')!.handler!()
     expect(controller.state.selectedIndex).toBe(1)
-    findAction(controller.getKeyActions(), 'ha-navigate-down')!.handler!()
-    expect(controller.state.selectedIndex).toBe(2)
-    controller.setSelectedIndex(3)
-    findAction(controller.getKeyActions(), 'ha-navigate-up')!.handler!()
-    expect(controller.state.selectedIndex).toBe(1)
+    expect(controller.filteredEntities[1]!.entityId).toBe('climate.b')
   })
 
   it('toggles climate sensors from the action menu while in detail', async () => {

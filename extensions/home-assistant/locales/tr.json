@@ -105,7 +105,16 @@
     "lockVertical": "Dikey kilit",
     "swingWidth": "Salınım genişliği",
     "lockHorizontal": "Yatay kilit",
-    "swingRange": "Salınım aralığı"
+    "swingRange": "Salınım aralığı",
+    "editLayout": "Düzeni düzenle",
+    "doneEdit": "Bitti",
+    "move": "Taşı",
+    "show": "Göster",
+    "hide": "Gizle"
+  },
+  "layout": {
+    "editing": "Düzen düzenleme",
+    "hidden": "Gizli"
   },
   "settings": {
     "host": {

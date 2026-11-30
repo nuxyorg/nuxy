@@ -105,7 +105,16 @@
     "lockVertical": "Lock vertical",
     "swingWidth": "Swing width",
     "lockHorizontal": "Lock horizontal",
-    "swingRange": "Swing range"
+    "swingRange": "Swing range",
+    "editLayout": "Edit layout",
+    "doneEdit": "Done",
+    "move": "Move",
+    "show": "Show",
+    "hide": "Hide"
+  },
+  "layout": {
+    "editing": "Edit layout",
+    "hidden": "Hidden"
   },
   "settings": {
     "host": {

@@ -30,7 +30,7 @@ export interface HaEntity {
   state: string
   unit?: string
   attributes: Record<string, unknown>
-  /** Populated for climate entities from sibling HA sensors. */
+  /** Sibling HA sensors folded onto climate / switch / light / binary_sensor parents. */
   related?: HaRelatedMetric[]
   /** Climate only: same-device toggles (display light, beep…) folded into the card. */
   linked?: HaEntity[]
@@ -116,6 +116,18 @@ export interface HaEvalItem {
   confidence: number
 }
 
+/** Persisted free-grid placement (see utils/layout.ts). */
+export interface HaLayoutItem {
+  col: number
+  row: number
+  hidden?: boolean
+}
+
+export interface HaLayoutV1 {
+  version: 1
+  items: Record<string, HaLayoutItem>
+}
+
 export interface IpcChannels extends IpcChannelMap {
   getStatus: { input: void; output: HaStatusResult }
   list: { input: ListEntitiesPayload | void; output: HaEntity[] }
@@ -127,6 +139,8 @@ export interface IpcChannels extends IpcChannelMap {
   setClimate: { input: SetClimatePayload; output: void }
   getRefreshSeconds: { input: void; output: number }
   openUi: { input: void; output: void }
+  getLayout: { input: void; output: HaLayoutV1 }
+  setLayout: { input: HaLayoutV1; output: HaLayoutV1 }
   eval: { input: ProviderEvalPayload; output: { items: HaEvalItem[] } }
   'ha:toggle': { input: EntityIdPayload; output: void }
   'ha:open': { input: OpenToolPayload; output: OpenToolResult }

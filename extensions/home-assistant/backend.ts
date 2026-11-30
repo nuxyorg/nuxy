@@ -2,16 +2,18 @@ import type { CoreContext } from '@nuxyorg/extension-sdk'
 import type { ProviderEvalPayload } from '@nuxyorg/core'
 import { createHaClient, normalizeHost, probeHaStatus } from './utils/ha-client.ts'
 import { filterEntities, parseDomainAllowlist, parseRefreshSeconds } from './utils/domains.ts'
-import { attachClimateRelated } from './utils/related.ts'
+import { attachRelatedMetrics } from './utils/related.ts'
 import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
 import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
+import { normalizeLayout } from './utils/layout.ts'
 import type {
   CallServicePayload,
   EntityIdPayload,
   HaCredentials,
   HaEntity,
   HaEvalItem,
+  HaLayoutV1,
   HaStatusResult,
   ListEntitiesPayload,
   OpenToolPayload,
@@ -19,6 +21,8 @@ import type {
   SetClimatePayload,
   StatesPayload,
 } from './types.ts'
+
+const LAYOUT_FILE = 'layout.json'
 
 const ENTITY_ID_RE = /^[a-z_]+\.[\w]+$/
 
@@ -83,7 +87,9 @@ export function register(core: CoreContext): void {
       try {
         const entities = await client.listStates()
         const domains = await getDomains()
-        const count = groupClimateDevices(filterEntities(entities, domains)).length
+        const count = groupClimateDevices(
+          attachRelatedMetrics(filterEntities(entities, domains), entities)
+        ).length
         return { ...result, entityCount: count }
       } catch {
         return result
@@ -107,7 +113,7 @@ export function register(core: CoreContext): void {
     // Extras are attached to their AC only: never tiles, Controls toggles or metrics.
     const core = extrasIds.size ? all.filter((e) => !extrasIds.has(e.entityId)) : all
     return attachClimateExtras(
-      groupClimateDevices(attachClimateRelated(filterEntities(core, domains, query), core)),
+      groupClimateDevices(attachRelatedMetrics(filterEntities(core, domains, query), core)),
       all,
       extrasIds
     )
@@ -216,6 +222,17 @@ export function register(core: CoreContext): void {
     const url = normalizeHost(host)
     if (!url) throw new Error('Home Assistant URL is not configured')
     await core.shell.open(url)
+  })
+
+  core.ipc.handle('getLayout', async (): Promise<HaLayoutV1> => {
+    const raw = await core.storage.read<unknown>(LAYOUT_FILE).catch(() => null)
+    return normalizeLayout(raw)
+  })
+
+  core.ipc.handle('setLayout', async (payload: unknown): Promise<HaLayoutV1> => {
+    const layout = normalizeLayout(payload)
+    await core.storage.write(LAYOUT_FILE, layout)
+    return layout
   })
 
   // ── omnibar ────────────────────────────────────────────────────────────────

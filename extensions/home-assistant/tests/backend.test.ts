@@ -416,4 +416,24 @@ describe('home-assistant backend', () => {
       expect(core.shell.open).toHaveBeenCalledWith('http://127.0.0.1:8123')
     })
   })
+
+  describe('getLayout / setLayout', () => {
+    it('returns an empty layout when nothing is stored', async () => {
+      expect(await handlers.getLayout()).toEqual({ version: 1, items: {} })
+    })
+
+    it('persists a normalized layout', async () => {
+      const saved = (await handlers.setLayout({
+        version: 1,
+        items: {
+          'light.a': { col: 2, row: 1 },
+          bad: { col: 0, row: 1 },
+        },
+      })) as { version: number; items: Record<string, unknown> }
+      expect(saved).toEqual({ version: 1, items: { 'light.a': { col: 2, row: 1 } } })
+      expect(core.storage.write).toHaveBeenCalledWith('layout.json', saved)
+      ;(core.storage.read as ReturnType<typeof vi.fn>).mockResolvedValueOnce(saved)
+      expect(await handlers.getLayout()).toEqual(saved)
+    })
+  })
 })

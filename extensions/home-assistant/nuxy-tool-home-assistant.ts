@@ -13,11 +13,18 @@ import { HomeAssistantController } from './controller.ts'
 import { acCardStyles, isEntityOn, renderAcCard, type AcCardContext } from './ac-card-view.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
 import { formatEntityMeta, primaryAction } from './utils/domains.ts'
+import { relatedDetailRows } from './utils/related.ts'
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import type { HaEntity } from './types.ts'
+import { editGridSlots, footprint, gridStyle, isHidden, type HaLayoutV1 } from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
+
+/** Must match `.nuxy-ha-grid` track + gap. */
+const GRID_ROW_PX = 92
+const GRID_GAP_PX = 10
+const SLIDE_MS = 450
 
 const TAG = 'nuxy-tool-home-assistant'
 
@@ -68,21 +75,90 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       .nuxy-ha-grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
-        grid-auto-flow: row dense;
+        /* Fixed track size — AC is 3 rows, tiles 1; no content-driven row growth. */
+        grid-auto-rows: 92px;
+        grid-auto-flow: dense;
         gap: 10px;
         width: 100%;
         align-items: stretch;
       }
 
+      .nuxy-ha-grid--edit .nuxy-ha-tile--hidden,
+      .nuxy-ha-grid--edit .nuxy-ha-climate--hidden {
+        opacity: 0.4;
+        filter: saturate(0.35);
+      }
+
+      /* Empty cells you can move into (edit mode). */
+      .nuxy-ha-slot {
+        box-sizing: border-box;
+        height: 100%;
+        min-height: 0;
+        border-radius: var(--radius-xl);
+        border: 1px solid transparent;
+        background: transparent;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .nuxy-ha-slot--empty {
+        border-color: color-mix(in srgb, var(--syntax-comment) 80%, transparent);
+        border-style: dashed;
+        background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+      }
+
+      .nuxy-ha-grid--edit .nuxy-ha-tile,
+      .nuxy-ha-grid--edit .nuxy-ha-climate {
+        z-index: 1;
+        /* Cover slots underneath; no CSS transition — WAAPI owns the slide. */
+        background: var(--bg-base);
+        transition: none;
+      }
+
+      /* Shift-move WAAPI: selected card on top, peers also slide (swap). */
+      .nuxy-ha-grid--edit .nuxy-ha-sliding-peer {
+        z-index: 3;
+        will-change: transform;
+      }
+
+      .nuxy-ha-grid--edit .nuxy-ha-sliding {
+        z-index: 5;
+        will-change: transform;
+        box-shadow: 0 8px 24px color-mix(in srgb, #000 45%, transparent);
+      }
+
+      .nuxy-ha-grid--edit .nuxy-ha-climate__track,
+      .nuxy-ha-grid--edit .nuxy-ha-climate__thumb {
+        transition: none;
+      }
+
+      .nuxy-ha-layout-badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 2;
+        font-size: var(--font-xs);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        padding: 2px 6px;
+        border-radius: var(--radius-sm);
+        background: color-mix(in srgb, var(--control-accent) 18%, transparent);
+        color: var(--control-accent);
+        pointer-events: none;
+      }
+
       .nuxy-ha-tile {
         appearance: none;
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         justify-content: space-between;
         gap: var(--space-2);
         width: 100%;
-        min-height: 92px;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
         padding: var(--space-4);
         box-sizing: border-box;
         margin: 0;
@@ -148,16 +224,48 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         font-variant-numeric: tabular-nums;
       }
 
-      /* —— Climate card: 3 of 5 columns (not a 50/50 split); tiles fill the other two —— */
+      .nuxy-ha-tile__metrics {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        margin-top: 2px;
+        font-size: var(--font-xs);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.35;
+      }
+
+      .nuxy-ha-tile__metric {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-2);
+        width: 100%;
+      }
+
+      .nuxy-ha-tile__metric-name {
+        opacity: 0.55;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .nuxy-ha-tile__metric-value {
+        opacity: 0.9;
+        font-weight: 560;
+        white-space: nowrap;
+      }
+
+      /* —— Climate card: footprint (3×3) comes from inline grid placement —— */
       .nuxy-ha-climate {
         position: relative;
-        grid-column: span 3;
-        grid-row: span 3;
         display: flex;
         flex-direction: column;
         gap: var(--space-2);
         width: 100%;
         min-height: 0;
+        height: 100%;
+        overflow: hidden;
         padding: var(--space-3) var(--space-4);
         box-sizing: border-box;
         margin: 0;
@@ -194,10 +302,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         border-color: var(--control-accent);
       }
 
-      /* Off: header + summary + readings only, so fewer tile rows beside it. */
-      .nuxy-ha-climate--off {
-        grid-row: span 2;
-      }
+      /* Off: visually compact; grid still reserves the full 3×3 footprint. */
 
       /* Own stacking layer so the preset list can overlap the tiles below the card. */
       .nuxy-ha-climate--focused {
@@ -409,6 +514,21 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   private _resizeObserver: ResizeObserver | null = null
   private _gridEl: HTMLElement | null = null
   private _lastScrolled: HTMLElement | null = null
+  private _layoutKey = ''
+  /** Entity id of the card that just moved (Shift+arrows). */
+  private _pendingMoveId: string | null = null
+  /** Layout before the latest Shift-move (for cell-based FLIP). */
+  private _layoutBeforeMove: HaLayoutV1 | null = null
+  /** Last committed layout — becomes `_layoutBeforeMove` on the next change. */
+  private _layoutSnapshot: HaLayoutV1 | null = null
+  private _slideAnims: Animation[] = []
+  private _slideTimer: ReturnType<typeof setTimeout> | null = null
+  /** Bumped on every slideSwap / cancel so stale finished callbacks no-op. */
+  private _slideGen = 0
+  /** Start translate of the active slide, per entity (for interrupt chaining). */
+  private _slideFrom = new Map<string, { x: number; y: number }>()
+  /** Mid-flight translate at interrupt time (before the grid jumps). */
+  private _slideResidual = new Map<string, { x: number; y: number }>()
 
   get query(): string {
     return this._query
@@ -440,6 +560,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     this._resizeObserver?.disconnect()
     this._resizeObserver = null
     this._gridEl = null
+    this.cancelSlides()
     this.controller?.disconnect()
     this.controller = null
   }
@@ -472,6 +593,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     if (!this.controller) return
     if (this.controller.state.detailEntityId) this.controller.exitDetail()
     this.controller.setSelectedIndex(index)
+    if (this.controller.state.layoutEdit) return
     const item = this.controller.filteredEntities[index]
     if (!item) return
     if (item.domain === 'climate') {
@@ -498,6 +620,19 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     return live
   }
 
+  /** Card roots with `data-entity-id` (tiles + AC), registered via `trackNav`. */
+  private liveEntityEls(): HTMLElement[] {
+    const seen = new Set<string>()
+    const out: HTMLElement[] = []
+    for (const el of this.liveNavEls()) {
+      const id = el.dataset.entityId
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      out.push(el)
+    }
+    return out
+  }
+
   /** Visible boxes of nav targets, for arrow keys that follow real positions. */
   private navItems(kind: 'controls' | 'tiles'): SpatialItem[] {
     const items: SpatialItem[] = []
@@ -512,6 +647,32 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     return items
   }
 
+  protected willUpdate(): void {
+    const c = this.controller
+    if (!c?.state.layoutEdit) {
+      if (this._layoutKey || this._slideAnims.length) this.cancelSlides()
+      this._layoutKey = ''
+      this._pendingMoveId = null
+      this._layoutBeforeMove = null
+      this._layoutSnapshot = null
+      return
+    }
+    const key = JSON.stringify(c.state.layout.items)
+    if (!this._layoutKey) {
+      this._layoutKey = key
+      this._layoutSnapshot = structuredClone(c.state.layout)
+      return
+    }
+    if (key === this._layoutKey) return
+    // Read live WAAPI transforms while the grid is still on the old cells.
+    // Do NOT cancel here — cancel+restart happens sync in slideSwap before paint,
+    // so rapid Shift+arrows chain instead of teleporting.
+    this.stashSlideResiduals()
+    this._layoutBeforeMove = this._layoutSnapshot
+    this._layoutKey = key
+    this._pendingMoveId = c.filteredEntities[c.state.selectedIndex]?.entityId ?? null
+  }
+
   /** Keeps the keyboard target on screen when arrows move it out of the scroll area. */
   protected updated(): void {
     const c = this.controller
@@ -520,15 +681,183 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       ? c.climateControlRows()[c.state.climateFocusRow]?.[c.state.climateFocusCol]?.id
       : undefined
     const tile = c.state.selectedIndex >= 0 ? String(c.state.selectedIndex) : undefined
+    const moveId = this._pendingMoveId
+    const before = this._layoutBeforeMove
+    this._pendingMoveId = null
+    this._layoutBeforeMove = null
+
     const target =
+      (moveId
+        ? (this.liveEntityEls().find((el) => el.dataset.entityId === moveId) ?? null)
+        : null) ??
       this.liveNavEls().find((el) =>
         focusId
           ? el.dataset.navId === focusId && !!el.closest('.nuxy-ha-climate--focused')
           : tile != null && el.dataset.navTile === tile
-      ) ?? null
-    if (target && target !== this._lastScrolled) target.scrollIntoView({ block: 'nearest' })
-    this._lastScrolled = target
+      ) ??
+      null
+
+    if (moveId && target && before) {
+      this.slideSwap(moveId, target, before, c.state.layout)
+    } else if (target && target !== this._lastScrolled) {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      this._lastScrolled = target
+    } else {
+      this._lastScrolled = target
+    }
+
+    this._layoutSnapshot = structuredClone(c.state.layout)
     this.placeFocusRing(focusId ? target : null)
+  }
+
+  private cancelSlides(): void {
+    this._slideGen++
+    if (this._slideTimer !== null) {
+      clearTimeout(this._slideTimer)
+      this._slideTimer = null
+    }
+    for (const a of this._slideAnims) a.cancel()
+    this._slideAnims = []
+    this._slideFrom.clear()
+    this._slideResidual.clear()
+    for (const el of this.liveEntityEls()) {
+      el.classList.remove('nuxy-ha-sliding', 'nuxy-ha-sliding-peer')
+    }
+  }
+
+  private readTranslate(el: HTMLElement): { x: number; y: number } {
+    const raw = getComputedStyle(el).transform
+    if (!raw || raw === 'none') return { x: 0, y: 0 }
+    const m = new DOMMatrixReadOnly(raw)
+    return { x: m.m41, y: m.m42 }
+  }
+
+  /**
+   * Snapshot in-flight translates before the grid cells jump. Prefer our
+   * tracked start + WAAPI progress (reliable); fall back to computed style.
+   */
+  private stashSlideResiduals(): void {
+    this._slideResidual.clear()
+    for (const el of this.liveEntityEls()) {
+      const id = el.dataset.entityId
+      if (!id) continue
+      const from = this._slideFrom.get(id)
+      let x = 0
+      let y = 0
+      if (from) {
+        let progress = 0
+        for (const anim of el.getAnimations()) {
+          if (anim.playState !== 'running' && anim.playState !== 'finished') continue
+          const p = anim.effect?.getComputedTiming().progress
+          if (typeof p === 'number') {
+            progress = p
+            break
+          }
+        }
+        x = from.x * (1 - progress)
+        y = from.y * (1 - progress)
+      } else {
+        ;({ x, y } = this.readTranslate(el))
+      }
+      if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) this._slideResidual.set(id, { x, y })
+    }
+  }
+
+  private cellPx(col: number, row: number, colW: number): { x: number; y: number } {
+    return {
+      x: (col - 1) * (colW + GRID_GAP_PX),
+      y: (row - 1) * (GRID_ROW_PX + GRID_GAP_PX),
+    }
+  }
+
+  /**
+   * iOS-style swap via Web Animations. Offsets come from grid cells (not
+   * getBoundingClientRect) so CSS zoom cannot stretch the path. Rapid moves
+   * add the stashed mid-flight residual so the path chains instead of snapping.
+   */
+  private slideSwap(
+    movedId: string,
+    movedEl: HTMLElement,
+    before: HaLayoutV1,
+    after: HaLayoutV1
+  ): void {
+    const reduce =
+      document.documentElement.getAttribute('data-animations') === 'off' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const residual = this._slideResidual
+    this._slideResidual = new Map()
+
+    // Invalidate prior slide's finished/timeout callbacks before cancelling —
+    // otherwise cancel() resolves their Promise.all and finish() kills us.
+    const gen = ++this._slideGen
+
+    const finish = (): void => {
+      if (gen !== this._slideGen) return
+      this.cancelSlides()
+      if (movedEl.isConnected) {
+        movedEl.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        this._lastScrolled = movedEl
+      }
+    }
+
+    if (reduce || !this._gridEl) {
+      residual.clear()
+      finish()
+      return
+    }
+
+    const cols = Math.max(1, this.controller?.state.gridCols ?? 5)
+    const colW = (this._gridEl.clientWidth - GRID_GAP_PX * (cols - 1)) / cols
+    const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+
+    if (this._slideTimer !== null) {
+      clearTimeout(this._slideTimer)
+      this._slideTimer = null
+    }
+    for (const a of this._slideAnims) a.cancel()
+    this._slideAnims = []
+    this._slideFrom.clear()
+
+    const anims: Animation[] = []
+
+    for (const el of this.liveEntityEls()) {
+      const id = el.dataset.entityId
+      if (!id) continue
+      const prev = before.items[id]
+      const next = after.items[id]
+      const mid = residual.get(id) ?? { x: 0, y: 0 }
+
+      let layoutDx = 0
+      let layoutDy = 0
+      if (prev && next && (prev.col !== next.col || prev.row !== next.row)) {
+        const from = this.cellPx(prev.col, prev.row, colW)
+        const to = this.cellPx(next.col, next.row, colW)
+        layoutDx = from.x - to.x
+        layoutDy = from.y - to.y
+      }
+
+      const dx = layoutDx + mid.x
+      const dy = layoutDy + mid.y
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue
+
+      el.classList.add(id === movedId ? 'nuxy-ha-sliding' : 'nuxy-ha-sliding-peer')
+      this._slideFrom.set(id, { x: dx, y: dy })
+      const anim = el.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }],
+        { duration: SLIDE_MS, easing: ease, fill: 'both' }
+      )
+      anims.push(anim)
+    }
+
+    residual.clear()
+    this._slideAnims = anims
+    if (anims.length === 0) {
+      finish()
+      return
+    }
+
+    void Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(finish)
+    this._slideTimer = setTimeout(finish, SLIDE_MS + 100)
   }
 
   private _ring: HTMLElement | null = null
@@ -586,16 +915,25 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
   private onClimateCardClick(index: number): void {
     if (!this.controller) return
+    this.controller.setSelectedIndex(index)
+    if (this.controller.state.layoutEdit) return
     const item = this.controller.filteredEntities[index]
     if (!item) return
-    this.controller.setSelectedIndex(index)
     this.controller.enterDetail(item.entityId)
   }
 
   private onClimateControlClick(item: HaEntity, control: ClimateControl): void {
-    if (!this.controller) return
+    if (!this.controller || this.controller.state.layoutEdit) return
     this.controller.enterDetail(item.entityId, control.id)
     void this.controller.runClimateControl(item, control)
+  }
+
+  private placementStyle(item: HaEntity): { gridColumn?: string; gridRow?: string } {
+    const c = this.controller
+    if (!c) return {}
+    const spot = c.state.layout.items[item.entityId]
+    if (!spot) return {}
+    return gridStyle(spot, footprint(item))
   }
 
   private controlFocused(controlId: string, focused: boolean): boolean {
@@ -636,15 +974,32 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       `
     }
 
-    const { selectedIndex, pendingEntityId, detailEntityId } = this.controller.state
+    const { selectedIndex, pendingEntityId, detailEntityId, layoutEdit, layout, gridCols } =
+      this.controller.state
+    const sizes = new Map(items.map((e) => [e.entityId, footprint(e)]))
+    // Include every entity in the layout map so hidden cards still carve out slots.
+    for (const e of entities) {
+      if (!sizes.has(e.entityId)) sizes.set(e.entityId, footprint(e))
+    }
+    const slots = layoutEdit ? editGridSlots(layout, sizes, gridCols, 2) : []
 
     return html`
       <div class="nuxy-ha-panel">
         ${actionError ? html`<nuxy-alert variant="error">${actionError}</nuxy-alert>` : nothing}
         <div
-          class="nuxy-ha-grid ${detailEntityId ? 'nuxy-ha-grid--detail' : ''}"
+          class="nuxy-ha-grid ${detailEntityId ? 'nuxy-ha-grid--detail' : ''} ${layoutEdit
+            ? 'nuxy-ha-grid--edit'
+            : ''}"
           ${ref(this.onGridRef)}
         >
+          ${slots.map(
+            (s) =>
+              html`<div
+                class="nuxy-ha-slot ${s.empty ? 'nuxy-ha-slot--empty' : ''}"
+                style="grid-column:${s.col};grid-row:${s.row}"
+                aria-hidden="true"
+              ></div>`
+          )}
           ${items.map((item, idx) =>
             item.domain === 'climate'
               ? renderAcCard(
@@ -666,11 +1021,16 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   /** Context for the AC card view (ac-card-view.ts). */
   private acCtx(item: HaEntity, index: number, selected: boolean, focused: boolean): AcCardContext {
     const c = this.controller!
+    const place = this.placementStyle(item)
     return {
       item,
       index,
       selected,
       focused,
+      layoutEdit: c.state.layoutEdit,
+      hidden: isHidden(c.state.layout, item.entityId),
+      gridColumn: place.gridColumn,
+      gridRow: place.gridRow,
       controller: c,
       t: (key: string, vars?: Record<string, string | number>) => c.t.t(key, vars),
       isFocus: (id: string) => this.controlFocused(id, focused),
@@ -685,7 +1045,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   }
 
   private onTempClick(index: number, item: HaEntity): void {
-    if (!this.controller || !tempAdjustable(item)) return
+    if (!this.controller || this.controller.state.layoutEdit || !tempAdjustable(item)) return
     this.controller.setSelectedIndex(index)
     this.controller.enterDetail(item.entityId, 'temp')
     this.controller.startTempEdit()
@@ -693,7 +1053,13 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
 
   /** Mouse wheel over the gauge steps the temperature (same debounced send). */
   private onTempWheel(e: WheelEvent, index: number, item: HaEntity): void {
-    if (!this.controller || !tempAdjustable(item) || e.deltaY === 0) return
+    if (
+      !this.controller ||
+      this.controller.state.layoutEdit ||
+      !tempAdjustable(item) ||
+      e.deltaY === 0
+    )
+      return
     e.preventDefault()
     if (this.controller.state.detailEntityId !== item.entityId) {
       this.onTempClick(index, item)
@@ -753,26 +1119,41 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const on = isEntityOn(item)
     const switchable = SWITCH_DOMAINS.has(item.domain)
     const confirming = this.pendingOn(item.entityId)
+    const details = relatedDetailRows(item)
+    const layoutEdit = this.controller?.state.layoutEdit === true
+    const hidden = this.controller ? isHidden(this.controller.state.layout, item.entityId) : false
+    const place = this.placementStyle(item)
     const classes = [
       'nuxy-ha-tile',
       on ? 'nuxy-ha-tile--on' : '',
       active ? 'nuxy-ha-tile--active' : '',
+      details.length > 0 ? 'nuxy-ha-tile--rich' : '',
+      hidden ? 'nuxy-ha-tile--hidden' : '',
     ]
       .filter(Boolean)
       .join(' ')
+    const placeStyle =
+      place.gridColumn && place.gridRow
+        ? `grid-column:${place.gridColumn};grid-row:${place.gridRow}`
+        : nothing
 
     return html`
       <button
         type="button"
+        data-entity-id=${item.entityId}
         data-nav-tile=${String(index)}
         ${ref(this.trackNav)}
         class=${classes}
+        style=${placeStyle}
         title=${item.name}
         role=${switchable ? 'switch' : nothing}
         aria-checked=${switchable ? (on ? 'true' : 'false') : nothing}
         aria-busy=${confirming ? 'true' : 'false'}
         @click=${() => this.onTileClick(index)}
       >
+        ${layoutEdit && hidden
+          ? html`<span class="nuxy-ha-layout-badge">${t('layout.hidden')}</span>`
+          : nothing}
         <div class="nuxy-ha-tile__head">
           <div class="nuxy-ha-tile__domain">${item.domain}</div>
           ${switchable
@@ -799,6 +1180,18 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                     >`
                 : formatEntityMeta(item)}
         </div>
+        ${details.length > 0 && !pending
+          ? html`<div class="nuxy-ha-tile__metrics">
+              ${details.map(
+                (row) => html`
+                  <div class="nuxy-ha-tile__metric">
+                    <span class="nuxy-ha-tile__metric-name">${row.name}</span>
+                    <span class="nuxy-ha-tile__metric-value">${row.display}</span>
+                  </div>
+                `
+              )}
+            </div>`
+          : nothing}
       </button>
     `
   }

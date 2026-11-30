@@ -37,6 +37,12 @@ export interface AcCardContext {
   selected: boolean
   /** Keyboard focus is inside this card. */
   focused: boolean
+  /** Layout edit mode: ghosted when hidden. */
+  layoutEdit?: boolean
+  hidden?: boolean
+  /** Explicit free-grid placement. */
+  gridColumn?: string
+  gridRow?: string
   controller: HomeAssistantController
   t: (key: string, vars?: Record<string, string | number>) => string
   isFocus: (controlId: string) => boolean
@@ -220,17 +226,21 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
     `nuxy-ha-climate--${mode || 'off'}`,
     selected && !focused ? 'nuxy-ha-climate--selected' : '',
     focused ? 'nuxy-ha-climate--focused' : '',
+    ctx.hidden ? 'nuxy-ha-climate--hidden' : '',
   ]
     .filter(Boolean)
     .join(' ')
+  const place =
+    ctx.gridColumn && ctx.gridRow ? `grid-column:${ctx.gridColumn};grid-row:${ctx.gridRow};` : ''
   return html`
     <div
       class=${classes}
       role="group"
       aria-label=${item.name}
+      data-entity-id=${item.entityId}
       data-nav-tile=${String(ctx.index)}
       ${ref(ctx.trackNav)}
-      style="--ac-tone:${modeTone(mode)}"
+      style="${place}--ac-tone:${modeTone(mode)}"
       @click=${(e: Event) => {
         if ((e.target as HTMLElement).closest('button')) return
         ctx.onCardClick()
@@ -238,6 +248,9 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
     >
       ${focused
         ? html`<div class="nuxy-ha-focus-ring" aria-hidden="true" ${ref(ctx.ringRef)}></div>`
+        : nothing}
+      ${ctx.layoutEdit && ctx.hidden
+        ? html`<span class="nuxy-ha-layout-badge">${ctx.t('layout.hidden')}</span>`
         : nothing}
       ${renderHeader(ctx, mode)} ${off ? renderOffBody(ctx) : renderOnBody(ctx, mode)}
       ${renderMore(ctx)} ${renderSensors(ctx)}

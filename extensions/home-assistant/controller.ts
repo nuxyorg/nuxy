@@ -34,11 +34,27 @@ import {
 export const TEMP_SEND_DELAY_MS = 600
 import { moveGridSelection, type GridDir } from './utils/grid-nav.ts'
 import {
+  EMPTY_LAYOUT,
+  footprint,
+  isHidden,
+  moveItem,
+  normalizeLayout,
+  packDefaults,
+  pruneLayout,
+  setHidden,
+  visibleEntities,
+  type LayoutDir,
+} from './utils/layout.ts'
+import {
   spatialMoveWithMemory,
   type NavMemory,
   type SpatialDir,
   type SpatialItem,
 } from './utils/spatial-nav.ts'
+import type { HaLayoutV1 } from './types.ts'
+
+/** Debounce before writing layout.json after an edit. */
+export const LAYOUT_SAVE_DELAY_MS = 300
 
 /**
  * On-screen boxes supplied by the view so arrows follow real positions. `controls` are
@@ -70,6 +86,10 @@ export interface HomeAssistantState {
   selectedIndex: number
   /** Column count for 2D arrow navigation (synced from the CSS grid). */
   gridCols: number
+  /** Free-grid placement + visibility (persisted). */
+  layout: HaLayoutV1
+  /** Ctrl+E: reposition / show-hide cards. */
+  layoutEdit: boolean
   /** When set, keyboard focus is inside this climate card. */
   detailEntityId: string | null
   /** Focused control row/col inside the climate card. */
@@ -102,9 +122,10 @@ export interface HomeAssistantState {
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
   private pollTimer: ReturnType<typeof setInterval> | null = null
   private confirmTimer: ReturnType<typeof setTimeout> | null = null
+  private layoutSaveTimer: ReturnType<typeof setTimeout> | null = null
   private confirmAttempt = 0
   private disposed = false
-  private layout: NavLayoutProvider | null = null
+  private navLayout: NavLayoutProvider | null = null
   private controlMemory: NavMemory | null = null
   private tileMemory: NavMemory | null = null
   /** Debounced service calls (temperature, air-flow position, numbers), by entity id. */
@@ -121,6 +142,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         query: '',
         selectedIndex: -1,
         gridCols: 5,
+        layout: EMPTY_LAYOUT,
+        layoutEdit: false,
         detailEntityId: null,
         climateFocusRow: 0,
         climateFocusCol: 0,
@@ -143,7 +166,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   setLayoutProvider(provider: NavLayoutProvider | null): void {
-    this.layout = provider
+    this.navLayout = provider
   }
 
   setGridCols(cols: number): void {
@@ -234,7 +257,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     rows: ClimateControl[][],
     dir: SpatialDir
   ): { row: number; col: number } | null | undefined {
-    const items = this.layout?.controls() ?? []
+    const items = this.navLayout?.controls() ?? []
     const currentId = climateControlAt(
       rows,
       this.state.climateFocusRow,
@@ -703,9 +726,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   get filteredEntities(): HaEntity[] {
-    const q = this.state.query.trim()
-    if (!q) return this.state.entities
-    return this.state.entities.filter((e) => entityMatchesQuery(e, q))
+    const { layout, layoutEdit, query } = this.state
+    // Stable entity order (not layout sort) so Lit reuses the same card DOM when
+    // Shift-moving — otherwise switches remount and flash.
+    let list = visibleEntities(this.state.entities, layout, { editMode: layoutEdit })
+    const q = query.trim()
+    if (q && !layoutEdit) list = list.filter((e) => entityMatchesQuery(e, q))
+    return list
   }
 
   /** Arrow-key move in the card grid; AC cards span a full row. */
@@ -732,7 +759,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   /** Grid move by on-screen position; `null` when geometry is unavailable. */
   private spatialTileMove(prev: number, dir: GridDir): number | null {
     if (prev < 0) return null
-    const items = this.layout?.tiles() ?? []
+    const items = this.navLayout?.tiles() ?? []
     if (!items.some((i) => i.id === String(prev))) return null
     const nextId = spatialMoveWithMemory(items, String(prev), dir, this.tileMemory)
     if (nextId != null) return Number(nextId)
@@ -747,6 +774,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     } else {
       this.store.setState({ loading: true })
     }
+    void this.loadLayout()
     void this.refresh().then(() => void this.startPolling())
     this.bindActions()
   }
@@ -757,10 +785,128 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.queued.clear()
     this.stopPolling()
     this.stopConfirming()
+    this.flushLayoutSave()
     this.cleanups.forEach((fn) => fn())
     this.cleanups = []
     window.core?.shell?.registerShellActions(null)
     this.t.destroy()
+  }
+
+  private async loadLayout(): Promise<void> {
+    try {
+      const raw = await invoke<unknown>('getLayout')
+      if (this.disposed) return
+      this.store.setState({ layout: normalizeLayout(raw) })
+      if (this.state.entities.length) this.syncLayoutWithEntities(this.state.entities)
+    } catch {
+      if (!this.disposed) this.store.setState({ layout: EMPTY_LAYOUT })
+    }
+  }
+
+  /** Pack new entities and drop gone ones; persist when the map changed. */
+  private syncLayoutWithEntities(entities: HaEntity[]): void {
+    const cols = this.state.gridCols
+    const packed = packDefaults(entities, cols, this.state.layout)
+    const next = pruneLayout(
+      packed,
+      entities.map((e) => e.entityId)
+    )
+    if (JSON.stringify(next) === JSON.stringify(this.state.layout)) return
+    this.store.setState({ layout: next })
+    this.scheduleLayoutSave()
+  }
+
+  private scheduleLayoutSave(): void {
+    if (this.layoutSaveTimer !== null) clearTimeout(this.layoutSaveTimer)
+    this.layoutSaveTimer = setTimeout(() => {
+      this.layoutSaveTimer = null
+      void this.persistLayout()
+    }, LAYOUT_SAVE_DELAY_MS)
+  }
+
+  private flushLayoutSave(): void {
+    if (this.layoutSaveTimer === null) return
+    clearTimeout(this.layoutSaveTimer)
+    this.layoutSaveTimer = null
+    void this.persistLayout()
+  }
+
+  private async persistLayout(): Promise<void> {
+    try {
+      await invoke('setLayout', this.state.layout)
+    } catch {
+      // Keep the in-memory layout; next edit retries.
+    }
+  }
+
+  toggleLayoutEdit(): void {
+    if (this.state.layoutEdit) this.exitLayoutEdit()
+    else this.enterLayoutEdit()
+  }
+
+  enterLayoutEdit(): void {
+    if (this.state.layoutEdit) return
+    if (this.state.detailEntityId) this.exitDetail()
+    this.tileMemory = null
+    const selectedId = this.filteredEntities[this.state.selectedIndex]?.entityId
+    this.syncLayoutWithEntities(this.state.entities)
+    this.store.setState({
+      layoutEdit: true,
+      query: '',
+      actionError: null,
+    })
+    const next = this.filteredEntities
+    const idx = selectedId ? next.findIndex((e) => e.entityId === selectedId) : -1
+    this.store.setState({
+      selectedIndex: idx >= 0 ? idx : next.length ? 0 : -1,
+    })
+    window.core?.shell?.controlOmniBar('hide')
+    window.core?.shell?.refreshShellActions()
+  }
+
+  exitLayoutEdit(): void {
+    if (!this.state.layoutEdit) return
+    this.store.setState({ layoutEdit: false })
+    // Re-clamp selection after hidden cards drop out of the list.
+    const items = this.filteredEntities
+    if (this.state.selectedIndex >= items.length) {
+      this.store.setState({ selectedIndex: items.length ? items.length - 1 : -1 })
+    }
+    this.flushLayoutSave()
+    window.core?.shell?.controlOmniBar('show')
+    window.core?.shell?.refreshShellActions()
+  }
+
+  moveLayoutItem(dir: LayoutDir): void {
+    if (!this.state.layoutEdit) return
+    const items = this.filteredEntities
+    const selected = items[this.state.selectedIndex]
+    if (!selected) return
+    const entityId = selected.entityId
+    const sizes = new Map(items.map((e) => [e.entityId, footprint(e)]))
+    const next = moveItem(this.state.layout, entityId, dir, this.state.gridCols, sizes)
+    if (next === this.state.layout) return
+    this.tileMemory = null
+    this.store.setState({ layout: next })
+    // Keep selection on the same entity if list membership changed (e.g. hide).
+    const idx = this.filteredEntities.findIndex((e) => e.entityId === entityId)
+    if (idx >= 0 && idx !== this.state.selectedIndex) {
+      this.store.setState({ selectedIndex: idx })
+    }
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
+  }
+
+  toggleSelectedHidden(): void {
+    if (!this.state.layoutEdit) return
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected) return
+    const hidden = !isHidden(this.state.layout, selected.entityId)
+    const next = setHidden(this.state.layout, selected.entityId, hidden)
+    if (next === this.state.layout) return
+    this.store.setState({ layout: next })
+    this.scheduleLayoutSave()
+    window.core?.shell?.refreshShellActions()
   }
 
   private async startPolling(): Promise<void> {
@@ -819,6 +965,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         pendingEntityId: null,
         detailEntityId: detailStillThere ? this.state.detailEntityId : null,
       })
+      this.syncLayoutWithEntities(merged.entities)
       this.reportExpired(merged.expired)
     } catch (err) {
       if (err instanceof Error) {
@@ -1004,7 +1151,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   private buildActions(): ShellAction[] {
     const t = this.t.t
     const items = this.filteredEntities
-    const { selectedIndex, pendingEntityId, detailEntityId } = this.state
+    const { selectedIndex, pendingEntityId, detailEntityId, layoutEdit } = this.state
     const inDetail = !!detailEntityId
     const detailEntity = this.detailEntity
     const selected = selectedIndex >= 0 ? items[selectedIndex] : null
@@ -1017,12 +1164,63 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
     const actions: ShellAction[] = [
       {
+        id: 'ha-layout-edit',
+        key: 'e',
+        modifiers: ['ctrl'],
+        label: layoutEdit ? t('actions.doneEdit') : t('actions.editLayout'),
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => !inDetail && this.state.entities.length > 0,
+        handler: () => this.toggleLayoutEdit(),
+      },
+      {
+        id: 'ha-layout-exit',
+        key: 'Escape',
+        label: t('actions.doneEdit'),
+        breadcrumb: [t('layout.editing')],
+        hint: 'Esc',
+        activeOn: () => layoutEdit,
+        handler: () => this.exitLayoutEdit(),
+      },
+      {
+        id: 'ha-layout-move',
+        label: t('actions.move'),
+        hint: ['⇧', '↑↓←→'],
+        activeOn: () => layoutEdit && !!selected,
+        children: (
+          [
+            ['up', 'ArrowUp'],
+            ['down', 'ArrowDown'],
+            ['left', 'ArrowLeft'],
+            ['right', 'ArrowRight'],
+          ] as const
+        ).map(([dir, key]) => ({
+          id: `ha-layout-move-${dir}`,
+          key,
+          modifiers: ['shift'] as 'shift'[],
+          label: '',
+          allowRepeat: true,
+          handler: () => this.moveLayoutItem(dir),
+        })),
+      },
+      {
+        id: 'ha-layout-toggle-hidden',
+        key: 'Enter',
+        label:
+          selected && isHidden(this.state.layout, selected.entityId)
+            ? t('actions.show')
+            : t('actions.hide'),
+        hint: '↵',
+        activeOn: () => layoutEdit && !!selected,
+        handler: () => this.toggleSelectedHidden(),
+      },
+      {
         id: 'ha-back',
         key: 'Escape',
         label: t('actions.back'),
         breadcrumb: [detailEntity?.name ?? detailEntityId ?? ''],
         hint: 'Esc',
-        activeOn: () => inDetail && this.state.climateEdit === null,
+        activeOn: () => !layoutEdit && inDetail && this.state.climateEdit === null,
         handler: () => this.exitDetail(),
       },
       {
@@ -1042,14 +1240,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
           ),
         ],
         hint: 'Esc',
-        activeOn: () => inDetail && this.state.climateEdit !== null,
+        activeOn: () => !layoutEdit && inDetail && this.state.climateEdit !== null,
         handler: () => this.endEdit(),
       },
       {
         id: 'ha-back-backspace',
         key: 'Backspace',
         label: t('actions.back'),
-        activeOn: () => inDetail && this.state.query === '' && this.state.climateEdit === null,
+        activeOn: () =>
+          !layoutEdit && inDetail && this.state.query === '' && this.state.climateEdit === null,
         handler: () => this.exitDetail(),
       },
       dualAxisKeyAction({
@@ -1066,7 +1265,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         id: 'ha-climate-nav',
         label: t('actions.navigate'),
         allowRepeat: true,
-        activeOn: () => inDetail && !!climateTarget && this.state.climateEdit === null,
+        activeOn: () =>
+          !layoutEdit && inDetail && !!climateTarget && this.state.climateEdit === null,
         up: () => this.moveClimateFocus('up'),
         down: () => this.moveClimateFocus('down'),
         left: () => this.moveClimateFocus('left'),
@@ -1187,13 +1387,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         })(),
         hint: '↵',
         activeOn: () => {
-          if (!selected || busy) return false
+          if (layoutEdit || !selected || busy) return false
           if (climateSelected) return true
           if (inDetail) return false
           return primaryAction(selected) !== null
         },
         handler: () => {
-          if (!selected) return
+          if (layoutEdit || !selected) return
           if (selected.domain === 'climate') {
             if (!inDetail) {
               this.enterDetail(selected.entityId)
@@ -1223,11 +1423,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
               : t('actions.turnOn'),
         section: 'actions',
         showInMenu:
+          !layoutEdit &&
           !inDetail &&
           !climateSelected &&
           !!selected &&
           (available.has('turnOn') || available.has('unlock') || available.has('open')),
         activeOn: () =>
+          !layoutEdit &&
           !inDetail &&
           !climateSelected &&
           !!selected &&
@@ -1254,11 +1456,13 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
               : t('actions.turnOff'),
         section: 'actions',
         showInMenu:
+          !layoutEdit &&
           !inDetail &&
           !climateSelected &&
           !!selected &&
           (available.has('turnOff') || available.has('lock') || available.has('close')),
         activeOn: () =>
+          !layoutEdit &&
           !inDetail &&
           !climateSelected &&
           !!selected &&
@@ -1280,7 +1484,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.warmer'),
         section: 'actions',
         showInMenu: false,
-        activeOn: () => !!climateTarget && !busy,
+        activeOn: () => !layoutEdit && !!climateTarget && !busy,
         handler: () => this.nudgeTemperature(1),
       },
       {
@@ -1289,7 +1493,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         label: t('actions.cooler'),
         section: 'actions',
         showInMenu: false,
-        activeOn: () => !!climateTarget && !busy,
+        activeOn: () => !layoutEdit && !!climateTarget && !busy,
         handler: () => this.nudgeTemperature(-1),
       },
       {
@@ -1297,8 +1501,8 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         key: 's',
         label: t('actions.stop'),
         section: 'actions',
-        showInMenu: !inDetail && !!selected && available.has('stop'),
-        activeOn: () => !inDetail && !!selected && !busy && available.has('stop'),
+        showInMenu: !layoutEdit && !inDetail && !!selected && available.has('stop'),
+        activeOn: () => !layoutEdit && !inDetail && !!selected && !busy && available.has('stop'),
         handler: () => selected && void this.runAction(selected, 'stop'),
       },
       {

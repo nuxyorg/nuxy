@@ -1,0 +1,278 @@
+import { describe, it, expect } from 'vitest'
+import type { HaEntity } from '../types.ts'
+import {
+  EMPTY_LAYOUT,
+  editGridSlots,
+  footprint,
+  gridStyle,
+  isHidden,
+  moveItem,
+  normalizeLayout,
+  packDefaults,
+  visibleEntities,
+  type HaLayoutV1,
+  type LayoutDir,
+} from '../utils/layout.ts'
+
+function entity(id: string, domain = id.split('.')[0]!): HaEntity {
+  return { entityId: id, domain, name: id, state: 'off', attributes: {} }
+}
+
+describe('footprint', () => {
+  it('reserves 3×3 for climate and 1×1 for tiles', () => {
+    expect(footprint(entity('climate.ac'))).toEqual({ w: 3, h: 3 })
+    expect(footprint(entity('light.kitchen'))).toEqual({ w: 1, h: 1 })
+  })
+})
+
+describe('normalizeLayout', () => {
+  it('returns empty layout for null/invalid input', () => {
+    expect(normalizeLayout(null)).toEqual(EMPTY_LAYOUT)
+    expect(normalizeLayout({})).toEqual(EMPTY_LAYOUT)
+    expect(normalizeLayout({ version: 2, items: {} })).toEqual(EMPTY_LAYOUT)
+  })
+
+  it('keeps valid items and drops bad ones', () => {
+    const raw = {
+      version: 1,
+      items: {
+        'light.a': { col: 2, row: 1 },
+        'light.b': { col: 0, row: 1 },
+        'light.c': { col: 1, row: 1, hidden: true },
+        bad: { col: 'x', row: 1 },
+      },
+    }
+    expect(normalizeLayout(raw)).toEqual({
+      version: 1,
+      items: {
+        'light.a': { col: 2, row: 1 },
+        'light.c': { col: 1, row: 1, hidden: true },
+      },
+    })
+  })
+})
+
+describe('packDefaults', () => {
+  it('places unknown entities into free cells without moving existing ones', () => {
+    const existing: HaLayoutV1 = {
+      version: 1,
+      items: { 'climate.ac': { col: 1, row: 1 } },
+    }
+    const entities = [entity('climate.ac'), entity('light.a'), entity('light.b')]
+    const next = packDefaults(entities, 5, existing)
+    expect(next.items['climate.ac']).toEqual({ col: 1, row: 1 })
+    expect(next.items['light.a']).toEqual({ col: 4, row: 1 })
+    expect(next.items['light.b']).toEqual({ col: 5, row: 1 })
+  })
+
+  it('packs climates before tiles when starting empty', () => {
+    const entities = [entity('light.a'), entity('climate.ac'), entity('switch.b')]
+    const next = packDefaults(entities, 5, EMPTY_LAYOUT)
+    expect(next.items['climate.ac']).toEqual({ col: 1, row: 1 })
+    // After 3×3 AC at (1,1), free cells in row 1 are col 4 and 5.
+    expect(next.items['light.a']).toEqual({ col: 4, row: 1 })
+    expect(next.items['switch.b']).toEqual({ col: 5, row: 1 })
+  })
+
+  it('preserves hidden flag when packing', () => {
+    const existing: HaLayoutV1 = {
+      version: 1,
+      items: { 'light.a': { col: 1, row: 1, hidden: true } },
+    }
+    const next = packDefaults([entity('light.a')], 5, existing)
+    expect(next.items['light.a']).toEqual({ col: 1, row: 1, hidden: true })
+  })
+})
+
+describe('moveItem', () => {
+  const dirs: LayoutDir[] = ['up', 'down', 'left', 'right']
+
+  it('moves a tile into an empty neighbor cell', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'light.a': { col: 2, row: 2 },
+        'light.b': { col: 5, row: 5 },
+      },
+    }
+    const sizes = new Map([
+      ['light.a', { w: 1, h: 1 }],
+      ['light.b', { w: 1, h: 1 }],
+    ])
+    expect(moveItem(layout, 'light.a', 'left', 5, sizes).items['light.a']).toEqual({
+      col: 1,
+      row: 2,
+    })
+    expect(moveItem(layout, 'light.a', 'right', 5, sizes).items['light.a']).toEqual({
+      col: 3,
+      row: 2,
+    })
+    expect(moveItem(layout, 'light.a', 'up', 5, sizes).items['light.a']).toEqual({
+      col: 2,
+      row: 1,
+    })
+    expect(moveItem(layout, 'light.a', 'down', 5, sizes).items['light.a']).toEqual({
+      col: 2,
+      row: 3,
+    })
+  })
+
+  it('no-ops when moving past the left/top edge', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: { 'light.a': { col: 1, row: 1 } },
+    }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    for (const dir of ['left', 'up'] as LayoutDir[]) {
+      expect(moveItem(layout, 'light.a', dir, 5, sizes)).toBe(layout)
+    }
+  })
+
+  it('swaps with a blocking tile (iOS-style hole fill, no push)', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'light.a': { col: 1, row: 1 },
+        'light.b': { col: 2, row: 1 },
+      },
+    }
+    const sizes = new Map([
+      ['light.a', { w: 1, h: 1 }],
+      ['light.b', { w: 1, h: 1 }],
+    ])
+    const next = moveItem(layout, 'light.a', 'right', 5, sizes)
+    expect(next.items['light.a']).toEqual({ col: 2, row: 1 })
+    expect(next.items['light.b']).toEqual({ col: 1, row: 1 })
+  })
+
+  it('does not shove a light into an AC — only empty neighbors work', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'climate.ac': { col: 1, row: 1 },
+        'light.a': { col: 4, row: 1 },
+      },
+    }
+    const sizes = new Map([
+      ['climate.ac', { w: 3, h: 3 }],
+      ['light.a', { w: 1, h: 1 }],
+    ])
+    // Into the AC: vacated is 1 cell, AC cannot fit there → no-op
+    expect(moveItem(layout, 'light.a', 'left', 5, sizes)).toBe(layout)
+    expect(moveItem(layout, 'light.a', 'down', 5, sizes).items['light.a']).toEqual({
+      col: 4,
+      row: 2,
+    })
+  })
+
+  it('slides an AC and swaps the right-hand widgets into the vacated strip', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'climate.ac': { col: 1, row: 1 },
+        'light.a': { col: 4, row: 1 },
+        'light.b': { col: 4, row: 2 },
+      },
+    }
+    const sizes = new Map([
+      ['climate.ac', { w: 3, h: 3 }],
+      ['light.a', { w: 1, h: 1 }],
+      ['light.b', { w: 1, h: 1 }],
+    ])
+    const next = moveItem(layout, 'climate.ac', 'right', 5, sizes)
+    expect(next.items['climate.ac']).toEqual({ col: 2, row: 1 })
+    // Both widgets that sat in the entering column move into the hole (col 1), not further right.
+    expect(next.items['light.a']).toEqual({ col: 1, row: 1 })
+    expect(next.items['light.b']).toEqual({ col: 1, row: 2 })
+  })
+
+  it('allows moving AC when the destination is clear', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'climate.ac': { col: 1, row: 1 },
+        'light.a': { col: 5, row: 5 },
+      },
+    }
+    const sizes = new Map([
+      ['climate.ac', { w: 3, h: 3 }],
+      ['light.a', { w: 1, h: 1 }],
+    ])
+    const next = moveItem(layout, 'climate.ac', 'down', 5, sizes)
+    expect(next.items['climate.ac']).toEqual({ col: 1, row: 2 })
+    expect(next.items['light.a']).toEqual({ col: 5, row: 5 })
+  })
+
+  it('no-ops for unknown ids and unused dirs list stays typed', () => {
+    const layout: HaLayoutV1 = { version: 1, items: { 'light.a': { col: 1, row: 1 } } }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    expect(moveItem(layout, 'missing', 'right', 5, sizes)).toBe(layout)
+    expect(dirs).toHaveLength(4)
+  })
+})
+
+describe('editGridSlots', () => {
+  it('lists every cell in the padded edit extent with empty flags', () => {
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'climate.ac': { col: 1, row: 1 },
+        'light.a': { col: 4, row: 1 },
+      },
+    }
+    const sizes = new Map([
+      ['climate.ac', { w: 3, h: 3 }],
+      ['light.a', { w: 1, h: 1 }],
+    ])
+    const slots = editGridSlots(layout, sizes, 5, 1)
+    // pad → rows 1..4, cols 1..5 = 20 cells (stable DOM under cards)
+    expect(slots).toHaveLength(20)
+    expect(slots.find((s) => s.col === 5 && s.row === 1)).toEqual({
+      col: 5,
+      row: 1,
+      empty: true,
+    })
+    expect(slots.find((s) => s.col === 1 && s.row === 1)).toEqual({
+      col: 1,
+      row: 1,
+      empty: false,
+    })
+    expect(slots.find((s) => s.col === 4 && s.row === 1)?.empty).toBe(false)
+  })
+})
+
+describe('visibleEntities / isHidden / gridStyle', () => {
+  it('hides entities in normal mode and shows them while editing', () => {
+    const entities = [entity('light.a'), entity('light.b'), entity('climate.ac')]
+    const layout: HaLayoutV1 = {
+      version: 1,
+      items: {
+        'light.a': { col: 1, row: 1, hidden: true },
+        'light.b': { col: 2, row: 1 },
+        'climate.ac': { col: 1, row: 2 },
+      },
+    }
+    expect(visibleEntities(entities, layout, { editMode: false }).map((e) => e.entityId)).toEqual([
+      'light.b',
+      'climate.ac',
+    ])
+    expect(visibleEntities(entities, layout, { editMode: true }).map((e) => e.entityId)).toEqual([
+      'light.a',
+      'light.b',
+      'climate.ac',
+    ])
+    expect(isHidden(layout, 'light.a')).toBe(true)
+    expect(isHidden(layout, 'light.b')).toBe(false)
+  })
+
+  it('builds CSS grid placement from layout + footprint', () => {
+    expect(gridStyle({ col: 2, row: 3 }, { w: 1, h: 1 })).toEqual({
+      gridColumn: '2 / span 1',
+      gridRow: '3 / span 1',
+    })
+    expect(gridStyle({ col: 1, row: 1 }, { w: 3, h: 3 })).toEqual({
+      gridColumn: '1 / span 3',
+      gridRow: '1 / span 3',
+    })
+  })
+})
