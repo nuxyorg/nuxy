@@ -18,6 +18,7 @@ const KERNEL_CHANNELS = new Set([
   'listSystemFonts',
   'getExtensionSettingsSchemas',
   'getPreloads',
+  'listPublicBroadcasts',
   'listInstalledExtensions',
   'installExtension',
   'uninstallExtension',

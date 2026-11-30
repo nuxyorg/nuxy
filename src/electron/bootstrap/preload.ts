@@ -5,6 +5,9 @@ import { createCompositionBridge } from './composition-bridge.js'
 import { createShellBridge } from './shell-bridge.js'
 import { createEventsBridge } from './events-bridge.js'
 import { createIslandBridge } from './island-bridge.js'
+import { createBroadcastOn, setPublicBroadcasts } from './broadcast-on.js'
+
+const broadcastOn = createBroadcastOn(ipcRenderer)
 
 contextBridge.exposeInMainWorld('core', {
   ipc: {
@@ -17,6 +20,7 @@ contextBridge.exposeInMainWorld('core', {
       options
         ? ipcRenderer.invoke('ext:invoke', extId, channel, payload, options)
         : ipcRenderer.invoke('ext:invoke', extId, channel, payload),
+    on: broadcastOn.on,
   },
   window: {
     ready: () => ipcRenderer.send('window:ready'),
@@ -98,6 +102,17 @@ ipcRenderer
   })
   .finally(() => {
     ipcRenderer.send('window:preloads-loaded')
+  })
+
+ipcRenderer
+  .invoke('ext:invoke', 'kernel', 'listPublicBroadcasts', {})
+  .then((res: { success: boolean; data?: Record<string, string[]> }) => {
+    if (res?.success && res.data && typeof res.data === 'object') {
+      setPublicBroadcasts(res.data)
+    }
+  })
+  .catch((err) => {
+    console.error('[Preload] Failed to fetch public broadcasts:', err)
   })
 
 // Island window page bridge (`src/electron/island/page.ts`). The main process

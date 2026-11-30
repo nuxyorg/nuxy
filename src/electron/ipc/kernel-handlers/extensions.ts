@@ -2,7 +2,7 @@ import type { IpcResult } from '@nuxyorg/core'
 import { loadedExtensions } from '../../extensions/scanner.js'
 import { setExtensionEnabled } from '../../extensions/disabled.js'
 import { invokeRescan } from '../../extensions/rescan-hook.js'
-import { getDisplayName } from '../../extensions/registry.js'
+import { getDisplayName, listPublicBroadcasts } from '../../extensions/registry.js'
 import { listExtensionsByKind, listUikitExtensions } from '../list-by-type.js'
 import { kernelInstallExtension, kernelUninstallExtension } from '../extension-ops.js'
 
@@ -44,6 +44,11 @@ export const extensionHandlers: Record<string, Handler> = {
         id: ext.id,
         url: `nuxy-ext://${ext.id}/${ext.manifest.entry!.preload!.replace(/\.ts$/, '.js')}`,
       })),
+  }),
+
+  listPublicBroadcasts: () => ({
+    success: true,
+    data: listPublicBroadcasts(),
   }),
 
   uninstallExtension: (payload) => {

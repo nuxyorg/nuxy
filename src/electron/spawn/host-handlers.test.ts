@@ -665,12 +665,38 @@ describe('handleHostCall', () => {
   // ipc:broadcast
   // ---------------------------------------------------------------------------
 
-  it('ipc:broadcast sends ext:broadcast to all windows and returns true', async () => {
+  it('ipc:broadcast sends ext:broadcast with the worker extId to all windows', async () => {
     const result = await handleHostCall('com.nuxy.test', 'ipc:broadcast', {
       channel: 'some:event',
       data: { foo: 'bar' },
     })
-    expect(mockWebContents.send).toHaveBeenCalledWith('ext:broadcast', 'some:event', { foo: 'bar' })
+    expect(mockWebContents.send).toHaveBeenCalledWith(
+      'ext:broadcast',
+      'com.nuxy.test',
+      'some:event',
+      { foo: 'bar' }
+    )
+    expect(result).toEqual({ result: true })
+  })
+
+  it('ipc:broadcast uses the worker extId and ignores payload.extId', async () => {
+    const result = await handleHostCall('com.nuxy.home-assistant', 'ipc:broadcast', {
+      channel: 'entities',
+      data: { ids: ['light.a'] },
+      extId: 'com.evil.spoof',
+    })
+    expect(mockWebContents.send).toHaveBeenCalledWith(
+      'ext:broadcast',
+      'com.nuxy.home-assistant',
+      'entities',
+      { ids: ['light.a'] }
+    )
+    expect(mockWebContents.send).not.toHaveBeenCalledWith(
+      'ext:broadcast',
+      'com.evil.spoof',
+      expect.anything(),
+      expect.anything()
+    )
     expect(result).toEqual({ result: true })
   })
 

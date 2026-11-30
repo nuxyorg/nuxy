@@ -78,6 +78,12 @@ describe('validateExtInvokeArgs', () => {
     if (r.ok) expect(r.channel).toBe('getPreloads')
   })
 
+  it('allows kernel listPublicBroadcasts', () => {
+    const r = validateExtInvokeArgs('kernel', 'listPublicBroadcasts', {})
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.channel).toBe('listPublicBroadcasts')
+  })
+
   it('allows kernel listInstalledExtensions', () => {
     const r = validateExtInvokeArgs('kernel', 'listInstalledExtensions', {})
     expect(r.ok).toBe(true)

@@ -1,4 +1,5 @@
 import { vi, describe, it, expect } from 'vitest'
+import { setPublicBroadcasts } from './broadcast-on.js'
 
 // Step 1: use vi.hoisted to create mock fns before vi.mock factories run
 const { mockExposeInMainWorld, mockInvoke, mockSend, mockOn, mockOff } = vi.hoisted(() => ({
@@ -118,6 +119,82 @@ describe('core.ipc.invoke', () => {
         callerExtId: 'com.nuxy.nyaa',
       }
     )
+  })
+})
+
+describe('core.ipc.on broadcast subscriptions', () => {
+  function emitBroadcast(extId: string, channel: string, data: unknown): void {
+    const listener = mockOn.mock.calls.find((c: unknown[]) => c[0] === 'ext:broadcast')?.[1] as
+      | ((...args: unknown[]) => void)
+      | undefined
+    if (!listener) throw new Error('preload did not subscribe to ext:broadcast')
+    listener({}, extId, channel, data)
+  }
+
+  it('exposes ipc.on as a function', () => {
+    const { ipc } = getExposedCore()
+    expect(typeof ipc.on).toBe('function')
+  })
+
+  it('delivers matching extId+channel broadcasts to the handler', () => {
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    ipc.on('com.nuxy.home-assistant', 'entities', handler)
+    emitBroadcast('com.nuxy.home-assistant', 'entities', { ids: ['light.a'] })
+    expect(handler).toHaveBeenCalledWith({ ids: ['light.a'] })
+  })
+
+  it('filters out broadcasts for a different extId or channel', () => {
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    ipc.on('com.nuxy.home-assistant', 'entities', handler)
+    emitBroadcast('com.evil.spoof', 'entities', { ids: ['x'] })
+    emitBroadcast('com.nuxy.home-assistant', 'other', { ids: ['x'] })
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('unsubscribe stops further delivery', () => {
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    const off = ipc.on('com.nuxy.home-assistant', 'entities', handler)
+    off()
+    emitBroadcast('com.nuxy.home-assistant', 'entities', { ids: ['light.a'] })
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('allows a foreign subscriber on a public broadcast channel', () => {
+    setPublicBroadcasts({ 'com.nuxy.home-assistant': ['media.state'] })
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    const off = ipc.on('com.nuxy.home-assistant', 'media.state', handler, {
+      subscriberExtId: 'com.nuxy.lyra',
+    })
+    expect(typeof off).toBe('function')
+    emitBroadcast('com.nuxy.home-assistant', 'media.state', { playing: true })
+    expect(handler).toHaveBeenCalledWith({ playing: true })
+  })
+
+  it('refuses a foreign subscriber on a non-public channel', () => {
+    setPublicBroadcasts({ 'com.nuxy.home-assistant': ['media.state'] })
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    const off = ipc.on('com.nuxy.home-assistant', 'entities', handler, {
+      subscriberExtId: 'com.nuxy.lyra',
+    })
+    expect(typeof off).toBe('function')
+    emitBroadcast('com.nuxy.home-assistant', 'entities', { ids: ['light.a'] })
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('allows the source extension to subscribe to its own non-public channels', () => {
+    setPublicBroadcasts({ 'com.nuxy.home-assistant': ['media.state'] })
+    const { ipc } = getExposedCore()
+    const handler = vi.fn()
+    ipc.on('com.nuxy.home-assistant', 'entities', handler, {
+      subscriberExtId: 'com.nuxy.home-assistant',
+    })
+    emitBroadcast('com.nuxy.home-assistant', 'entities', { ids: ['light.a'] })
+    expect(handler).toHaveBeenCalledWith({ ids: ['light.a'] })
   })
 })
 

@@ -262,6 +262,7 @@ export type { Logger, LogLevel } from './logger'
 export type {
   ExtensionManifest,
   ExtensionIpcManifest,
+  ExtensionBroadcastsManifest,
   ExtensionLocaleConfig,
   ToolWindowDimension,
   ToolWindowSize,

@@ -324,8 +324,9 @@ export async function handleHostCall(
         if (!p || typeof p.channel !== 'string') {
           return { error: 'IPC_BROADCAST: payload must be { channel: string, data: unknown }' }
         }
+        // Sender id comes from the worker, never from the payload (spoof-proof).
         BrowserWindow.getAllWindows().forEach((win) => {
-          if (!win.isDestroyed()) win.webContents.send('ext:broadcast', p.channel, p.data)
+          if (!win.isDestroyed()) win.webContents.send('ext:broadcast', extId, p.channel, p.data)
         })
         return { result: true }
       }

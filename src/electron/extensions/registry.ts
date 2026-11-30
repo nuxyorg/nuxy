@@ -121,6 +121,22 @@ export function isPrivateChannel(extId: string, channel: string): boolean {
   return privateIpcChannelsByExtId.get(extId)?.has(channel) ?? false
 }
 
+/** True when `channel` is listed in the extension's `manifest.broadcasts.public`. */
+export function isPublicBroadcast(extId: string, channel: string): boolean {
+  const pubs = byId.get(extId)?.manifest.broadcasts?.public
+  return Array.isArray(pubs) && pubs.includes(channel)
+}
+
+/** Map of extId → public broadcast channel names (from loaded manifests). */
+export function listPublicBroadcasts(): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const ext of loadedExtensions) {
+    const pubs = ext.manifest.broadcasts?.public
+    if (Array.isArray(pubs) && pubs.length > 0) out[ext.id] = [...pubs]
+  }
+  return out
+}
+
 /**
  * Validates a worker's IPC sync payload against the extension's manifest-declared
  * public surface. Channels registered public but not declared in `manifest.ipc.public`

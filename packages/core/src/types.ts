@@ -275,6 +275,18 @@ export interface ExtensionManifest {
    * callable only by the extension's own frontend/worker.
    */
   ipc?: ExtensionIpcManifest
+  /**
+   * Backend → frontend push channels (`core.ipc.broadcast`). `public` lists
+   * channels other extensions' frontends may subscribe to via
+   * `window.core.ipc.on`. Channels not listed are private to this extension's
+   * own frontend.
+   */
+  broadcasts?: ExtensionBroadcastsManifest
+}
+
+export interface ExtensionBroadcastsManifest {
+  /** Channels other extensions may subscribe to with `window.core.ipc.on`. */
+  public?: string[]
 }
 
 export interface ExtensionIpcManifest {

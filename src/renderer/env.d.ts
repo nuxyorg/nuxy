@@ -20,6 +20,17 @@ declare global {
           error?: string
           code?: string
         }>
+        /**
+         * Subscribe to `core.ipc.broadcast` from `extId`.
+         * Foreign subscribers (`subscriberExtId` ≠ `extId`) may only listen to
+         * channels listed in that extension's `manifest.broadcasts.public`.
+         */
+        on: (
+          extId: string,
+          channel: string,
+          handler: (data: unknown) => void,
+          options?: { subscriberExtId?: string }
+        ) => () => void
       }
       window: {
         ready: () => void

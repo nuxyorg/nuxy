@@ -10,6 +10,8 @@ import {
   isChannelAllowed,
   isPublicChannel,
   isPrivateChannel,
+  isPublicBroadcast,
+  listPublicBroadcasts,
   validateIpcSync,
   mergeRuntimeSync,
   getDisplayName,
@@ -90,6 +92,26 @@ describe('registry', () => {
     expect(isPrivateChannel('com.nuxy.clipboard', 'getStatus')).toBe(false)
     expect(isChannelAllowed('com.nuxy.clipboard', 'list')).toBe(true)
     expect(isChannelAllowed('com.nuxy.clipboard', 'getStatus')).toBe(true)
+  })
+
+  it('reads public broadcast channels from the manifest allow-list', () => {
+    clearRegistry()
+    registerExtension({
+      id: 'com.nuxy.home-assistant',
+      folderName: 'home-assistant',
+      manifest: {
+        id: 'com.nuxy.home-assistant',
+        name: 'Home Assistant',
+        version: '1.0.0',
+        type: 'tool',
+        broadcasts: { public: ['media.state'] },
+      },
+    })
+    expect(isPublicBroadcast('com.nuxy.home-assistant', 'media.state')).toBe(true)
+    expect(isPublicBroadcast('com.nuxy.home-assistant', 'entities')).toBe(false)
+    expect(listPublicBroadcasts()).toEqual({
+      'com.nuxy.home-assistant': ['media.state'],
+    })
   })
 
   describe('validateIpcSync', () => {
