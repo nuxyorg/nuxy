@@ -182,6 +182,11 @@ export interface IpcChannels extends IpcChannelMap {
   openUi: { input: void; output: void }
   getLayout: { input: void; output: HaLayout }
   setLayout: { input: HaLayout; output: HaLayout }
+  /** Downsampled 24 h series for sparkline / abnormal-temp (Spec 06). */
+  getHistory: {
+    input: { entityIds: string[] }
+    output: Record<string, Array<{ t: number; v: number | null; min?: number; max?: number }>>
+  }
   acknowledgeProblem: {
     input: { entityId: string; problemId: HaProblem['id']; value: string }
     output: HaEntity[]

@@ -323,6 +323,12 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         font-variant-numeric: tabular-nums;
       }
 
+      .nuxy-ha-tile__spark {
+        display: block;
+        width: 100%;
+        height: 22px;
+        margin-top: 4px;
+      }
       .nuxy-ha-tile__metrics {
         display: flex;
         flex-direction: column;
@@ -1486,6 +1492,21 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
                 `
               )}
             </div>`
+          : nothing}
+        ${plan.showSparkline && !pending
+          ? (() => {
+              const sparkId =
+                item.domain === 'sensor'
+                  ? item.entityId
+                  : (item.related?.[0]?.entityId ?? item.entityId)
+              const values = this.controller?.state.history[sparkId]
+              if (!values?.length) return nothing
+              return html`<nuxy-sparkline
+                class="nuxy-ha-tile__spark"
+                .values=${values}
+                label=${item.name}
+              ></nuxy-sparkline>`
+            })()
           : nothing}
         ${bright != null && on
           ? html`<div class="nuxy-ha-tile__fill" style="width:${bright}%" aria-hidden="true"></div>`

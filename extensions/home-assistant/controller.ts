@@ -48,6 +48,7 @@ import {
   visibleEntities,
   type LayoutDir,
 } from './utils/layout.ts'
+import { qualifiesForHistory } from './utils/history.ts'
 import {
   spatialMoveWithMemory,
   type NavMemory,
@@ -175,6 +176,8 @@ export interface HomeAssistantState {
   pendingEntityId: string | null
   /** Sent but not yet confirmed by HA; drawn optimistically with a busy indicator. */
   pending: PendingChange[]
+  /** Spec 06: downsampled 24 h series keyed by entity id (sparkline values). */
+  history: Record<string, Array<number | null>>
 }
 
 export class HomeAssistantController extends BaseExtensionController<HomeAssistantState> {
@@ -226,6 +229,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         actionError: null,
         pendingEntityId: null,
         pending: [],
+        history: {},
       },
       onUpdate
     )
@@ -1500,6 +1504,33 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.applyEditLayout(next)
   }
 
+  private async loadHistory(entities: HaEntity[]): Promise<void> {
+    const ids = new Set<string>()
+    for (const e of entities) {
+      if (qualifiesForHistory(e)) ids.add(e.entityId)
+      for (const r of e.related ?? []) {
+        if (r.entityId) ids.add(r.entityId)
+      }
+    }
+    if (!ids.size) return
+    try {
+      const raw = await invoke<Record<string, Array<{ t: number; v: number | null }>>>(
+        'getHistory',
+        {
+          entityIds: [...ids],
+        }
+      )
+      if (this.disposed) return
+      const history: Record<string, Array<number | null>> = { ...this.state.history }
+      for (const [id, points] of Object.entries(raw ?? {})) {
+        history[id] = points.map((p) => p.v)
+      }
+      this.store.setState({ history })
+    } catch {
+      /* recorder optional */
+    }
+  }
+
   /** Apply a prepared dashboard list (from `list` or a live `entities` broadcast). */
   private applyEntityList(fresh: HaEntity[]): void {
     const merged = reconcile(fresh, [], this.state.pending, Date.now())
@@ -1523,6 +1554,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
       detailEntityId: detailStillThere ? this.state.detailEntityId : null,
     })
     this.syncLayoutWithEntities(merged.entities)
+    void this.loadHistory(merged.entities)
     this.reportExpired(merged.expired)
     window.core?.shell?.refreshShellActions()
   }

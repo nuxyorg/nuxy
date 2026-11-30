@@ -15,6 +15,11 @@ export interface HaClient {
   getStates(entityIds: string[]): Promise<HaEntity[]>
   /** Returns the states HA reports as changed while the service ran. */
   callService(domain: string, service: string, data: Record<string, unknown>): Promise<HaEntity[]>
+  /**
+   * 24 h history (`GET /api/history/period/<start>`). Returns one array of raw
+   * state rows per requested entity id (empty when recorder has nothing).
+   */
+  history(entityIds: string[], startIso: string): Promise<Record<string, unknown[]>>
 }
 
 function isRawState(v: unknown): v is RawHaState {
@@ -192,6 +197,32 @@ export function createHaClient(getCredentials: () => Promise<HaCredentials>): Ha
         return []
       }
       return Array.isArray(body) ? body.filter(isRawState).map(normalizeEntity) : []
+    },
+
+    async history(entityIds, startIso) {
+      const ids = [...new Set(entityIds.filter(Boolean))]
+      if (!ids.length) return {}
+      const qs = new URLSearchParams({
+        filter_entity_id: ids.join(','),
+        significant_changes_only: '0',
+      })
+      qs.append('minimal_response', '')
+      const res = await authedFetch(
+        `/api/history/period/${encodeURIComponent(startIso)}?${qs.toString()}`
+      )
+      const body = (await res.json()) as unknown
+      const out: Record<string, unknown[]> = {}
+      for (const id of ids) out[id] = []
+      if (!Array.isArray(body)) return out
+      body.forEach((series, index) => {
+        if (!Array.isArray(series) || !series.length) return
+        const first = series[0] as Record<string, unknown>
+        const entityId =
+          typeof first.entity_id === 'string' ? first.entity_id : (ids[index] ?? null)
+        if (!entityId || !(entityId in out)) return
+        out[entityId] = series as unknown[]
+      })
+      return out
     },
   }
 }

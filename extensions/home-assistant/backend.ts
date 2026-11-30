@@ -7,6 +7,14 @@ import { attachClimateExtras, groupClimateDevices } from './utils/grouping.ts'
 import { EXTRAS_INTEGRATION } from './utils/ac-extras.ts'
 import { EXT_ID, buildEvalItem, matchEntities } from './utils/omnibar.ts'
 import { normalizeLayout } from './utils/layout.ts'
+import {
+  HISTORY_WINDOW_MS,
+  downsampleHistory,
+  isHistoryCacheFresh,
+  parseHistoryResponse,
+  type HistoryPoint,
+  type HistorySeries,
+} from './utils/history.ts'
 import { createHaWebSocket } from './utils/ha-ws.ts'
 import { createThrottle } from './utils/throttle.ts'
 import {
@@ -148,14 +156,22 @@ export function register(core: CoreContext): void {
     }
   }
 
+  const historyCache = new Map<string, HistorySeries>()
+
   async function attachProblems(entities: HaEntity[]): Promise<HaEntity[]> {
     const [settings, acked] = await Promise.all([warnSettings(), loadAcked()])
     const now = Date.now()
     return entities.map((e) => {
+      const hist = historyCache.get(e.entityId)?.points
+      const history =
+        hist
+          ?.filter((p): p is { t: number; v: number } => p.v != null && Number.isFinite(p.v))
+          .map((p) => ({ t: p.t, v: p.v })) ?? undefined
       const all = problemsForEntity(e, {
         now,
         settings,
         tempUnit: tempUnitOf(e),
+        history,
       })
       const visible = visibleProblems(all, acked).map(toHaProblem)
       return visible.length ? { ...e, problems: visible } : { ...e, problems: undefined }
@@ -482,6 +498,43 @@ export function register(core: CoreContext): void {
     await core.storage.write(LAYOUT_FILE, layout)
     return layout
   })
+
+  core.ipc.handle(
+    'getHistory',
+    async (payload: unknown): Promise<Record<string, HistoryPoint[]>> => {
+      const idsRaw = (payload as { entityIds?: unknown } | null)?.entityIds
+      if (!Array.isArray(idsRaw)) throw new Error('Invalid entity id list')
+      const ids = idsRaw.filter(
+        (id): id is string => typeof id === 'string' && ENTITY_ID_RE.test(id)
+      )
+      const now = Date.now()
+      const startMs = now - HISTORY_WINDOW_MS
+      const needFetch = ids.filter((id) => {
+        const cached = historyCache.get(id)
+        return !cached || !isHistoryCacheFresh(cached.fetchedAt, now)
+      })
+      if (needFetch.length) {
+        const startIso = new Date(startMs).toISOString()
+        try {
+          const raw = await client.history(needFetch, startIso)
+          for (const id of needFetch) {
+            const points = downsampleHistory(parseHistoryResponse(raw[id] ?? [], id), startMs, now)
+            historyCache.set(id, { entityId: id, fetchedAt: now, points })
+          }
+        } catch (err) {
+          core.logger.silly('home-assistant: history fetch failed', err)
+          for (const id of needFetch) {
+            if (!historyCache.has(id)) {
+              historyCache.set(id, { entityId: id, fetchedAt: now, points: [] })
+            }
+          }
+        }
+      }
+      const out: Record<string, HistoryPoint[]> = {}
+      for (const id of ids) out[id] = historyCache.get(id)?.points ?? []
+      return out
+    }
+  )
 
   // ── omnibar ────────────────────────────────────────────────────────────────
 
