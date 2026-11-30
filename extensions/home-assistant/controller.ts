@@ -1055,6 +1055,28 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     window.core?.shell?.refreshShellActions()
   }
 
+  /** Spec 06 — jump cursor (hour ≈ 4×15 m buckets on 24 h; Home/End ends). */
+  jumpHistoryCursor(kind: 'home' | 'end' | 'hour-left' | 'hour-right'): void {
+    if (this.sectionView?.section !== 'history') return
+    const sparkId = this.historySparkId(this.sectionView.entityId)
+    const len = this.state.history[sparkId]?.length ?? 0
+    if (!len) return
+    const hourBuckets =
+      this.state.historyRange === '24h' ? 4 : this.state.historyRange === '7d' ? 1 : 1
+    const delta =
+      kind === 'home'
+        ? -this.state.historyCursor
+        : kind === 'end'
+          ? len
+          : kind === 'hour-left'
+            ? -hourBuckets
+            : hourBuckets
+    this.store.setState({
+      historyCursor: moveHistoryCursor(len, this.state.historyCursor, delta),
+    })
+    window.core?.shell?.refreshShellActions()
+  }
+
   setHistoryRange(range: HistoryRange): void {
     if (this.state.historyRange === range) return
     this.store.setState({ historyRange: range })
@@ -2677,6 +2699,34 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             label: '',
             allowRepeat: true,
             handler: () => this.nudgeHistoryCursor(1),
+          },
+          {
+            id: 'ha-history-hour-left',
+            key: 'ArrowLeft',
+            modifiers: ['shift'] as 'shift'[],
+            label: '',
+            allowRepeat: true,
+            handler: () => this.jumpHistoryCursor('hour-left'),
+          },
+          {
+            id: 'ha-history-hour-right',
+            key: 'ArrowRight',
+            modifiers: ['shift'] as 'shift'[],
+            label: '',
+            allowRepeat: true,
+            handler: () => this.jumpHistoryCursor('hour-right'),
+          },
+          {
+            id: 'ha-history-home',
+            key: 'Home',
+            label: '',
+            handler: () => this.jumpHistoryCursor('home'),
+          },
+          {
+            id: 'ha-history-end',
+            key: 'End',
+            label: '',
+            handler: () => this.jumpHistoryCursor('end'),
           },
         ],
       },

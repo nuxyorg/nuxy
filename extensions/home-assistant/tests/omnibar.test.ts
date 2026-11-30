@@ -163,6 +163,18 @@ describe('parseCommand', () => {
     expect(item.execute.channel).toBe('ha:open')
   })
 
+  it('requires full unlock / open keywords for lock and cover', () => {
+    const lock = entity('lock.front', 'Front', 'locked')
+    const cover = entity('cover.blind', 'Blind', 'closed')
+    expect(parseCommand('front un', [lock], tEn)[0]?.execute.channel).not.toBe('ha:command')
+    expect(parseCommand('front unlock', [lock], tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'unlock' },
+    })
+    expect(parseCommand('blind open', [cover], tEn)[0]?.execute).toMatchObject({
+      payload: { service: 'open_cover' },
+    })
+  })
+
   it('runs scenes and scripts by full name', () => {
     const scene = entity('scene.film_mode', 'Film mode')
     const script = entity('script.goodnight', 'Goodnight')

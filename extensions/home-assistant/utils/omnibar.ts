@@ -99,6 +99,11 @@ export function buildEvalItem(entity: HaEntity, confidence: number, t: Translate
 const OFF_WORDS = new Set(['off', 'kapat', 'kapa', '关闭', 'オフ', '消す'])
 // `ac` is the diacritic-folded form of Turkish `aç` (turn on).
 const ON_WORDS = new Set(['on', 'aç', 'ac', '打开', 'オン', '点ける'])
+/** Destructive verbs — full keyword only (never a prefix match). */
+const UNLOCK_WORDS = new Set(['unlock', 'kilitaç', 'kilitaç', 'kilitac', '開錠'])
+const LOCK_WORDS = new Set(['lock', 'kilitle', '施錠'])
+const COVER_OPEN_WORDS = new Set(['open', 'aç', 'ac', '開け'])
+const COVER_CLOSE_WORDS = new Set(['close', 'kapat', '閉じ'])
 const HVAC_ALIASES: Record<string, string> = {
   cool: 'cool',
   cold: 'cool',
@@ -162,6 +167,74 @@ export function parseCommand(query: string, entities: HaEntity[], t: Translate):
   const items: HaEvalItem[] = []
 
   for (const { entity, confidence } of matches) {
+    if (entity.domain === 'lock') {
+      if (UNLOCK_WORDS.has(lastFold)) {
+        items.push({
+          id: EXT_ID,
+          title: t('omnibar.turnOn', { name: entity.name }),
+          subtitle: stateLabel(entity, t),
+          icon: entityIcon(entity),
+          execute: {
+            channel: 'ha:command',
+            payload: { entityId: entity.entityId, domain: 'lock', service: 'unlock' },
+          },
+          toolQuery: entity.name,
+          confidence: confidence + 0.05,
+        })
+        continue
+      }
+      if (LOCK_WORDS.has(lastFold)) {
+        items.push({
+          id: EXT_ID,
+          title: t('omnibar.turnOff', { name: entity.name }),
+          subtitle: stateLabel(entity, t),
+          icon: entityIcon(entity),
+          execute: {
+            channel: 'ha:command',
+            payload: { entityId: entity.entityId, domain: 'lock', service: 'lock' },
+          },
+          toolQuery: entity.name,
+          confidence: confidence + 0.05,
+        })
+        continue
+      }
+      items.push(buildEvalItem(entity, confidence, t))
+      continue
+    }
+
+    if (entity.domain === 'cover') {
+      if (COVER_OPEN_WORDS.has(lastFold)) {
+        items.push({
+          id: EXT_ID,
+          title: t('omnibar.turnOn', { name: entity.name }),
+          subtitle: stateLabel(entity, t),
+          icon: entityIcon(entity),
+          execute: {
+            channel: 'ha:command',
+            payload: { entityId: entity.entityId, domain: 'cover', service: 'open_cover' },
+          },
+          toolQuery: entity.name,
+          confidence: confidence + 0.05,
+        })
+        continue
+      }
+      if (COVER_CLOSE_WORDS.has(lastFold)) {
+        items.push({
+          id: EXT_ID,
+          title: t('omnibar.turnOff', { name: entity.name }),
+          subtitle: stateLabel(entity, t),
+          icon: entityIcon(entity),
+          execute: {
+            channel: 'ha:command',
+            payload: { entityId: entity.entityId, domain: 'cover', service: 'close_cover' },
+          },
+          toolQuery: entity.name,
+          confidence: confidence + 0.05,
+        })
+        continue
+      }
+    }
+
     if (OFF_WORDS.has(lastFold) && entity.domain !== 'binary_sensor') {
       items.push({
         id: EXT_ID,
@@ -181,7 +254,7 @@ export function parseCommand(query: string, entities: HaEntity[], t: Translate):
       })
       continue
     }
-    if (ON_WORDS.has(lastFold) && entity.domain !== 'binary_sensor') {
+    if (ON_WORDS.has(lastFold) && entity.domain !== 'binary_sensor' && entity.domain !== 'cover') {
       items.push({
         id: EXT_ID,
         title: t('omnibar.turnOn', { name: entity.name }),

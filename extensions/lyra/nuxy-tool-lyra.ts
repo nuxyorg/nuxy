@@ -217,9 +217,13 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
     if (!line.text) {
       return html`<div style=${LINE_BASE + ';height:var(--space-3)'}></div>`
     }
+    const dist = active < 0 ? 2 : Math.abs(i - active)
+    const opacity = dist === 0 ? 1 : dist === 1 ? 0.6 : dist === 2 ? 0.4 : 0.3
     if (i !== active) {
       const color = i < active ? 'var(--text-muted)' : 'var(--text-dim)'
-      return html`<div style=${`${LINE_BASE};color:${color};font-size:var(--font-md)`}>
+      return html`<div
+        style=${`${LINE_BASE};color:${color};font-size:var(--font-md);opacity:${opacity};transform:scale(1);transform-origin:center left`}
+      >
         ${line.text}
       </div>`
     }
@@ -228,7 +232,7 @@ export class NuxyToolLyraElement extends LitElement implements NuxyToolElement {
       ${ref((el) => {
         if (el) this.activeLine = el as HTMLElement
       })}
-      style=${`${LINE_BASE};font-size:var(--font-lg);font-weight:var(--font-semibold)`}
+      style=${`${LINE_BASE};font-size:var(--font-lg);font-weight:var(--font-semibold);opacity:1;transform:scale(1.04);transform-origin:center left`}
     >
       ${line.words.map(
         (w, j) =>
