@@ -13,6 +13,7 @@ import { parseLyrics } from './utils/lrc.ts'
 import { lrclibGetUrl, lrclibSearchUrl, pickLrclibResult } from './utils/lrclib.ts'
 import { lineIndexAt, positionAt, trackKey } from './utils/sync.ts'
 import { choosePlayer, playerName, stepPlayer } from './utils/players.ts'
+import { haEntityIdFromSource, haPlayerToNowPlaying, isHaSource } from './utils/ha-media.ts'
 
 /** Poll while a player is up; slower while nothing plays. */
 export const POLL_MS = 1000
@@ -279,6 +280,33 @@ export function register(core: CoreContext): void {
     sync()
   }
 
+  async function listHaPlayers(): Promise<NowPlaying[]> {
+    try {
+      const res = await core.extensions.invoke('com.nuxy.home-assistant', 'media.list', {})
+      if (!res.success) return []
+      const playersRaw = (res.data as { players?: unknown } | undefined)?.players
+      if (!Array.isArray(playersRaw)) return []
+      return playersRaw
+        .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object')
+        .map((p) =>
+          haPlayerToNowPlaying({
+            entityId: String(p.entityId ?? ''),
+            name: String(p.name ?? p.entityId ?? ''),
+            state: String(p.state ?? ''),
+            title: (p.title as string | null) ?? null,
+            artist: (p.artist as string | null) ?? null,
+            album: (p.album as string | null) ?? null,
+            duration: typeof p.duration === 'number' ? p.duration : null,
+            position: typeof p.position === 'number' ? p.position : null,
+            positionUpdatedAt: typeof p.positionUpdatedAt === 'string' ? p.positionUpdatedAt : null,
+          })
+        )
+        .filter((p) => !!p.source && p.source !== 'ha:')
+    } catch {
+      return []
+    }
+  }
+
   async function poll(): Promise<void> {
     pollTimer = null
     if (polls++ % SETTINGS_EVERY === 0) await readSettings()
@@ -288,6 +316,8 @@ export function register(core: CoreContext): void {
     } catch (err) {
       core.logger.warn('lyra: player list failed', err)
     }
+    const ha = await listHaPlayers()
+    list = [...list, ...ha.filter(wanted)]
     players = list
     selected = choosePlayer(list, selected, wasPlaying)
     wasPlaying.clear()
@@ -298,7 +328,26 @@ export function register(core: CoreContext): void {
   }
 
   async function control(command: LyraCommand): Promise<boolean> {
-    const options = np?.source ? { source: np.source } : {}
+    const source = np?.source
+    if (source && isHaSource(source)) {
+      const entityId = haEntityIdFromSource(source)
+      if (!entityId) return false
+      const action =
+        command === 'playPause' ? 'play_pause' : command === 'next' ? 'next' : 'previous'
+      try {
+        await core.extensions.invoke('com.nuxy.home-assistant', 'media.control', {
+          entityId,
+          action,
+        })
+      } catch (err) {
+        core.logger.warn('lyra: HA media control failed', err)
+        return false
+      }
+      if (pollTimer) clearTimeout(pollTimer)
+      pollTimer = setTimeout(() => void poll(), 200)
+      return true
+    }
+    const options = source ? { source } : {}
     const ok = await core.media.control(command, options)
     // Players update their state shortly after a command; look again soon.
     if (pollTimer) clearTimeout(pollTimer)
