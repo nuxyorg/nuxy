@@ -24,14 +24,21 @@ import {
 import type { ClimateControl } from './utils/climate-controls.ts'
 import { tempAdjustable } from './utils/samsung-ac.ts'
 import type { HaEntity } from './types.ts'
-import { addItemAt, editGridSlots, footprint, gridStyle, type HaLayout } from './utils/layout.ts'
+import {
+  addItemAt,
+  countGridColumns,
+  editGridSlots,
+  footprint,
+  gridStyle,
+  type HaLayout,
+} from './utils/layout.ts'
 import type { SpatialItem } from './utils/spatial-nav.ts'
 import { focusTarget, ringPose, ringStyle } from './utils/focus-ring.ts'
 import { PROBLEM_STYLES, renderProblemBadge, renderProblemPopover } from './utils/problem-view.ts'
 import { SECTION_STYLES, renderSectionPanel } from './section-view.ts'
 
 /** Must match `.nuxy-ha-grid` track + gap. */
-const GRID_ROW_PX = 92
+const GRID_ROW_PX = 108
 const GRID_GAP_PX = 10
 const SLIDE_MS = 450
 
@@ -84,8 +91,9 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       .nuxy-ha-grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
-        /* Fixed track size — AC is 3 rows, tiles 1; no content-driven row growth. */
-        grid-auto-rows: 92px;
+        /* Fixed track size — AC is 3 rows, tiles 1; no content-driven row growth.
+         * 108px fits 2×1 both (switch + primary + secondary) without clipping. */
+        grid-auto-rows: 108px;
         grid-auto-flow: dense;
         gap: 10px;
         width: 100%;
@@ -260,13 +268,13 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        justify-content: space-between;
-        gap: var(--space-2);
+        justify-content: flex-start;
+        gap: var(--space-1);
         width: 100%;
         height: 100%;
         min-height: 0;
         overflow: hidden;
-        padding: var(--space-4);
+        padding: var(--space-3);
         box-sizing: border-box;
         margin: 0;
         border-radius: var(--radius-xl);
@@ -283,6 +291,24 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           filter var(--motion-duration-moderate) var(--motion-ease-standard);
       }
 
+      /* 2×1: left column ≈ 1×1, sparkline fills the right half. */
+      .nuxy-ha-tile--split {
+        flex-direction: row;
+        align-items: stretch;
+        gap: var(--space-3);
+      }
+
+      .nuxy-ha-tile__main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: var(--space-1);
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 0;
+      }
+
       .nuxy-ha-tile:hover {
         background: rgba(255, 255, 255, 0.01);
         border-color: var(--control-accent);
@@ -295,6 +321,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         justify-content: space-between;
         gap: var(--space-2);
         width: 100%;
+        flex-shrink: 0;
       }
 
       .nuxy-ha-tile--on .nuxy-ha-tile__state--switch {
@@ -323,29 +350,43 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         -webkit-line-clamp: 2;
         line-clamp: 2;
         -webkit-box-orient: vertical;
+        flex-shrink: 0;
       }
 
       .nuxy-ha-tile__state {
         font-size: var(--font-xs);
         opacity: 0.75;
         font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
       }
 
       .nuxy-ha-tile__spark {
         display: block;
         width: 100%;
         height: 22px;
-        margin-top: 4px;
+        margin-top: auto;
+        flex-shrink: 0;
+      }
+
+      .nuxy-ha-tile__spark--side {
+        flex: 1 1 0;
+        align-self: stretch;
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        margin-top: 0;
+        --sparkline-height: 100%;
       }
       .nuxy-ha-tile__metrics {
         display: flex;
         flex-direction: column;
         gap: 2px;
         width: 100%;
-        margin-top: 2px;
+        /* Never compress rows — overlapping values looked like ghosted text. */
+        flex-shrink: 0;
         font-size: var(--font-xs);
         font-variant-numeric: tabular-nums;
-        line-height: 1.35;
+        line-height: 1.25;
       }
 
       .nuxy-ha-tile__metric {
@@ -354,6 +395,8 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         justify-content: space-between;
         gap: var(--space-2);
         width: 100%;
+        flex-shrink: 0;
+        min-height: 1.25em;
       }
 
       .nuxy-ha-tile__metric-name {
@@ -361,6 +404,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        min-width: 0;
       }
 
       .nuxy-ha-tile__fill {
@@ -744,7 +788,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
   private syncGridCols(grid: HTMLElement): void {
     if (!this.controller) return
     const style = getComputedStyle(grid)
-    const cols = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1
+    const cols = countGridColumns(style.gridTemplateColumns)
     this.controller.setGridCols(cols)
     this.placeFocusRing(this._ringTarget, { resize: true })
   }
@@ -1208,17 +1252,12 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           const spot = this.controller?.state.layout.items[item.entityId]
           const fp = footprint(item, spot)
           const fullClimate = item.domain === 'climate' && fp.w >= 3 && fp.h >= 3
+          // While an empty + cell is focused, keep selection for Shift+move but
+          // don't paint the card as selected.
+          const cardSelected = idx === selectedIndex && !editCell && !detailEntityId
           return fullClimate
-            ? renderAcCard(
-                this.acCtx(item, idx, idx === selectedIndex, detailEntityId === item.entityId)
-              )
-            : this.renderTile(
-                item,
-                idx,
-                idx === selectedIndex && !detailEntityId,
-                pendingEntityId === item.entityId,
-                t
-              )
+            ? renderAcCard(this.acCtx(item, idx, cardSelected, detailEntityId === item.entityId))
+            : this.renderTile(item, idx, cardSelected, pendingEntityId === item.entityId, t)
         })}
       </div>
     `
@@ -1438,8 +1477,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const live = this.controller?.liveUi ?? 'hidden'
     const offline = live === 'disconnected' || live === 'connecting'
     const place = this.placementStyle(item)
+    const split = plan.layout === 'split'
     const classes = [
       'nuxy-ha-tile',
+      split ? 'nuxy-ha-tile--split' : '',
       on ? 'nuxy-ha-tile--on' : '',
       active ? 'nuxy-ha-tile--active' : '',
       details.length > 0 ? 'nuxy-ha-tile--rich' : '',
@@ -1482,36 +1523,25 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const coverPct = item.domain === 'cover' ? coverPosition(item) : null
     const tileEdit = this.controller?.state.tileEdit
     const colorOpen = active && tileEdit === 'color'
+    const spark =
+      plan.showSparkline && !pending
+        ? (() => {
+            const sparkId =
+              item.domain === 'sensor'
+                ? item.entityId
+                : (item.related?.[0]?.entityId ?? item.entityId)
+            const values = this.controller?.state.history[sparkId]
+            if (!values?.length) return nothing
+            return html`<nuxy-sparkline
+              class="nuxy-ha-tile__spark ${split ? 'nuxy-ha-tile__spark--side' : ''}"
+              .values=${values}
+              label=${item.name}
+            ></nuxy-sparkline>`
+          })()
+        : nothing
 
-    return html`
-      <button
-        type="button"
-        data-entity-id=${item.entityId}
-        data-nav-tile=${String(index)}
-        ${ref(this.trackNav)}
-        class=${classes}
-        style=${placeStyle}
-        title=${item.name}
-        role=${switchable && !offline ? 'switch' : nothing}
-        aria-checked=${switchable && !offline ? (on ? 'true' : 'false') : nothing}
-        aria-busy=${confirming ? 'true' : 'false'}
-        aria-disabled=${offline ? 'true' : nothing}
-        @click=${() => this.onTileClick(index)}
-      >
-        ${!layoutEdit
-          ? renderProblemBadge(item.problems, {
-              open: this.controller?.state.problemsEntityId === item.entityId,
-              onToggle: () => this.controller?.toggleProblems(item.entityId),
-            })
-          : nothing}
-        ${this.controller?.state.problemsEntityId === item.entityId
-          ? renderProblemPopover(item, {
-              t,
-              focusedIndex: this.controller.state.problemsFocusIndex,
-              onAcknowledge: () => void this.controller?.acknowledgeFocusedProblem(),
-              onAction: () => void this.controller?.resetFilter(),
-            })
-          : nothing}
+    const main = html`
+      <div class="nuxy-ha-tile__main">
         <div class="nuxy-ha-tile__head">
           <div class="nuxy-ha-tile__domain">${item.domain}</div>
           ${offline
@@ -1560,21 +1590,40 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
               )}
             </div>`
           : nothing}
-        ${plan.showSparkline && !pending
-          ? (() => {
-              const sparkId =
-                item.domain === 'sensor'
-                  ? item.entityId
-                  : (item.related?.[0]?.entityId ?? item.entityId)
-              const values = this.controller?.state.history[sparkId]
-              if (!values?.length) return nothing
-              return html`<nuxy-sparkline
-                class="nuxy-ha-tile__spark"
-                .values=${values}
-                label=${item.name}
-              ></nuxy-sparkline>`
-            })()
+        ${split ? nothing : spark}
+      </div>
+    `
+
+    return html`
+      <button
+        type="button"
+        data-entity-id=${item.entityId}
+        data-nav-tile=${String(index)}
+        ${ref(this.trackNav)}
+        class=${classes}
+        style=${placeStyle}
+        title=${item.name}
+        role=${switchable && !offline ? 'switch' : nothing}
+        aria-checked=${switchable && !offline ? (on ? 'true' : 'false') : nothing}
+        aria-busy=${confirming ? 'true' : 'false'}
+        aria-disabled=${offline ? 'true' : nothing}
+        @click=${() => this.onTileClick(index)}
+      >
+        ${!layoutEdit
+          ? renderProblemBadge(item.problems, {
+              open: this.controller?.state.problemsEntityId === item.entityId,
+              onToggle: () => this.controller?.toggleProblems(item.entityId),
+            })
           : nothing}
+        ${this.controller?.state.problemsEntityId === item.entityId
+          ? renderProblemPopover(item, {
+              t,
+              focusedIndex: this.controller.state.problemsFocusIndex,
+              onAcknowledge: () => void this.controller?.acknowledgeFocusedProblem(),
+              onAction: () => void this.controller?.resetFilter(),
+            })
+          : nothing}
+        ${main} ${split ? spark : nothing}
         ${bright != null && on
           ? html`<div class="nuxy-ha-tile__fill" style="width:${bright}%" aria-hidden="true"></div>`
           : nothing}

@@ -102,7 +102,7 @@ export class NuxySparklineElement extends LitElement {
     :host {
       display: block;
       width: 100%;
-      height: 24px;
+      height: var(--sparkline-height, 24px);
       color: var(--sparkline-color, var(--control-accent));
     }
 

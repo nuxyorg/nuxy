@@ -67,6 +67,84 @@ describe('buildClimateControlRows', () => {
     ])
   })
 
+  it('keeps only recognizable linked switches in the header (drops SmartThings junk)', () => {
+    const linked = [
+      {
+        entityId: 'switch.ac_raw_dump',
+        domain: 'switch',
+        name: 'Raw Status',
+        state: 'off',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_beep',
+        domain: 'switch',
+        name: 'Beep',
+        state: 'on',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_mystery_toggle',
+        domain: 'switch',
+        name: 'Toggle',
+        state: 'off',
+        attributes: {},
+      },
+      {
+        entityId: 'light.ac_panel_light',
+        domain: 'light',
+        name: 'Panel',
+        state: 'on',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_spi',
+        domain: 'switch',
+        name: 'SPI',
+        state: 'off',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_sleep',
+        domain: 'switch',
+        name: 'Sleep',
+        state: 'off',
+        attributes: {},
+      },
+      // Bare "ion" used to match these and flood the header with sparkle icons.
+      {
+        entityId: 'switch.ac_option',
+        domain: 'switch',
+        name: 'Option',
+        state: 'off',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_conditioner_extra',
+        domain: 'switch',
+        name: 'Condition Extra',
+        state: 'on',
+        attributes: {},
+      },
+      {
+        entityId: 'switch.ac_display_alt',
+        domain: 'switch',
+        name: 'Z Display',
+        state: 'off',
+        attributes: {},
+      },
+    ]
+    const header = buildClimateControlRows(climate({ linked })).at(0) ?? []
+    // One icon per category — duplicate display sibling is dropped.
+    expect(header.map((c) => c.id)).toEqual([
+      'linked:light.ac_panel_light',
+      'linked:switch.ac_beep',
+      'linked:switch.ac_sleep',
+      'linked:switch.ac_spi',
+      'power',
+    ])
+  })
+
   it('shows only the presets the current mode allows (Samsung purify → WindFree)', () => {
     const rows = buildClimateControlRows(
       climate({

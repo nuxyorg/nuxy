@@ -1,7 +1,12 @@
 import { html, css, nothing, ref, svg as svgPart, type TemplateResult } from '@nuxyorg/core'
 import type { HaEntity, HaRelatedMetric } from './types.ts'
 import type { HomeAssistantController } from './controller.ts'
-import { splitFanModes, usablePresets, type ClimateControl } from './utils/climate-controls.ts'
+import {
+  linkedForToolbar,
+  splitFanModes,
+  usablePresets,
+  type ClimateControl,
+} from './utils/climate-controls.ts'
 import { climateStringList } from './utils/domains.ts'
 import { acModes, presetLabelKey, tempAdjustable } from './utils/samsung-ac.ts'
 import {
@@ -208,13 +213,25 @@ const ICONS: Record<string, unknown> = {
 
 /** Header icon for a same-device switch, from its entity id. */
 function linkedIcon(entity: HaEntity): unknown {
-  const id = entity.entityId
-  if (id.includes('display') || id.includes('light')) return ICONS.bulb
-  if (id.includes('sound') || id.includes('beep')) {
+  const id = entity.entityId.toLowerCase()
+  const name = entity.name.toLowerCase()
+  const hay = `${id} ${name}`
+  if (
+    /(?:^|[_\s.])(display|panel_light|led|indicator)(?:$|[_\s.])/.test(hay) ||
+    /_display(?:$|_)/.test(id) ||
+    (entity.domain === 'light' && /panel|display|led/.test(hay))
+  ) {
+    return ICONS.bulb
+  }
+  if (/(?:^|[_\s.])(beep|mute|buzzer|sound)(?:$|[_\s.])/.test(hay)) {
     return entity.state === 'on' ? ICONS.soundOn : ICONS.soundOff
   }
-  if (id.includes('disturb')) return ICONS.moon
-  if (id.includes('purify') || id.includes('spi')) return ICONS.sparkle
+  if (/(?:^|[_\s.])(disturb|sleep|night_mode|good_sleep|night)(?:$|[_\s.])/.test(hay)) {
+    return ICONS.moon
+  }
+  if (/(?:^|[_\s.])(purify|purifier|spi|ionizer|plasmaiq|plasma)(?:$|[_\s.])/.test(hay)) {
+    return ICONS.sparkle
+  }
   return ICONS.toggle
 }
 
@@ -274,33 +291,35 @@ function renderHeader(ctx: AcCardContext, mode: string): TemplateResult {
         <span class="nuxy-ac__sub">${modeLabel(ctx, item, mode)}</span>
       </div>
       ${off ? renderProblems(ctx, 'header') : nothing}
-      ${item.linked?.length
-        ? html`<div class="nuxy-ac__tools">
-              ${item.linked.map((l) => {
-                const control: ClimateControl = {
-                  id: `linked:${l.entityId}`,
-                  kind: 'linked',
-                  entityId: l.entityId,
-                }
-                const on = l.state === 'on'
-                const pending = ctx.isPending(l.entityId, control.id)
-                return html`<button
-                  type="button"
-                  data-nav-id=${control.id}
-                  ${ref(ctx.trackNav)}
-                  class="nuxy-ac__icon-btn ${on ? 'nuxy-ac__icon-btn--on' : ''}"
-                  title=${`${l.name} · ${on ? ctx.t('climate.on') : ctx.t('climate.off')}`}
-                  aria-label=${l.name}
-                  aria-pressed=${on ? 'true' : 'false'}
-                  aria-busy=${pending ? 'true' : 'false'}
-                  @click=${() => ctx.run(control)}
-                >
-                  ${icon(linkedIcon(l), 16)} ${pending ? busy('nuxy-ha-busy--badge') : nothing}
-                </button>`
-              })}
-            </div>
-            <span class="nuxy-ac__divider" aria-hidden="true"></span>`
-        : nothing}
+      ${(() => {
+        const tools = linkedForToolbar(item.linked)
+        if (!tools.length) return nothing
+        return html`<div class="nuxy-ac__tools" role="toolbar" aria-label=${ctx.t('climate.more')}>
+            ${tools.map((l) => {
+              const control: ClimateControl = {
+                id: `linked:${l.entityId}`,
+                kind: 'linked',
+                entityId: l.entityId,
+              }
+              const on = l.state === 'on'
+              const pending = ctx.isPending(l.entityId, control.id)
+              return html`<button
+                type="button"
+                data-nav-id=${control.id}
+                ${ref(ctx.trackNav)}
+                class="nuxy-ac__icon-btn ${on ? 'nuxy-ac__icon-btn--on' : ''}"
+                title=${`${l.name} · ${on ? ctx.t('climate.on') : ctx.t('climate.off')}`}
+                aria-label=${l.name}
+                aria-pressed=${on ? 'true' : 'false'}
+                aria-busy=${pending ? 'true' : 'false'}
+                @click=${() => ctx.run(control)}
+              >
+                ${icon(linkedIcon(l), 16)} ${pending ? busy('nuxy-ha-busy--badge') : nothing}
+              </button>`
+            })}
+          </div>
+          <span class="nuxy-ac__divider" aria-hidden="true"></span>`
+      })()}
       ${ctx.offline || ctx.reconnecting
         ? html`<span
             class="nuxy-ha-link-chip ${ctx.reconnecting ? 'nuxy-ha-link-chip--busy' : ''}"
@@ -858,36 +877,63 @@ export const acCardStyles = css`
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    flex-shrink: 0;
+    min-width: 0;
   }
 
   .nuxy-ac__title {
     display: flex;
     align-items: baseline;
     gap: var(--space-3);
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 6rem;
+    min-width: 6rem;
+    overflow: hidden;
   }
 
   .nuxy-ac__name {
     font-size: var(--font-lg);
     font-weight: 600;
     color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .nuxy-ac__sub {
     font-size: var(--font-sm);
     color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
   }
 
+  /* At most a handful of known switches (display/beep/sleep/purify). */
   .nuxy-ac__tools {
     display: flex;
     gap: var(--space-1);
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .nuxy-ac__tools .nuxy-ac__icon-btn {
+    flex-shrink: 0;
   }
 
   .nuxy-ac__divider {
     width: 1px;
     height: 20px;
     background: var(--syntax-comment);
+    flex-shrink: 0;
+  }
+
+  .nuxy-ac__power {
+    flex-shrink: 0;
+  }
+
+  .nuxy-ac__footer,
+  .nuxy-ac__more,
+  .nuxy-ac__off {
     flex-shrink: 0;
   }
 
@@ -933,12 +979,16 @@ export const acCardStyles = css`
     border-color: var(--highlight-border, var(--syntax-comment));
   }
 
+  /* Scroll the gauge/mode block; keep readings + More pinned in the 3×3 footprint. */
   .nuxy-ac__body {
     display: grid;
     grid-template-columns: 156px minmax(0, 1fr);
     gap: var(--space-4);
     align-items: start;
     margin-top: var(--space-2);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
   }
 
   .nuxy-ac__left {

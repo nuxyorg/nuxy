@@ -312,6 +312,122 @@ describe('HomeAssistantController', () => {
       c.disconnect()
     })
 
+    it('arrows from a card onto an empty neighbour (shows +) and back onto the card', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') return [makeEntity()]
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return { version: 2, items: { 'light.kitchen': { col: 1, row: 1, size: '1x1' } } }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(1))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.setSelectedIndex(0)
+      expect(c.state.editCell).toBeNull()
+      findAction(c.getKeyActions(), 'ha-navigate-right')!.handler!()
+      expect(c.state.editCell).toEqual({ col: 2, row: 1 })
+      // Selection kept for Shift+move; + cell owns the visible focus.
+      expect(c.state.selectedIndex).toBe(0)
+      findAction(c.getKeyActions(), 'ha-navigate-left')!.handler!()
+      expect(c.state.editCell).toBeNull()
+      expect(c.filteredEntities[c.state.selectedIndex]?.entityId).toBe('light.kitchen')
+      c.disconnect()
+    })
+
+    it('Shift+move still works after focusing an empty + cell', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') return [makeEntity()]
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return { version: 2, items: { 'light.kitchen': { col: 2, row: 2, size: '1x1' } } }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(1))
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.setSelectedIndex(0)
+      c.focusEditCell(3, 2)
+      expect(c.state.editCell).toEqual({ col: 3, row: 2 })
+      expect(c.state.selectedIndex).toBe(0)
+      findAction(c.getKeyActions(), 'ha-layout-move-left')!.handler!()
+      expect(c.state.layout.items['light.kitchen']).toMatchObject({ col: 1, row: 2 })
+      expect(c.state.editCell).toBeNull()
+      c.disconnect()
+    })
+
+    it('cycles size past a fitting skip and warns instead of hard-blocking', async () => {
+      const toast = vi.fn()
+      ;(window as { UI?: { toast?: typeof toast } }).UI = { toast }
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') return [makeEntity()]
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          // Last column: 2×1 cannot fit, 1×2 can.
+          return { version: 2, items: { 'light.kitchen': { col: 5, row: 1, size: '1x1' } } }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(1))
+      c.setGridCols(5)
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.setSelectedIndex(0)
+      findAction(c.getKeyActions(), 'ha-layout-cycle-size')!.handler!()
+      expect(c.state.layout.items['light.kitchen']?.size).toBe('1x2')
+      expect(toast).toHaveBeenCalledWith(
+        expect.stringMatching(/2×1|2x1/i),
+        expect.objectContaining({ type: 'warning' })
+      )
+      c.disconnect()
+    })
+
+    it('adds onto a free cell next to an AC without "does not fit"', async () => {
+      mockInvoke((channel, payload) => {
+        if (channel === 'list') {
+          return [
+            makeEntity({
+              entityId: 'climate.ac',
+              domain: 'climate',
+              name: 'AC',
+              state: 'heat',
+              attributes: {},
+            }),
+            makeEntity({ entityId: 'light.spare', domain: 'light', name: 'Spare' }),
+          ]
+        }
+        if (channel === 'getRefreshSeconds') return 0
+        if (channel === 'getLayout') {
+          return {
+            version: 2,
+            items: { 'climate.ac': { col: 1, row: 1, size: '3x3' } },
+            skipped: ['light.spare'],
+          }
+        }
+        if (channel === 'setLayout') return payload
+        throw new Error(`Unexpected channel: ${channel}`)
+      })
+      const c = new HomeAssistantController(() => {})
+      c.connect()
+      await vi.waitFor(() => expect(c.state.entities).toHaveLength(2))
+      c.setGridCols(5)
+      findAction(c.getKeyActions(), 'ha-layout-edit')!.handler!()
+      c.focusEditCell(4, 1)
+      findAction(c.getKeyActions(), 'ha-layout-add')!.handler!()
+      expect(c.state.addPicker).toBe(true)
+      findAction(c.getKeyActions(), 'ha-layout-add-confirm')!.handler!()
+      expect(c.state.layout.items['light.spare']).toMatchObject({ col: 4, row: 1 })
+      c.disconnect()
+    })
+
     it('Shift+arrows move the selected tile and persist layout', async () => {
       const writes: unknown[] = []
       mockInvoke((channel, payload) => {

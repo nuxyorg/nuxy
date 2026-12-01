@@ -127,6 +127,7 @@
     "editing": "Düzen düzenleme",
     "hidden": "Gizli",
     "sizeRefused": "Bu boyut buraya sığmıyor",
+    "sizeSkipped": "{size} atlandı — buraya sığmıyor",
     "addAllDomain": "Tümünü ekle · {domain}",
     "addAllArea": "Tümünü ekle · {area}",
     "doesNotFit": "Buraya sığmıyor"

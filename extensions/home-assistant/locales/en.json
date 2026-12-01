@@ -127,6 +127,7 @@
     "editing": "Edit layout",
     "hidden": "Hidden",
     "sizeRefused": "That size does not fit here",
+    "sizeSkipped": "Skipped {size} — doesn’t fit here",
     "addAllDomain": "Add all · {domain}",
     "addAllArea": "Add all · {area}",
     "doesNotFit": "Doesn't fit here"

@@ -11,6 +11,18 @@ export type LayoutDir = 'up' | 'down' | 'left' | 'right'
 
 export const EMPTY_LAYOUT: HaLayout = { version: 2, items: {} }
 
+/**
+ * Count CSS grid columns from `getComputedStyle().gridTemplateColumns`.
+ * `minmax(0px, 1fr)` contains a space — naive `split(' ')` doubles the count
+ * (5 → 10 → 20 as implicit tracks appear) and breaks move/add fit checks.
+ */
+export function countGridColumns(gridTemplateColumns: string): number {
+  const s = gridTemplateColumns.trim()
+  if (!s || s === 'none') return 1
+  const tracks = s.match(/minmax\([^)]+\)|\[[^\]]*\]|[^\s]+/g)
+  return Math.max(1, tracks?.length ?? 1)
+}
+
 function layoutOf(
   items: Record<string, HaLayoutItem>,
   skipped?: readonly string[] | null
@@ -115,15 +127,24 @@ export function normalizeLayout(raw: unknown): HaLayout {
   return layoutOf(items, skipped)
 }
 
+export function sizeCycleOrder(domain: string): HaCardSize[] {
+  if (domain === 'climate') return ['3x3', '2x2', '2x1', '1x1']
+  if (domain === 'media_player') return ['2x1', '1x1', '2x2']
+  return ['1x1', '2x1', '1x2']
+}
+
 export function cycleSize(current: HaCardSize | undefined, domain: string): HaCardSize {
-  const order: HaCardSize[] =
-    domain === 'climate'
-      ? ['3x3', '2x2', '2x1', '1x1']
-      : domain === 'media_player'
-        ? ['2x1', '1x1', '2x2']
-        : ['1x1', '2x1', '1x2']
+  const order = sizeCycleOrder(domain)
   const i = order.indexOf(current ?? order[0]!)
   return order[(i + 1) % order.length]!
+}
+
+export interface CycleSizeResult {
+  layout: HaLayout
+  /** Candidates tried before the applied size (or all tried when nothing fit). */
+  skipped: HaCardSize[]
+  /** Size applied; `null` when every other size in the cycle failed. */
+  size: HaCardSize | null
 }
 
 export function cycleMode(current: HaCardMode | undefined): HaCardMode {
@@ -133,8 +154,9 @@ export function cycleMode(current: HaCardMode | undefined): HaCardMode {
 }
 
 /**
- * Change size at the current position. Returns the same reference when the new
- * footprint collides or leaves the grid (caller should shake/toast).
+ * Change size at the current position. Growing into neighbours pushes them into
+ * free cells (iOS-style); returns the same reference when the new footprint
+ * leaves the grid or nothing can be displaced (caller should shake/toast).
  */
 export function resizeItem(
   layout: HaLayout,
@@ -151,22 +173,99 @@ export function resizeItem(
   const nextSizes = new Map(sizes)
   nextSizes.set(id, nextSize)
   const nextItems = { ...layout.items, [id]: { ...item, size } }
+  const tentative = layoutOf(nextItems, layout.skipped)
+  if (!layoutHasOverlap(tentative, nextSizes)) return tentative
+  return pushAsideForResize(tentative, nextSizes, id, cols) ?? layout
+}
+
+/**
+ * Relocate cards that overlap the resized id into the first free cells
+ * (reading order), keeping the resized card anchored.
+ */
+function pushAsideForResize(
+  layout: HaLayout,
+  sizes: Map<string, Footprint>,
+  resizedId: string,
+  cols: number
+): HaLayout | null {
+  const resizedItem = layout.items[resizedId]
+  const resizedSize = sizes.get(resizedId)
+  if (!resizedItem || !resizedSize) return null
+  const resizedRect = toRect(resizedId, resizedItem, resizedSize)
+  const blockers = occupied(layout, sizes, resizedId)
+    .filter((r) => rectsOverlap(resizedRect, r))
+    .sort((a, b) => a.row - b.row || a.col - b.col)
+
+  const nextItems: Record<string, HaLayoutItem> = { ...layout.items }
+  const blocked: Rect[] = [resizedRect]
+  for (const r of occupied(layout, sizes, resizedId)) {
+    if (blockers.some((b) => b.id === r.id)) continue
+    blocked.push(r)
+  }
+
+  for (const b of blockers) {
+    const bItem = layout.items[b.id]
+    const bSize = sizes.get(b.id)
+    if (!bItem || !bSize) return null
+    // Prefer a cell just past the resized footprint along the growth axis,
+    // then fall back to the first free cell anywhere.
+    const preferred = preferredPushCell(resizedRect, b, cols)
+    let spot: { col: number; row: number } | null = null
+    if (preferred && fits(preferred.col, preferred.row, bSize, cols)) {
+      const candidate = toRect(b.id, preferred, bSize)
+      if (!blocked.some((r) => rectsOverlap(candidate, r))) spot = preferred
+    }
+    if (!spot) spot = firstFreeCell(cols, bSize, blocked)
+    const placed = toRect(b.id, spot, bSize)
+    if (blocked.some((r) => rectsOverlap(placed, r))) return null
+    nextItems[b.id] = { ...bItem, col: spot.col, row: spot.row }
+    blocked.push(placed)
+  }
+
   const result = layoutOf(nextItems, layout.skipped)
-  if (layoutHasOverlap(result, nextSizes)) return layout
+  if (layoutHasOverlap(result, sizes)) return null
   return result
 }
 
-/** Cycle size for one item; no-ops (same ref) when the next footprint won't fit. */
+/** Nudge a blocker just past the resized rect (right, then down). */
+function preferredPushCell(
+  resized: Rect,
+  blocker: Rect,
+  cols: number
+): { col: number; row: number } | null {
+  const right = { col: resized.col + resized.w, row: blocker.row }
+  if (right.col >= 1 && right.col <= cols) return right
+  const down = { col: blocker.col, row: resized.row + resized.h }
+  if (down.row >= 1) return down
+  return null
+}
+
+/**
+ * Cycle size for one item. Tries each next size in the domain order until one
+ * fits (with push); sizes that cannot fit are listed in `skipped` so the UI can
+ * warn instead of blocking the whole change.
+ */
 export function cycleItemSize(
   layout: HaLayout,
   id: string,
   domain: string,
   cols: number,
   sizes: Map<string, Footprint>
-): HaLayout {
+): CycleSizeResult {
   const item = layout.items[id]
-  if (!item) return layout
-  return resizeItem(layout, id, cycleSize(item.size, domain), cols, sizes)
+  if (!item) return { layout, skipped: [], size: null }
+  const order = sizeCycleOrder(domain)
+  const current = item.size ?? order[0]!
+  const start = Math.max(0, order.indexOf(current))
+  const skipped: HaCardSize[] = []
+  for (let step = 1; step < order.length; step++) {
+    const candidate = order[(start + step) % order.length]!
+    if (candidate === current) continue
+    const next = resizeItem(layout, id, candidate, cols, sizes)
+    if (next !== layout) return { layout: next, skipped, size: candidate }
+    skipped.push(candidate)
+  }
+  return { layout, skipped, size: null }
 }
 
 /** Cycle display mode for one item (sensors stay on `detail`). */
@@ -316,6 +415,9 @@ export function addItemAt(
       layout.skipped
     )
     if (!layoutHasOverlap(next, nextSizes)) return next
+    // Default footprint overlaps a neighbour — shove them aside (same as resize).
+    const pushed = pushAsideForResize(next, nextSizes, entity.entityId, cols)
+    if (pushed) return pushed
   }
   return layout
 }
@@ -428,6 +530,41 @@ export interface EditGridSlot {
   empty: boolean
 }
 
+/** Entity id covering a 1×1 cell, if any. */
+export function itemAtCell(
+  layout: HaLayout,
+  sizes: Map<string, Footprint>,
+  col: number,
+  row: number
+): string | null {
+  for (const [id, item] of Object.entries(layout.items)) {
+    const size = sizes.get(id)
+    if (!size) continue
+    if (col >= item.col && col < item.col + size.w && row >= item.row && row < item.row + size.h) {
+      return id
+    }
+  }
+  return null
+}
+
+/** Cell one step outside a footprint in `dir` (top-left of that edge). */
+export function cellOutside(
+  item: HaLayoutItem,
+  size: Footprint,
+  dir: LayoutDir
+): { col: number; row: number } {
+  switch (dir) {
+    case 'left':
+      return { col: item.col - 1, row: item.row }
+    case 'right':
+      return { col: item.col + size.w, row: item.row }
+    case 'up':
+      return { col: item.col, row: item.row - 1 }
+    case 'down':
+      return { col: item.col, row: item.row + size.h }
+  }
+}
+
 /**
  * Full edit grid (all columns × content rows + `padRows`). Every cell is a
  * slot so Lit keeps a stable node list while Shift-moving; only `empty` ones
@@ -477,9 +614,10 @@ function cellsOf(r: Rect): { col: number; row: number }[] {
 }
 
 /**
- * Slide one entity one cell toward `dir` (iOS home-screen style): anything in
- * the way moves into the hole the mover left — no push further along.
- * Returns the same reference when the slide is impossible.
+ * Slide one entity one cell toward `dir` (iOS home-screen style).
+ * Prefer swapping blockers into the vacated hole; if that cannot fit them,
+ * push blockers into free cells instead. Returns the same reference when
+ * the slide is impossible.
  */
 export function moveItem(
   layout: HaLayout,
@@ -517,6 +655,7 @@ export function moveItem(
     (a, b) => b.w * b.h - a.w * a.h || a.row - b.row || a.col - b.col
   )
   const usedHole = new Set<string>()
+  let holeOk = true
 
   for (const d of ordered) {
     const dItem = layout.items[d.id]!
@@ -534,12 +673,21 @@ export function moveItem(
       break
     }
 
-    if (!placed) return layout
+    if (!placed) {
+      holeOk = false
+      break
+    }
     for (const c of cellsOf(toRect(d.id, placed, dSize))) usedHole.add(cellKey(c.col, c.row))
     nextItems[d.id] = { ...dItem, col: placed.col, row: placed.row }
   }
 
-  const result = layoutOf(nextItems, layout.skipped)
-  if (layoutHasOverlap(result, sizes)) return layout
-  return result
+  if (holeOk) {
+    const result = layoutOf(nextItems, layout.skipped)
+    if (!layoutHasOverlap(result, sizes)) return result
+  }
+
+  // Hole too small (e.g. light into AC) — push blockers into free cells.
+  const pushed = layoutOf({ ...layout.items, [id]: { ...item, col, row } }, layout.skipped)
+  if (!layoutHasOverlap(pushed, sizes)) return pushed
+  return pushAsideForResize(pushed, sizes, id, cols) ?? layout
 }

@@ -38,17 +38,20 @@ import {
   addAllFromGroup,
   addItemAt,
   availableEntities,
+  cellOutside,
   cycleItemMode,
   cycleItemSize,
   editGridSlots,
   filterAvailableEntities,
   footprint,
+  itemAtCell,
   moveItem,
   normalizeLayout,
   packDefaults,
   pruneLayout,
   removeItem,
   visibleEntities,
+  type Footprint,
   type LayoutDir,
 } from './utils/layout.ts'
 import { isEnergySensor, qualifiesForHistory, type HistoryRange } from './utils/history.ts'
@@ -1503,7 +1506,7 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
   }
 
   moveLayoutItem(dir: LayoutDir): void {
-    if (!this.state.layoutEdit || this.state.editCell || this.state.addPicker) return
+    if (!this.state.layoutEdit || this.state.addPicker) return
     const items = this.filteredEntities
     const selected = items[this.state.selectedIndex]
     if (!selected) return
@@ -1516,9 +1519,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
     this.pushEditUndo()
     this.applyEditLayout(next)
     const idx = this.filteredEntities.findIndex((e) => e.entityId === entityId)
-    if (idx >= 0 && idx !== this.state.selectedIndex) {
-      this.store.setState({ selectedIndex: idx })
-    }
+    this.store.setState({
+      editCell: null,
+      ...(idx >= 0 ? { selectedIndex: idx } : {}),
+    })
   }
 
   removeSelectedItem(): void {
@@ -1577,9 +1581,10 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
 
   focusEditCell(col: number, row: number): void {
     if (!this.state.layoutEdit) return
+    // Keep selectedIndex so Shift+move still has a card to slide; the view
+    // suppresses the card highlight while `editCell` is set (the + owns focus).
     this.store.setState({
       editCell: { col, row },
-      selectedIndex: -1,
       addPicker: false,
       addPickerIndex: 0,
     })
@@ -1600,17 +1605,70 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
             : { col: 0, row: 1 }
     const next = { col: col + d.col, row: row + d.row }
     if (next.col < 1 || next.row < 1 || next.col > this.state.gridCols) return
-    const sizes = new Map(
-      this.filteredEntities.map((e) => [
-        e.entityId,
-        footprint(e, this.state.layout.items[e.entityId]),
-      ])
+    const sizes = this.editSizes()
+    const maxRow = editGridSlots(this.state.layout, sizes, this.state.gridCols, 2).reduce(
+      (m, s) => Math.max(m, s.row),
+      1
     )
+    if (next.row > maxRow) return
+    const covered = itemAtCell(this.state.layout, sizes, next.col, next.row)
+    if (covered) {
+      const idx = this.filteredEntities.findIndex((e) => e.entityId === covered)
+      if (idx >= 0) this.setSelectedIndex(idx)
+      return
+    }
     const empty = editGridSlots(this.state.layout, sizes, this.state.gridCols, 2).some(
       (s) => s.empty && s.col === next.col && s.row === next.row
     )
     if (!empty) return
     this.focusEditCell(next.col, next.row)
+  }
+
+  /**
+   * Edit-mode arrows: cards and empty cells share one focus ring.
+   * Landing on an empty cell shows the `+` affordance (Spec 07).
+   */
+  moveEditFocus(dir: LayoutDir): void {
+    if (!this.state.layoutEdit || this.state.addPicker) return
+    if (this.state.editCell) {
+      this.moveEditCell(dir)
+      return
+    }
+    const selected = this.filteredEntities[this.state.selectedIndex]
+    if (!selected) {
+      this.moveSelection(dir)
+      return
+    }
+    const spot = this.state.layout.items[selected.entityId]
+    if (!spot) {
+      this.moveSelection(dir)
+      return
+    }
+    const sizes = this.editSizes()
+    const fp = sizes.get(selected.entityId) ?? footprint(selected, spot)
+    const outside = cellOutside(spot, fp, dir)
+    if (outside.col >= 1 && outside.row >= 1 && outside.col <= this.state.gridCols) {
+      const covered = itemAtCell(this.state.layout, sizes, outside.col, outside.row)
+      if (!covered) {
+        const inGrid = editGridSlots(this.state.layout, sizes, this.state.gridCols, 2).some(
+          (s) => s.empty && s.col === outside.col && s.row === outside.row
+        )
+        if (inGrid) {
+          this.focusEditCell(outside.col, outside.row)
+          return
+        }
+      }
+    }
+    this.moveSelection(dir)
+  }
+
+  private editSizes(): Map<string, Footprint> {
+    return new Map(
+      this.filteredEntities.map((e) => [
+        e.entityId,
+        footprint(e, this.state.layout.items[e.entityId]),
+      ])
+    )
   }
 
   /** Off-board entities shown in the add picker (honours live query filter). */
@@ -1708,19 +1766,31 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         footprint(e, this.state.layout.items[e.entityId]),
       ])
     )
-    const next = cycleItemSize(
+    const {
+      layout: next,
+      skipped,
+      size,
+    } = cycleItemSize(
       this.state.layout,
       selected.entityId,
       selected.domain,
       this.state.gridCols,
       sizes
     )
-    if (next === this.state.layout) {
+    if (size == null || next === this.state.layout) {
       window.UI?.toast?.(this.t.t('layout.sizeRefused'), { type: 'error' })
       return
     }
     this.pushEditUndo()
     this.applyEditLayout(next)
+    if (skipped.length) {
+      window.UI?.toast?.(
+        this.t.t('layout.sizeSkipped', {
+          size: skipped.map((s) => s.replace('x', '×')).join(', '),
+        }),
+        { type: 'warning' }
+      )
+    }
   }
 
   cycleSelectedMode(): void {
@@ -2250,15 +2320,15 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         activeOn: () =>
           (!inDetail && items.length > 0) ||
           (layoutEdit && !!this.state.editCell && !this.state.addPicker),
-        up: () => (this.state.editCell ? this.moveEditCell('up') : this.moveSelection('up')),
-        down: () => (this.state.editCell ? this.moveEditCell('down') : this.moveSelection('down')),
+        up: () => (layoutEdit ? this.moveEditFocus('up') : this.moveSelection('up')),
+        down: () => (layoutEdit ? this.moveEditFocus('down') : this.moveSelection('down')),
         left: () => {
-          if (this.state.editCell) return this.moveEditCell('left')
+          if (layoutEdit) return this.moveEditFocus('left')
           if (selected?.domain === 'media_player') return this.mediaSkip(-1)
           this.moveSelection('left')
         },
         right: () => {
-          if (this.state.editCell) return this.moveEditCell('right')
+          if (layoutEdit) return this.moveEditFocus('right')
           if (selected?.domain === 'media_player') return this.mediaSkip(1)
           this.moveSelection('right')
         },

@@ -6,6 +6,7 @@ import {
   addAllFromDomain,
   addAllFromGroup,
   availableEntities,
+  countGridColumns,
   filterAvailableEntities,
   cycleItemMode,
   cycleItemSize,
@@ -25,6 +26,18 @@ import {
 function entity(id: string, domain = id.split('.')[0]!): HaEntity {
   return { entityId: id, domain, name: id, state: 'off', attributes: {} }
 }
+
+describe('countGridColumns', () => {
+  it('does not double-count minmax tracks that contain a space', () => {
+    expect(
+      countGridColumns(
+        'minmax(0px, 1fr) minmax(0px, 1fr) minmax(0px, 1fr) minmax(0px, 1fr) minmax(0px, 1fr)'
+      )
+    ).toBe(5)
+    expect(countGridColumns('40px 1fr 1fr')).toBe(3)
+    expect(countGridColumns('none')).toBe(1)
+  })
+})
 
 describe('footprint', () => {
   it('reserves 3×3 for climate and honors layout size for tiles', () => {
@@ -256,7 +269,7 @@ describe('moveItem', () => {
     expect(next.items['light.b']).toEqual({ col: 1, row: 1 })
   })
 
-  it('does not shove a light into an AC — only empty neighbors work', () => {
+  it('pushes an AC aside when a light slides into its footprint', () => {
     const layout: HaLayout = {
       version: 2,
       items: {
@@ -268,12 +281,30 @@ describe('moveItem', () => {
       ['climate.ac', { w: 3, h: 3 }],
       ['light.a', { w: 1, h: 1 }],
     ])
-    // Into the AC: vacated is 1 cell, AC cannot fit there → no-op
-    expect(moveItem(layout, 'light.a', 'left', 5, sizes)).toBe(layout)
+    const next = moveItem(layout, 'light.a', 'left', 5, sizes)
+    expect(next.items['light.a']).toEqual({ col: 3, row: 1 })
+    // AC cannot fit the 1-cell hole → pushed to the next free 3×3.
+    expect(next.items['climate.ac']).toMatchObject({ col: 1, row: 2 })
     expect(moveItem(layout, 'light.a', 'down', 5, sizes).items['light.a']).toEqual({
       col: 4,
       row: 2,
     })
+  })
+
+  it('adds onto an empty cell when a 2×1 default would overlap (push or 1×1)', () => {
+    const layout: HaLayout = {
+      version: 2,
+      items: { 'light.a': { col: 2, row: 1, size: '1x1' } },
+    }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    const player = entity('media_player.lounge')
+    const next = addItemAt(layout, player, 1, 1, 5, sizes)
+    expect(next.items['media_player.lounge']).toMatchObject({ col: 1, row: 1 })
+    // Either pushed the neighbour or fell back to 1×1 — cell (1,1) is occupied by the new card.
+    expect(next.items['light.a']).toBeTruthy()
+    expect(
+      next.items['light.a']!.col !== 2 || next.items['media_player.lounge']?.size === '1x1'
+    ).toBe(true)
   })
 
   it('slides an AC and swaps the right-hand widgets into the vacated strip', () => {
@@ -323,19 +354,7 @@ describe('moveItem', () => {
 })
 
 describe('resizeItem / cycleItemSize / cycleItemMode', () => {
-  it('resizes when the new footprint fits and refuses collisions', () => {
-    const layout: HaLayout = {
-      version: 2,
-      items: {
-        'light.a': { col: 1, row: 1, size: '1x1' },
-        'light.b': { col: 2, row: 1, size: '1x1' },
-      },
-    }
-    const sizes = new Map([
-      ['light.a', { w: 1, h: 1 }],
-      ['light.b', { w: 1, h: 1 }],
-    ])
-    expect(resizeItem(layout, 'light.a', '2x1', 5, sizes)).toBe(layout)
+  it('resizes into free space without moving others', () => {
     const clear: HaLayout = {
       version: 2,
       items: { 'light.a': { col: 1, row: 1, size: '1x1' }, 'light.b': { col: 5, row: 5 } },
@@ -347,6 +366,63 @@ describe('resizeItem / cycleItemSize / cycleItemMode', () => {
     expect(resizeItem(clear, 'light.a', '2x1', 5, clearSizes).items['light.a']).toMatchObject({
       size: '2x1',
     })
+    expect(resizeItem(clear, 'light.a', '2x1', 5, clearSizes).items['light.b']).toEqual({
+      col: 5,
+      row: 5,
+    })
+  })
+
+  it('pushes a blocking neighbour out of the new footprint (iOS-style)', () => {
+    const layout: HaLayout = {
+      version: 2,
+      items: {
+        'light.a': { col: 1, row: 1, size: '1x1' },
+        'light.b': { col: 2, row: 1, size: '1x1' },
+      },
+    }
+    const sizes = new Map([
+      ['light.a', { w: 1, h: 1 }],
+      ['light.b', { w: 1, h: 1 }],
+    ])
+    const next = resizeItem(layout, 'light.a', '2x1', 5, sizes)
+    expect(next.items['light.a']).toMatchObject({ col: 1, row: 1, size: '2x1' })
+    expect(next.items['light.b']).toMatchObject({ col: 3, row: 1 })
+  })
+
+  it('refuses a resize that cannot push within the grid', () => {
+    const layout: HaLayout = {
+      version: 2,
+      items: {
+        'light.a': { col: 4, row: 1, size: '1x1' },
+        'light.b': { col: 5, row: 1, size: '1x1' },
+      },
+    }
+    const sizes = new Map([
+      ['light.a', { w: 1, h: 1 }],
+      ['light.b', { w: 1, h: 1 }],
+    ])
+    // 2×1 from col 4 needs col 5; only free cells are elsewhere but b has nowhere
+    // that keeps a 2×1 fit at col 4… actually a fits 2×1 at col4 spanning 4-5, b must move.
+    // With cols=5, b can go to (1,1). So this WOULD succeed with push.
+    // Use a packed board where nothing fits:
+    const packed: HaLayout = {
+      version: 2,
+      items: {
+        'light.a': { col: 1, row: 1, size: '1x1' },
+        'light.b': { col: 2, row: 1, size: '1x1' },
+        'light.c': { col: 3, row: 1, size: '1x1' },
+        'light.d': { col: 4, row: 1, size: '1x1' },
+        'light.e': { col: 5, row: 1, size: '1x1' },
+      },
+    }
+    const packedSizes = new Map(
+      Object.keys(packed.items).map((id) => [id, { w: 1, h: 1 }] as const)
+    )
+    // Growing a to 2×1 needs to push b; b can move to row 2 — so push still works.
+    // Refuse when the grown card itself cannot fit the columns:
+    expect(resizeItem(layout, 'light.a', '3x3', 5, sizes)).toBe(layout)
+    // And when every cell of the grown footprint is edge-clipped:
+    expect(resizeItem(packed, 'light.e', '2x1', 5, packedSizes)).toBe(packed)
   })
 
   it('cycles size per domain and mode for switch-like tiles', () => {
@@ -356,9 +432,25 @@ describe('resizeItem / cycleItemSize / cycleItemMode', () => {
     }
     const sizes = new Map([['light.a', { w: 1, h: 1 }]])
     const next = cycleItemSize(layout, 'light.a', 'light', 5, sizes)
-    expect(next.items['light.a']?.size).toBe('2x1')
+    expect(next.size).toBe('2x1')
+    expect(next.layout.items['light.a']?.size).toBe('2x1')
+    expect(next.skipped).toEqual([])
     expect(cycleItemMode(layout, 'light.a', 'light').items['light.a']?.mode).toBe('both')
     expect(cycleItemMode(layout, 'light.a', 'sensor')).toBe(layout)
+  })
+
+  it('skips a size that cannot fit and lands on the next one', () => {
+    // At col 5, 2×1 / 1×2 from the 1×1 cycle both need room; only staying… wait:
+    // order is 1x1 → 2x1 → 1x2. From 1x1 at col 5, 2x1 fails (edge), 1x2 fits.
+    const layout: HaLayout = {
+      version: 2,
+      items: { 'light.a': { col: 5, row: 1, size: '1x1' } },
+    }
+    const sizes = new Map([['light.a', { w: 1, h: 1 }]])
+    const next = cycleItemSize(layout, 'light.a', 'light', 5, sizes)
+    expect(next.skipped).toEqual(['2x1'])
+    expect(next.size).toBe('1x2')
+    expect(next.layout.items['light.a']?.size).toBe('1x2')
   })
 })
 

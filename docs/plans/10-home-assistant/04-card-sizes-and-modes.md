@@ -32,11 +32,11 @@ Read-only sensors only have `detail`. Default: `both` for plugs with metrics, `s
 
 ## Sizes
 
-| Size | switch                        | detail                              | both                         |
-| ---- | ----------------------------- | ----------------------------------- | ---------------------------- |
-| 1×1  | icon + name + switch          | name + primary reading (big number) | switch + primary reading     |
-| 2×1  | wide: name left, switch right | primary + 1–2 secondary readings    | switch + primary + secondary |
-| 1×2  | tall: icon top, switch bottom | primary + 24 h sparkline (06)       | switch, primary, sparkline   |
+| Size | switch                        | detail                              | both                                 |
+| ---- | ----------------------------- | ----------------------------------- | ------------------------------------ |
+| 1×1  | icon + name + switch          | name + primary reading (big number) | switch + primary reading             |
+| 2×1  | wide: name left, switch right | left like 1×1 detail + right spark  | left like 1×1 both + right sparkline |
+| 1×2  | tall: icon top, switch bottom | primary + 24 h sparkline (06)       | switch, primary, sparkline           |
 
 Primary reading = power for plugs, value for sensors. Text truncates with ellipsis; never wraps into
 the next row. Content that does not fit a size is dropped, never shrunk below the type scale.
@@ -44,9 +44,9 @@ the next row. Content that does not fit a size is dropped, never shrunk below th
 ## Changing mode / size
 
 - In edit mode (07) on a focused card: `S` cycles size (1×1 → 2×1 → 1×2), `M` cycles mode.
-  The card animates to the new footprint (FLIP; neighbours swap into freed cells with the same
-  no-push rule as moving). If the new size does not fit at that position, the change is refused
-  with a short shake and a toast.
+  The card animates to the new footprint (FLIP). Growing into neighbours **pushes** them into free
+  cells (iOS-style). If the grown card cannot fit the columns, or there is nowhere to put a
+  displaced neighbour, the change is refused with a short shake and a toast.
 - Status bar shows `S Size` and `M Mode` hints while in edit mode.
 
 ## Tests

@@ -9,6 +9,11 @@ export interface CardContentPlan {
   showPrimaryReading: boolean
   showSecondaryReadings: boolean
   showSparkline: boolean
+  /**
+   * `split` = 2×1 wide: left column like 1×1, sparkline on the right.
+   * `stack` = tall / square cards with spark under the text.
+   */
+  layout: 'stack' | 'split'
   primaryReading: { name: string; display: string } | null
   secondaryReadings: Array<{ name: string; display: string }>
 }
@@ -41,16 +46,22 @@ export function planCardContent(entity: HaEntity, item?: HaLayoutItem | null): C
           display: entity.unit ? `${entity.state} ${entity.unit}` : entity.state,
         }
       : null)
-  const secondary = rows.slice(1, 3)
 
   const showSwitch = isSwitchLike(entity) && (mode === 'switch' || mode === 'both')
   const showReadings =
     mode === 'detail' || mode === 'both' || (!isSwitchLike(entity) && entity.domain === 'sensor')
 
   const { w, h } = parseSize(size)
+  const wide = w >= 2 && h === 1
+  const tall = h >= 2
   const showPrimaryReading = showReadings && primary != null
-  const showSecondaryReadings = showReadings && secondary.length > 0 && (w >= 2 || h >= 2)
-  const showSparkline = showReadings && h >= 2
+  // Wide 2×1: left is 1×1-like (primary only); graph uses the right half.
+  // Tall/square: secondary metrics only when there is width AND height (2×2).
+  const secondaryCap = w >= 2 && h >= 2 ? 2 : 0
+  const secondary = secondaryCap > 0 ? rows.slice(1, 1 + secondaryCap) : []
+  const showSecondaryReadings = showReadings && secondary.length > 0
+  const showSparkline = showReadings && (tall || wide)
+  const layout: 'stack' | 'split' = wide && showSparkline ? 'split' : 'stack'
 
   return {
     size,
@@ -59,6 +70,7 @@ export function planCardContent(entity: HaEntity, item?: HaLayoutItem | null): C
     showPrimaryReading,
     showSecondaryReadings,
     showSparkline,
+    layout,
     primaryReading: showPrimaryReading ? primary : null,
     secondaryReadings: showSecondaryReadings ? secondary : [],
   }

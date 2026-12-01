@@ -127,6 +127,7 @@
     "editing": "レイアウト編集",
     "hidden": "非表示",
     "sizeRefused": "そのサイズはここに収まりません",
+    "sizeSkipped": "{size} をスキップ — ここには収まりません",
     "addAllDomain": "すべて追加 · {domain}",
     "addAllArea": "すべて追加 · {area}",
     "doesNotFit": "ここには収まりません"

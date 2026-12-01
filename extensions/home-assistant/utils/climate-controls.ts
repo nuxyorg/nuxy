@@ -71,6 +71,51 @@ export function splitFanModes(modes: string[]): { levels: string[]; extras: stri
 }
 
 /**
+ * Same-device switches that belong in the AC header toolbar.
+ * SmartThings dumps dozens of sibling switches onto one climate; only the
+ * recognizable ones (display, beep, sleep, purify) get an icon — the rest
+ * stay off the card so the header does not flood.
+ *
+ * Patterns must stay tight: a bare `ion` matched "condition"/"option" and
+ * flooded the header with sparkle icons; bare `light` pulled every lamp sibling.
+ */
+export function linkedToolbarRank(entity: HaEntity): number {
+  const id = entity.entityId.toLowerCase()
+  const name = entity.name.toLowerCase()
+  const hay = `${id} ${name}`
+  if (
+    /(?:^|[_\s.])(display|panel_light|led|indicator)(?:$|[_\s.])/.test(hay) ||
+    /_display(?:$|_)/.test(id) ||
+    (entity.domain === 'light' && /panel|display|led/.test(hay))
+  ) {
+    return 0
+  }
+  if (/(?:^|[_\s.])(beep|mute|buzzer|sound)(?:$|[_\s.])/.test(hay)) return 1
+  if (/(?:^|[_\s.])(disturb|sleep|night_mode|good_sleep|night)(?:$|[_\s.])/.test(hay)) return 2
+  if (/(?:^|[_\s.])(purify|purifier|spi|ionizer|plasmaiq|plasma)(?:$|[_\s.])/.test(hay)) return 3
+  return -1
+}
+
+/**
+ * Prefer display → beep → sleep → purify; at most one switch per category so
+ * duplicate SmartThings siblings cannot flood the header.
+ */
+export function linkedForToolbar(linked: HaEntity[] | undefined): HaEntity[] {
+  const ranked = (linked ?? [])
+    .map((e) => ({ e, rank: linkedToolbarRank(e) }))
+    .filter((x) => x.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || a.e.name.localeCompare(b.e.name))
+  const seen = new Set<number>()
+  const out: HaEntity[] = []
+  for (const { e, rank } of ranked) {
+    if (seen.has(rank)) continue
+    seen.add(rank)
+    out.push(e)
+  }
+  return out
+}
+
+/**
  * Focus rows in the card's reading order (fallback model when the view has not supplied
  * on-screen boxes; spatial navigation uses the same ids):
  *   header  = problem badge while off (popover), same-device switch icons, power
@@ -87,7 +132,7 @@ export function buildClimateControlRows(entity: HaEntity): ClimateControl[][] {
     ...(entity.state === 'off' && hasProblems
       ? [{ id: 'problems', kind: 'problemsMenu' as const }]
       : []),
-    ...(entity.linked ?? []).map((l) => ({
+    ...linkedForToolbar(entity.linked).map((l) => ({
       id: `linked:${l.entityId}`,
       kind: 'linked' as const,
       entityId: l.entityId,
