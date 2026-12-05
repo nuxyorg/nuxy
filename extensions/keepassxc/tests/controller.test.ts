@@ -264,6 +264,18 @@ describe('KeepassxcController', () => {
       }
     })
 
+    it('Ctrl+L cancels a pending unlock', async () => {
+      lockState = 'locked'
+      c = setup()
+      await settle()
+      expect(c.lockState).toBe('unlocking')
+      const lock = action(c, 'kp-lock')
+      expect(lock.activeOn?.()).toBe(true)
+      lock.handler!()
+      await settle()
+      expect(c.lockState).toBe('locked')
+    })
+
     it('stops polling when the tool closes', async () => {
       lockState = 'locked'
       c = setup()

@@ -18,6 +18,8 @@ const EXIT_CANCELLED = 75
 const EXIT_MISSING = 127
 /** After stdin is closed the cli exits by itself; kill it if it has not by then. */
 const KILL_GRACE_MS = 1500
+/** Every cli prompt ends with this (`<name>> `). */
+const PROMPT_END = '> '
 
 /**
  * `sh -c` script: $1 database, $2 dialog title. zenity asks for the master password and it
@@ -40,13 +42,9 @@ interface Pending {
   reject: (err: Error) => void
 }
 
-function basename(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1)
-}
-
 /**
  * One `keepassxc-cli open` session. Commands run one at a time: a command's answer is
- * everything up to the next prompt (`<file name>> `), minus the echoed command line.
+ * everything up to the next prompt (`<database name>> `), minus the echoed command line.
  */
 export class CliSession {
   private proc: SpawnHandle | null = null
@@ -76,7 +74,7 @@ export class CliSession {
     if (this._state === 'unlocking' && this.unlocking) return this.unlocking
     if (this._state === 'unlocked') return Promise.resolve({ ok: true })
     this._state = 'unlocking'
-    this.prompt = `${basename(dbPath)}> `
+    this.prompt = ''
     this.buffer = ''
     const proc = this.spawn('sh', ['-c', UNLOCK_SCRIPT, 'nuxy-keepassxc', dbPath, title], {
       stdin: true,
@@ -146,15 +144,21 @@ export class CliSession {
 
   private onData(chunk: string): void {
     this.buffer += chunk
-    if (!this.buffer.endsWith(this.prompt)) return
-    const body = this.buffer.slice(0, -this.prompt.length)
-    this.buffer = ''
     if (this._state === 'unlocking') {
+      // With -q the cli prints nothing before its first prompt, which is the database's
+      // name when it has one (KeePassXC's wizard sets "Passwords") and the file name
+      // otherwise: learn it here instead of guessing.
+      if (!this.buffer.endsWith(PROMPT_END) || this.buffer.includes('\n')) return
+      this.prompt = this.buffer
+      this.buffer = ''
       this._state = 'unlocked'
       this.unlockDone?.({ ok: true })
       this.unlockDone = null
       return
     }
+    if (!this.prompt || !this.buffer.endsWith(this.prompt)) return
+    const body = this.buffer.slice(0, -this.prompt.length)
+    this.buffer = ''
     const item = this.current
     if (!item) return
     if (this.timer) clearTimeout(this.timer)

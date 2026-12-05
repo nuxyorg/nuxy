@@ -64,6 +64,17 @@ describe('CliSession', () => {
       expect(session.state).toBe('unlocked')
     })
 
+    it('learns the prompt from the database name, not the file name', async () => {
+      // A database with a name (KeePassXC's wizard sets one) prompts with it.
+      const p = session.unlock('/x/vault.kdbx', 'T')
+      proc.print('Pass')
+      proc.print('words> ')
+      await expect(p).resolves.toEqual({ ok: true })
+      const r = session.run(['ls'])
+      proc.print('ls\nGitHub\nPasswords> ')
+      await expect(r).resolves.toBe('GitHub\n')
+    })
+
     it.each([
       [75, 'cancelled'],
       [127, 'missing'],

@@ -361,7 +361,8 @@ export class KeepassxcController extends BaseExtensionController<KeepassxcViewSt
         label: t('actions.lock'),
         hint: ['⌃', 'L'],
         section: 'actions',
-        activeOn: unlocked,
+        // Also while unlocking: it closes a dialog / session that never answers.
+        activeOn: () => this.lockState !== 'locked',
         handler: () => void this.lock(),
       },
     ]
