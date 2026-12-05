@@ -115,6 +115,22 @@ function clipboardReadFiles(): string[] {
 }
 
 /**
+ * Whether a password manager marked the clipboard content secret. KeePassXC, KDE
+ * and others offer `x-kde-passwordManagerHint` with the value `secret`; macOS
+ * password managers offer `org.nspasteboard.ConcealedType`.
+ */
+function isClipboardConcealed(): boolean {
+  if (clipboard.has('org.nspasteboard.ConcealedType')) return true
+  if (!clipboard.has('x-kde-passwordManagerHint')) return false
+  const hint = clipboard
+    .readBuffer('x-kde-passwordManagerHint')
+    .toString('utf8')
+    .replace(/\0+$/, '')
+    .trim()
+  return hint === 'secret'
+}
+
+/**
  * Identity of the clipboard image without encoding it. Extensions poll this every
  * second; `readImage` (PNG encode + base64 data URL of a possibly 4K image) on every
  * tick stalled the main process and churned native image memory.
@@ -171,6 +187,12 @@ export async function handleHostCall(
     switch (channel) {
       case HostChannel.CLIPBOARD_READ:
         return { result: clipboard.readText() }
+
+      case HostChannel.CLIPBOARD_READ_TEXT_INFO:
+        // Checked and read in one synchronous step, so the content cannot change
+        // in between; a secret's text never reaches the extension worker.
+        if (isClipboardConcealed()) return { result: { text: '', concealed: true } }
+        return { result: { text: clipboard.readText(), concealed: false } }
 
       case HostChannel.CLIPBOARD_WRITE:
         if (typeof payload !== 'string') {

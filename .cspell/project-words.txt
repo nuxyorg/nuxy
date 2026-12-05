@@ -352,3 +352,4 @@ resends
 untimed
 cooldown
 trackpads
+nspasteboard

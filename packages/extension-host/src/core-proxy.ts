@@ -181,6 +181,13 @@ export function createCoreProxy(
         checkPermission('clipboard', 'core.clipboard.readText')
         return callHost(HostChannel.CLIPBOARD_READ) as Promise<string>
       },
+      readTextInfo: () => {
+        checkPermission('clipboard', 'core.clipboard.readTextInfo')
+        return callHost(HostChannel.CLIPBOARD_READ_TEXT_INFO) as Promise<{
+          text: string
+          concealed: boolean
+        }>
+      },
       writeText: (text: string) => {
         checkPermission('clipboard', 'core.clipboard.writeText')
         return callHost(HostChannel.CLIPBOARD_WRITE, text) as Promise<void>

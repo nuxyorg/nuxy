@@ -16,6 +16,7 @@ vi.mock('electron', () => ({
     writeImage: vi.fn(),
     writeBuffer: vi.fn(),
     availableFormats: vi.fn(() => ['text/plain']),
+    has: vi.fn(() => false),
     readBuffer: vi.fn(() => Buffer.alloc(0)),
     read: vi.fn(() => ''),
   },
@@ -36,6 +37,7 @@ vi.mock('@nuxyorg/core', () => ({
     CLIPBOARD_WRITE_FILES: 'clipboard:writeFiles',
     CLIPBOARD_READ_FILES: 'clipboard:readFiles',
     CLIPBOARD_IMAGE_SIGNATURE: 'clipboard:imageSignature',
+    CLIPBOARD_READ_TEXT_INFO: 'clipboard:readTextInfo',
     FS_FILE_EXISTS: 'fs:fileExists',
     FS_CACHE_DIR: 'fs:cacheDir',
     STORAGE_READ: 'storage:read',
@@ -293,6 +295,58 @@ describe('handleHostCall', () => {
     } as any)
     const result = await handleHostCall('com.nuxy.test', 'clipboard:readImage', null)
     expect(result).toEqual({ result: null })
+  })
+
+  // ---------------------------------------------------------------------------
+  // clipboard:readTextInfo
+  // ---------------------------------------------------------------------------
+
+  describe('clipboard:readTextInfo', () => {
+    const info = () => handleHostCall('com.nuxy.test', 'clipboard:readTextInfo', null)
+
+    /** Puts `formats` (format → buffer contents) on the fake clipboard for `has`/`readBuffer`. */
+    function offer(formats: Record<string, string>): void {
+      vi.mocked(clipboard.has).mockImplementation((f: string) => f in formats)
+      vi.mocked(clipboard.readBuffer).mockImplementation((f: string) =>
+        Buffer.from(formats[f] ?? '', 'utf8')
+      )
+    }
+
+    it('returns the text when no password-manager hint is offered', async () => {
+      offer({})
+      vi.mocked(clipboard.readText).mockReturnValue('plain text')
+      expect(await info()).toEqual({ result: { text: 'plain text', concealed: false } })
+    })
+
+    it('hides the text when a password manager marks it secret (x-kde-passwordManagerHint)', async () => {
+      offer({ 'x-kde-passwordManagerHint': 'secret' })
+      vi.mocked(clipboard.readText).mockReturnValue('hunter2')
+      expect(await info()).toEqual({ result: { text: '', concealed: true } })
+      expect(clipboard.readText).not.toHaveBeenCalled()
+    })
+
+    it('accepts the hint value with surrounding whitespace or a trailing NUL', async () => {
+      offer({ 'x-kde-passwordManagerHint': ' secret\0' })
+      vi.mocked(clipboard.readText).mockReturnValue('hunter2')
+      expect(await info()).toEqual({ result: { text: '', concealed: true } })
+    })
+
+    it('does not treat other hint values as secret', async () => {
+      offer({ 'x-kde-passwordManagerHint': 'public' })
+      vi.mocked(clipboard.readText).mockReturnValue('not a secret')
+      expect(await info()).toEqual({ result: { text: 'not a secret', concealed: false } })
+    })
+
+    it('hides the text when the macOS concealed type is offered', async () => {
+      offer({ 'org.nspasteboard.ConcealedType': '' })
+      vi.mocked(clipboard.readText).mockReturnValue('hunter2')
+      expect(await info()).toEqual({ result: { text: '', concealed: true } })
+    })
+
+    it('is denied without the clipboard permission', async () => {
+      vi.mocked(assertHostPermission).mockReturnValue({ error: 'PERMISSION_DENIED' } as any)
+      expect(await info()).toEqual({ error: 'PERMISSION_DENIED' })
+    })
   })
 
   // ---------------------------------------------------------------------------

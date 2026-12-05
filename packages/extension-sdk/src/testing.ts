@@ -147,6 +147,7 @@ export function createMockCore(overrides?: any): {
     },
     clipboard: {
       readText: vi.fn(),
+      readTextInfo: vi.fn().mockResolvedValue({ text: '', concealed: false }),
       writeText: vi.fn(),
       readImage: vi.fn(),
       imageSignature: vi.fn().mockResolvedValue(null),

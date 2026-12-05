@@ -23,7 +23,7 @@ function createCore({
   core: CoreContext
   handlers: Record<string, (payload?: unknown) => Promise<unknown>>
 } {
-  return createMockCore({
+  const mock = createMockCore({
     storage: {
       read: vi.fn().mockResolvedValue(storageData),
     },
@@ -36,6 +36,25 @@ function createCore({
       fileExists: vi.fn().mockResolvedValue(true),
     },
   })
+  wireReadTextInfo(mock.core)
+  return mock
+}
+
+/**
+ * The fake `readTextInfo`: the `readText` mock's text, or `''` with `concealed: true`
+ * while `setConcealed(core, true)` holds, as the main process answers for a secret.
+ */
+const concealedCores = new WeakSet<CoreContext>()
+function wireReadTextInfo(core: CoreContext): void {
+  ;(core.clipboard.readTextInfo as ReturnType<typeof vi.fn>).mockImplementation(async () =>
+    concealedCores.has(core)
+      ? { text: '', concealed: true }
+      : { text: await core.clipboard.readText(), concealed: false }
+  )
+}
+function setConcealed(core: CoreContext, concealed: boolean): void {
+  if (concealed) concealedCores.add(core)
+  else concealedCores.delete(core)
 }
 
 /** Puts `image` on the fake clipboard: readImage returns it, imageSignature identifies it. */
@@ -711,6 +730,71 @@ describe('clipboard backend', () => {
 
       await handlers.pinItem('a')
       expect(((await handlers.getHistory()) as ClipboardItem[])[0].pinned).toBe(true)
+    })
+  })
+  describe('password-manager (concealed) clipboard entries', () => {
+    it('never adds a secret to history, and reads no image on that tick', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: '' })
+      register(core)
+      await flush()
+      ;(core.clipboard.readImage as ReturnType<typeof vi.fn>).mockClear()
+      ;(core.clipboard.readText as ReturnType<typeof vi.fn>).mockResolvedValue('hunter2')
+      setImage(core, 'img-of-secret')
+      setConcealed(core, true)
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+
+      expect(await handlers.getHistory()).toHaveLength(0)
+      expect(core.clipboard.readImage).not.toHaveBeenCalled()
+      expect(core.storage.write).not.toHaveBeenCalledWith(
+        'history.json',
+        expect.arrayContaining([expect.objectContaining({ text: 'hunter2' })])
+      )
+    })
+
+    it('records the next ordinary copy after a secret', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: '' })
+      register(core)
+      await flush()
+
+      setConcealed(core, true)
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+
+      setConcealed(core, false)
+      ;(core.clipboard.readText as ReturnType<typeof vi.fn>).mockResolvedValue('after secret')
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+
+      const result = (await handlers.getHistory()) as ClipboardItem[]
+      expect(result.map((i) => i.text)).toEqual(['after secret'])
+    })
+
+    it('records text again when it is copied back after a secret replaced it', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: 'same' })
+      register(core)
+      await flush()
+      await handlers.deleteItem(((await handlers.getHistory()) as ClipboardItem[])[0].id)
+
+      setConcealed(core, true)
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+
+      setConcealed(core, false)
+      await vi.advanceTimersByTimeAsync(1000)
+      await flush()
+
+      const result = (await handlers.getHistory()) as ClipboardItem[]
+      expect(result.map((i) => i.text)).toEqual(['same'])
+    })
+
+    it('adds nothing at startup when the clipboard holds a secret', async () => {
+      const { core, handlers } = createCore({ storageData: [], clipText: 'hunter2' })
+      setConcealed(core, true)
+      register(core)
+      await flush()
+
+      expect(await handlers.getHistory()).toHaveLength(0)
     })
   })
 })

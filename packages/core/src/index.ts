@@ -67,6 +67,13 @@ export interface IpcInvokeContext {
 export interface CoreContext {
   clipboard: {
     readText: () => Promise<string>
+    /**
+     * The clipboard text, and whether a password manager marked it secret
+     * (`x-kde-passwordManagerHint: secret`, or `org.nspasteboard.ConcealedType`).
+     * A secret's `text` is always `''`: it never leaves the main process. Clipboard
+     * history and other watchers must read through this, never `readText`.
+     */
+    readTextInfo: () => Promise<{ text: string; concealed: boolean }>
     writeText: (text: string) => Promise<void>
     readImage: () => Promise<string | null>
     /**

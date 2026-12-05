@@ -1751,6 +1751,7 @@ This file is picked up automatically by `extensions/tsconfig.json`.
 
 ```ts
 core.clipboard.readText()             // → Promise<string>
+core.clipboard.readTextInfo()         // → Promise<{ text, concealed }>  (text is '' for a password-manager secret; use for history/watchers)
 core.clipboard.writeText(text)        // → Promise<void>
 core.clipboard.readImage()            // → Promise<string | null>  (data URL)
 core.clipboard.writeImage(dataURL)    // → Promise<void>

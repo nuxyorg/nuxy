@@ -147,6 +147,7 @@ function createServerCore(handlers: Record<string, (p?: unknown) => Promise<unkn
     })(),
     clipboard: {
       readText: async () => '',
+      readTextInfo: async () => ({ text: '', concealed: false }),
       writeText: async () => {},
       readImage: async () => null,
       imageSignature: async () => null,

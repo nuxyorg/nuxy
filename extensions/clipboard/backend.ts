@@ -49,7 +49,10 @@ export function register(core: CoreContext): void {
     setHistory(sortHistory(history))
 
     try {
-      lastText = (await core.clipboard.readText()) || ''
+      // A password manager's secret is never recorded, not even at startup.
+      const initial = await core.clipboard.readTextInfo()
+      if (initial.concealed) return startPolling()
+      lastText = initial.text || ''
       const storeImages = (await core.settings.read<boolean>('storeImages')) ?? true
       lastImage = storeImages ? ((await readChangedImage()) ?? null) : null
       if (history.length === 0) {
@@ -62,15 +65,24 @@ export function register(core: CoreContext): void {
     } catch (err) {
       core.logger.error('Failed to read initial system clipboard.', err)
     }
+    startPolling()
+  }
 
+  function startPolling(): void {
     const monitorTick = async (): Promise<void> => {
       try {
         const storeImages = (await core.settings.read<boolean>('storeImages')) ?? true
-        const currentText = await core.clipboard.readText()
+        const { text: currentText, concealed } = await core.clipboard.readTextInfo()
         // undefined: the same image as before is still on the clipboard.
-        const image = storeImages ? await readChangedImage() : null
+        const image = concealed ? null : storeImages ? await readChangedImage() : null
 
-        if (image === undefined) {
+        if (concealed) {
+          // A password manager's secret: never recorded. Forget what was read last,
+          // so the same text or image copied back afterwards is recorded again.
+          lastText = ''
+          lastImage = null
+          lastImageSig = null
+        } else if (image === undefined) {
           // The image read last is still on the clipboard: nothing new.
         } else if (image) {
           if (image !== lastImage) {
