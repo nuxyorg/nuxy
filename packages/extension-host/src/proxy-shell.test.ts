@@ -116,4 +116,50 @@ describe('buildShellApi', () => {
     )
     expect(closeHandler).toHaveBeenCalledWith(1)
   })
+
+  describe('spawn with { stdin: true }', () => {
+    function fakeWithStdin() {
+      const fakeProc = new EventEmitter() as EventEmitter & { kill: ReturnType<typeof vi.fn> }
+      ;(fakeProc as unknown as { stdout: EventEmitter }).stdout = new EventEmitter()
+      const stdin = Object.assign(new EventEmitter(), {
+        write: vi.fn(),
+        end: vi.fn(),
+        destroyed: false,
+      })
+      ;(fakeProc as unknown as { stdin: typeof stdin }).stdin = stdin
+      fakeProc.kill = vi.fn()
+      spawnMock.mockReturnValue(fakeProc)
+      return { fakeProc, stdin }
+    }
+
+    it('pipes stdin (still not stderr) and exposes write / end', () => {
+      const { stdin } = fakeWithStdin()
+      const handle = api.spawn('cat', [], { stdin: true })
+      expect(checkPermission).toHaveBeenCalledWith('shell', 'core.shell.spawn')
+      expect(spawnMock.mock.calls[0][2]).toMatchObject({ stdio: ['pipe', 'pipe', 'ignore'] })
+      handle.write?.('hello\n')
+      expect(stdin.write).toHaveBeenCalledWith('hello\n')
+      handle.end?.()
+      expect(stdin.end).toHaveBeenCalled()
+    })
+
+    it('ignores write / end once stdin is gone and swallows EPIPE', () => {
+      const { stdin } = fakeWithStdin()
+      const handle = api.spawn('cat', [], { stdin: true })
+      // An EPIPE on a dead child must not crash the worker.
+      expect(() => stdin.emit('error', new Error('EPIPE'))).not.toThrow()
+      stdin.destroyed = true
+      handle.write?.('late\n')
+      handle.end?.()
+      expect(stdin.write).not.toHaveBeenCalled()
+      expect(stdin.end).not.toHaveBeenCalled()
+    })
+
+    it('a plain spawn has no write / end', () => {
+      fakeWithStdin()
+      const handle = api.spawn('ls', [])
+      expect(handle.write).toBeUndefined()
+      expect(handle.end).toBeUndefined()
+    })
+  })
 })

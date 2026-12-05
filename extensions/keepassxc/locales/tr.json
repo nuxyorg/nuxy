@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "name": "KeePassXC"
+  },
+  "search": {
+    "placeholder": "Şifrelerde ara"
+  },
+  "dialog": {
+    "unlockTitle": "KeePassXC veritabanının kilidini aç (Nuxy)"
+  },
+  "state": {
+    "locked": "Veritabanı kilitli",
+    "lockedHint": "Enter kilit açma penceresini açar",
+    "unlocking": "Ana şifre bekleniyor…",
+    "unlockingHint": "KeePassXC penceresine gir",
+    "loading": "Kayıtlar okunuyor…"
+  },
+  "error": {
+    "noDatabase": "Veritabanı bulunamadı. Yolunu Ayarlar › KeePassXC'den gir.",
+    "missing": "keepassxc-cli veya zenity kurulu değil (pacman -S keepassxc zenity).",
+    "failed": "Veritabanı açılamadı: şifre yanlış ya da dosya okunamıyor.",
+    "cancelled": "Kilit açma iptal edildi.",
+    "load": "Veritabanı okunamadı: {message}"
+  },
+  "empty": {
+    "none": "Veritabanında kayıt yok",
+    "noMatch": "“{query}” ile eşleşen kayıt yok"
+  },
+  "detail": {
+    "title": "Kayıt",
+    "username": "Kullanıcı adı",
+    "url": "URL",
+    "group": "Grup",
+    "path": "Yol",
+    "root": "(kök)"
+  },
+  "copied": {
+    "password": "Şifre kopyalandı",
+    "username": "Kullanıcı adı kopyalandı",
+    "totp": "TOTP kopyalandı",
+    "clears": "{what}, {sec} sn sonra silinecek"
+  },
+  "copyError": {
+    "empty": "Bu kayıtta {field} yok",
+    "clipboard": "Panoya yazılamadı (Wayland'de wl-copy gerekli)",
+    "locked": "Veritabanı kilitli",
+    "failed": "Kayıt okunamadı"
+  },
+  "field": {
+    "password": "şifre",
+    "username": "kullanıcı adı",
+    "totp": "TOTP"
+  },
+  "actions": {
+    "navigate": "Gezin",
+    "unlock": "Kilidi aç",
+    "copyPassword": "Şifreyi kopyala",
+    "copyUsername": "Kullanıcı adını kopyala",
+    "copyTotp": "TOTP kopyala",
+    "openUrl": "URL'yi aç",
+    "lock": "Kilitle",
+    "refresh": "Yenile"
+  },
+  "settings": {
+    "databasePath": {
+      "label": "Veritabanı",
+      "placeholder": "~/Documents/keepass/sifreler.kdbx",
+      "description": ".kdbx dosyasının yolu. Ana şifre ayrı bir pencerede sorulur ve Nuxy'den hiç geçmez."
+    },
+    "clearClipboardSec": {
+      "label": "Panoyu temizle",
+      "description": "Kopyalanan şifre veya TOTP bu süre sonunda panodan silinir (arada başka bir şey kopyalamadıysan).",
+      "options": { "10": "10 saniye", "20": "20 saniye", "45": "45 saniye", "0": "Hiçbir zaman" }
+    },
+    "lockAfterMin": {
+      "label": "Kilitleme süresi",
+      "description": "Araç bu süre boyunca kullanılmazsa veritabanı kilitlenir.",
+      "options": {
+        "5": "5 dakika",
+        "15": "15 dakika",
+        "30": "30 dakika",
+        "60": "1 saat",
+        "0": "Hiçbir zaman"
+      }
+    },
+    "lockOnScreenLock": {
+      "label": "Ekranla birlikte kilitle",
+      "description": "GNOME ekranı kilitlenince veritabanını da kilitle."
+    }
+  }
+}

@@ -353,3 +353,9 @@ untimed
 cooldown
 trackpads
 nspasteboard
+keepassxc
+keepass
+kdbx
+totp
+zenity
+pkill

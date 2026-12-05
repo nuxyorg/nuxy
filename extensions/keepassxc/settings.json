@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "databasePath",
+      "label": "Database",
+      "type": "text",
+      "default": "",
+      "placeholder": "~/Documents/keepass/passwords.kdbx",
+      "description": "Path of the .kdbx file. The master password is asked in a separate dialog and never passes through Nuxy."
+    },
+    {
+      "key": "clearClipboardSec",
+      "label": "Clear clipboard after",
+      "type": "select",
+      "default": "10",
+      "options": [
+        { "value": "10", "label": "10 seconds" },
+        { "value": "20", "label": "20 seconds" },
+        { "value": "45", "label": "45 seconds" },
+        { "value": "0", "label": "Never" }
+      ],
+      "description": "A copied password or TOTP is removed from the clipboard after this long, unless you copied something else since."
+    },
+    {
+      "key": "lockAfterMin",
+      "label": "Lock after",
+      "type": "select",
+      "default": "15",
+      "options": [
+        { "value": "5", "label": "5 minutes" },
+        { "value": "15", "label": "15 minutes" },
+        { "value": "30", "label": "30 minutes" },
+        { "value": "60", "label": "1 hour" },
+        { "value": "0", "label": "Never" }
+      ],
+      "description": "Lock the database after this long without using the tool."
+    },
+    {
+      "key": "lockOnScreenLock",
+      "label": "Lock with the screen",
+      "type": "toggle",
+      "default": true,
+      "description": "Lock the database when the GNOME screen locks."
+    }
+  ]
+}

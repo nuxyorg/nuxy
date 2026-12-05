@@ -1,0 +1,26 @@
+{
+  "id": "com.nuxy.keepassxc",
+  "name": "KeePassXC",
+  "version": "0.1.0",
+  "type": "tool",
+  "category": "productivity",
+  "icon": "lock",
+  "permissions": ["shell", "fs", "clipboard"],
+  "capabilities": {
+    "callable": false,
+    "caller": false
+  },
+  "behavior": {
+    "suppressBlurHide": true
+  },
+  "entry": {
+    "backend": "backend.ts",
+    "frontend": "frontend.ts",
+    "element": "nuxy-tool-keepassxc",
+    "settings": "settings.json"
+  },
+  "locales": {
+    "default": "en",
+    "supported": ["en", "tr"]
+  }
+}

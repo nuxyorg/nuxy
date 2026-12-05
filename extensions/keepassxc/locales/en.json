@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "name": "KeePassXC"
+  },
+  "search": {
+    "placeholder": "Search passwords"
+  },
+  "dialog": {
+    "unlockTitle": "Unlock KeePassXC database (Nuxy)"
+  },
+  "state": {
+    "locked": "Database is locked",
+    "lockedHint": "Enter opens the unlock dialog",
+    "unlocking": "Waiting for the master password…",
+    "unlockingHint": "Enter it in the KeePassXC dialog",
+    "loading": "Reading entries…"
+  },
+  "error": {
+    "noDatabase": "No database found. Set its path in Settings › KeePassXC.",
+    "missing": "keepassxc-cli or zenity is not installed (pacman -S keepassxc zenity).",
+    "failed": "Could not open the database: wrong password or unreadable file.",
+    "cancelled": "Unlock cancelled.",
+    "load": "Could not read the database: {message}"
+  },
+  "empty": {
+    "none": "The database has no entries",
+    "noMatch": "No entry matches “{query}”"
+  },
+  "detail": {
+    "title": "Entry",
+    "username": "Username",
+    "url": "URL",
+    "group": "Group",
+    "path": "Path",
+    "root": "(root)"
+  },
+  "copied": {
+    "password": "Password copied",
+    "username": "Username copied",
+    "totp": "TOTP copied",
+    "clears": "{what}, clears in {sec} s"
+  },
+  "copyError": {
+    "empty": "This entry has no {field}",
+    "clipboard": "Could not write the clipboard (needs wl-copy on Wayland)",
+    "locked": "Database is locked",
+    "failed": "Could not read the entry"
+  },
+  "field": {
+    "password": "password",
+    "username": "username",
+    "totp": "TOTP"
+  },
+  "actions": {
+    "navigate": "Navigate",
+    "unlock": "Unlock",
+    "copyPassword": "Copy password",
+    "copyUsername": "Copy username",
+    "copyTotp": "Copy TOTP",
+    "openUrl": "Open URL",
+    "lock": "Lock",
+    "refresh": "Refresh"
+  }
+}

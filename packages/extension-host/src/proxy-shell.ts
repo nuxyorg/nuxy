@@ -1,15 +1,30 @@
 import { execFile, spawn as nodeSpawn } from 'child_process'
 import { StringDecoder } from 'string_decoder'
-import type { CoreContext, SpawnHandle } from '@nuxyorg/core'
+import type { CoreContext, SpawnHandle, SpawnOptions } from '@nuxyorg/core'
 
-function createSpawnHandle(cmd: string, args: string[]): SpawnHandle {
-  // stdin and stderr are not exposed: an unread stderr pipe would fill up and block the child.
-  const proc = nodeSpawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] })
+function createSpawnHandle(cmd: string, args: string[], opts?: SpawnOptions): SpawnHandle {
+  // stderr is never exposed: an unread stderr pipe would fill up and block the child.
+  // stdin is piped only on request, so other children read EOF instead of waiting.
+  const withStdin = opts?.stdin === true
+  const proc = nodeSpawn(cmd, args, { stdio: [withStdin ? 'pipe' : 'ignore', 'pipe', 'ignore'] })
   let closeHandler: ((code: number | null) => void) | undefined
   proc.on('error', () => {
     closeHandler?.(1)
   })
+  const stdinApi: Pick<SpawnHandle, 'write' | 'end'> = {}
+  const stdin = withStdin ? proc.stdin : null
+  if (stdin) {
+    // Writing to a child that already exited raises EPIPE here; it must not crash the worker.
+    stdin.on('error', () => {})
+    stdinApi.write = (text: string) => {
+      if (!stdin.destroyed) stdin.write(text)
+    }
+    stdinApi.end = () => {
+      if (!stdin.destroyed) stdin.end()
+    }
+  }
   return {
+    ...stdinApi,
     onData(handler) {
       // A multi-byte character can be split across two chunks.
       const decoder = new StringDecoder('utf8')
@@ -65,9 +80,9 @@ export function buildShellApi(
         )
       })
     },
-    spawn: (cmd: string, args: string[]) => {
+    spawn: (cmd: string, args: string[], opts?: SpawnOptions) => {
       checkPermission('shell', 'core.shell.spawn')
-      return createSpawnHandle(cmd, args)
+      return createSpawnHandle(cmd, args, opts)
     },
   }
 }

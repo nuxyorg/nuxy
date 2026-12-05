@@ -57,6 +57,19 @@ export interface SpawnHandle {
   onData(handler: (chunk: string) => void): void
   onClose(handler: (code: number | null) => void): void
   kill(signal?: string): void
+  /** Writes to the child's stdin. Only present when spawned with `{ stdin: true }`. */
+  write?(text: string): void
+  /** Closes the child's stdin (EOF). Only present when spawned with `{ stdin: true }`. */
+  end?(): void
+}
+
+export interface SpawnOptions {
+  /**
+   * Pipe the child's stdin so the handle gets `write` / `end` (an interactive CLI session,
+   * or a secret handed over without putting it on the command line). Off by default: the
+   * child then reads EOF at once instead of waiting for input.
+   */
+  stdin?: boolean
 }
 
 /** Metadata for an IPC handler invocation (cross-extension caller identity). */
@@ -129,7 +142,7 @@ export interface CoreContext {
       args: string[],
       opts?: { maxBuffer?: number }
     ) => Promise<{ stdout: string; stderr?: string; code: number }>
-    spawn: (cmd: string, args: string[]) => SpawnHandle
+    spawn: (cmd: string, args: string[], opts?: SpawnOptions) => SpawnHandle
   }
   media: {
     getNowPlaying: () => Promise<NowPlaying | null>
