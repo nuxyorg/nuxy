@@ -16,6 +16,8 @@ function makeTorrent(overrides: Partial<TorrentItem> = {}): TorrentItem {
     tags: '',
     savePath: '/downloads',
     magnetUri: 'magnet:?xt=urn:btih:abc123',
+    dlLimit: 0,
+    upLimit: 0,
     ...overrides,
   }
 }
@@ -46,5 +48,17 @@ describe('formatItemMeta', () => {
   it('trims whitespace around tag entries', () => {
     const item = makeTorrent({ tags: ' iso , verified ' })
     expect(formatItemMeta(item, 'Downloading — 50%')).toBe('Downloading — 50% · iso, verified')
+  })
+
+  it('appends the download / upload limits when set', () => {
+    const item = makeTorrent({ dlLimit: 512000, upLimit: 0 })
+    expect(formatItemMeta(item, 'Downloading — 50%')).toBe('Downloading — 50% · ↓≤500 KB/s')
+  })
+
+  it('appends both limits before category and tags', () => {
+    const item = makeTorrent({ dlLimit: 2 * 1024 * 1024, upLimit: 102400, category: 'linux' })
+    expect(formatItemMeta(item, 'Downloading — 50%')).toBe(
+      'Downloading — 50% · ↓≤2.0 MB/s ↑≤100 KB/s · linux'
+    )
   })
 })

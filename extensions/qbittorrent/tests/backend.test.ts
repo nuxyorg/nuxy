@@ -17,6 +17,8 @@ const SAMPLE_TORRENTS: RawQbitTorrent[] = [
     category: 'linux',
     tags: '',
     save_path: '/downloads',
+    dl_limit: 512000,
+    up_limit: -1,
   },
   {
     hash: 'def456',
@@ -71,9 +73,16 @@ function mockFetchRouter(
       url.endsWith('/api/v2/torrents/resume') ||
       url.endsWith('/api/v2/torrents/recheck') ||
       url.endsWith('/api/v2/torrents/reannounce') ||
-      url.endsWith('/api/v2/torrents/delete')
+      url.endsWith('/api/v2/torrents/delete') ||
+      /\/api\/v2\/(torrents|transfer)\/set(Download|Upload)Limit$/.test(url)
     ) {
       return Promise.resolve(makeResponse(''))
+    }
+    if (url.endsWith('/api/v2/transfer/info')) {
+      return Promise.resolve(makeResponse({ dl_rate_limit: 1024, up_rate_limit: 2048 }))
+    }
+    if (url.endsWith('/api/v2/transfer/speedLimitsMode')) {
+      return Promise.resolve(makeResponse('0'))
     }
     throw new Error(`Unexpected fetch: ${String(url)} ${JSON.stringify(init)}`)
   })
@@ -166,6 +175,8 @@ describe('qbittorrent backend', () => {
           tags: '',
           savePath: '/downloads',
           magnetUri: 'magnet:?xt=urn:btih:abc123&dn=Ubuntu%20ISO',
+          dlLimit: 512000,
+          upLimit: 0,
         },
         {
           hash: 'def456',
@@ -181,6 +192,8 @@ describe('qbittorrent backend', () => {
           savePath: '/downloads',
           magnetUri:
             'magnet:?xt=urn:btih:def456&dn=Already+Has+Magnet&tr=http://tracker.example.com',
+          dlLimit: 0,
+          upLimit: 0,
         },
       ])
     })
@@ -401,6 +414,57 @@ describe('qbittorrent backend', () => {
       mockFetchRouter()
       await handlers.remove({ hash: 'abc123', deleteFiles: false })
       expect(core.logger.info).toHaveBeenCalledWith('Removed torrent abc123 (deleteFiles=false)')
+    })
+  })
+  describe('speed limits', () => {
+    function bodyOf(fetchMock: ReturnType<typeof vi.fn>, suffix: string): string | undefined {
+      const call = fetchMock.mock.calls.find(([u]) => String(u).endsWith(suffix))
+      return (call?.[1]?.body as URLSearchParams | undefined)?.toString()
+    }
+
+    it('keeps the limit channels private', () => {
+      for (const channel of ['setTorrentLimits', 'getGlobalLimits', 'setGlobalLimits']) {
+        expect(handlers[channel]).toBeTypeOf('function')
+        expect(publicChannels.has(channel)).toBe(false)
+      }
+    })
+
+    it('setTorrentLimits sets the limits of one torrent', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.setTorrentLimits({ hash: 'abc123', dl: 512000, up: 0 })
+      expect(bodyOf(fetchMock, '/torrents/setDownloadLimit')).toBe('hashes=abc123&limit=512000')
+      expect(bodyOf(fetchMock, '/torrents/setUploadLimit')).toBe('hashes=abc123&limit=0')
+    })
+
+    it('getGlobalLimits returns the global limits', async () => {
+      mockFetchRouter()
+      await expect(handlers.getGlobalLimits()).resolves.toEqual({
+        dl: 1024,
+        up: 2048,
+        altMode: false,
+      })
+    })
+
+    it('setGlobalLimits sets only the given direction', async () => {
+      const fetchMock = mockFetchRouter()
+      await handlers.setGlobalLimits({ up: 4096 })
+      expect(bodyOf(fetchMock, '/transfer/setDownloadLimit')).toBeUndefined()
+      expect(bodyOf(fetchMock, '/transfer/setUploadLimit')).toBe('limit=4096')
+    })
+
+    it.each([[-1], [1.5], [Number.NaN], ['500'], [Number.POSITIVE_INFINITY]])(
+      'rejects the limit %s without calling qBittorrent',
+      async (limit) => {
+        const fetchMock = mockFetchRouter()
+        await expect(handlers.setGlobalLimits({ dl: limit })).rejects.toThrow()
+        await expect(handlers.setTorrentLimits({ hash: 'abc123', up: limit })).rejects.toThrow()
+        expect(fetchMock).not.toHaveBeenCalled()
+      }
+    )
+
+    it('rejects a missing torrent hash', async () => {
+      mockFetchRouter()
+      await expect(handlers.setTorrentLimits({ hash: '', dl: 0 })).rejects.toThrow()
     })
   })
 })

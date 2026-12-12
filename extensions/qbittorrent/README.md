@@ -39,6 +39,10 @@ Select **qBittorrent** from the tool list. Configure Web UI host and credentials
 | `O`      | Open save path                              |
 | `R`      | Recheck / reannounce (context-dependent)    |
 | `Delete` | Remove torrent (confirm as prompted)        |
+| `L`      | Speed limit (↓/↑) for the selected torrent  |
+| `Ctrl+L` | Global speed limit (↓/↑)                    |
+
+In the speed-limit panel, `↑` `↓` pick the download or upload row, `←` `→` step through presets, `Space` opens the preset list, and a value typed in the omnibar (`500` / `500k` = 500 KB/s, `2m`, `0` = unlimited) sets the focused row. `Enter` saves, `Esc` cancels.
 
 ### Examples
 

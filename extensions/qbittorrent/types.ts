@@ -24,6 +24,9 @@ export interface RawQbitTorrent {
   tags: string
   save_path: string
   magnet_uri?: string
+  /** Bytes/s; `0` or `-1` = no limit. Missing on very old releases. */
+  dl_limit?: number
+  up_limit?: number
 }
 
 export interface TorrentItem {
@@ -39,6 +42,9 @@ export interface TorrentItem {
   tags: string
   savePath: string
   magnetUri: string
+  /** Bytes/s; `0` = no limit. */
+  dlLimit: number
+  upLimit: number
 }
 
 export type TorrentPendingAction = 'pause' | 'resume' | 'recheck' | 'reannounce' | 'remove'
@@ -68,6 +74,23 @@ export interface OpenSavePathPayload {
   savePath: string
 }
 
+/** Speed limits in bytes/s (`0` = unlimited); a direction left out stays as it is. */
+export interface RateLimits {
+  dl?: number
+  up?: number
+}
+
+export interface SetTorrentLimitsPayload extends RateLimits {
+  hash: string
+}
+
+export interface GlobalLimits {
+  dl: number
+  up: number
+  /** qBittorrent's alternative speed limits are on: setting a limit changes that profile. */
+  altMode: boolean
+}
+
 export type QbitConnectionState =
   | 'ready'
   | 'misconfigured'
@@ -93,4 +116,7 @@ export interface IpcChannels extends IpcChannelMap {
   copyMagnet: { input: CopyMagnetPayload; output: void }
   copySavePath: { input: CopySavePathPayload; output: void }
   openSavePath: { input: OpenSavePathPayload; output: void }
+  setTorrentLimits: { input: SetTorrentLimitsPayload; output: void }
+  getGlobalLimits: { input: void; output: GlobalLimits }
+  setGlobalLimits: { input: RateLimits; output: void }
 }

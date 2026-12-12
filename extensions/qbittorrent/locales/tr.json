@@ -83,7 +83,9 @@
       "one": "Torrenti ekle",
       "other": "{count} torrenti ekle"
     },
-    "discardPending": "Vazgeç"
+    "discardPending": "Vazgeç",
+    "setLimit": "Hız limiti koy",
+    "setGlobalLimit": "Genel hız limiti"
   },
   "settings": {
     "host": {
@@ -130,5 +132,25 @@
       "other": "Bu {count} torrent qBittorrent'e eklensin mi?"
     },
     "hint": "qBittorrent bir bağlantıyla açıldı. Enter ekler, Delete vazgeçer."
+  },
+  "limit": {
+    "title": "Hız limiti",
+    "globalTitle": "Genel hız limiti",
+    "download": "İndirme",
+    "upload": "Yükleme",
+    "unlimited": "Sınırsız",
+    "placeholder": "Limit yaz, örn. 500k, 2m — 0 = sınırsız",
+    "invalid": "Hız olarak okunamadı. 500k, 2m ya da 0 dene.",
+    "hint": "↑↓ satır · ←→ hazır değer · Boşluk liste · değer yaz · ↵ kaydet",
+    "altModeNote": "Alternatif hız limitleri açık: bu, o profili değiştirir.",
+    "switchField": "Satır değiştir",
+    "stepPreset": "Hazır değer",
+    "presets": "Hazır değerler",
+    "pickPreset": "Seç",
+    "save": "Limitleri kaydet",
+    "saving": "Kaydediliyor…",
+    "cancel": "Vazgeç",
+    "closePresets": "Listeyi kapat",
+    "savedGlobal": "Genel hız limiti kaydedildi."
   }
 }

@@ -1314,6 +1314,32 @@ describe('HomeAssistantController', () => {
       expect(calls).toEqual([])
     })
 
+    it('W opens the problems popover on an entity with warnings', async () => {
+      const entity = acWithExtras()
+      entity.extras!.push(x('sensor.ac_filter_status', 'wash'))
+      entity.problems = [
+        {
+          id: 'filter',
+          severity: 'warning',
+          titleKey: 'problems.filter.title',
+          detailKey: 'problems.filter.detail',
+          entityId: entity.entityId,
+          value: 'wash',
+          action: { kind: 'resetFilter', entityId: 'button.ac_filter_reset' },
+        },
+      ]
+      setup(entity)
+      controller.connect()
+      await vi.waitFor(() => expect(controller.state.entities).toHaveLength(1))
+      controller.enterDetail('climate.ac')
+      expect(act('ha-open-problems')).toMatchObject({ key: 'w', hint: 'W' })
+      act('ha-open-problems')!.handler!()
+      expect(controller.state.climateEdit).toBe('problems')
+      expect(controller.state.problemsEntityId).toBe('climate.ac')
+      // While open, W is inactive (Esc / A handle close / ack).
+      expect(act('ha-open-problems')?.activeOn?.()).toBe(false)
+    })
+
     it('numbers edit with arrows by their step and send once', async () => {
       const calls = setup(acWithExtras())
       controller.connect()

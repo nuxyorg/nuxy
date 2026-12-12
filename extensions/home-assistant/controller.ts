@@ -2283,6 +2283,28 @@ export class HomeAssistantController extends BaseExtensionController<HomeAssista
         handler: () => this.endEdit(),
       },
       {
+        id: 'ha-open-problems',
+        key: 'w',
+        label: t('climate.warning'),
+        hint: 'W',
+        showInMenu: (() => {
+          if (layoutEdit || busy || this.state.problemsEntityId !== null) return false
+          const target = inDetail ? detailEntity : selected
+          return !!target?.problems?.length
+        })(),
+        activeOn: () => {
+          if (layoutEdit || busy || this.state.problemsEntityId !== null) return false
+          const target = inDetail ? detailEntity : selected
+          return !!target?.problems?.length
+        },
+        handler: () => {
+          const target = inDetail ? detailEntity : selected
+          if (!target?.problems?.length) return
+          if (target.domain === 'climate' && !inDetail) this.openClimateCard(target.entityId)
+          this.startProblemsEdit(target.entityId)
+        },
+      },
+      {
         id: 'ha-ack-problem',
         key: 'a',
         label: t('problems.acknowledge'),

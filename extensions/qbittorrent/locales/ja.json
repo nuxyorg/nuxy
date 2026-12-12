@@ -83,7 +83,9 @@
       "one": "トレントを追加",
       "other": "{count} 件のトレントを追加"
     },
-    "discardPending": "破棄"
+    "discardPending": "破棄",
+    "setLimit": "速度制限を設定",
+    "setGlobalLimit": "全体の速度制限"
   },
   "settings": {
     "host": {
@@ -130,5 +132,25 @@
       "other": "この {count} 件のトレントを qBittorrent に追加しますか?"
     },
     "hint": "リンクから qBittorrent が開かれました。Enter で追加、Delete で破棄します。"
+  },
+  "limit": {
+    "title": "速度制限",
+    "globalTitle": "全体の速度制限",
+    "download": "ダウンロード",
+    "upload": "アップロード",
+    "unlimited": "無制限",
+    "placeholder": "制限を入力（例: 500k, 2m — 0 = 無制限）",
+    "invalid": "速度として読めません。500k、2m、0 のように入力してください。",
+    "hint": "↑↓ 行 · ←→ プリセット · Space 一覧 · 値を入力 · ↵ 保存",
+    "altModeNote": "代替速度制限がオンです。そのプロファイルが変更されます。",
+    "switchField": "行を切り替え",
+    "stepPreset": "プリセット",
+    "presets": "プリセット一覧",
+    "pickPreset": "選択",
+    "save": "制限を保存",
+    "saving": "保存中…",
+    "cancel": "キャンセル",
+    "closePresets": "一覧を閉じる",
+    "savedGlobal": "全体の速度制限を保存しました。"
   }
 }

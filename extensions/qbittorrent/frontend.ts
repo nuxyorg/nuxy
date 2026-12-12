@@ -11,12 +11,13 @@ import type { DeeplinkSource, NuxyToolElement } from '@nuxyorg/core'
 import type { TranslateFn } from '@nuxyorg/extension-sdk'
 import { confirmPanelStyles, renderConfirmPanel } from '../shared/confirm-panel.ts'
 import { DeeplinkTracker } from '../shared/deeplink-tracker.ts'
-import { QbittorrentController, isPausedState } from './controller.ts'
+import { QbittorrentController, isPausedState, type LimitEditorState } from './controller.ts'
 import { formatBytes, formatEta, formatProgress, formatSpeed } from './utils/format.ts'
 import { isCompletedTorrent, resolveDisplayState } from './utils/state-label.ts'
 import { formatItemMeta } from './utils/format-meta.ts'
 import { connectionErrorView } from './utils/connection-error.ts'
 import { summarizeTorrentLink } from './utils/summarize-torrent-link.ts'
+import { RATE_PRESETS, formatRateLimit } from './utils/rate-limit.ts'
 import type { TorrentItem, TorrentPendingAction } from './types.ts'
 
 const TAG = 'nuxy-tool-qbittorrent'
@@ -49,6 +50,21 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
       .nuxy-qbit-progress {
         margin-top: var(--space-1);
+      }
+
+      .nuxy-qbit-limit {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        width: 100%;
+        max-width: 420px;
+        padding: var(--space-5);
+        box-sizing: border-box;
+        text-align: center;
+      }
+
+      .nuxy-qbit-limit nuxy-list {
+        text-align: start;
       }
 
       .nuxy-qbit-notices {
@@ -129,6 +145,12 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
       </div>`
     }
 
+    if (this.controller.isLimitEditor) {
+      return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
+        ${this.renderLimitEditor(t, this.controller.state.limitEditor!)}
+      </div>`
+    }
+
     if (this.controller.isAddMode) {
       return html`<div class="nuxy-qbit-panel nuxy-qbit-panel--centered">
         ${notices} ${this.renderAddPanel(t)}
@@ -196,18 +218,91 @@ export class NuxyToolQbittorrentElement extends LitElement implements NuxyToolEl
 
   /** Skipped lines and add failures only — pending confirm has its own panel. */
   private renderSideNotices(t: TranslateFn): TemplateResult | typeof nothing {
-    const { skippedTargets, addError, addNotice, pendingTargets } = this.controller!.state
+    const { skippedTargets, addError, addNotice, pendingTargets, limitNotice } =
+      this.controller!.state
     // While confirming, keep errors/skips out of the way of the main question.
     if (pendingTargets.length > 0) return nothing
     const count = skippedTargets.length
-    if (count === 0 && !addError && !addNotice) return nothing
+    if (count === 0 && !addError && !addNotice && !limitNotice) return nothing
     return html`
       <div class="nuxy-qbit-notices">
         ${count > 0
           ? html`<nuxy-alert variant="info">${t('add.skipped', { count }, count)}</nuxy-alert>`
           : nothing}
         ${addNotice ? html`<nuxy-alert variant="info">${t(addNotice)}</nuxy-alert>` : nothing}
+        ${limitNotice
+          ? html`<nuxy-alert variant="success">${t(limitNotice)}</nuxy-alert>`
+          : nothing}
         ${addError ? html`<nuxy-alert variant="error">${addError}</nuxy-alert>` : nothing}
+      </div>
+    `
+  }
+
+  /** `L` / `Ctrl+L`: download + upload rows, each with a preset list; the omnibar takes a typed value. */
+  private renderLimitEditor(t: TranslateFn, editor: LimitEditorState): TemplateResult {
+    const unlimited = t('limit.unlimited')
+    const options = JSON.stringify(
+      RATE_PRESETS.map((bps) => ({ value: String(bps), label: formatRateLimit(bps, unlimited) }))
+    )
+    const rows: { field: 0 | 1; icon: string; label: string; value: number }[] = [
+      { field: 0, icon: '↓', label: t('limit.download'), value: editor.dl },
+      { field: 1, icon: '↑', label: t('limit.upload'), value: editor.up },
+    ]
+    const isTorrent = editor.target.kind === 'torrent'
+
+    return html`
+      <div class="nuxy-qbit-limit">
+        <nuxy-text size="sm" bold
+          >${isTorrent ? t('limit.title') : t('limit.globalTitle')}</nuxy-text
+        >
+        ${editor.target.kind === 'torrent'
+          ? html`<nuxy-text size="xs" variant="muted">${editor.target.name}</nuxy-text>`
+          : nothing}
+        <nuxy-list active-index=${editor.field}>
+          ${rows.map(({ field, icon, label, value }) => {
+            const focused = editor.field === field
+            return html`
+              <nuxy-list-item
+                ?active=${focused}
+                @click=${() => this.controller?.setLimitField(field)}
+              >
+                <nuxy-list-item-body>
+                  <nuxy-list-item-text ?active=${focused}>${icon} ${label}</nuxy-list-item-text>
+                </nuxy-list-item-body>
+                <nuxy-list-item-actions>
+                  <nuxy-select-box
+                    options=${options}
+                    value=${String(value)}
+                    placeholder=${formatRateLimit(value, unlimited)}
+                    ?open=${focused && editor.presetOpen}
+                    focused-index=${editor.presetIndex}
+                    @nuxy-select-box-select=${(e: CustomEvent<{ value: string }>) =>
+                      this.controller?.chooseLimit(field, Number(e.detail.value))}
+                    @nuxy-select-box-open-request=${() => {
+                      this.controller?.setLimitField(field)
+                      this.controller?.toggleLimitPresets()
+                    }}
+                    @nuxy-select-box-close-request=${() => {
+                      if (this.controller?.state.limitEditor?.presetOpen) {
+                        this.controller.toggleLimitPresets()
+                      }
+                    }}
+                  ></nuxy-select-box>
+                </nuxy-list-item-actions>
+              </nuxy-list-item>
+            `
+          })}
+        </nuxy-list>
+        ${editor.altMode
+          ? html`<nuxy-alert variant="info">${t('limit.altModeNote')}</nuxy-alert>`
+          : nothing}
+        ${editor.inputError
+          ? html`<nuxy-alert variant="error">${t('limit.invalid')}</nuxy-alert>`
+          : nothing}
+        ${editor.error ? html`<nuxy-alert variant="error">${editor.error}</nuxy-alert>` : nothing}
+        ${editor.saving
+          ? html`<nuxy-shimmer-text size="xs" text=${t('limit.saving')}></nuxy-shimmer-text>`
+          : html`<nuxy-text size="xs" variant="muted">${t('limit.hint')}</nuxy-text>`}
       </div>
     `
   }

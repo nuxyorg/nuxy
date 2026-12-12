@@ -1,102 +1,94 @@
-# Handover — 2026-11-24
+# Handover — 2026-12-01
 
-The state of the work at the end of this session, what is committed and what is not, and how to pick up the next step. Read with [`docs/extension-roadmap.md`](extension-roadmap.md) and [`docs/changelog/2026-11-24.md`](changelog/2026-11-24.md).
+State at the end of this session, on branch `feat/motion-system`. The previous handover is
+[`handover-2026-11-24.md`](handover-2026-11-24.md).
 
 ---
 
-## 1. Committed (on `main`, not pushed)
+## 1. Last commits on the branch
 
-| Commit    | What                                                                          |
-| --------- | ----------------------------------------------------------------------------- |
-| `fa4115d` | `feat(ui-default)`: `<nuxy-option-stepper>`                                   |
-| `e5347f9` | `fix(shell)`: the window keeps its place while results settle                 |
-| `893df0d` | `fix(notes)`: the "Save as note" omnibar item works (public channel)          |
-| `c722598` | `fix(video-downloader)`: fail on lost HLS fragments; icon on the omnibar item |
-| `e442ed4` | `feat(download-manager)`: new download form, aria2 multipart, link checks     |
-| `e178bf1` | `docs`: changelog 2026-11-23                                                  |
-| `33df4f1` | `feat(speed-test)`: the Speed Test extension, with a quality score            |
+| Commit    | What                                                                        |
+| --------- | --------------------------------------------------------------------------- |
+| `9d11f26` | `feat(home-assistant)`: off-state filter in the header, round icon chrome   |
+| `ddc0242` | `feat(home-assistant)`: filter alert in the header while the AC is off      |
+| `928b957` | `fix(home-assistant)`: focus ring hugs round and bordered controls          |
+| `c4bbd7f` | `feat(home-assistant)`: compact AC card with wind, filter, airflow popovers |
+| `174c59f` | `fix(ui-default)`: gauge fill and secondary created in the SVG namespace    |
 
-## 2. Not committed: done, tested, waiting for review
+## 2. Not committed: Home Assistant work in progress
 
-Everything below passes the full suite (5 134 tests), lint, typecheck and Prettier. Suggested split into commits:
+Files: `extensions/home-assistant/**` (17 modified, `utils/layout.ts` + `tests/layout.test.ts` new) and
+`docs/changelog/2026-11-30.md` (new).
 
-| Suggested commit                                                     | Files                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fix(clipboard): stop re-encoding the clipboard image on every poll` | `packages/core/src/{host-channels,index}.ts`, `packages/extension-host/src/core-proxy{,.test}.ts`, `packages/extension-sdk/src/testing.ts`, `packages/ext-devserver/vite.config.ts`, `src/electron/config/permissions{,.test}.ts`, `src/electron/spawn/host-handlers{,.test}.ts`, `extensions/clipboard/{backend,controller}.ts`, `extensions/clipboard/tests/{backend,controller}.test.ts` |
-| `fix(ui-default): arrow key pairs repeat while held`                 | `extensions/ui-default/src/hooks/paired-key-action{,.test}.ts`                                                                                                                                                                                                                                                                                                                              |
-| `docs: extension roadmap and design READMEs`                         | `docs/extension-roadmap.md`, `extensions/{network-doctor,port-finder,dev-toolkit,system-monitor,disk-usage,regex-tester,color-tool,symbols}/README.md`, `extensions/calculator/README.md` (currency section), `docs/handover.md`                                                                                                                                                            |
-| (with each of the above)                                             | `docs/changelog/2026-11-24.md` (covers all three)                                                                                                                                                                                                                                                                                                                                           |
+What it contains:
 
-### 2.1 Clipboard: the slowdown and memory growth
+- **Sensors & plug power** — `sensor` / `binary_sensor` in the default domains (read-only), sibling
+  sensors folded onto their switch/climate/light parent (`utils/related.ts`), plug tiles list Power,
+  Energy Today/Month, Signal (kWh above 1000 Wh), detail tiles span two columns. Documented in the
+  2026-11-30 changelog.
+- **Layout edit mode** — `Ctrl+E`: grid with empty-cell placeholders, Enter shows/hides, `Shift+arrows`
+  moves a card with iOS-style swap (no push), climate always reserves 3×3. Stored as `HaLayoutV1`
+  (`utils/layout.ts`). **Not in the changelog yet.** Spec 07 replaces show/hide with remove/add.
 
-- **Cause:** the backend poll (every 1 s, or 250 ms at the fastest setting) called `core.clipboard.readImage()`. In the main process that is `clipboard.readImage().toDataURL()`: it decodes, PNG-encodes and base64-encodes the whole image on every tick.
-  - Measured on a 3840×2160 image: **137 ms per tick on the main thread**.
-  - Each tick also created a native image the GC reclaims late.
-  - While the tool was open, the frontend pulled the whole history (with images) every second.
-- **Fix:**
-  - New `core.clipboard.imageSignature()`: `availableFormats()`, then SHA-1 of the raw bytes, with a 64 px-thumbnail fallback. **0.1 ms** (10.5 ms on the fallback). The backend calls `readImage()` only when the signature changes.
-  - The new `getHistoryIfChanged({ revision })` sends the history only when it changed.
-  - The image channels are now permission-gated in the main process too. Before, only the worker proxy checked them.
-- **Follow-up (not done):** images are still stored as data URLs inside `history.json`. Move them to files in the extension's cache dir and serve them as `nuxy-ext://cache/…`.
+Checked on 2026-12-01:
 
-### 2.2 Arrow keys did not repeat when held
+| Check              | Result                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm -C src test` | 8 100 / 8 100 tests pass; Vitest reports **6 unhandled rejections**, all from `extensions/shell/tests/controller.test.ts` ("IPC timeout" mock in _clears the loading state when the call fails_ leaks into _loads placeholder from kernel_). Not related to Home Assistant; shell is untouched in this diff. Still makes `pnpm test` exit non-zero. |
+| `pnpm typecheck`   | clean                                                                                                                                                                                                                                                                                                                                               |
+| `pnpm lint`        | 0 errors, 4 warnings: `querySelector` in `nuxy-tool-home-assistant.ts` lines 678, 710, 730, 813 (use `ref()` / `@query`)                                                                                                                                                                                                                            |
+| Prettier           | HA code clean; `docs/changelog/2026-11-30.md` needs `prettier --write`                                                                                                                                                                                                                                                                              |
 
-The shell only passes key-repeat events to actions with `allowRepeat: true`. `pairedKeyAction` left the flag unset, which broke Clipboard, File Transfer, Nyaa, Stremio, Ollama's picker and Download Manager's form. It now defaults to `true` (`allowRepeat: false` opts out). One change fixes all of them. A Clipboard test is not needed, because the helper test covers it.
+To finish before committing:
 
-### 2.3 Roadmap and the eight design READMEs
+1. Fix the shell test leak (await/handle the rejected promise, or `mockRejectedValueOnce`).
+2. Replace the 4 `querySelector` calls with refs.
+3. Add the layout edit mode section to `docs/changelog/2026-11-30.md`, run Prettier on it.
+4. `snapshot.json` in the repo root (55 bytes, `{"timestamp": …, "devices": []}`, from 2026-11-26) is a stray
+   artifact — not ignored, not referenced. Delete it or add it to `.gitignore`; do not commit it.
+5. Suggested commits: `feat(home-assistant): sensors and plug power on tiles`,
+   `feat(home-assistant): layout edit mode`, then the changelog with them.
 
-`docs/extension-roadmap.md` holds the order, the shared infrastructure (items A–F) and the key decisions. Each new folder has only a `README.md`, written as a full design document:
+## 3. Specs written this session (no code yet)
 
-- features, keys, settings, permissions
-- privacy and safety, performance budget, platform notes
-- architecture with a file list and IPC channels
-- phases with "done when" criteria, a test plan to write first, open questions, the planned manifest
+`docs/plans/10-home-assistant/` (index in its `README.md`) and `docs/plans/11-lyra-media-player.md`.
+Every open question is decided inside each spec (**Decisions** section); the owner asked for the
+feature-rich version of everything, nothing dropped.
 
-Folders without `manifest.json` are skipped by the scanner. Nothing loads.
+| #   | Spec                     | One line                                                                                                                                  |
+| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | WebSocket transport      | `subscribe_entities` live state, reconnect/backoff, idle close; removes `refreshSeconds`. Starts with an SDK change (below).              |
+| 02  | Connection status        | "Disconnected" chip replaces switches, dimmed last state, status-bar retry                                                                |
+| 03  | Problem indicators (`!`) | One badge for all problems (filter, unavailable, battery, abnormal temp, door, plug); thresholds in settings; acknowledge with `A`        |
+| 04  | Card sizes & modes       | 1×1 / 2×1 / 1×2, `switch` / `detail` / `both`; AC 3×3 / 2×2 / 2×1 / 1×1; media-player tile                                                |
+| 05  | Section navigation       | Drill-in panels instead of inline expand; Esc returns to the same focus; nested breadcrumbs                                               |
+| 06  | Sparklines & history     | 24 h / 7 d / 30 d, `<nuxy-sparkline>` + `<nuxy-line-chart>` in ui-default, abnormal temp feeds 03                                         |
+| 07  | Edit mode: remove / add  | Remove + `+` on empty cells with an add picker; full undo/redo                                                                            |
+| 08  | Omnibar commands         | `salon ac 22`, `lamba 40%`, scenes, media, covers; no deeplinks                                                                           |
+| 09  | Domain controls          | Light brightness/temp/color, scenes & scripts (with field forms), cover position/tilt                                                     |
+| 11  | Lyra as the media player | Active lyric line held at 45 %, ↑/↓ manual scroll with auto-resume, line motion, HA media players as a source, `open-tool` renderer event |
 
-Facts checked on this machine (GNOME, Wayland, Arch-based) while writing them:
+Suggested order: 01 → 02 → 03 → 05 → 09 → 04 → 07 → 06 → 08 → 11.
 
-- **Colour picking:** `org.freedesktop.portal.Screenshot.PickColor` exists. Picking needs no extra program on GNOME/KDE.
-- **Auto-paste:** `wtype` is installed but cannot work on GNOME Wayland (no virtual-keyboard protocol). Symbols keeps auto-paste off by default and says why.
-- **PSI:** `/proc/pressure/*` is available. System Monitor's verdict builds on it.
-- **Interfaces:** `nmcli` lists Docker bridges as "connected". Network Doctor takes the interface from the default route.
-- **Captive portal:** `cp.cloudflare.com` returns 204.
-- **Currency sources:** `api.frankfurter.app` now redirects to `api.frankfurter.dev/v1` (ECB rates, TRY included). `open.er-api.com` returns 166 currencies. Both are keyless.
-- **Shell timeouts:** `core.shell.exec` has no timeout and a 1 MB default `maxBuffer`. The READMEs give every command its own time limit.
+### Findings that shape the specs
 
-## 3. Left as it was, on purpose
+- **Broadcast is half-built.** `core.ipc.broadcast` exists in the worker API and the main process sends
+  `ext:broadcast` to every window (`src/electron/spawn/host-handlers.ts`), but nothing in preload listens,
+  and the channel is not namespaced by extension (spoofable). Spec 01 adds the sender's extId from the
+  worker plus `window.core.ipc.on(extId, channel, handler)`.
+- **No frontend API opens another tool.** Only deeplinks, notifications and island rows take
+  `openTool`. Spec 11 adds an internal `open-tool` renderer event.
+- **Lyra centering bug cause:** `nuxy-tool-lyra.ts` uses `smoothScrollIntoViewIfNeeded`, so the line only
+  moves when it leaves the viewport.
 
-- **`extensions/video-downloader/media-jobs.ts`:** an uncommitted `DEBUG(audio-gap)` block writes `.nuxy-debug-<job>-step<n>.log` next to every download. It is from the audio-sync investigation, which led to `c722598`. **Remove it before committing that file**, unless the investigation continues.
-- **Spellcheck:** `pnpm check` reports 27 issues in 8 files. All of them were there before this session: `recentered`, Turkish strings in shell tests, `seps`, `UIKITHANDOVER.md`. Clean up separately.
-- **A flaky test:** `extensions/beaver/tests/backend.test.ts` › _drops tabs after 30 minutes without a packet (sweep every minute)_ fails about once in five full-suite runs (expects 0 tabs, gets 1). It is not related to this session's changes. The test advances exactly 30 min, then 61 s, against a 60 s `setInterval` sweep, so it sits on the expiry boundary: whether the last sweep sees the tab as expired depends on how the interval's phase lines up with the packet's timestamp. Suggested fix: advance well past the boundary (e.g. 2 × the sweep interval), or drive `store.sweep(now)` directly.
+### Owner's decisions (do not revisit)
 
-## 4. Things worth knowing
+- No Home Assistant deeplinks (security surface for physical devices).
+- No favorites / pinning.
+- Every Home Assistant problem is shown with the `!` badge; disconnected uses the chip instead.
+- TDD per `CLAUDE.md`: tests listed in each spec are written first.
 
-- **Extension install dir:** extensions are installed under **`~/.nxy/extensions`** (`src/electron/config/paths.ts`). `CLAUDE.md` says `~/.nuxy/extensions`. The docs need a fix.
-- **Cloudflare quota:** Speed Test hit Cloudflare's per-IP quota during development. After a few hundred MB, downloads over ~10 MB and `/meta` return 403 for a while.
-  - The extension copes: refused requests shrink, and each phase has a data cap.
-  - While the quota is hit, the provider and IP rows stay empty. That is expected.
-- **Running TypeScript directly:** Node's type stripping rejects TypeScript parameter properties (`constructor(readonly x)`). Avoid them in extension code that may be run with `node --experimental-strip-types` (e.g. in smoke scripts).
-- **Kernel changes need a restart:** changes in `src/electron` or `packages/core` need a full `pnpm dev` restart. Extension sources are re-bundled on sync.
+## 4. Next step
 
-## 5. Next steps
-
-1. **Review and commit section 2** as three commits. Decide on the `media-jobs.ts` debug block.
-2. **Start Network Doctor**, following [`extensions/network-doctor/README.md`](../extensions/network-doctor/README.md):
-   1. Do shared item **A** first: move `median`, `jitter`, `metricScore` and `gradeOf` from `extensions/speed-test/utils/{stats,score}.ts` to `extensions/shared/measure.ts`. Speed Test's 75 tests must stay green.
-   2. Write the Test Plan tests (parsers against recorded fixtures with masked addresses, `diagnose` rules, runner cancellation).
-   3. Then phase 1.
-3. **Then Port Finder**, which introduces shared item **B** (`extensions/shared/process.ts`), reused by System Monitor.
-4. **Clipboard follow-up:** move images out of `history.json` (section 2.1).
-
-## 6. Verification commands
-
-```bash
-pnpm test                         # 413 files / 5 134 tests at the end of this session
-pnpm typecheck
-pnpm exec eslint <files>
-pnpm exec prettier --check <files>
-pnpm exec cspell --no-progress <files>
-pnpm run nuxy-doctor <folder>     # e.g. speed-test
-(cd src && npx vitest run <name>) # one area, e.g. clipboard
-```
+Finish section 2 and commit, then start spec 01 with the SDK broadcast change (tests first in
+`host-handlers.test.ts` and the preload).

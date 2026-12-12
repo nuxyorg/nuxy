@@ -324,6 +324,34 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         flex-shrink: 0;
       }
 
+      /* Problem badge + switch/chip share the top-right so the badge never overlays the track. */
+      .nuxy-ha-tile__head-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-shrink: 0;
+        margin-left: auto;
+      }
+
+      .nuxy-ha-tile--problems-open {
+        z-index: 3;
+      }
+
+      .nuxy-ha-tile--problems-open .nuxy-ha-tile__head {
+        position: relative;
+        z-index: 6;
+      }
+
+      /* Opaque problems panel covering the tile body (head stays above). */
+      .nuxy-ha-tile__problem-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        border-radius: inherit;
+        background: linear-gradient(var(--bg-base, #111), var(--bg-base, #111)), #000;
+        pointer-events: auto;
+      }
+
       .nuxy-ha-tile--on .nuxy-ha-tile__state--switch {
         color: var(--control-accent);
         opacity: 1;
@@ -509,6 +537,10 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       /* Own stacking layer so the preset list can overlap the tiles below the card. */
       .nuxy-ha-climate--focused {
         z-index: 1;
+      }
+
+      .nuxy-ha-climate--problems-open {
+        z-index: 2;
       }
 
       .nuxy-ha-climate--selected,
@@ -1478,6 +1510,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
     const offline = live === 'disconnected' || live === 'connecting'
     const place = this.placementStyle(item)
     const split = plan.layout === 'split'
+    const problemsOpen = this.controller?.state.problemsEntityId === item.entityId
     const classes = [
       'nuxy-ha-tile',
       split ? 'nuxy-ha-tile--split' : '',
@@ -1487,6 +1520,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
       offline ? 'nuxy-ha-tile--dimmed' : '',
       item.domain === 'media_player' ? 'nuxy-ha-tile--media' : '',
       item.domain === 'climate' ? 'nuxy-ha-tile--climate-compact' : '',
+      problemsOpen ? 'nuxy-ha-tile--problems-open' : '',
     ]
       .filter(Boolean)
       .join(' ')
@@ -1540,17 +1574,43 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
           })()
         : nothing
 
+    const showProblemBadge = !layoutEdit && (item.problems?.length ?? 0) > 0
+    const problemBadge = showProblemBadge
+      ? renderProblemBadge(item.problems, {
+          open: problemsOpen,
+          className: 'nuxy-ha-problem--inline',
+          onToggle: () => this.controller?.toggleProblems(item.entityId),
+        })
+      : nothing
+    const headAction = offline
+      ? linkChip
+      : switchable
+        ? html`<span class="nuxy-ha-climate__track" aria-hidden="true">
+            <span class="nuxy-ha-climate__thumb">${confirming ? busy() : nothing}</span>
+          </span>`
+        : nothing
+    const headActions =
+      showProblemBadge || offline || switchable
+        ? html`<div class="nuxy-ha-tile__head-actions">${problemBadge}${headAction}</div>`
+        : nothing
+    const problemsOverlay =
+      problemsOpen && this.controller
+        ? html`<div class="nuxy-ha-tile__problem-layer" @click=${(e: Event) => e.stopPropagation()}>
+            ${renderProblemPopover(item, {
+              t,
+              focusedIndex: this.controller.state.problemsFocusIndex,
+              className: 'nuxy-ha-problem-pop--tile',
+              onAcknowledge: () => void this.controller?.acknowledgeFocusedProblem(),
+              onAction: () => void this.controller?.resetFilter(),
+            })}
+          </div>`
+        : nothing
+
     const main = html`
       <div class="nuxy-ha-tile__main">
         <div class="nuxy-ha-tile__head">
           <div class="nuxy-ha-tile__domain">${item.domain}</div>
-          ${offline
-            ? linkChip
-            : switchable
-              ? html`<span class="nuxy-ha-climate__track" aria-hidden="true">
-                  <span class="nuxy-ha-climate__thumb">${confirming ? busy() : nothing}</span>
-                </span>`
-              : nothing}
+          ${headActions}
         </div>
         <div class="nuxy-ha-tile__name">${item.name}</div>
         <div class="nuxy-ha-tile__state ${switchable ? 'nuxy-ha-tile__state--switch' : ''}">
@@ -1609,21 +1669,7 @@ export class NuxyToolHomeAssistantElement extends LitElement implements NuxyTool
         aria-disabled=${offline ? 'true' : nothing}
         @click=${() => this.onTileClick(index)}
       >
-        ${!layoutEdit
-          ? renderProblemBadge(item.problems, {
-              open: this.controller?.state.problemsEntityId === item.entityId,
-              onToggle: () => this.controller?.toggleProblems(item.entityId),
-            })
-          : nothing}
-        ${this.controller?.state.problemsEntityId === item.entityId
-          ? renderProblemPopover(item, {
-              t,
-              focusedIndex: this.controller.state.problemsFocusIndex,
-              onAcknowledge: () => void this.controller?.acknowledgeFocusedProblem(),
-              onAction: () => void this.controller?.resetFilter(),
-            })
-          : nothing}
-        ${main} ${split ? spark : nothing}
+        ${problemsOverlay} ${main} ${split ? spark : nothing}
         ${bright != null && on
           ? html`<div class="nuxy-ha-tile__fill" style="width:${bright}%" aria-hidden="true"></div>`
           : nothing}

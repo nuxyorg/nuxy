@@ -31,9 +31,15 @@ export interface CompressedEntity {
   lu?: number
 }
 
+/** One `c` entry: `+` holds what changed, `-` the attribute keys that went away. */
+export interface CompressedEntityChange {
+  '+'?: CompressedEntity
+  '-'?: { a?: string[] }
+}
+
 export interface EntityDiff {
   a?: Record<string, CompressedEntity>
-  c?: Record<string, CompressedEntity>
+  c?: Record<string, CompressedEntityChange>
   r?: string[]
 }
 
@@ -101,6 +107,28 @@ export function compressedToEntity(entityId: string, raw: CompressedEntity): HaE
   return entity
 }
 
+/** Applies one `subscribe_entities` change (a diff, not a full state) onto the cached entity. */
+function applyEntityChange(
+  entityId: string,
+  prev: HaEntity | undefined,
+  change: CompressedEntityChange
+): HaEntity {
+  const plus = change?.['+'] ?? {}
+  const attributes: Record<string, unknown> = { ...(prev?.attributes ?? {}) }
+  for (const key of change?.['-']?.a ?? []) delete attributes[key]
+  if (plus.a && typeof plus.a === 'object') Object.assign(attributes, plus.a)
+  const next = compressedToEntity(entityId, {
+    s: typeof plus.s === 'string' ? plus.s : (prev?.state ?? 'unknown'),
+    a: attributes,
+  })
+  if (typeof plus.lc === 'number' && Number.isFinite(plus.lc)) {
+    next.lastChangedMs = plus.lc * 1000
+  } else if (prev?.lastChangedMs != null) {
+    next.lastChangedMs = prev.lastChangedMs
+  }
+  return next
+}
+
 /** Mutates `map`; returns entity ids that were added, changed, or removed. */
 export function applyEntityDiff(map: Map<string, HaEntity>, diff: EntityDiff): string[] {
   const touched: string[] = []
@@ -111,8 +139,8 @@ export function applyEntityDiff(map: Map<string, HaEntity>, diff: EntityDiff): s
     }
   }
   if (diff.c) {
-    for (const [id, raw] of Object.entries(diff.c)) {
-      map.set(id, compressedToEntity(id, raw))
+    for (const [id, change] of Object.entries(diff.c)) {
+      map.set(id, applyEntityChange(id, map.get(id), change))
       touched.push(id)
     }
   }

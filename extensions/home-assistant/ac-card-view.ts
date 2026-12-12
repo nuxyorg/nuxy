@@ -241,6 +241,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
   const { item, focused, selected } = ctx
   const mode = item.state.toLowerCase()
   const off = mode === 'off'
+  const openProblems = problemsOpen(ctx)
   const classes = [
     'nuxy-ha-climate',
     `nuxy-ha-climate--${mode || 'off'}`,
@@ -248,6 +249,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
     focused ? 'nuxy-ha-climate--focused' : '',
     ctx.hidden ? 'nuxy-ha-climate--hidden' : '',
     ctx.offline || ctx.reconnecting ? 'nuxy-ha-climate--dimmed' : '',
+    openProblems ? 'nuxy-ha-climate--problems-open' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -274,7 +276,7 @@ export function renderAcCard(ctx: AcCardContext): TemplateResult {
         ? html`<span class="nuxy-ha-layout-badge">${ctx.t('layout.hidden')}</span>`
         : nothing}
       ${renderHeader(ctx, mode)} ${off ? renderOffBody(ctx) : renderOnBody(ctx, mode)}
-      ${renderMore(ctx)}
+      ${renderMore(ctx)} ${renderProblemsLayer(ctx)}
     </div>
   `
 }
@@ -710,21 +712,26 @@ function renderAirQuality(ctx: AcCardContext): TemplateResult | typeof nothing {
   </div>`
 }
 
+function problemsOpen(ctx: AcCardContext): boolean {
+  return (
+    ctx.focused &&
+    (ctx.controller.state.climateEdit === 'problems' ||
+      ctx.controller.state.problemsEntityId === ctx.item.entityId)
+  )
+}
+
 /**
- * Shared `!` problem badge: gauge gap while on, header while off. Enter opens the
- * popover (reset / acknowledge); Esc closes.
+ * Shared `!` problem badge: gauge gap while on, header while off. The panel itself
+ * mounts on the card root (`renderProblemsLayer`) so the gauge's transformed
+ * actions slot cannot clip or translucent-bleed it.
  */
 function renderProblems(
   ctx: AcCardContext,
   place: 'header' | 'gauge'
 ): TemplateResult | typeof nothing {
-  const open =
-    ctx.focused &&
-    (ctx.controller.state.climateEdit === 'problems' ||
-      ctx.controller.state.problemsEntityId === ctx.item.entityId)
+  const open = problemsOpen(ctx)
   return html`<div
     class="nuxy-ac__air nuxy-ac__filter-wrap nuxy-ac__filter-wrap--${place}"
-    style="position:relative"
     @click=${(e: Event) => e.stopPropagation()}
     @wheel=${(e: Event) => e.stopPropagation()}
   >
@@ -732,18 +739,24 @@ function renderProblems(
       open,
       trackNav: ctx.trackNav,
       navId: 'problems',
-      className: place === 'gauge' ? 'nuxy-ha-problem--inline' : '',
+      className: 'nuxy-ha-problem--inline',
       onToggle: () =>
         open ? ctx.controller.endEdit() : ctx.run({ id: 'problems', kind: 'problemsMenu' }),
     })}
-    ${open
-      ? renderProblemPopover(ctx.item, {
-          t: ctx.t,
-          focusedIndex: ctx.controller.state.problemsFocusIndex,
-          onAcknowledge: () => void ctx.controller.acknowledgeFocusedProblem(),
-          onAction: () => void ctx.controller.resetFilter(),
-        })
-      : nothing}
+  </div>`
+}
+
+/** Floating problems panel on the card (not inside the gauge slot). */
+function renderProblemsLayer(ctx: AcCardContext): TemplateResult | typeof nothing {
+  if (!problemsOpen(ctx)) return nothing
+  return html`<div class="nuxy-ac__problems-layer" @click=${(e: Event) => e.stopPropagation()}>
+    ${renderProblemPopover(ctx.item, {
+      t: ctx.t,
+      focusedIndex: ctx.controller.state.problemsFocusIndex,
+      className: 'nuxy-ha-problem-pop--ac',
+      onAcknowledge: () => void ctx.controller.acknowledgeFocusedProblem(),
+      onAction: () => void ctx.controller.resetFilter(),
+    })}
   </div>`
 }
 
@@ -1521,7 +1534,28 @@ export const acCardStyles = css`
 
   /* Filter alert: small orange button under the gauge; details live in its popover. */
   .nuxy-ac__filter-wrap {
+    position: relative;
     line-height: normal;
+    flex-shrink: 0;
+    overflow: visible;
+  }
+
+  .nuxy-ac__filter-wrap--header {
+    display: inline-flex;
+    align-items: center;
+    z-index: 3;
+  }
+
+  /* Card-root layer: keeps the panel out of the gauge's transformed actions slot. */
+  .nuxy-ac__problems-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .nuxy-ac__problems-layer .nuxy-ha-problem-pop {
+    pointer-events: auto;
   }
 
   .nuxy-ac__filter {

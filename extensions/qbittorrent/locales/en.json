@@ -88,7 +88,9 @@
       "one": "Add torrent",
       "other": "Add {count} torrents"
     },
-    "discardPending": "Discard"
+    "discardPending": "Discard",
+    "setLimit": "Set speed limit",
+    "setGlobalLimit": "Global speed limit"
   },
   "settings": {
     "host": {
@@ -135,5 +137,25 @@
       "other": "Add these {count} torrents to qBittorrent?"
     },
     "hint": "A link opened qBittorrent. Enter adds, Delete discards."
+  },
+  "limit": {
+    "title": "Speed limit",
+    "globalTitle": "Global speed limit",
+    "download": "Download",
+    "upload": "Upload",
+    "unlimited": "Unlimited",
+    "placeholder": "Type a limit, e.g. 500k, 2m — 0 = unlimited",
+    "invalid": "Not a speed. Try 500k, 2m or 0.",
+    "hint": "↑↓ row · ←→ preset · Space list · type a value · ↵ save",
+    "altModeNote": "Alternative speed limits are on: this changes that profile.",
+    "switchField": "Switch row",
+    "stepPreset": "Preset",
+    "presets": "Preset list",
+    "pickPreset": "Choose",
+    "save": "Save limits",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "closePresets": "Close list",
+    "savedGlobal": "Global speed limit saved."
   }
 }

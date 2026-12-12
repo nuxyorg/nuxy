@@ -6,7 +6,11 @@ export type ProblemTranslate = (key: string, vars?: Record<string, string | numb
 
 type TrackNav = (el: Element | undefined) => void
 
-/** Round `!` badge; severity colors use theme tokens. */
+/**
+ * Round `!` badge; severity colors use theme tokens.
+ * Prefer `nuxy-ha-problem--inline` in flex rows (tile head, AC header/gauge) so the
+ * absolute top-right default does not overlay switches or float in empty header space.
+ */
 export function renderProblemBadge(
   problems: HaProblem[] | undefined,
   opts: {
@@ -49,12 +53,13 @@ export function renderProblemPopover(
     focusedIndex: number
     onAcknowledge: (problem: HaProblem) => void
     onAction: (problem: HaProblem) => void
+    className?: string
   }
 ): TemplateResult | typeof nothing {
   const problems = entity.problems ?? []
   if (!problems.length) return nothing
   return html`<div
-    class="nuxy-ha-problem-pop"
+    class="nuxy-ha-problem-pop ${opts.className ?? ''}"
     role="dialog"
     aria-label=${opts.t('problems.title')}
     @click=${(e: Event) => e.stopPropagation()}
@@ -141,18 +146,53 @@ export const PROBLEM_STYLES = `
   }
   .nuxy-ha-problem-pop {
     position: absolute;
-    top: 30px;
-    right: 6px;
+    top: calc(100% + 6px);
+    right: 0;
     z-index: 5;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    width: min(260px, calc(100% - 12px));
+    /* max-content — never % of the badge wrap, or the panel collapses to ~10px. */
+    width: max-content;
+    min-width: 200px;
+    max-width: 260px;
+    box-sizing: border-box;
     padding: var(--space-3);
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-subtle, color-mix(in srgb, var(--text-primary) 12%, transparent));
-    background: var(--bg-elevated, var(--bg-primary));
-    box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.25));
+    border: 1px solid var(--highlight-border, var(--syntax-comment));
+    /*
+     * Forced opaque: theme --bg-base can be translucent, which lets Heat / name
+     * bleed through. Bottom #000 layer always covers whatever is underneath.
+     */
+    background:
+      linear-gradient(var(--bg-base, #111), var(--bg-base, #111)),
+      #000;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+  }
+  /* AC card: float under the header, over the body (card-root layer). */
+  .nuxy-ha-problem-pop--ac {
+    top: 48px;
+    left: var(--space-4);
+    right: auto;
+    width: 260px;
+    min-width: 220px;
+    max-width: calc(100% - 2 * var(--space-4));
+  }
+  /* Small tiles: fill under the head; the tile layer paints the solid backdrop. */
+  .nuxy-ha-problem-pop--tile {
+    top: 34px;
+    right: var(--space-3);
+    left: var(--space-3);
+    bottom: var(--space-3);
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    background: transparent;
+    overflow: auto;
   }
   .nuxy-ha-problem-pop__row {
     display: flex;
@@ -162,10 +202,10 @@ export const PROBLEM_STYLES = `
     border-radius: var(--radius-sm);
   }
   .nuxy-ha-problem-pop__row--active {
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    background: color-mix(in srgb, var(--color-warning) 14%, #000);
   }
   .nuxy-ha-problem-pop__row--critical.nuxy-ha-problem-pop__row--active {
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 14%, #000);
   }
   .nuxy-ha-problem-pop__title {
     font-size: var(--font-sm);
@@ -195,7 +235,7 @@ export const PROBLEM_STYLES = `
     padding: 0 var(--space-2);
     border: 0;
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    background: color-mix(in srgb, var(--color-warning) 16%, #000);
     color: var(--color-warning);
     font: inherit;
     font-size: var(--font-xs);
@@ -203,7 +243,7 @@ export const PROBLEM_STYLES = `
     cursor: pointer;
   }
   .nuxy-ha-problem-pop__row--critical .nuxy-ha-problem-pop__btn {
-    background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 16%, #000);
     color: var(--color-danger);
   }
   .nuxy-ha-problem-pop__btn kbd {

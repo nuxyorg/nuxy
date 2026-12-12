@@ -1,4 +1,5 @@
-import type { QbitCredentials, RawQbitTorrent } from '../types.ts'
+import type { GlobalLimits, QbitCredentials, RateLimits, RawQbitTorrent } from '../types.ts'
+import { normalizeRateLimit } from './rate-limit.ts'
 import { magnetInfoHash, magnetTrackers } from './torrent-link.ts'
 
 /** `added`, or `existing` when qBittorrent already had that torrent. */
@@ -12,6 +13,9 @@ export interface QbitClient {
   recheck(hashes: string[]): Promise<void>
   reannounce(hashes: string[]): Promise<void>
   remove(hashes: string[], deleteFiles: boolean): Promise<void>
+  setTorrentLimits(hashes: string[], limits: RateLimits): Promise<void>
+  getGlobalLimits(): Promise<GlobalLimits>
+  setGlobalLimits(limits: RateLimits): Promise<void>
 }
 
 function normalizeHost(host: string): string {
@@ -228,6 +232,36 @@ export function createQbitClient(getCredentials: () => Promise<QbitCredentials>)
         hashes: hashes.join('|'),
         deleteFiles: String(deleteFiles),
       })
+    },
+    async setTorrentLimits(hashes, { dl, up }) {
+      const joined = hashes.join('|')
+      if (dl !== undefined) {
+        await postForm('/api/v2/torrents/setDownloadLimit', { hashes: joined, limit: String(dl) })
+      }
+      if (up !== undefined) {
+        await postForm('/api/v2/torrents/setUploadLimit', { hashes: joined, limit: String(up) })
+      }
+    },
+    async getGlobalLimits() {
+      const res = await authedFetch('/api/v2/transfer/info')
+      const info = (await res.json()) as { dl_rate_limit?: number; up_rate_limit?: number }
+      // `transfer/info` reports the limits in effect; the mode only adds a note.
+      const altMode = await authedFetch('/api/v2/transfer/speedLimitsMode')
+        .then(async (r) => (await r.text()).trim() === '1')
+        .catch(() => false)
+      return {
+        dl: normalizeRateLimit(info.dl_rate_limit),
+        up: normalizeRateLimit(info.up_rate_limit),
+        altMode,
+      }
+    },
+    async setGlobalLimits({ dl, up }) {
+      if (dl !== undefined) {
+        await postForm('/api/v2/transfer/setDownloadLimit', { limit: String(dl) })
+      }
+      if (up !== undefined) {
+        await postForm('/api/v2/transfer/setUploadLimit', { limit: String(up) })
+      }
     },
   }
 }

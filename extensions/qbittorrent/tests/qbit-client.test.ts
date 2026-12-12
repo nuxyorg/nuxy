@@ -472,3 +472,88 @@ describe('createQbitClient', () => {
     })
   })
 })
+
+describe('createQbitClient speed limits', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function mockLimitFetch(opts: { altMode?: string | null } = {}): ReturnType<typeof vi.fn> {
+    const { altMode = '0' } = opts
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith('/api/v2/auth/login')) {
+        return Promise.resolve(makeResponse('Ok.', { cookie: 'SID=sess; path=/' }))
+      }
+      if (url.endsWith('/api/v2/transfer/info')) {
+        return Promise.resolve(makeResponse({ dl_rate_limit: 512000, up_rate_limit: 0 }))
+      }
+      if (url.endsWith('/api/v2/transfer/speedLimitsMode')) {
+        if (altMode === null) return Promise.resolve(makeResponse('', { ok: false, status: 404 }))
+        return Promise.resolve(makeResponse(altMode))
+      }
+      if (/\/api\/v2\/(torrents|transfer)\/set(Download|Upload)Limit$/.test(url)) {
+        return Promise.resolve(makeResponse(''))
+      }
+      throw new Error(`Unexpected fetch: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function bodyOf(fetchMock: ReturnType<typeof vi.fn>, suffix: string): string | undefined {
+    const call = fetchMock.mock.calls.find(([u]) => String(u).endsWith(suffix))
+    return (call?.[1]?.body as URLSearchParams | undefined)?.toString()
+  }
+
+  it('setTorrentLimits posts each given limit for the hashes', async () => {
+    const fetchMock = mockLimitFetch()
+    const client = createQbitClient(vi.fn().mockResolvedValue(creds()))
+
+    await client.setTorrentLimits(['a', 'b'], { dl: 512000, up: 0 })
+
+    expect(bodyOf(fetchMock, '/torrents/setDownloadLimit')).toBe('hashes=a%7Cb&limit=512000')
+    expect(bodyOf(fetchMock, '/torrents/setUploadLimit')).toBe('hashes=a%7Cb&limit=0')
+  })
+
+  it('setTorrentLimits skips a direction that is not given', async () => {
+    const fetchMock = mockLimitFetch()
+    const client = createQbitClient(vi.fn().mockResolvedValue(creds()))
+
+    await client.setTorrentLimits(['a'], { up: 1024 })
+
+    expect(bodyOf(fetchMock, '/torrents/setDownloadLimit')).toBeUndefined()
+    expect(bodyOf(fetchMock, '/torrents/setUploadLimit')).toBe('hashes=a&limit=1024')
+  })
+
+  it('setGlobalLimits posts to /transfer', async () => {
+    const fetchMock = mockLimitFetch()
+    const client = createQbitClient(vi.fn().mockResolvedValue(creds()))
+
+    await client.setGlobalLimits({ dl: 2048, up: 1024 })
+
+    expect(bodyOf(fetchMock, '/transfer/setDownloadLimit')).toBe('limit=2048')
+    expect(bodyOf(fetchMock, '/transfer/setUploadLimit')).toBe('limit=1024')
+  })
+
+  it('getGlobalLimits reads transfer/info and the alternative speed mode', async () => {
+    mockLimitFetch({ altMode: '1' })
+    const client = createQbitClient(vi.fn().mockResolvedValue(creds()))
+
+    await expect(client.getGlobalLimits()).resolves.toEqual({
+      dl: 512000,
+      up: 0,
+      altMode: true,
+    })
+  })
+
+  it('getGlobalLimits still answers when the speed mode cannot be read', async () => {
+    mockLimitFetch({ altMode: null })
+    const client = createQbitClient(vi.fn().mockResolvedValue(creds()))
+
+    await expect(client.getGlobalLimits()).resolves.toEqual({
+      dl: 512000,
+      up: 0,
+      altMode: false,
+    })
+  })
+})

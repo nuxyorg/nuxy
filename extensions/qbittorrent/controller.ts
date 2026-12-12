@@ -7,7 +7,19 @@ import { parseAddDeeplink } from './utils/parse-deeplink.ts'
 import { needsConfirmation, parseConfirmMode } from './utils/confirm.ts'
 import { mapQbitError } from './utils/get-status.ts'
 import { isCompletedTorrent } from './utils/state-label.ts'
-import type { QbitConnectionState, TorrentItem, TorrentPendingAction } from './types.ts'
+import {
+  RATE_PRESETS,
+  nearestPresetIndex,
+  parseRateLimit,
+  stepRatePreset,
+} from './utils/rate-limit.ts'
+import type {
+  GlobalLimits,
+  QbitConnectionState,
+  RateLimits,
+  TorrentItem,
+  TorrentPendingAction,
+} from './types.ts'
 
 const EXT_ID = 'com.nuxy.qbittorrent'
 const POLL_INTERVAL_MS = 2000
@@ -23,6 +35,32 @@ const PAUSED_STATES = new Set([
 ])
 
 export type CopiedKind = 'magnet' | 'savePath'
+
+export type LimitTarget = { kind: 'global' } | { kind: 'torrent'; hash: string; name: string }
+
+/** The download/upload speed-limit editor (`L` for a torrent, `Ctrl+L` for qBittorrent). */
+export interface LimitEditorState {
+  target: LimitTarget
+  /** Focused row: `0` = download, `1` = upload. */
+  field: 0 | 1
+  /** Bytes/s being edited; `0` = unlimited. */
+  dl: number
+  up: number
+  original: { dl: number; up: number }
+  /** Global only: qBittorrent's alternative speed limits are on. */
+  altMode: boolean
+  /** Omnibar text, read as a limit for the focused row. */
+  input: string
+  inputError: boolean
+  presetOpen: boolean
+  presetIndex: number
+  saving: boolean
+  error: string | null
+  /** A list row had focus when the editor opened: it gets focus back on close. */
+  fromList: boolean
+}
+
+const LIMIT_NOTICE_MS = 3000
 
 export interface QbitState {
   torrents: TorrentItem[]
@@ -48,6 +86,9 @@ export interface QbitState {
   copiedHash: string | null
   copiedKind: CopiedKind | null
   pendingActions: Record<string, TorrentPendingAction>
+  limitEditor: LimitEditorState | null
+  /** Info notice (locale key) after the global limits were saved. */
+  limitNotice: 'limit.savedGlobal' | null
 }
 
 export function isPausedState(state: string): boolean {
@@ -98,6 +139,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   private copiedTimer: ReturnType<typeof setTimeout> | null = null
   private pendingStartedAt: Record<string, number> = {}
   private pendingClearTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private limitNoticeTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(onUpdate: () => void) {
     super(
@@ -119,6 +161,8 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         copiedHash: null,
         copiedKind: null,
         pendingActions: {},
+        limitEditor: null,
+        limitNotice: null,
       },
       onUpdate
     )
@@ -126,7 +170,12 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
 
   /** True while the centered add/confirm button row is showing. */
   get isChoicePanel(): boolean {
-    return this.state.pendingTargets.length > 0 || this.isAddMode
+    return this.state.pendingTargets.length > 0 || (!this.state.limitEditor && this.isAddMode)
+  }
+
+  /** True while the speed-limit editor is showing (a held deeplink prompt wins over it). */
+  get isLimitEditor(): boolean {
+    return this.state.limitEditor !== null && this.state.pendingTargets.length === 0
   }
 
   getPendingAction(hash: string): TorrentPendingAction | null {
@@ -204,6 +253,7 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
       this.pollTimer = null
     }
     if (this.copiedTimer) clearTimeout(this.copiedTimer)
+    if (this.limitNoticeTimer) clearTimeout(this.limitNoticeTimer)
     for (const timer of this.pendingClearTimers.values()) clearTimeout(timer)
     this.pendingClearTimers.clear()
     this.pendingStartedAt = {}
@@ -218,6 +268,11 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
   }
 
   setQuery(query: string): void {
+    // In the limit editor the omnibar holds a limit, not a search.
+    if (this.state.limitEditor) {
+      this.setLimitInput(query)
+      return
+    }
     if (query === this.state.query) return
     const wasAdd = isTorrentLink(this.state.query)
     const nextAdd = isTorrentLink(query)
@@ -473,6 +528,203 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     )
   }
 
+  // ── Speed limits ──────────────────────────────────────────────────────────
+
+  openTorrentLimits(item: TorrentItem): void {
+    this.openLimitEditor(
+      { kind: 'torrent', hash: item.hash, name: item.name },
+      { dl: item.dlLimit, up: item.upLimit, altMode: false }
+    )
+  }
+
+  async openGlobalLimits(): Promise<void> {
+    try {
+      const limits = await invoke<GlobalLimits>('getGlobalLimits')
+      this.openLimitEditor({ kind: 'global' }, limits)
+    } catch (err) {
+      this.store.setState({
+        actionError: err instanceof Error ? err.message : 'Failed to read speed limits',
+      })
+      window.core?.shell?.refreshShellActions()
+    }
+  }
+
+  private openLimitEditor(target: LimitTarget, limits: GlobalLimits): void {
+    const fromList = this.state.selectedIndex >= 0
+    this.store.setState({
+      query: '',
+      actionError: null,
+      limitNotice: null,
+      limitEditor: {
+        target,
+        field: 0,
+        dl: limits.dl,
+        up: limits.up,
+        original: { dl: limits.dl, up: limits.up },
+        altMode: limits.altMode,
+        input: '',
+        inputError: false,
+        presetOpen: false,
+        presetIndex: 0,
+        saving: false,
+        error: null,
+        fromList,
+      },
+    })
+    // The value is typed into the omnibar.
+    window.core?.shell?.controlOmniBar?.('clear')
+    window.core?.shell?.controlOmniBar?.('show')
+    setToolSearchPlaceholder(this.t.t, 'limit.placeholder')
+    window.core?.shell?.refreshShellActions()
+  }
+
+  closeLimitEditor(): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    this.store.setState({ limitEditor: null, query: '' })
+    this.syncSearchPlaceholder()
+    window.core?.shell?.controlOmniBar?.('clear')
+    const backToList = editor.fromList && this.state.selectedIndex >= 0
+    window.core?.shell?.controlOmniBar?.(backToList ? 'hide' : 'show')
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private updateLimitEditor(patch: Partial<LimitEditorState>): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    this.store.setState({ limitEditor: { ...editor, ...patch } })
+    window.core?.shell?.refreshShellActions()
+  }
+
+  private get limitKey(): 'dl' | 'up' {
+    return this.state.limitEditor?.field === 1 ? 'up' : 'dl'
+  }
+
+  /** Sets the focused row's value and starts the omnibar over. */
+  private setLimitValue(value: number): void {
+    this.updateLimitEditor({
+      [this.limitKey]: value,
+      input: '',
+      inputError: false,
+      presetOpen: false,
+      error: null,
+    })
+    window.core?.shell?.controlOmniBar?.('clear')
+  }
+
+  private setLimitInput(text: string): void {
+    const trimmed = text.trim()
+    if (!trimmed) {
+      this.updateLimitEditor({ input: text, inputError: false })
+      return
+    }
+    const parsed = parseRateLimit(trimmed)
+    if (parsed === null) {
+      this.updateLimitEditor({ input: text, inputError: true })
+      return
+    }
+    this.updateLimitEditor({ input: text, inputError: false, error: null, [this.limitKey]: parsed })
+  }
+
+  /** ↑/↓: switch row, or move in the open preset list. */
+  moveLimitFocus(delta: number): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    if (editor.presetOpen) {
+      const presetIndex = Math.max(0, Math.min(RATE_PRESETS.length - 1, editor.presetIndex + delta))
+      this.updateLimitEditor({ presetIndex })
+      return
+    }
+    const field = Math.max(0, Math.min(1, editor.field + delta)) as 0 | 1
+    if (field === editor.field) return
+    this.updateLimitEditor({ field, input: '', inputError: false })
+    window.core?.shell?.controlOmniBar?.('clear')
+  }
+
+  /** ←/→: previous / next preset for the focused row. */
+  stepLimitPreset(delta: number): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    this.setLimitValue(stepRatePreset(editor[this.limitKey], delta))
+  }
+
+  toggleLimitPresets(): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    if (editor.presetOpen) {
+      this.updateLimitEditor({ presetOpen: false })
+      return
+    }
+    this.updateLimitEditor({
+      presetOpen: true,
+      presetIndex: nearestPresetIndex(editor[this.limitKey]),
+    })
+  }
+
+  pickLimitPreset(index?: number): void {
+    const editor = this.state.limitEditor
+    if (!editor) return
+    const value = RATE_PRESETS[index ?? editor.presetIndex]
+    if (value === undefined) return
+    this.setLimitValue(value)
+  }
+
+  /** Pointer pick from a row's preset list. */
+  chooseLimit(field: 0 | 1, value: number): void {
+    this.setLimitField(field)
+    this.setLimitValue(value)
+  }
+
+  /** Focuses a row (pointer click on it). */
+  setLimitField(field: 0 | 1): void {
+    const editor = this.state.limitEditor
+    if (!editor || editor.field === field) return
+    this.updateLimitEditor({ field, input: '', inputError: false, presetOpen: false })
+    window.core?.shell?.controlOmniBar?.('clear')
+  }
+
+  /** Sends the changed directions; closes on success, keeps the editor open on failure. */
+  async saveLimits(): Promise<void> {
+    const editor = this.state.limitEditor
+    if (!editor || editor.saving || editor.inputError) return
+
+    const changes: RateLimits = {}
+    if (editor.dl !== editor.original.dl) changes.dl = editor.dl
+    if (editor.up !== editor.original.up) changes.up = editor.up
+    if (changes.dl === undefined && changes.up === undefined) {
+      this.closeLimitEditor()
+      return
+    }
+
+    this.updateLimitEditor({ saving: true, error: null })
+    try {
+      if (editor.target.kind === 'torrent') {
+        await invoke('setTorrentLimits', { hash: editor.target.hash, ...changes })
+      } else {
+        await invoke('setGlobalLimits', changes)
+      }
+    } catch (err) {
+      this.updateLimitEditor({
+        saving: false,
+        error: err instanceof Error ? err.message : 'Failed to set the speed limit',
+      })
+      return
+    }
+
+    this.closeLimitEditor()
+    if (editor.target.kind === 'global') this.flashLimitNotice()
+    await this.refresh()
+  }
+
+  private flashLimitNotice(): void {
+    this.store.setState({ limitNotice: 'limit.savedGlobal' })
+    if (this.limitNoticeTimer) clearTimeout(this.limitNoticeTimer)
+    this.limitNoticeTimer = setTimeout(
+      () => this.store.setState({ limitNotice: null }),
+      LIMIT_NOTICE_MS
+    )
+  }
+
   getKeyActions(): ShellAction[] {
     return this.buildActions()
   }
@@ -529,11 +781,88 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
     ]
   }
 
+  /** Speed-limit editor: rows ↑↓, presets ←→ / Space, Enter saves, Esc cancels. */
+  private limitEditorActions(): ShellAction[] {
+    const t = this.t.t
+    const editor = this.state.limitEditor!
+    // activeOn runs later than this build: read the live editor state.
+    const live = (): LimitEditorState =>
+      this.state.limitEditor ?? { ...editor, presetOpen: false, saving: true }
+    const breadcrumb = [
+      editor.target.kind === 'torrent' ? editor.target.name : t('limit.globalTitle'),
+    ]
+
+    return [
+      pairedKeyAction({
+        id: 'qbit-limit-focus',
+        label: editor.presetOpen ? t('actions.navigate') : t('limit.switchField'),
+        allowRepeat: true,
+        negative: () => this.moveLimitFocus(-1),
+        positive: () => this.moveLimitFocus(1),
+      }),
+      pairedKeyAction({
+        id: 'qbit-limit-step',
+        label: t('limit.stepPreset'),
+        axis: 'horizontal',
+        allowRepeat: true,
+        activeOn: () => !live().presetOpen && !live().saving,
+        negative: () => this.stepLimitPreset(-1),
+        positive: () => this.stepLimitPreset(1),
+      }),
+      {
+        id: 'qbit-limit-presets',
+        key: ' ',
+        label: t('limit.presets'),
+        hint: 'Space',
+        section: 'actions',
+        showInMenu: true,
+        // Once the omnibar holds text, Space is typed (e.g. "500 KB").
+        activeOn: () => !live().saving && (live().presetOpen || live().input === ''),
+        handler: () => this.toggleLimitPresets(),
+      },
+      {
+        id: 'qbit-limit-pick',
+        key: 'Enter',
+        label: t('limit.pickPreset'),
+        hint: '↵',
+        activeOn: () => live().presetOpen,
+        handler: () => this.pickLimitPreset(),
+      },
+      {
+        id: 'qbit-limit-save',
+        key: 'Enter',
+        label: t('limit.save'),
+        hint: '↵',
+        section: 'actions',
+        showInMenu: true,
+        activeOn: () => !live().presetOpen && !live().saving && !live().inputError,
+        handler: () => void this.saveLimits(),
+      },
+      {
+        id: 'qbit-limit-cancel',
+        key: 'Escape',
+        label: editor.presetOpen ? t('limit.closePresets') : t('limit.cancel'),
+        breadcrumb,
+        hint: 'Esc',
+        handler: () => {
+          if (this.state.limitEditor?.presetOpen) {
+            this.updateLimitEditor({ presetOpen: false })
+            return
+          }
+          this.closeLimitEditor()
+        },
+      },
+    ]
+  }
+
   private buildActions(): ShellAction[] {
     const t = this.t.t
 
     if (this.isChoicePanel) {
       return this.choicePanelActions()
+    }
+    if (this.isLimitEditor) {
+      return this.limitEditorActions()
     }
 
     const items = this.filteredTorrents
@@ -634,6 +963,25 @@ export class QbittorrentController extends BaseExtensionController<QbitState> {
         showInMenu: !!selected,
         activeOn: () => !!selected && !this.isItemPending(selected.hash),
         handler: () => selected && void this.reannounce(selected),
+      },
+      {
+        id: 'qbit-set-limit',
+        key: 'l',
+        label: t('actions.setLimit'),
+        section: 'actions',
+        showInMenu: !!selected,
+        activeOn: () => !!selected && !this.isItemPending(selected.hash),
+        handler: () => selected && this.openTorrentLimits(selected),
+      },
+      {
+        id: 'qbit-global-limit',
+        key: 'l',
+        modifiers: ['ctrl'],
+        label: t('actions.setGlobalLimit'),
+        section: 'actions',
+        showInMenu: !this.state.error,
+        activeOn: () => !this.state.error,
+        handler: () => void this.openGlobalLimits(),
       },
       {
         id: 'qbit-remove',

@@ -54,6 +54,8 @@ function makeTorrent(overrides: Partial<TorrentItem> = {}): TorrentItem {
     tags: '',
     savePath: '/downloads',
     magnetUri: 'magnet:?xt=urn:btih:abc123',
+    dlLimit: 0,
+    upLimit: 0,
     ...overrides,
   }
 }

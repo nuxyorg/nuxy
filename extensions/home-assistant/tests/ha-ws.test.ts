@@ -112,10 +112,28 @@ describe('compressedToEntity / applyEntityDiff', () => {
     expect(map.get('light.a')?.state).toBe('off')
 
     const changed = applyEntityDiff(map, {
-      c: { 'light.a': { s: 'on', a: { friendly_name: 'A' } } },
+      c: { 'light.a': { '+': { s: 'on' } } },
     })
     expect(changed).toEqual(['light.a'])
     expect(map.get('light.a')?.state).toBe('on')
+    // `c` is a diff: attributes it does not mention are kept.
+    expect(map.get('light.a')?.attributes).toEqual({ friendly_name: 'A' })
+    expect(map.get('light.a')?.name).toBe('A')
+
+    applyEntityDiff(map, {
+      c: {
+        'light.a': {
+          '+': { a: { brightness: 120 }, lc: 1_700_000_000 },
+          '-': { a: ['friendly_name'] },
+        },
+      },
+    })
+    expect(map.get('light.a')).toMatchObject({
+      state: 'on',
+      attributes: { brightness: 120 },
+      name: 'light.a',
+      lastChangedMs: 1_700_000_000_000,
+    })
 
     const removed = applyEntityDiff(map, { r: ['switch.b'] })
     expect(removed).toEqual(['switch.b'])
@@ -250,9 +268,12 @@ describe('createHaWebSocket', () => {
     socket.emit({
       id: sub.id,
       type: 'event',
-      event: { c: { 'light.a': { s: 'on', a: { friendly_name: 'A' } } } },
+      event: { c: { 'light.a': { '+': { s: 'on', lc: 1_700_000_000, c: 'ctx' } } } },
     })
-    expect(session.getEntities()[0]?.state).toBe('on')
+    expect(session.getEntities()[0]).toMatchObject({
+      state: 'on',
+      attributes: { friendly_name: 'A' },
+    })
     socket.emit({ id: sub.id, type: 'event', event: { r: ['light.a'] } })
     expect(session.getEntities()).toEqual([])
   })
