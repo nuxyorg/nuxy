@@ -151,8 +151,6 @@ import {
   verifyDirectoryIntegrity,
   makeDirectoryReadOnly,
 } from '../security/security.js'
-import { getMainWindow } from '../window/manager.js'
-
 describe('scanExtensions directory scanning', () => {
   const EXTRACTED_DIR = path.join(mockHome, 'extracted')
   const EXTENSION_DIR = path.join(mockHome, 'extensions')
@@ -610,7 +608,7 @@ describe('security verification flow (via scanExtensions)', () => {
     )
   })
 
-  it('aborts the current scan and schedules a rescan when an untrusted publisher key is auto-trusted (NODE_ENV=test)', async () => {
+  it('installs and registers when an untrusted publisher key is auto-trusted (NODE_ENV=test)', async () => {
     vi.mocked(isKeyTrusted).mockReturnValue(false)
     vi.mocked(isRevoked).mockReturnValue(false)
     vi.mocked(verifyDirectoryIntegrity).mockReturnValue({
@@ -618,7 +616,6 @@ describe('security verification flow (via scanExtensions)', () => {
       publicKey: 'untrusted-key',
       hash: 'untrusted-hash',
     })
-    vi.mocked(getMainWindow).mockReturnValue(null)
     process.env.NODE_ENV = 'test'
 
     writeExtension('com.nuxy.untrusted', {
@@ -630,11 +627,9 @@ describe('security verification flow (via scanExtensions)', () => {
 
     await scanExtensions()
 
-    // promptTrustPublisherKey auto-approves in NODE_ENV=test, which schedules
-    // a rescan (setTimeout) and aborts *this* scan run before it reaches the
-    // registration phase — so nothing should be spawned synchronously yet.
-    expect(spawnExtension).not.toHaveBeenCalled()
-    expect(fs.existsSync(path.join(EXTRACTED_DIR, 'com.nuxy.untrusted'))).toBe(false)
+    // Approval persists the key and continues the same scan — no abort/rescan.
+    expect(fs.existsSync(path.join(EXTRACTED_DIR, 'com.nuxy.untrusted'))).toBe(true)
+    expect(spawnExtension).toHaveBeenCalled()
   })
 })
 

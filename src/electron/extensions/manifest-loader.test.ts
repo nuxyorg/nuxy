@@ -34,19 +34,17 @@ vi.mock('../security/security.js', () => ({
   makeDirectoryReadOnly: vi.fn(),
 }))
 
-vi.mock('../window/manager.js', () => ({
-  getMainWindow: vi.fn().mockReturnValue(null),
-}))
-
 import {
   scanDirectoryForNodeImports,
   restoreWritable,
   dedupeExtractedByManifestId,
   promptTrustPublisherKey,
+  resetTrustAllUntrustedPublishers,
   verifyAndSecureExtension,
 } from './manifest-loader.js'
 import {
   isKeyTrusted,
+  addTrustedKey,
   isRevoked,
   verifyDirectoryIntegrity,
   makeDirectoryReadOnly,
@@ -186,16 +184,58 @@ describe('promptTrustPublisherKey', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = originalEnv
+    resetTrustAllUntrustedPublishers()
+    vi.clearAllMocks()
   })
 
   it('auto-approves in NODE_ENV=test', () => {
     process.env.NODE_ENV = 'test'
-    expect(promptTrustPublisherKey('com.nuxy.x', 'pem-key')).toBe(true)
+    expect(promptTrustPublisherKey('com.nuxy.x', 'pem-key')).toBe('trust')
   })
 
-  it('auto-blocks (returns false) when showing the dialog throws, e.g. no main window', () => {
+  it('shows an unparented message box so Wayland can click the buttons', async () => {
     process.env.NODE_ENV = 'production'
-    expect(promptTrustPublisherKey('com.nuxy.x', 'pem-key')).toBe(false)
+    const { dialog } = await import('electron')
+    vi.mocked(dialog.showMessageBoxSync).mockReturnValue(0)
+
+    const ok = promptTrustPublisherKey('com.nuxy.agent-usage', 'pem-key')
+
+    expect(ok).toBe('trust')
+    expect(dialog.showMessageBoxSync).toHaveBeenCalledTimes(1)
+    const args = vi.mocked(dialog.showMessageBoxSync).mock.calls[0]
+    // One-arg form: options only — never parent to the frameless/transparent main window.
+    expect(args).toHaveLength(1)
+    expect(args[0]).toMatchObject({
+      title: 'Untrusted Publisher Key',
+      buttons: ['Trust & Install', 'Trust All Remaining', 'Block'],
+    })
+  })
+
+  it('returns trust-all and auto-approves later prompts without another dialog', async () => {
+    process.env.NODE_ENV = 'production'
+    const { dialog } = await import('electron')
+    vi.mocked(dialog.showMessageBoxSync).mockReturnValue(1)
+
+    expect(promptTrustPublisherKey('com.nuxy.a', 'key-a')).toBe('trust-all')
+    expect(promptTrustPublisherKey('com.nuxy.b', 'key-b')).toBe('trust')
+    expect(dialog.showMessageBoxSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns block when the user blocks the publisher key', async () => {
+    process.env.NODE_ENV = 'production'
+    const { dialog } = await import('electron')
+    vi.mocked(dialog.showMessageBoxSync).mockReturnValue(2)
+
+    expect(promptTrustPublisherKey('com.nuxy.x', 'pem-key')).toBe('block')
+  })
+
+  it('auto-blocks when showing the dialog throws', async () => {
+    process.env.NODE_ENV = 'production'
+    const { dialog } = await import('electron')
+    vi.mocked(dialog.showMessageBoxSync).mockImplementation(() => {
+      throw new Error('dialog failed')
+    })
+    expect(promptTrustPublisherKey('com.nuxy.x', 'pem-key')).toBe('block')
   })
 })
 
@@ -274,8 +314,7 @@ describe('verifyAndSecureExtension', () => {
     expect(fs.existsSync(path.join(targetPath, 'manifest.json'))).toBe(true)
   })
 
-  it('schedules a rescan and aborts when an untrusted key is approved', async () => {
-    vi.useFakeTimers()
+  it('trusts the key and installs in place when an untrusted key is approved', async () => {
     vi.mocked(isKeyTrusted).mockReturnValue(false)
     process.env.NODE_ENV = 'test' // promptTrustPublisherKey auto-approves
     const tempPath = makeTempExtension('com.nuxy.untrusted')
@@ -283,10 +322,10 @@ describe('verifyAndSecureExtension', () => {
 
     const result = await verifyAndSecureExtension('com.nuxy.untrusted', tempPath, targetPath)
 
-    expect(result).toEqual({ trusted: false, reason: 'rescan-triggered' })
+    expect(result).toEqual({ trusted: true })
+    expect(addTrustedKey).toHaveBeenCalledWith('mock-public-key')
     expect(fs.existsSync(tempPath)).toBe(false)
-    expect(fs.existsSync(targetPath)).toBe(false)
-    vi.useRealTimers()
+    expect(fs.existsSync(targetPath)).toBe(true)
   })
 })
 

@@ -60,11 +60,7 @@ export async function scanExtensions(): Promise<void> {
   const stateCache = loadStateCache()
   const items = prepareExtensionDirs()
 
-  const { activeFolders, newStateCache, aborted } = await extractAndSecureExtensions(
-    items,
-    stateCache
-  )
-  if (aborted) return // Publisher-trust prompt triggered a rescan; abort this run cleanly.
+  const { activeFolders, newStateCache } = await extractAndSecureExtensions(items, stateCache)
 
   // When both legacy (com.nuxy.foo) and versioned (com.nuxy.foo-1.0.0) extracts exist, keep the best one.
   dedupeExtractedByManifestId(activeFolders)

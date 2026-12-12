@@ -6,7 +6,6 @@ import { dialog } from 'electron'
 import { EXTENSION_DIR, EXTRACTED_DIR } from '../config/paths.js'
 import { scoreExtensionFolder } from '../protocol/resolve.js'
 import { spawnExtension } from '../spawn/spawn.js'
-import { getMainWindow } from '../window/manager.js'
 import { sha256 } from '../security/sign-tool.js'
 import {
   isKeyTrusted,
@@ -16,7 +15,6 @@ import {
   makeDirectoryReadOnly,
 } from '../security/security.js'
 import { kernelLogger } from '@nuxyorg/core'
-import { invokeRescan } from './rescan-hook.js'
 import { readDisabledList } from './disabled.js'
 import { registerExtension } from './registry.js'
 import { registerExtensionByType } from './worker-manager.js'
@@ -190,24 +188,48 @@ export function dedupeExtractedByManifestId(activeFolders: Set<string>): void {
   }
 }
 
-export function promptTrustPublisherKey(extensionId: string, publicKeyPem: string): boolean {
+/** Session flag: after "Trust All Remaining", skip further publisher prompts. */
+let trustAllUntrustedPublishers = false
+
+export type TrustPublisherChoice = 'trust' | 'trust-all' | 'block'
+
+/** Test helper — clears the "Trust All Remaining" session flag. */
+export function resetTrustAllUntrustedPublishers(): void {
+  trustAllUntrustedPublishers = false
+}
+
+export function promptTrustPublisherKey(
+  extensionId: string,
+  publicKeyPem: string
+): TrustPublisherChoice {
   if (process.env.NODE_ENV === 'test') {
-    return true
+    return 'trust'
   }
-  const win = getMainWindow()
+  if (trustAllUntrustedPublishers) {
+    return 'trust'
+  }
   const hash = sha256(publicKeyPem)
   try {
-    const choice = dialog.showMessageBoxSync(win!, {
+    // Unparented on purpose: the main window is frameless/transparent and often
+    // hidden. Parenting a sync modal to it on Wayland shows buttons that ignore clicks.
+    const choice = dialog.showMessageBoxSync({
       type: 'warning',
-      buttons: ['Trust & Install', 'Block'],
+      buttons: ['Trust & Install', 'Trust All Remaining', 'Block'],
       defaultId: 0,
+      cancelId: 2,
       title: 'Untrusted Publisher Key',
-      message: `Extension "${extensionId}" is signed by an untrusted publisher key.\n\nKey Hash: ${hash}\n\nDo you want to trust this publisher and install the extension?`,
+      message: `Extension "${extensionId}" is signed by an untrusted publisher key.\n\nKey Hash: ${hash}\n\nTrust this key, trust every remaining untrusted key this session, or block?`,
     })
-    return choice === 0
+    if (choice === 1) {
+      trustAllUntrustedPublishers = true
+      log.info('User chose Trust All Remaining for untrusted publisher keys this session.')
+      return 'trust-all'
+    }
+    if (choice === 0) return 'trust'
+    return 'block'
   } catch (err) {
     log.error('Failed to show message box dialog (auto-blocking publisher key):', err)
-    return false
+    return 'block'
   }
 }
 
@@ -251,23 +273,16 @@ export async function verifyAndSecureExtension(
   // 3. Verify public key trust (Self-Signed user approval prompt)
   const trusted = isKeyTrusted(publicKey)
   if (!trusted) {
-    const approved = promptTrustPublisherKey(folderName, publicKey)
-    if (approved) {
-      addTrustedKey(publicKey)
-      log.info(
-        `Publisher key trusted for "${folderName}". Restarting scan to initialize extensions cleanly.`
-      )
-      setTimeout(() => {
-        void invokeRescan()
-      }, 100)
-      fs.rmSync(tempPath, { recursive: true, force: true })
-      // Signal to caller that a rescan was triggered and the current scan should abort
-      return { trusted: false, reason: 'rescan-triggered' }
-    } else {
+    const choice = promptTrustPublisherKey(folderName, publicKey)
+    if (choice === 'block') {
       log.warn(`Installation blocked: Publisher key for "${folderName}" is untrusted.`)
       fs.rmSync(tempPath, { recursive: true, force: true })
       return { trusted: false, reason: 'Publisher key untrusted' }
     }
+    addTrustedKey(publicKey)
+    log.info(
+      `Publisher key trusted for "${folderName}"${choice === 'trust-all' ? ' (trust-all session)' : ''}; continuing install.`
+    )
   }
 
   // Move temp folder to final destination path
@@ -299,7 +314,6 @@ export async function extractAndSecureExtensions(
 ): Promise<{
   activeFolders: Set<string>
   newStateCache: Record<string, string>
-  aborted: boolean
 }> {
   const activeFolders = new Set<string>()
   const newStateCache: Record<string, string> = {}
@@ -348,9 +362,6 @@ export async function extractAndSecureExtensions(
 
       const secResult = await verifyAndSecureExtension(folderName, tempPath, targetPath)
       if (!secResult.trusted) {
-        if (secResult.reason === 'rescan-triggered') {
-          return { activeFolders, newStateCache, aborted: true }
-        }
         continue
       }
 
@@ -364,7 +375,7 @@ export async function extractAndSecureExtensions(
     }
   }
 
-  return { activeFolders, newStateCache, aborted: false }
+  return { activeFolders, newStateCache }
 }
 
 /**
