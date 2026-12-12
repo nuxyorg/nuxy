@@ -154,3 +154,23 @@ Ayrıntılar her uzantının README'sinde. Burada yalnızca tasarımı belirleye
   - İkisi de anahtarsız, 2026-11-24'te doğrulandı.
 - **Kurlar** yalnızca döviz sorgusu yazıldığında çekilir ve 6 saat önbelleklenir. Çevrimdışıyken son kurlar tarihiyle gösterilir.
 - **Kripto:** aşama 2.
+
+## Eski uzantılardan taşınacaklar
+
+Eski React API'siyle yazılmış dokuz uzantının kaynak kodu [`docs/ideas/extensions/`](ideas/extensions/) altında duruyor. Backend, tipler, çeviriler ve testler büyük ölçüde yeniden kullanılabilir; arayüz Lit ile yeniden yazılacak. Taşıma kuralları için o klasördeki README'ye bak.
+
+| Uzantı           | Tür    | Ne yapar                                                | Zorluk     | Not                                                           |
+| ---------------- | ------ | ------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
+| QR               | tool   | Metin veya URL'den QR kod üretir                        | Kolay      | Backend ~30 satır. Dev Toolkit'te QR kapsam dışı bırakılmıştı |
+| Translate        | tool   | LibreTranslate ile çeviri                               | Kolay      | Backend aynen kalır                                           |
+| SSH              | tool   | SSH sunucularını listeler, tek tuşla bağlanır           | Kolay–orta | Backend kalır, liste arayüzü yeniden yazılır                  |
+| Docker           | tool   | Konteyner ve imajları listeler, üzerlerinde işlem yapar | Orta       | En büyük arayüz (~200 satır, iki sekme)                       |
+| Status Clock     | helper | Pencerenin sağ alt köşesinde canlı saat                 | Kolay      | Yerleşim için composition claim'i gerekebilir                 |
+| Cursor Trail     | helper | Fare imlecini izleyen, kaybolan parçacık izi            | Kolay      | `gradient` gibi bir katman olarak eklenebilir                 |
+| Particles        | helper | Her tuşa basışta küçük parçacık patlaması               | Kolay      | Cursor Trail ile aynı yaklaşım                                |
+| Ambient Sound    | helper | Her tuşa basışta hafif klavye sesi                      | Kolay      | Ses seviyesi ayarı var                                        |
+| Shortcut Overlay | helper | İstenince kısayol tuşlarını gösteren bir kart açar      | Belirsiz   | Kısayol listesinin bugün nereden okunacağına karar verilmeli  |
+
+Önerilen sıra: QR ve Translate (en küçükleri, taşıma yöntemini denemek için), sonra SSH ve Docker. Süs olanlar (Cursor Trail, Particles, Ambient Sound) isteğe bağlı.
+
+Eski Unit Converter taşınmadı; birim dönüştürme `extensions/calculator/units.ts` içinde zaten var.

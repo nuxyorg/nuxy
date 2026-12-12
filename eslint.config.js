@@ -39,6 +39,7 @@ export default defineConfig(
       '**/reports/**',
       '**/playwright-report/**',
       'extensions/ui-default/frontend.js',
+      'docs/ideas/**',
     ],
   },
   {
